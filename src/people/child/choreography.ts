@@ -16,8 +16,8 @@ export function sample(move: Action, time: number): Pose {
       p.lean = 0;
       p.look = 23 * ease(t, 0, 0.13);
       p.nod = -6;
-      p.pitch = -14;
-      p.yaw = 13;
+      p.pitch = 82;
+      p.yaw = -3;
       return p;
     }
     case 'start':

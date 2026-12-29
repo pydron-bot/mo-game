@@ -65,7 +65,8 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
         accentColor: 0xbe295e,
         style: 'drawn',
         rimStrength: 0.02,
-        inkBorder: 0,
+        // A zero width generates equal smoothstep edges, rejected in WGSL.
+        inkBorder: 0.001,
       });
       if (s > 0) {
         const coord = uv();

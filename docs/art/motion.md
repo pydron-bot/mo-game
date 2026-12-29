@@ -6,7 +6,7 @@ For the live rig, use an engine build with the cloth and two-tone material expor
 
 - **29 core moves** include the starting steps, stop, pivot, hits from four sides and both eight-beat choruses. In [score.ts](../../src/people/child/score.ts) a cue starts at `first` and ends just before `end`, counted from frame zero. Hat release starts on frame 7 of Throw. Each chorus is four seconds at 120 beats per minute.
 - **18 enemy moves** cover warning, strike, miss, hit, end and idle for three opponents. Each uses one mesh during all six moves.
-- **Six scooter moves** take distance in metres for wheel rotation. **Seven quiet actions** include listening, tapping the tune back and drawing.
+- **Six scooter moves** take distance in metres for wheel rotation. The two front tyres steer together on a 24 cm axle. The deck leans independently. In Brake the right heel rises and presses the hinged rear pad while the left shoe stays on the deck. **Seven quiet actions** include listening, tapping the tune back and drawing.
 
 ## Drive a pose
 

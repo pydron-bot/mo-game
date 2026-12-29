@@ -52,9 +52,12 @@ function helmet() {
 }
 function frame() {
   const g = new Paper();
-  g.box(blue, [0, 0.068, -0.022], 0.133, 0.036, 0.607);
-  g.box(navy, [0, 0.089, -0.022], 0.112, 0.006, 0.53);
+  // Split the deck into two stays around the rear tyre.
+  g.box(blue, [0, 0.068, 0.035], 0.133, 0.036, 0.492);
+  for (const side of [-1, 1]) g.box(blue, [side * 0.032, 0.064, -0.253], 0.022, 0.026, 0.122);
+  g.box(navy, [0, 0.089, 0.019], 0.112, 0.006, 0.448);
   for (let i = 0; i < 7; i++) g.box(milk, [0.044, 0.093, 0.091 - 0.02 * i], 0.012, 0.003, 0.004);
+  g.box(brass, [0, 0.098, -0.189], 0.078, 0.023, 0.017);
   g.box(rose, [0, 0.437, 0.273], 0.031, 0.738, 0.031);
   g.box(brass, [0, 0.335, 0.273], 0.045, 0.064, 0.045);
   g.box(blue, [0, 0.79, 0.273], 0.372, 0.026, 0.03);
@@ -94,8 +97,23 @@ export function createRide(actor: ReturnType<typeof createChild>) {
     wheels = wheel();
   const front = new T.Mesh(wheels, mat),
     rear = new T.Mesh(wheels, mat);
-  scooter.add(front, rear);
-  front.position.set(0, 0.064, 0.273);
+  const otherFront = new T.Mesh(wheels, mat);
+  const crossbar = new Paper();
+  crossbar.box(blue, [0, 0.064, 0], 0.236, 0.024, 0.032);
+  crossbar.box(brass, [0, 0.064, 0.018], 0.074, 0.012, 0.006);
+  const axle = new T.Mesh(crossbar.build(), mat);
+  axle.rotation.order = 'ZYX';
+  axle.position.z = 0.273;
+  axle.add(front, otherFront);
+  front.position.set(-0.12, 0.064, 0);
+  otherFront.position.set(0.12, 0.064, 0);
+  const flap = new Paper();
+  flap.box(rose, [0, 0, -0.077], 0.071, 0.013, 0.156);
+  for (let i = 0; i < 4; i++) flap.box(navy, [0, 0.008, -0.078 - 0.016 * i], 0.054, 0.003, 0.006);
+  const brakePad = new T.Mesh(flap.build(), mat);
+  brakePad.position.set(0, 0.106, -0.189);
+  scooter.add(axle, rear, brakePad);
+  rear.scale.x = 0.84;
   rear.position.set(0, 0.064, -0.286);
   b.head.add(hat);
   actor.group.add(scooter);
@@ -123,7 +141,12 @@ export function createRide(actor: ReturnType<typeof createChild>) {
         : 0;
     scooter.position.y = 0.37 * jump;
     scooter.rotation.set(-0.078 * sin(2 * PI * flight) * jump, 0, bank);
-    front.rotation.x = rear.rotation.x = travel / 0.064;
+    // Undo the deck roll around the ground contact line before steering.
+    axle.rotation.set(0, -bank * 0.4, -bank);
+    front.rotation.x = otherFront.rotation.x = rear.rotation.x = travel / 0.064;
+    const reach = move === 'brake' ? ease(t, 0.03, 0.45) : 0;
+    const press = move === 'brake' ? ease(t, 0.45, 0.75) : 0;
+    brakePad.rotation.x = 0.48 - 0.17 * press;
     b.root.position.set(
       -0.47 * bank,
       0.04 + 0.37 * jump - 0.063 * push - crouch - 0.058 * brake,
@@ -145,9 +168,16 @@ export function createRide(actor: ReturnType<typeof createChild>) {
         wrist = b[`hand${side}`];
       target.set(s * 0.025, 0.147, s === 1 ? 0.042 : -0.181);
       if (s === -1) {
-        target.x -= 0.151 * push + 0.135 * brake;
+        target.x -= 0.151 * push;
         target.z += 0.204 * sin(2 * PI * t) * (move === 'push' ? 1 : 0);
-        target.y -= 0.092 * (Math.min(1, push * 1.6) + brake);
+        target.y -= 0.092 * Math.min(1, push * 1.6);
+        if (reach > 0) {
+          // Arc the heel over the hinge, then let it follow the pad down.
+          pole.set(0, 0.009, -0.11).applyQuaternion(brakePad.quaternion).add(brakePad.position);
+          pole.y += 0.055;
+          target.lerp(pole, reach);
+          target.y += 0.049 * sin(PI * reach);
+        }
         if (move === 'push') target.y += 0.08 * sin(2 * PI * t) ** 2;
       }
       scooter.localToWorld(target);
@@ -174,7 +204,9 @@ export function createRide(actor: ReturnType<typeof createChild>) {
     mat.dispose();
     hat.geometry.dispose();
     scooter.geometry.dispose();
+    axle.geometry.dispose();
+    brakePad.geometry.dispose();
     wheels.dispose();
   }
-  return { pose, show, scooter, hat, front, rear, dispose };
+  return { pose, show, scooter, hat, axle, front, otherFront, rear, brakePad, dispose };
 }
