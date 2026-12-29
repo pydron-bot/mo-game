@@ -229,18 +229,18 @@
     body.touch-on .hint, body.boss-on .hint { display: none; }
 
     /* Tint Fresnel TouchControls + honor button size/side settings */
-    .touch-controls .touch-btn {
+    .fe-touch-root .fe-act-btn {
       border-color: rgba(74, 146, 216, 0.72) !important;
       background: rgba(20, 26, 40, 0.72) !important;
       transform: scale(var(--btn-scale));
     }
-    .touch-controls .touch-btn.danger, .touch-controls .touch-btn.accent {
+    .fe-touch-root .fe-act-btn.danger, .fe-touch-root .fe-act-btn.accent {
       border-color: rgba(229, 108, 156, 0.85) !important;
       background: rgba(58, 22, 40, 0.78) !important;
     }
-    body.btn-left .touch-controls .touch-actions { left: 16px !important; right: auto !important; }
-    body.btn-left .touch-controls .touch-stick { right: 16px !important; left: auto !important; }
-    body.in-house .touch-controls .touch-actions { display: none !important; }
+    body.btn-left .fe-touch-root .fe-actions-cluster { left: 16px !important; right: auto !important; }
+    body.btn-left .fe-touch-root .fe-stick-base { right: 16px !important; left: auto !important; }
+    body.in-house .fe-touch-root .fe-actions-cluster { display: none !important; }
     /* ---- House HUD (Job 214) ---- */
     #houseHud {
       position: fixed; inset: 0; pointer-events: none; display: none; z-index: 16;

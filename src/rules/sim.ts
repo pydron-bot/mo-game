@@ -7,6 +7,7 @@ import { DEFAULT_WORDS } from '../schema/defaults';
 import { MO_ON_BEAT_BONUS, beatAlignedDuration, comboCountLabel } from './beat';
 import { MO_GIFTS, hasWaveHatSynergy } from './gifts';
 import { buildRoomFlowField } from './pieces';
+import { seedStreetTraps, stepTraps } from './traps';
 import { SeededRng } from './rng';
 import { ALL_NIGHT_ROOMS, ROOM_DEFS, buildRoomLayout, generateRoomOrder } from './rooms';
 import { DEFAULT_MO_TUNING, type MoTuning } from './tuning';
@@ -221,6 +222,7 @@ export class MoSim {
     s.pendingWaves = [];
     s.waveBreathTimer = 0;
     s.roomEntryTimer = this.tuning.roomEntryGraceSec;
+    s.traps = seedStreetTraps(kind, () => s.nextEntityId++);
     s.projectiles = [];
     s.decoys = [];
     s.hatOut = false;
@@ -835,6 +837,13 @@ export class MoSim {
     this.updateDecoys(worldDt);
     this.updateHazardLanes(worldDt);
     this.updateEnemies(worldDt);
+    if (s.traps && s.traps.length > 0) {
+      const trRes = stepTraps(s.traps, s.enemies, worldDt);
+      if (trRes.hits > 0) {
+        s.shakeMag = Math.max(s.shakeMag, this.tuning.shakeLight);
+        this.emit('enemy_hit', s.px, s.pz, true, trRes.hits);
+      }
+    }
     this.pruneDeadEnemies();
 
     if (s.lastPlayerMove && s.phase === 'playing' && s.enemies.length === 1 && s.tick % 900 === 0) {

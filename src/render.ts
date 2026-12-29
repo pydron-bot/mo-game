@@ -24,7 +24,7 @@ import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
-import { buildLacquerPond, type LacquerEnv } from './lacquer';
+import { buildLacquerPond, LanternStreetEnv, type LacquerEnv } from './lacquer';
 import { HouseView } from './house/renderer';
 import type { HouseFloorId } from './house/data';
 import type { MoTuning } from './rules/tuning';
@@ -166,6 +166,7 @@ export class MoRenderer {
   private arenaGrid: THREE.GridHelper;
   private borderWalls: THREE.Mesh[] = [];
   private lacquer: LacquerEnv | null = null;
+  private street: LanternStreetEnv;
   private houseView: HouseView;
   private houseMode = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
@@ -597,8 +598,10 @@ export class MoRenderer {
 
     this.houseView = new HouseView();
     this.scene.add(this.houseView.group);
+    this.street = new LanternStreetEnv();
+    this.scene.add(this.street.group);
     this.dreamOnlyObjects = this.scene.children.filter(
-      (c) => c !== this.houseView.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
+      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
     );
   }
 
@@ -675,6 +678,10 @@ export class MoRenderer {
       this.lacquer.setPondVisible(true);
       this.pipeline.render(0);
     }
+    this.street.setVisible(true);
+    this.street.sync(0, [], false);
+    this.pipeline.render(0);
+    this.street.setVisible(false);
     // Pre-compile BOTH floors of the house inside the real houseMode state so entering house or bed compiles 0 pipelines!
     this.setHouseMode(true);
     this.houseView.firstGroup.visible = true;
@@ -712,6 +719,7 @@ export class MoRenderer {
         this.savedVis.set(obj, obj.visible);
         obj.visible = false;
       }
+      this.street.setVisible(false);
       this.beatRing.visible = false;
       this.drawArc.visible = false;
       this.drawFill.visible = false;
@@ -814,6 +822,7 @@ export class MoRenderer {
     const hh = state.roomHalfH;
     const roomKey = `${state.roomStep}:${state.currentRoom}`;
     const isPondRoom = state.currentRoom === 'water_puppet_stage' || state.currentRoom === 'mirror_stage';
+    const isStreet = state.currentRoom === 'lantern_street';
     const isNewRoom = roomKey !== this.lastRoomKey;
     if (isNewRoom) {
       this.lastRoomKey = roomKey;
@@ -861,7 +870,9 @@ export class MoRenderer {
         { minX: -hw, maxX: hw, minZ: -hh, maxZ: hh },
         isPondRoom
           ? { height: 4.9 * chorusZoom, offsetZ: 9.4 * chorusZoom, lookY: 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
-          : { height: 5.8 * chorusZoom, offsetZ: 6.9 * chorusZoom, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
+          : isStreet
+            ? { height: 4.15 * chorusZoom, offsetZ: 9.6 * chorusZoom, lookY: 1.82, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+            : { height: 5.8 * chorusZoom, offsetZ: 6.9 * chorusZoom, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
       );
     }
 
@@ -1324,6 +1335,17 @@ export class MoRenderer {
       slot.mesh.scale.setScalar((slot.life / slot.maxLife) * 1.1);
     }
 
+    this.street.setVisible(isStreet);
+    if (this.lacquer) this.lacquer.group.visible = !isStreet;
+    if (isStreet) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x110c16);
+      if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
+        this.street.gust(state.px, state.pz, state.chorusTimer > 0 ? 4.5 : 2.2);
+      }
+      this.street.sync(dt, state.traps ?? [], this.calmMode);
+    } else if (!this.houseMode && this.scene.background instanceof THREE.Color) {
+      this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
+    }
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;

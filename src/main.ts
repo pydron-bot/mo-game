@@ -1033,6 +1033,17 @@ requestAnimationFrame(frame);
   openGift: () => { sim.state.enemies = []; sim.state.pendingWaves = []; sim.step({}); renderModalIfNeeded(); syncHUD(); },
   setReveal: (t01: number) => { renderer.setRevealForTest(t01, `${sim.state.roomStep}:${sim.state.currentRoom}`); const vb = renderer.sync(sim.state, sim.tuning, MO_DT); sim.setViewBounds(vb.minX, vb.maxX, vb.minZ, vb.maxZ); },
   jumpBoss: () => { sim.state.roomStep = 5; sim.state.currentRoom = 'mirror_stage'; sim.state.enemies = []; sim.state.pendingWaves = []; sim.state.phase = 'door_choice'; sim.state.doorChoices = ['mirror_stage']; sim.choose(0); renderModalIfNeeded(); syncHUD(); },
+  jumpStreet: () => {
+    sim.state.roomStep = 0;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['lantern_street'];
+    sim.choose(0);
+    setShellMode('playing');
+    renderModalIfNeeded();
+    syncHUD();
+  },
   triggerWake: () => { sim.state.hp = 1; sim.state.hurtInvuln = 0; sim.state.losses++; sim.state.lastWakeSource = 'roll_call'; sim.state.phase = 'woke_lost'; lastPhase = 'woke_lost'; renderModalIfNeeded(); syncHUD(); },
   triggerWin: () => { sim.state.wins++; sim.state.phase = 'woke_won'; lastPhase = 'woke_won'; renderModalIfNeeded(); syncHUD(); },
 };
