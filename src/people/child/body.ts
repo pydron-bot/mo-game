@@ -37,8 +37,8 @@ export function hands(g: Pattern, dream: boolean) {
       [603, 23, 26, x],
       [546, 21, 24, x],
       [519, fist ? 37 : 27, 34, x, 5],
-      [491, fist ? 32 : 21, 28, x, 7],
-      [fist ? 474 : 481, 4, 6, x, 9],
+      [497, fist ? 32 : 17, 26, x, 7],
+      [fist ? 474 : 490, 4, 6, x, 9],
     ]);
     g.outline = false;
     for (let i = 0; i < 4; i++) {
@@ -68,8 +68,8 @@ export function hands(g: Pattern, dream: boolean) {
             0x984f36,
             [
               [x + s * 21, 498, z - 6],
-              [x + s * 19, 483, z - 3],
-              [endX + s * 8, endY + 3, z + 1],
+              [x + s * 15, 483, z - 3],
+              [endX + s * 4, endY + 10, z + 1],
             ],
             0.65,
             1,
@@ -84,11 +84,23 @@ export function hands(g: Pattern, dream: boolean) {
           [x + s * (fist ? 7 : 13), 481, z + 4],
           [endX, endY, z + 7],
         ],
-        10,
-        7,
+        7.8,
+        6.6,
         g.close ? 8 : 5,
       );
     }
+    if (g.close)
+      g.loft(
+        s > 0 ? 'thumbL' : 'thumbR',
+        skin,
+        [
+          [fist ? 501 : 488, 7, 8, x - s * 25, 39],
+          [fist ? 495 : 482, 8, 8, x - s * 25, 39],
+          [fist ? 489 : 476, 5, 5, x - s * 25, 39],
+          [fist ? 488 : 475, 1, 1, x - s * 25, 39],
+        ],
+        5,
+      );
     g.stroke(
       s > 0 ? 'thumbL' : 'thumbR',
       skin,
@@ -97,9 +109,9 @@ export function hands(g: Pattern, dream: boolean) {
         [x - s * 16, 510, 36],
         [x - s * 25, fist ? 495 : 482, 39],
       ],
-      15,
-      9,
-      6,
+      14,
+      8,
+      8,
     );
   }
 }
