@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { solveTwoBone, setWorldQuat } from 'fresnel-engine/characters';
 import type { createChild } from './model';
+import { upwardGlance } from './gestures';
 import { sample } from './choreography';
 import { durations, type Action } from './score';
 import type { Pose } from '../moves';
@@ -65,8 +66,19 @@ export function performer(actor: Actor) {
     rotate(b.hips, 0, (lead.twist - p.twist) * 0.33, p.roll);
     rotate(b.spine, p.lean * 0.46, p.twist * 0.42, p.tilt * 0.5);
     rotate(b.chest, p.lean * 0.54, p.twist * 0.58, p.tilt * 0.5);
-    rotate(b.neck, p.nod * 0.45, p.look * 0.4);
-    rotate(b.head, p.nod * 0.55, p.look * 0.6, -p.tilt * 0.42 + (move === 'notice' ? 9 : 0));
+    const glance =
+      move === 'notice'
+        ? upwardGlance(ease(t, 0, 0.24), p.look / 23)
+        : move === 'laugh'
+          ? upwardGlance(-p.nod / 31, 0.35, true)
+          : undefined;
+    if (glance) {
+      b.neck.rotation.set(0, 0, 0);
+      b.head.rotation.set(glance.pitch, glance.yaw, glance.lean, 'YXZ');
+    } else {
+      rotate(b.neck, p.nod * 0.45, p.look * 0.4);
+      rotate(b.head, p.nod * 0.55, p.look * 0.6, -p.tilt * 0.42);
+    }
     function limbs(s: number, [pitch, bend, spread, across]: Pose['r'], [hip, knee, out, toe]: Pose['a']) {
       const side = s > 0 ? 'L' : 'R';
       rotate(b[`upperArm${side}`], pitch, -s * across, s * spread);
@@ -105,8 +117,8 @@ export function performer(actor: Actor) {
     const sleepy = move === 'wake' ? 1 - ease(t, 0.24, 0.4) : move === 'beaten' ? ease(t, 0.35, 0.72) : 0;
     const blink = hurt ? 1 - ease(t, 0.15, 0.38) : move === 'ready' ? 1 - ease(Math.abs(t - 0.57), 0, 0.035) : 0;
     actor.detail({
-      horizontal: p.look / 38,
-      vertical: move === 'notice' ? 0.37 : -p.nod / 52,
+      horizontal: glance?.horizontal ?? p.look / 38,
+      vertical: glance?.vertical ?? -p.nod / 52,
       blink: Math.max(blink, sleepy, laugh ? 0.52 * sin(PI * t) ** 2 : 0),
       liftBrow: hurt ? -0.89 : move === 'notice' ? 0.82 : laugh ? 0.64 : move === 'ready' ? 0 : -0.5,
       openMouth: laugh ? sin(PI * t) : hurt ? -0.8 : 0,

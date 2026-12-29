@@ -43,7 +43,7 @@ export function createMirrorGirlActor(): MirrorGirlActorHandle {
   const actor = createChild('dream', false, 'rest');
   actor.group.name = 'mirror-girl-studio-gold';
 
-  // Hide Studio's thin single-sided hull outline so both girls share the upcoming weighted outline cleanly.
+  // Keep Studio's shared weighted 'Ink' shell visible so both Ella & Mirror Girl share the exact same outline (`6b861c0e`).
   actor.group.traverse((o) => {
     const m = o as T.Mesh;
     if (m.isMesh && m.material && (m.material as T.Material).name === 'fresnel-stylized-outline') {
@@ -84,6 +84,7 @@ export function createMirrorGirlActor(): MirrorGirlActorHandle {
     if (!m.isMesh || !m.visible || !m.material) return;
     const mat = m.material as T.MeshLambertNodeMaterial;
     mats.add(mat);
+    if (m.name === 'Ink' || mat.name === 'Mơ ink') return;
     if (m.name === 'Portrait') {
       // Soft golden-porcelain mirror tint on face while keeping brows/eyes crisp!
       mat.color.setHex(0xe8cf96);

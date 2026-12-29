@@ -14,6 +14,20 @@ export interface Detail {
   grip?: number;
 }
 
+// The pupils carry the height of an adult's eye line. Pitch and lean
+// are in radians and describe the whole glance relative to the chest.
+export function upwardGlance(height: number, side: number, laughing = false) {
+  const k = T.MathUtils.clamp(height, 0, 1),
+    turn = T.MathUtils.clamp(side, -1, 1);
+  return {
+    pitch: -(0.09 + 0.11 * k),
+    lean: (turn < 0 ? -1 : 1) * (laughing ? 0.18 : 0.18 + 0.09 * k),
+    yaw: turn * 0.34,
+    horizontal: turn * 0.83,
+    vertical: 0.58 + 0.38 * k,
+  };
+}
+
 export function gestures({ bones: b }: ChildRig) {
   const brow = b.brows.position.y;
   const palm = new T.Quaternion(),

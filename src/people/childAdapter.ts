@@ -158,9 +158,9 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
   const inkShared = getEllaInkMaterial();
   const triLimit = close ? ELLA_CLOSE_TRI_LIMIT : ELLA_PLAY_TRI_LIMIT;
 
-  let inkMesh: T.SkinnedMesh | null = null;
+  let inkMesh: T.SkinnedMesh | null = (actor.group.getObjectByName('Ink') as T.SkinnedMesh | undefined) ?? null;
   let outlineTris = 0;
-  const hasBuiltInFull = Boolean(actor.body.userData?.hasFullOutline);
+  const hasBuiltInFull = Boolean(inkMesh || actor.body.userData?.hasFullOutline);
 
   if (!hasBuiltInFull) {
     // Hide Studio's thin single-sided placeholder hull outline so we never double-draw it.
@@ -307,7 +307,7 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       inkShared.viewportY.value = Math.max(1, h);
     },
     dispose() {
-      inkMesh?.geometry.dispose();
+      if (!hasBuiltInFull) inkMesh?.geometry.dispose();
       actor.dispose();
     },
   };
