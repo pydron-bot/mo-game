@@ -1044,7 +1044,25 @@ requestAnimationFrame(frame);
   setCalm: (v: boolean) => { settings.calm = v; applySettings(); },
   openGift: () => { sim.state.enemies = []; sim.state.pendingWaves = []; sim.step({}); renderModalIfNeeded(); syncHUD(); },
   setReveal: (t01: number) => { renderer.setRevealForTest(t01, `${sim.state.roomStep}:${sim.state.currentRoom}`); const vb = renderer.sync(sim.state, sim.tuning, MO_DT); sim.setViewBounds(vb.minX, vb.maxX, vb.minZ, vb.maxZ); },
-  jumpBoss: () => { sim.state.roomStep = 5; sim.state.currentRoom = 'mirror_stage'; sim.state.enemies = []; sim.state.pendingWaves = []; sim.state.phase = 'door_choice'; sim.state.doorChoices = ['mirror_stage']; sim.choose(0); renderModalIfNeeded(); syncHUD(); },
+  jumpBoss: () => { sim.state.roomStep = 5; sim.state.currentRoom = 'mirror_stage'; sim.state.enemies = []; sim.state.pendingWaves = []; sim.state.phase = 'door_choice'; sim.state.doorChoices = ['mirror_stage']; sim.choose(0); setShellMode('playing'); renderModalIfNeeded(); syncHUD(); },
+  setMirrorPhase: (phase: 1 | 2 | 3) => {
+    const boss = sim.state.enemies.find((e) => e.kind === 'mirror_girl');
+    if (!boss) return;
+    boss.phase = phase;
+    boss.x = 0;
+    boss.z = phase === 3 ? -0.4 : -2.2;
+    boss.facingX = 0;
+    boss.facingZ = 1;
+    boss.state = phase === 3 ? 'offer_hand' : 'chase';
+    boss.telegraph = undefined;
+    if (phase === 3) {
+      sim.state.px = -0.95;
+      sim.state.pz = 1.45;
+      sim.state.facingX = 0.45;
+      sim.state.facingZ = -0.89;
+    }
+    syncHUD();
+  },
   jumpStreet: () => {
     sim.state.roomStep = 0;
     sim.state.enemies = [];

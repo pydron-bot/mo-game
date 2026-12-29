@@ -24,7 +24,7 @@ import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
-import { buildLacquerPond, ClassroomEnv, LanternStreetEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
+import { buildLacquerPond, buildMirrorGirlRig, ClassroomEnv, LanternStreetEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv, type MirrorGirlRig } from './lacquer';
 import { HouseView } from './house/renderer';
 import type { HouseFloorId } from './house/data';
 import type { MoTuning } from './rules/tuning';
@@ -141,9 +141,8 @@ export class MoRenderer {
   private whisperFlock: ReturnType<typeof whispers> | null = null;
   private rollCallPool: THREE.Mesh[] = [];
   private scorePool: THREE.Mesh[] = [];
-  private mirrorRig: THREE.Group;
-  private mirrorHat: THREE.Mesh;
-  private mirrorArm: THREE.Mesh;
+  private mirrorGirl!: MirrorGirlRig;
+  private mirrorEnv!: MirrorStageEnv;
   private tmpMat4 = new THREE.Matrix4();
   private tmpQ = new THREE.Quaternion();
   private tmpScale = new THREE.Vector3();
@@ -463,18 +462,7 @@ export class MoRenderer {
       this.materialCount += 3; // +3 = 37 <= 40!
     }
 
-    // Mirror Girl sleek gold mirror silhouette
-    this.mirrorRig = new THREE.Group();
-    const mBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.85, 6, 12), this.mats.mirror);
-    mBody.position.y = 0.82;
-    this.mirrorHat = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.34, 16), this.mats.mirror);
-    this.mirrorHat.position.set(0, 1.72, 0);
-    this.mirrorArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.72), this.mats.mirror);
-    this.mirrorArm.position.set(0.28, 1.0, 0.56);
-    this.mirrorArm.visible = false;
-    this.mirrorRig.add(mBody, this.mirrorHat, this.mirrorArm);
-    this.mirrorRig.visible = false;
-    this.scene.add(this.mirrorRig);
+    // Mirror Girl rig is built right after `this.classroom` so it reuses `solidMat` & `glowMat` (+0 GPU materials!).
 
     // Razor-thin lacquer HP bar strokes (shown ONLY after the first hit on any enemy!).
     const hpBgGeo = new THREE.PlaneGeometry(0.92, 0.062);
@@ -610,10 +598,15 @@ export class MoRenderer {
     this.scene.add(this.street.group);
     this.classroom = new ClassroomEnv();
     this.scene.add(this.classroom.group);
+    this.mirrorEnv = new MirrorStageEnv(this.classroom.solidMat, this.classroom.glowMat);
+    this.scene.add(this.mirrorEnv.group);
+    this.mirrorGirl = buildMirrorGirlRig(this.classroom.solidMat, this.classroom.glowMat);
+    this.mirrorGirl.group.visible = false;
+    this.scene.add(this.mirrorGirl.group);
     this.river = new MotorbikeRiverEnv(false);
     this.scene.add(this.river.group);
     this.dreamOnlyObjects = this.scene.children.filter(
-      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
+      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.mirrorEnv.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
     );
   }
 
@@ -696,7 +689,7 @@ export class MoRenderer {
     }
     showTmp(this.rollCallPool[0]);
     showTmp(this.scorePool[0]);
-    showTmp(this.mirrorRig);
+    showTmp(this.mirrorGirl.group);
     showTmp(this.fireHazardRigs[0]);
     showTmp(this.drawArc);
     showTmp(this.drawFill);
@@ -735,6 +728,8 @@ export class MoRenderer {
     ], false);
     this.classroom.setVisible(true);
     this.classroom.sync(0, false);
+    this.mirrorEnv.setVisible(true);
+    this.mirrorEnv.sync(0, 1, false);
     this.river.setVisible(true);
     this.river.sync(0, 0, 0, { active: true, speed: 1, vx: 0, vz: 0, headingX: 0, headingZ: -1, lean: 0, jumpY: 0, jumpVy: 0, jumpCooldown: 0, passStrikeMul: 1 }, [
       { id: 1, x: 0, z: -1, baseZ: -1, speed: 5, halfLen: 0.9, halfWidth: 0.4, partOffsetZ: 0, hitCooldown: 0 },
@@ -758,6 +753,7 @@ export class MoRenderer {
     this.houseView.setVisible(false);
     this.street.setVisible(false);
     this.classroom.setVisible(false);
+    this.mirrorEnv.setVisible(false);
     this.river.setVisible(false);
 
     for (const [o, v] of restoredVis) o.visible = v;
@@ -798,6 +794,7 @@ export class MoRenderer {
       }
       this.street.setVisible(false);
       this.classroom.setVisible(false);
+      this.mirrorEnv.setVisible(false);
       this.river.setVisible(false);
       this.beatRing.visible = false;
       this.drawArc.visible = false;
@@ -917,7 +914,8 @@ export class MoRenderer {
     const hw = state.roomHalfW;
     const hh = state.roomHalfH;
     const roomKey = `${state.roomStep}:${state.currentRoom}`;
-    const isPondRoom = state.currentRoom === 'water_puppet_stage' || state.currentRoom === 'mirror_stage';
+    const isPondRoom = state.currentRoom === 'water_puppet_stage';
+    const isMirror = state.currentRoom === 'mirror_stage';
     const isStreet = state.currentRoom === 'lantern_street';
     const isClassroom = state.currentRoom === 'classroom';
     const isRiver = state.currentRoom === 'motorbike_river';
@@ -970,7 +968,9 @@ export class MoRenderer {
         { minX: -hw, maxX: hw, minZ: -hh, maxZ: hh },
         isPondRoom
           ? { height: 4.9 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.15 : 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
-          : isStreet || isClassroom || isRiver
+          : isMirror
+            ? { height: 4.15 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.28 : 1.72, leadDist: 1.35, boundsPadX: 1.8, boundsPadZ: 2.0 }
+            : isStreet || isClassroom || isRiver
             ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom * phoneMul, offsetZ: (isRiver ? 10.2 : 9.6) * chorusZoom * phoneMul, lookY: isPhone ? 1.25 : isClassroom ? 1.78 : isRiver ? 1.5 : 1.82, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
             : { height: 5.8 * chorusZoom * phoneMul, offsetZ: 6.9 * chorusZoom * phoneMul, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
       );
@@ -1300,13 +1300,11 @@ export class MoRenderer {
         aux.hpRoot.position.set(e.x, 2.15 + arcY, e.z);
       } else if (e.kind === 'mirror_girl') {
         hasMirror = true;
-        this.mirrorRig.visible = true;
-        this.mirrorRig.position.set(e.x, arcY, e.z);
-        this.mirrorRig.rotation.set(windup ? -0.2 : 0, eYaw, 0);
-        this.mirrorRig.scale.setScalar(1.08 * flashScale);
-        this.mirrorHat.material = windup ? this.mats.telegraphGold : this.mats.mirror;
-        this.mirrorArm.visible = e.state === 'offer_hand';
-        aux.hpRoot.position.set(e.x, 2.45 + arcY, e.z);
+        this.mirrorGirl.group.visible = true;
+        this.mirrorGirl.group.position.set(e.x, arcY, e.z);
+        this.mirrorGirl.group.rotation.y = eYaw;
+        this.mirrorGirl.sync(e.phase, e.state === 'offer_hand', windup, e.hitFlash > 0);
+        aux.hpRoot.position.set(e.x, 2.28 + arcY, e.z);
       }
 
       // Thin crisp lacquer HP stroke (hidden until first hit on ALL enemies!).
@@ -1374,7 +1372,7 @@ export class MoRenderer {
     let reflCount = 0;
     let weakCount = 0;
     for (const e of state.enemies) {
-      if (isPondRoom && reflCount < MAX_ENEMIES) {
+      if ((isPondRoom || isMirror) && reflCount < MAX_ENEMIES) {
         const sc = e.kind === 'perfect_score' ? 1.25 : e.kind === 'roll_call' ? 0.92 : e.kind === 'mirror_girl' ? 0.85 : 0.48;
         this.tmpEuler.set(-Math.PI / 2, 0, 0);
         this.tmpQ.setFromEuler(this.tmpEuler);
@@ -1412,7 +1410,7 @@ export class MoRenderer {
     this.weakMarkIM.instanceMatrix.needsUpdate = true;
     for (let i = rcCount; i < MAX_ROLL_CALLS; i++) this.rollCallPool[i].visible = false;
     for (let i = psCount; i < MAX_SCORES; i++) this.scorePool[i].visible = false;
-    if (!hasMirror) this.mirrorRig.visible = false;
+    if (!hasMirror) this.mirrorGirl.group.visible = false;
 
     for (let i = 0; i < MAX_PROJS; i++) {
       const p = state.projectiles[i];
@@ -1440,9 +1438,17 @@ export class MoRenderer {
 
     this.street.setVisible(isStreet);
     this.classroom.setVisible(isClassroom);
+    this.mirrorEnv.setVisible(isMirror);
     this.river.setVisible(isRiver);
-    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isRiver;
-    if (isStreet) {
+    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isMirror && !isRiver;
+    if (isMirror) {
+      const mirrorEnemy = state.enemies.find((e) => e.kind === 'mirror_girl');
+      const mPhase = mirrorEnemy?.state === 'offer_hand' ? 3 : (mirrorEnemy?.phase ?? 1);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1f2236);
+      this.rimLight.color.setHex(0xffdf96);
+      this.rimLight.intensity = 1.52;
+      this.mirrorEnv.sync(dt, mPhase, this.calmMode);
+    } else if (isStreet) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1b2c4e);
       this.rimLight.color.setHex(0xffd896);
       this.rimLight.intensity = 1.48;
@@ -1513,6 +1519,7 @@ export class MoRenderer {
     this.lacquer?.dispose();
     this.street.dispose();
     this.classroom.dispose();
+    this.mirrorEnv.dispose();
     this.river.dispose();
     this.pipeline.dispose();
   }

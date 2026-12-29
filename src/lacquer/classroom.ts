@@ -78,8 +78,8 @@ export class ClassroomEnv {
   readonly group = new THREE.Group();
   readonly desksIM: THREE.InstancedMesh;
   private readonly desks: DeskSlot[] = [];
-  private readonly solidMat: THREE.MeshLambertNodeMaterial;
-  private readonly glowMat: THREE.MeshBasicNodeMaterial;
+  readonly solidMat: THREE.MeshLambertNodeMaterial;
+  readonly glowMat: THREE.MeshBasicNodeMaterial;
   private readonly chalkCanvas: HTMLCanvasElement;
   private readonly chalkCtx: CanvasRenderingContext2D;
   private readonly chalkTex: THREE.CanvasTexture;
