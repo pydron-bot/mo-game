@@ -163,7 +163,7 @@ export function face(g: Pattern, expression: Expression) {
   const mouth = (u: number, v: number, z: number) => {
     const a = u * 2 - 1;
     const y = joy ? 1050 + 7 * a + 5 * a * a : set ? 1028 - 6 * a * a : still ? 1030 : 1035 + 7 * a * a + 2 * a;
-    const height = joy ? 41 : set ? 1 : still ? 9 : 13;
+    const height = joy ? 41 : set ? 1 : still ? 9 : 1.4;
     return cheek(a * (joy ? 48 : set ? 29 : still ? 13 : 37), y - height * v * (1 - a * a), z);
   };
   g.surface(n, 4, 'mouth', 0x561e1b, (u, v) => mouth(u, v, 3));
@@ -174,7 +174,7 @@ export function face(g: Pattern, expression: Expression) {
     1.9,
     1.8,
   );
-  if (joy || expression === 'smile') {
+  if (joy) {
     // Three little enamel strokes and one consistent missing incisor.
     for (const [a, b] of [
       [0.12, 0.31],
