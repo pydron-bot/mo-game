@@ -8,6 +8,7 @@ import { MO_ON_BEAT_BONUS, beatAlignedDuration, comboCountLabel } from './beat';
 import { MO_GIFTS, hasWaveHatSynergy } from './gifts';
 import { buildRoomFlowField } from './pieces';
 import { seedStreetTraps, stepTraps } from './traps';
+import { createScooterState, seedRiverTraffic, stepRiverTraffic, stepScooter } from './scooterRiver';
 import { SeededRng } from './rng';
 import { ALL_NIGHT_ROOMS, ROOM_DEFS, buildRoomLayout, generateRoomOrder } from './rooms';
 import { DEFAULT_MO_TUNING, type MoTuning } from './tuning';
@@ -223,6 +224,8 @@ export class MoSim {
     s.waveBreathTimer = 0;
     s.roomEntryTimer = this.tuning.roomEntryGraceSec;
     s.traps = seedStreetTraps(kind, () => s.nextEntityId++);
+    s.scooter = createScooterState(kind === 'motorbike_river');
+    s.riverBikes = seedRiverTraffic(kind, s.roomHalfW, () => s.nextEntityId++);
     s.projectiles = [];
     s.decoys = [];
     s.hatOut = false;
@@ -735,7 +738,16 @@ export class MoSim {
     }
 
     // ---- Player movement ----
-    if (s.dashTimer > 0) {
+    if (s.scooter?.active) {
+      s.dashTimer = 0;
+      stepScooter(s.scooter, moveXIn, moveZIn, dashPressed, dt);
+      s.pvx = s.scooter.vx;
+      s.pvz = s.scooter.vz;
+      if (s.scooter.speed > 0.4) {
+        s.facingX = s.scooter.headingX;
+        s.facingZ = s.scooter.headingZ;
+      }
+    } else if (s.dashTimer > 0) {
       s.dashTimer = Math.max(0, s.dashTimer - dt);
       s.pvx = s.dashDirX * t.dashSpeed;
       s.pvz = s.dashDirZ * t.dashSpeed;
@@ -835,6 +847,10 @@ export class MoSim {
     }
     this.updateProjectiles(worldDt);
     this.updateDecoys(worldDt);
+    if (s.riverBikes && s.riverBikes.length > 0) {
+      const bikeHit = stepRiverTraffic(s.riverBikes, s.px, s.pz, s.scooter?.jumpY ?? 0, s.roomHalfW, worldDt);
+      if (bikeHit) this.damagePlayer(6, 'motorbike', bikeHit.x, bikeHit.z);
+    }
     this.updateHazardLanes(worldDt);
     this.updateEnemies(worldDt);
     if (s.traps && s.traps.length > 0) {
@@ -997,9 +1013,10 @@ export class MoSim {
     s.attackTimer = t.staffSwingDuration * (isSweep ? 1.25 : 1.0);
     s.attackCooldown = t.staffSwingDuration * (isSweep ? 1.35 : 0.92);
     if (s.weapon === 'hat') s.weaponDrawTimer = 0.24;
-    const range = isSweep ? t.staffSweepRange : t.staffRange;
+    const passMul = s.scooter?.active ? s.scooter.passStrikeMul : 1.0;
+    const range = (isSweep ? t.staffSweepRange : t.staffRange) * (1 + (passMul - 1) * 0.65);
     const onBeatMult = s.onBeat ? MO_ON_BEAT_BONUS : 1.0;
-    const dmg = (step === 0 ? t.staffDamage1 : step === 1 ? t.staffDamage2 : t.staffSweepDamage) * this.dmgMult() * onBeatMult;
+    const dmg = (step === 0 ? t.staffDamage1 : step === 1 ? t.staffDamage2 : t.staffSweepDamage) * this.dmgMult() * onBeatMult * passMul;
     if (s.onBeat) this.emit('beat_hit', s.px, s.pz, isSweep, step);
     const arc = isSweep ? Math.PI * 1.45 : t.staffArcRad;
     this.recordBossMove('player', isSweep ? 'sweep' : 'swing');
@@ -1238,6 +1255,7 @@ export class MoSim {
 
   private updateHazardLanes(dt: number) {
     const s = this.state;
+    if (s.riverBikes && s.riverBikes.length > 0) return;
     const t = this.tuning;
     for (const lane of s.lanes) {
       lane.x += lane.speed * dt;

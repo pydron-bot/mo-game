@@ -3,6 +3,7 @@
  */
 
 import type { StreetTrap } from './traps';
+import type { RiverBike, ScooterState } from './scooterRiver';
 
 export type WeaponId = 'staff' | 'hat';
 
@@ -362,4 +363,6 @@ export interface MoState {
   totalDamageDealt: number;
   lastWakeSource?: string;
   traps?: StreetTrap[];
+  scooter?: ScooterState;
+  riverBikes?: RiverBike[];
 }

@@ -24,7 +24,7 @@ import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
-import { buildLacquerPond, ClassroomEnv, LanternStreetEnv, type LacquerEnv } from './lacquer';
+import { buildLacquerPond, ClassroomEnv, LanternStreetEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
 import { HouseView } from './house/renderer';
 import type { HouseFloorId } from './house/data';
 import type { MoTuning } from './rules/tuning';
@@ -168,6 +168,7 @@ export class MoRenderer {
   private lacquer: LacquerEnv | null = null;
   private street: LanternStreetEnv;
   private classroom: ClassroomEnv;
+  private river: MotorbikeRiverEnv;
   private houseView: HouseView;
   private houseMode = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
@@ -603,8 +604,10 @@ export class MoRenderer {
     this.scene.add(this.street.group);
     this.classroom = new ClassroomEnv();
     this.scene.add(this.classroom.group);
+    this.river = new MotorbikeRiverEnv(false);
+    this.scene.add(this.river.group);
     this.dreamOnlyObjects = this.scene.children.filter(
-      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
+      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
     );
   }
 
@@ -689,6 +692,10 @@ export class MoRenderer {
     this.classroom.sync(0, false);
     this.pipeline.render(0);
     this.classroom.setVisible(false);
+    this.river.setVisible(true);
+    this.river.sync(0, 0, 0, undefined, []);
+    this.pipeline.render(0);
+    this.river.setVisible(false);
     // Pre-compile BOTH floors of the house inside the real houseMode state so entering house or bed compiles 0 pipelines!
     this.setHouseMode(true);
     this.houseView.firstGroup.visible = true;
@@ -728,6 +735,7 @@ export class MoRenderer {
       }
       this.street.setVisible(false);
       this.classroom.setVisible(false);
+      this.river.setVisible(false);
       this.beatRing.visible = false;
       this.drawArc.visible = false;
       this.drawFill.visible = false;
@@ -832,6 +840,7 @@ export class MoRenderer {
     const isPondRoom = state.currentRoom === 'water_puppet_stage' || state.currentRoom === 'mirror_stage';
     const isStreet = state.currentRoom === 'lantern_street';
     const isClassroom = state.currentRoom === 'classroom';
+    const isRiver = state.currentRoom === 'motorbike_river';
     const isNewRoom = roomKey !== this.lastRoomKey;
     if (isNewRoom) {
       this.lastRoomKey = roomKey;
@@ -879,8 +888,8 @@ export class MoRenderer {
         { minX: -hw, maxX: hw, minZ: -hh, maxZ: hh },
         isPondRoom
           ? { height: 4.9 * chorusZoom, offsetZ: 9.4 * chorusZoom, lookY: 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
-          : isStreet || isClassroom
-            ? { height: 4.15 * chorusZoom, offsetZ: 9.6 * chorusZoom, lookY: isClassroom ? 1.78 : 1.82, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+          : isStreet || isClassroom || isRiver
+            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom, offsetZ: (isRiver ? 10.2 : 9.6) * chorusZoom, lookY: isClassroom ? 1.78 : isRiver ? 1.5 : 1.82, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
             : { height: 5.8 * chorusZoom, offsetZ: 6.9 * chorusZoom, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
       );
     }
@@ -921,8 +930,11 @@ export class MoRenderer {
     }
 
     // Update player with fluid bone-level pose blending (`createPoseBlender`).
-    this.playerGroup.position.set(state.px, 0, state.pz);
-    this.playerGroup.rotation.y = Math.atan2(state.facingX, state.facingZ);
+    const scJumpY = isRiver && state.scooter?.active ? state.scooter.jumpY : 0;
+    const scLean = isRiver && state.scooter?.active ? state.scooter.lean : 0;
+    this.playerGroup.position.set(state.px, scJumpY + (isRiver && state.scooter?.active ? 0.12 : 0), state.pz);
+    this.playerGroup.rotation.set(0, Math.atan2(state.facingX, state.facingZ), 0);
+    if (this.moGirl) this.moGirl.group.rotation.z = scLean * 0.24;
     const speed = Math.hypot(state.pvx, state.pvz);
     const isDashing = state.dashTimer > 0;
     if (this.moGirl && this.poseBlender) {
@@ -986,11 +998,11 @@ export class MoRenderer {
       this.playerStaff.visible = state.weapon === 'staff' || state.attackTimer > 0;
     }
 
-    // Ground beat pulse ring (shows beat silently under Ella's feet!).
+    // Ground beat pulse ring (stays planted on the road even when Ella bunny-hops on her scooter!).
     const bp = this.calmMode ? state.beatPulse * 0.35 : state.beatPulse;
     this.beatRing.visible = !state.roomCleared;
     this.beatRing.scale.setScalar(0.88 + (1 - state.beatPulse) * (state.noticeActive ? 0.65 : 0.42));
-    this.beatRing.position.y = state.noticeActive ? 0.045 : 0.028;
+    this.beatRing.position.y = (state.noticeActive ? 0.045 : 0.028) - (isRiver && state.scooter?.active ? state.scooter.jumpY + 0.12 : 0);
     this.beatRing.material = state.noticeActive ? this.mats.ellaBlue : bp > 0.35 ? this.mats.telegraphGold : this.mats.ellaBlue;
 
     // Weapon drawn out of light (gold leading line + pink/blue leaf fill).
@@ -1113,11 +1125,11 @@ export class MoRenderer {
       m.rotation.y = this.elapsedSec * 1.4;
     }
 
-    // Motorbike lanes
+    // Motorbike lanes (hidden when MotorbikeRiverEnv draws real parting bikes!)
     for (let i = 0; i < MAX_LANES; i++) {
       const l = state.lanes[i];
       const m = this.laneMeshes[i];
-      if (!l) { m.visible = false; continue; }
+      if (!l || isRiver) { m.visible = false; continue; }
       m.visible = true;
       m.position.set(l.x, 0.35, l.z);
       m.scale.set(l.halfLen * 2, 0.7, l.halfWidth * 2);
@@ -1346,7 +1358,8 @@ export class MoRenderer {
 
     this.street.setVisible(isStreet);
     this.classroom.setVisible(isClassroom);
-    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom;
+    this.river.setVisible(isRiver);
+    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isRiver;
     if (isStreet) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x110c16);
       if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
@@ -1366,6 +1379,9 @@ export class MoRenderer {
         }
       }
       this.classroom.sync(dt, this.calmMode);
+    } else if (isRiver) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(this.river.grayMode ? 0x2a2d32 : 0x0c0d14);
+      this.river.sync(dt, state.px, state.pz, state.scooter, state.riverBikes ?? []);
     } else if (!this.houseMode && this.scene.background instanceof THREE.Color) {
       this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
     }
@@ -1406,6 +1422,7 @@ export class MoRenderer {
     this.lacquer?.dispose();
     this.street.dispose();
     this.classroom.dispose();
+    this.river.dispose();
     this.pipeline.dispose();
   }
 }

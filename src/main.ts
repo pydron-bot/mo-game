@@ -1067,6 +1067,39 @@ requestAnimationFrame(frame);
     syncHUD();
   },
   foldDesks: (x = 0, z = -2.2, strength = 1.35) => renderer.triggerDeskFold(x, z, strength),
+  jumpRiver: (showAllThree = false) => {
+    sim.state.roomStep = 3;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['motorbike_river'];
+    sim.choose(0);
+    if (showAllThree) {
+      if (!sim.state.enemies.some((e) => e.kind === 'roll_call')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'roll_call', x: -3.2, z: -2.6, vx: 0, vz: 0, facingX: 1, facingZ: 0.4,
+          radius: 0.56, hp: 90, maxHp: 90, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+      if (!sim.state.enemies.some((e) => e.kind === 'perfect_score')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'perfect_score', x: 3.6, z: -2.8, vx: 0, vz: 0, facingX: -1, facingZ: 0.4,
+          radius: 0.72, hp: 110, maxHp: 110, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'windup', stateTimer: 0.45, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+    }
+    setShellMode('playing');
+    renderModalIfNeeded();
+    syncHUD();
+  },
+  riverStats: () => ({
+    scooter: sim.state.scooter,
+    bikes: (sim.state.riverBikes ?? []).map((b) => ({ id: b.id, x: b.x, z: b.z, partOffsetZ: b.partOffsetZ })),
+    px: sim.state.px,
+    pz: sim.state.pz,
+  }),
   triggerWake: () => { sim.state.hp = 1; sim.state.hurtInvuln = 0; sim.state.losses++; sim.state.lastWakeSource = 'roll_call'; sim.state.phase = 'woke_lost'; lastPhase = 'woke_lost'; renderModalIfNeeded(); syncHUD(); },
   triggerWin: () => { sim.state.wins++; sim.state.phase = 'woke_won'; lastPhase = 'woke_won'; renderModalIfNeeded(); syncHUD(); },
 };

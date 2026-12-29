@@ -5,6 +5,7 @@ export { createLacquerArrival, type LacquerArrival } from './arrival';
 export { buildLacquerPond, type LacquerEnv, type LacquerPieceSpec } from './pond';
 export { LanternStreetEnv } from './street';
 export { ClassroomEnv } from './classroom';
+export { MotorbikeRiverEnv } from './river';
 export {
   createSkyTexture,
   createEggshellTexture,
