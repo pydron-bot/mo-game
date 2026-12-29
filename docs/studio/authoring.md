@@ -1,0 +1,37 @@
+# Edit Mơ in Fresnel Studio
+
+Use Node 22 or newer. In the neighbouring Fresnel checkout use the engine revision listed in the game’s `package.json`. Run these commands from the game checkout.
+
+```sh
+(cd ../fresnel-engine && npm ci)
+npm run engine -- ../fresnel-engine
+npm install
+node scripts/mo-desk.mjs ../fresnel-engine
+```
+
+Open the local URL the script prints. Keep using the same address and port to see the same IndexedDB projects. The server binds to loopback. The document page at `/src/studio/index.html` also runs with the game's normal Vite server. Use the authoring server above to include the source designers and motion graph validator. They stay out of the production game bundle.
+
+## Try an edit
+
+1. Choose **Level**, open Waves, add an enemy and move it up. Save and press **Play here**. Drag on the arena, use Dash or Attack, and return with **Studio**. Play rehearses the selected document without changing campaign progress.
+2. Choose **Words**. Expand a dialogue line to see Vietnamese, English and the word being learned. Under **Scene**, select an opening beat, change the reply and play from that beat. A rhythm beat uses the spoon timing. Older projects have an **Add opening scenes** button.
+3. **Save** checks the edited document and the game together. A missing enemy or dialogue link prevents the save. Fix the field or use **Undo** to discard the unsaved edit. After saving, Undo and Redo operate on project history.
+4. Use **Export** before moving to another device. **Open** checks the archive and creates a separate copy if the project ID is already present. Use the project selector to switch copies.
+
+## Designers
+
+- **Music** opens the level's track. The first visit starts with the game's Moonlit Pond mood. Try **Write a score**, set 107 BPM, edit a bar and choose **Save score**. Return to Play and tap **Music** to listen. Levels with the same music ID share that score. Only project tracks get the Music button in this rehearsal.
+- **Motion** lists the game moves and their lengths. Choose Dash, then **Open timeline**. The first open records a clip and graph in the project. Scrub to 0.10 s and try a transition. The preview uses Studio's standard body. The game still owns the costume, hair, props and combat timing. Saving a graph does not replace the live move function.
+- **Piece art** works on one piece at a time. Try Timber Jetty. Choose **Material shelf**, tap Brick and Apply. The ball shows the finish. Choose **Effect**, try the rain preview, then Attach & save. **Play piece** shows these edits in isolation. One finish covers the piece's visible lacquer props. The effect starts at its first prop or obstacle, falling back to the piece origin. Use Original or Remove in the respective designers to clear either edit. These attachments live beside gameplay data in the project. They do not change obstacle collisions or pickup positions.
+
+## Check the work
+
+```sh
+npm run typecheck
+npm test -- tests/moStudio*.test.ts tests/moSchema.test.ts
+node scripts/mo-studio.mjs ../fresnel-engine --webgl
+node scripts/mo-designers.mjs ../fresnel-engine --webgl
+node scripts/mo-designers.mjs ../fresnel-engine
+```
+
+The browser scripts use the checkout's Playwright launcher. Set `ROADMAP_SHOTS` to a local output directory for screenshots. The checks use synthetic touch input. They do not measure phone performance.
