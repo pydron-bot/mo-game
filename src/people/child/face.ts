@@ -12,9 +12,9 @@ const profile: Section[] = [
   [1058, 109, 103, 0, 28],
   [1038, 90, 87, 0, 33],
   [1019, 65, 70, 0, 41],
-  [999, 35, 40, 0, 53],
-  [994, 16, 19, 0, 53],
-  [993, 1, 1, 0, 55],
+  [1008, 42, 44, 0, 53],
+  [1002, 16, 19, 0, 53],
+  [1001, 1, 1, 0, 55],
 ];
 function cheek(x: number, y: number, offset = 2): Point {
   const i = profile.findIndex((p) => p[0] <= y),
@@ -85,9 +85,9 @@ export function face(g: Pattern, expression: Expression) {
     if (!joy) {
       g.surface(n, 3, 'eyes', 0xffefcc, (u, v) => eye(u, v, 2.3));
       for (const [r, dx, dy, color, h] of [
-        [18, -1, 2, 0x391d19, 3.8],
-        [12, -1, 4, 0x1b1010, 5.3],
-        [4, -6, 10, 0xfff2de, 7],
+        [16, -1, 2, 0x391d19, 3.8],
+        [11, -1, 4, 0x1b1010, 5.3],
+        [4.6, -6, 10, 0xfff2de, 7],
       ]) {
         g.surface(
           n,

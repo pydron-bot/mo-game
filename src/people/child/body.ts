@@ -74,7 +74,7 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
   const slim = fit === 'tights',
     sleep = fit === 'sleep',
     denim = fit === 'jeans';
-  const r = slim ? 46 : 65;
+  const r = slim ? 46 : fit === 'silk' ? 61 : 65;
   g.outline = true;
   // Both legs run under a continuous waistband, including the hidden back.
   g.loft(
@@ -93,7 +93,7 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
   for (const s of [-1, 1]) {
     const { leg } = side(s),
       x = s * 72;
-    const end = slim || sleep ? 44 : denim ? 103 : 77;
+    const end = slim || sleep ? 44 : denim ? 103 : 85;
     const rings: Section[] = [
       [635, 45, 65, x * 0.79],
       [583, 69, 88, x * 0.9],
@@ -127,8 +127,8 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
         denim ? 0x253753 : 0x1d1748,
         [
           [x + s * 69, 531, 15],
-          [x + s * 65, 324, 13],
-          [x + s * 65, end + 4, 11],
+          [x + s * r, 324, 13],
+          [x + s * r, end + 4, 11],
         ],
         1.6,
       );
@@ -181,9 +181,9 @@ export function tunic(g: Pattern) {
     torso,
     pink,
     [
-      [967, 49, 46],
-      [944, 77, 59],
-      [921, 115, 68],
+      [956, 49, 46],
+      [936, 77, 59],
+      [915, 115, 68],
       [879, 119, 79],
       [811, 103, 83],
       [740, 99, 81],
@@ -202,30 +202,30 @@ export function tunic(g: Pattern) {
       side(s).arm,
       pink,
       [
-        [929, 4, 9, s * 109],
-        [904, 45, 54, s * 116],
-        [868, 52, 61, s * 121],
+        [918, 4, 9, s * 109],
+        [893, 43, 54, s * 116],
+        [865, 47, 61, s * 121],
         [795, 44, 53, s * 134],
         [750, 42, 48, s * 139],
         [713, 44, 49, s * 141],
-        [671, 47, 54, x],
-        [620, 51, 58, x],
-        [619, 4, 7, x],
+        [671, 44, 54, x],
+        [s < 0 ? 587 : 620, 48, 58, x],
+        [s < 0 ? 586 : 619, 4, 7, x],
       ],
       12,
     );
     g.outline = false;
-    g.loft(side(s).arm, 0xb42757, [
-      [633, 52, 59, x],
-      [628, 52, 59, x],
+    g.loft(side(s).arm, 0x81244a, [
+      [s < 0 ? 598 : 633, 52, 59, x],
+      [s < 0 ? 593 : 628, 52, 59, x],
     ]);
   }
   g.loft(
     'chest',
     pink,
     [
-      [995, 45, 43],
-      [987, 54, 52],
+      [980, 45, 43],
+      [971, 54, 52],
       [951, 59, 55],
       [944, 71, 59],
     ],

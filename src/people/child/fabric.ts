@@ -1,0 +1,143 @@
+import * as T from 'three/webgpu';
+import { uv, mix, color, smoothstep } from 'three/tsl';
+import { WornClothRig, createFabricMaterial, type WornCapsuleCollider } from 'fresnel-engine/experimental';
+import type { ChildRig } from './skeleton';
+import { pink, cream } from './body';
+
+export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boolean, dream: boolean) {
+  const capsules: WornCapsuleCollider[] = [
+    { bone: b.hips, a: [0, -0.043, 0], b: [0, 0.095, 0], radius: 0.094 },
+    { bone: b.chest, a: [0, -0.133, 0], b: [0, 0.051, 0], radius: 0.084 },
+  ];
+  for (const bone of [b.thighL, b.thighR])
+    capsules.push({ bone, a: [0, 0, 0], b: [0, -0.257, 0.003], radius: 0.088 });
+  const sim = new WornClothRig(rig.root, capsules, { skinClearance: 0.006 });
+  const cloth: T.Mesh[] = [];
+  if (dream)
+    for (const s of [-1, 1]) {
+      const material = createFabricMaterial({
+        color: pink,
+        accentColor: 0xbe295e,
+        style: 'drawn',
+        rimStrength: 0.02,
+        inkBorder: 0.018,
+      });
+      if (s > 0) {
+        const coord = uv();
+        const d = coord.y
+          .sub(
+            coord.x
+              .mul(4 * Math.PI)
+              .sin()
+              .mul(0.022),
+          )
+          .sub(0.211);
+        const line = d.abs().min(d.add(0.083).abs()).min(d.sub(0.083).abs());
+        material.colorNode = mix(
+          color(cream),
+          material.colorNode as T.Node<'vec3'>,
+          smoothstep(0.018, 0.021, line),
+        );
+      }
+      cloth.push(
+        sim.addPanel(
+          {
+            id: s > 0 ? 'front' : 'back',
+            pinBone: b.hips,
+            cols: close ? 17 : 10,
+            rows: close ? 19 : 12,
+            widthTop: 0.36,
+            widthBottom: 0.451,
+            length: 0.303,
+            offset: [0, 0.082, 0.073 * s],
+            outBias: 0.046 * s,
+            damping: 0.071,
+            stiffness: 0.85,
+          },
+          material,
+        )!,
+      );
+    }
+  // Guide the full volume of the sculpted hair with a narrow simulated strip.
+  const cols = 3;
+  sim.addPanel({
+    id: 'hair',
+    pinBone: b.head,
+    cols,
+    rows: 10,
+    widthTop: 0.048,
+    widthBottom: 0.032,
+    length: 0.404,
+    offset: [0, 0.078, -0.117],
+    outBias: -0.044,
+    damping: 0.06,
+    stiffness: 0.8,
+  });
+  const guide = sim.panels.at(-1)!;
+  for (const mesh of cloth) {
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+  }
+  const matrix = new T.Matrix4(),
+    a = new T.Vector3(),
+    t = new T.Vector3(),
+    down = new T.Vector3(0, -1, 0);
+  const rotate = (joint: T.Object3D, start: number, end: number) => {
+    matrix.copy(joint.parent!.matrixWorld).invert();
+    a.fromArray(guide.pos, (start * cols + 1) * 3).applyMatrix4(matrix);
+    t.fromArray(guide.pos, (end * cols + 1) * 3)
+      .applyMatrix4(matrix)
+      .sub(a);
+    if (t.lengthSq() < 1e-8) return;
+    joint.quaternion.setFromUnitVectors(down, t.normalize());
+    joint.updateMatrixWorld(true);
+  };
+  function sync() {
+    // Simulated geometry already includes the character's transform.
+    for (const mesh of cloth) {
+      mesh.matrix.copy(group.matrixWorld).invert();
+      const { pos, cols, rows, spec } = sim.panels[cloth.indexOf(mesh)];
+      const vertex = mesh.geometry.getAttribute('position');
+      const sign = spec.id === 'front' ? 1 : -1;
+      const across = a.set(1, 0, 0).transformDirection(b.hips.matrixWorld);
+      const outward = t.set(0, 0, sign).transformDirection(b.hips.matrixWorld);
+      // Roll the outside edges over the hips, preserving the simulated drape.
+      for (let i = 0; i < rows * cols; i++) {
+        const u = ((i % cols) / (cols - 1)) * 2 - 1,
+          v = Math.floor(i / cols) / (rows - 1);
+        const dx = 0.033 * u * (1 - u * u);
+        const dz = -(0.046 + 0.044 * v) * u ** 6;
+        vertex.setXYZ(
+          i,
+          pos[i * 3] + dx * across.x + dz * outward.x,
+          pos[i * 3 + 1] + dx * across.y + dz * outward.y,
+          pos[i * 3 + 2] + dx * across.z + dz * outward.z,
+        );
+      }
+      vertex.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+      mesh.matrixWorldNeedsUpdate = true;
+    }
+    rotate(b.mane, 0, 3);
+    rotate(b.plait, 3, 6);
+    rotate(b.tip, 6, 9);
+  }
+  return {
+    cloth,
+    sim,
+    reset() {
+      group.updateMatrixWorld(true);
+      sim.reset();
+      sync();
+    },
+    step(dt: number, windX = 0, windY = 0, windZ = 0, timeScale = 1) {
+      group.updateMatrixWorld(true);
+      sim.step(dt, windX, windY, windZ, timeScale);
+      sync();
+    },
+    dispose() {
+      sim.dispose();
+      for (const mesh of cloth) (mesh.material as T.Material).dispose();
+    },
+  };
+}
