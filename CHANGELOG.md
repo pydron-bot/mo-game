@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.1 · 2026-12-29
+
+- Ella's scooter has three wheels: two in front that steer and stay flat on the road, one behind. The deck leans above them.
+
 ## 0.3.0 · 2026-12-29
 
 - **Level 4, the Motorbike River:** Ella rides her pink and blue scooter through the rain. She leans into turns and hops over low things, and the traffic parts around her. The motorbikes are still plain blocks.

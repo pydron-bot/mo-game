@@ -3,7 +3,7 @@
  *   - Supports `grayMode = true` (Phase A feel & `>= 20 s` phone film) AND `grayMode = false`
  *     (Phase B Vietnamese lacquer rain: wet shimmering asphalt, warm shophouse facades,
  *     streetlamps, 110 diagonal rain streaks in ONE `InstancedMesh`, glowing golden additive
- *     headlight cones + ruby tail-light streaks, and Ella's pink/blue kick scooter w/ ribbons!).
+ *     headlight cones + ruby tail-light streaks, and Ella's pink/blue three-wheeled scooter w/ ribbons!).
  *   - Zero imports from game rules logic beyond plain data interfaces.
  */
 import * as THREE from 'three/webgpu';
@@ -67,9 +67,18 @@ const RAIN_COUNT = 110;
 const HELMET_COLORS = ['#f28bb6', '#59a8e8', '#f4c44e', '#a8d5ba', '#e5e0d4'];
 const RAINCOAT_COLORS = ['#3b5978', '#6b4258', '#3c6e5c', '#6e5c3c', '#4b455e'];
 
+/** A tire with a light rim on both sides, its axle running left to right. */
+function pushWheel(batch: GeoBatch, x: number, y: number, z: number, radius: number, width: number, gray: boolean) {
+  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  const at = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(1, 1, 1));
+  pushGeo(batch, new THREE.CylinderGeometry(radius, radius, width, 16), gray ? '#3a3d42' : '#2a2c3a', at);
+  pushGeo(batch, new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.012, 12), gray ? '#b9bec6' : '#ffe9f1', at);
+}
+
 export class MotorbikeRiverEnv {
   readonly group = new THREE.Group();
   readonly scooterGroup = new THREE.Group();
+  readonly frontWheels = new THREE.Group();
   private readonly bikePool: THREE.Group[] = [];
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
   private readonly glowMat: THREE.MeshBasicNodeMaterial;
@@ -216,21 +225,30 @@ export class MotorbikeRiverEnv {
       this.group.add(this.rainIM);
     }
 
-    // ---- Ella's kick scooter rig (pink deck, blue stem, gold handlebars + fluttering ribbons!) ----
+    // ---- Ella's three-wheeled kick scooter: two wheels in front, one behind, ribbons on the handles ----
+    const gray = grayMode;
     const scB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
-    pushBox(scB, 0, 0.11, 0, 0.26, 0.055, 0.82, grayMode ? '#cfd3d8' : '#e56c9c');
-    pushBox(scB, 0, 0.48, 0.36, 0.065, 0.76, 0.065, grayMode ? '#9ea3ab' : '#59a8e8');
-    pushBox(scB, 0, 0.86, 0.36, 0.52, 0.06, 0.06, grayMode ? '#8a9099' : '#f4c44e');
-    const wg = new THREE.CylinderGeometry(0.105, 0.105, 0.085, 10);
-    _q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
-    _m.compose(_p.set(0, 0.105, 0.36), _q, _s);
-    pushGeo(scB, wg, '#1d1f24', _m);
-    const wg2 = new THREE.CylinderGeometry(0.105, 0.105, 0.085, 10);
-    _m.compose(_p.set(0, 0.105, -0.34), _q, _s);
-    pushGeo(scB, wg2, '#1d1f24', _m);
+    pushBox(scB, 0, 0.115, -0.02, 0.27, 0.05, 0.74, gray ? '#cfd3d8' : '#e56c9c');
+    pushBox(scB, 0, 0.143, -0.04, 0.2, 0.012, 0.6, gray ? '#a6abb3' : '#8f3a62');
+    pushBox(scB, 0, 0.49, 0.36, 0.065, 0.74, 0.065, gray ? '#9ea3ab' : '#59a8e8');
+    pushBox(scB, 0, 0.86, 0.36, 0.52, 0.06, 0.06, gray ? '#8a9099' : '#f4c44e');
+    pushBox(scB, 0, 0.19, -0.37, 0.12, 0.03, 0.2, gray ? '#8a9099' : '#f4c44e');
+    pushWheel(scB, 0, 0.08, -0.38, 0.08, 0.075, gray);
     const scMesh = new THREE.Mesh(buildGeo(scB), this.solidMat);
     scMesh.name = 'ella-kick-scooter';
     this.scooterGroup.add(scMesh);
+
+    // The front pair steers and stays flat on the road while the deck above it leans.
+    const fwB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
+    pushBox(fwB, 0, 0.13, 0, 0.4, 0.05, 0.07, gray ? '#8a9099' : '#f4c44e');
+    pushBox(fwB, 0, 0.16, 0, 0.15, 0.07, 0.13, gray ? '#9ea3ab' : '#59a8e8');
+    for (const side of [-1, 1]) pushWheel(fwB, side * 0.225, 0.13, 0, 0.13, 0.06, gray);
+    const fwMesh = new THREE.Mesh(buildGeo(fwB), this.solidMat);
+    fwMesh.name = 'ella-scooter-front-wheels';
+    this.frontWheels.add(fwMesh);
+    this.frontWheels.position.set(0, 0, 0.36);
+    this.frontWheels.rotation.order = 'ZYX';
+    this.scooterGroup.add(this.frontWheels);
 
     const ribGeo = new THREE.BoxGeometry(0.045, 0.055, 0.48);
     ribGeo.translate(0, 0, -0.24);
@@ -302,6 +320,7 @@ export class MotorbikeRiverEnv {
       this.scooterGroup.position.set(px, sc.jumpY, pz);
       const yaw = Math.atan2(sc.headingX, sc.headingZ);
       this.scooterGroup.rotation.set(0, yaw, sc.lean * 0.28);
+      this.frontWheels.rotation.set(0, -sc.lean * 0.4, -sc.lean * 0.28);
       const flutter = Math.sin(this.elapsed * (8 + sc.speed * 1.4)) * (0.14 + sc.speed * 0.028);
       this.ribbonL.rotation.set(flutter * 0.6, flutter, 0);
       this.ribbonR.rotation.set(-flutter * 0.5, -flutter * 0.9, 0);
