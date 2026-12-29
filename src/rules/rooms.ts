@@ -35,6 +35,15 @@ export const DEMO_ROOM_ORDER: readonly RoomKind[] = [
   'mirror_stage',
 ] as const;
 
+/** What the corner of the screen says. The chapel is a rest, so it is not counted as a level. */
+export function roomTag(order: readonly RoomKind[], step: number): string {
+  const room = order[step];
+  if (room === 'chapel') return 'A quiet moment';
+  const levels = order.filter((r) => r !== 'chapel');
+  const passed = order.slice(0, step + 1).filter((r) => r !== 'chapel').length;
+  return `Level ${Math.max(1, Math.min(levels.length, passed))}/${levels.length}`;
+}
+
 export const ROOM_DEFS: Record<RoomKind, RoomDef> = {
   water_puppet_stage: { id: 'water_puppet_stage', label: 'Water Puppet Stage', subtitle: 'Moon pond · water fires', fight: true },
   lantern_street: { id: 'lantern_street', label: 'Lantern Street', subtitle: 'Christmas Eve · paper stars', fight: true },

@@ -19,7 +19,7 @@ import { drawLaunchImages, fillHomeScreen, installOffline } from 'fresnel-engine
 import { MoAudio } from './audio';
 import { MoRenderer } from './render';
 import { GIFT_BY_ID } from './rules/gifts';
-import { DEMO_ROOM_ORDER, ROOM_DEFS } from './rules/rooms';
+import { DEMO_ROOM_ORDER, ROOM_DEFS, roomTag } from './rules/rooms';
 import { MoSim, MO_DT } from './rules/sim';
 import { DEFAULT_MO_TUNING, MO_TUNE_FIELDS, type MoTuning } from './rules/tuning';
 import type { InputState } from './rules/types';
@@ -794,7 +794,7 @@ function renderModalIfNeeded() {
 function syncHUD() {
   const s = sim.state;
   heroNameEl.textContent = s.nameStages[s.nameStage] ?? DEFAULT_WORDS.rollCallNameStages[0];
-  roomTagEl.textContent = s.currentRoom === 'mirror_stage' ? 'Mirror' : `Level ${Math.min(5, s.roomStep + 1)}/5`;
+  roomTagEl.textContent = roomTag(s.roomOrder, s.roomStep);
   hpFillEl.style.width = `${Math.max(0, (s.hp / s.maxHp) * 100)}%`;
   giftFillEl.style.width = `${Math.max(0, (s.giftMeter / sim.tuning.giftMeterMax) * 100)}%`;
   btnWeapon.textContent = s.weapon === 'staff' ? DEFAULT_WORDS.ui.staffLabel : DEFAULT_WORDS.ui.hatLabel;
