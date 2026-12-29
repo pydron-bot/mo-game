@@ -1,10 +1,23 @@
 # Building Paper kite
 
-[Head and shoulders, four drawing and rig pairs](fit/portrait.jpg) · [Dream front](fit/night-front.jpg) · [Revised bowl pose](fit/lift.jpg) · [Side glance](fit/look.jpg)
+[Portrait pairs](fit/portrait.jpg) · [The same pairs with contours](fit/overlay.jpg) · [Dream outfit](fit/night-front.jpg) · [Phone camera scale](fit/play.jpg)
 
-Open `/src/people/portrait.html` in development. Add `?night` to check the braid, `?phone` to check the distant mesh and `?webgl` to force WebGL 2. Use `ROADMAP_SHOTS=/tmp/portraits node scripts/mo-portrait.mjs "$ENGINE"` to capture the four pairs and turn the character and key light. The drawing is cropped and magnified from the approved sheet. Each model panel renders at 960 × 960.
+In development open `/src/people/portrait.html`. Each drawing is a fixed crop of the approved sheet. Each adjacent panel shows the rig at 960 × 960. Add `?overlay` to repeat the drawing's hand-traced cyan guides on both panels. The curves stay fixed when the mesh changes. They are visual guides, and do not certify a 4 mm tolerance. Compare the lower jaw and the far eye in particular when she looks up. Add `?night` for the braid over her right shoulder, `?phone` to inspect the simplified mesh, `?small` for 640 px panels and `?webgl` to force WebGL 2. Use `?play` for the 844 × 390 camera check. At this scale the projected height is 96 px from floor to crown.
 
-The face uses its own skinned draw with continuous lighting and painted shadow under the fringe and chin. The gameplay mesh leaves off freckles. Use `child.portrait` as well as `child.body` for bounds or picking. The hair, clothing and hands remain on the body mesh. The forehead, bridge, nose, lips and chin share the same profile landmarks at both resolutions. The ear has a rolled rim with a recessed center. The four portraits, day front and side, dream front and lifted bowl are from this revision. The remaining archive views predate the profile pass. The dream braid falls forward over the shoulder. The hood is a rounded roll. Matching boundary rings prevent stripes from cutting through bent sleeves. The hand grip is still stylized and the change of shading where the tunic starts moving can be visible. The highest count including outlines is 29,858 triangles close and 14,382 at a distance.
+The game checkout used for these pictures is based on 0.4.0. Set `ENGINE` to a Fresnel checkout with Playwright. For the game dependency I used a local package built from 95ac8802 with the cloth exports from 9dca5e56 and the two-tone shader change from 7bcc9865. The release owner maintains the pin.
+
+```sh
+npm run engine -- "$ENGINE"
+ROADMAP_SHOTS=/tmp/ella-close node scripts/mo-portrait.mjs "$ENGINE"
+ROADMAP_SHOTS=/tmp/ella-play node scripts/mo-portrait.mjs "$ENGINE" --play --webgl
+ROADMAP_SHOTS=/tmp/ella-fit node scripts/mo-fit.mjs "$ENGINE"
+```
+
+The portrait mesh shares a skeleton with the clothing. Include both `child.portrait` and `child.body` for picking. The face follows a common profile at both resolutions. Four freckles per cheek appear only in close views. Her eyes and sideways lean carry the upward glance. The smiling jaw opens slightly below the resting chin.
+
+A single extra draw carries ink for the body, head and props. Each patch uses its own winding and a reduced grid sized to the remaining triangle budget. The shell sits 16 mm behind the surface. Its nominal width is 9 pixels at the front portrait's scale (3.69 mm), with a one-pixel minimum and lighter weights at the ears, nose and fingertips. The moving cloth uses edge shading. At rest the hoodie costs 29,938 triangles close and 14,992 in play. The dream outfit costs 29,970 and 14,994. These figures include ink.
+
+The remaining pictures, including the [bowl pose](fit/lift.jpg) and [side glance](fit/look.jpg), document earlier revisions.
 
 ## Earlier full-body study
 
