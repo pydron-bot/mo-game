@@ -9,8 +9,8 @@ export function print(g: Pattern, start: number, design: 'cat' | typeof hoodieDr
     const x = g.points[3 * i],
       y = g.points[3 * i + 1],
       z = g.points[3 * i + 2];
-    g.uv[2 * i] = z >= 0 ? 0.5 + x / 0.262 : Math.sign(x) * 0.44 + 0.5;
-    g.uv[2 * i + 1] = z >= 0 ? 0.5 + (y - 0.801) / 0.26 : 0.1;
+    g.uv[2 * i] = z >= 0 ? T.MathUtils.clamp(0.5 + x / 0.262, 0.05, 0.95) : Math.sign(x) * 0.44 + 0.5;
+    g.uv[2 * i + 1] = z >= 0 ? T.MathUtils.clamp(0.5 + (y - 0.801) / 0.26, 0.05, 0.95) : 0.1;
   }
   return { start, end, design };
 }

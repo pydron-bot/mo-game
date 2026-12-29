@@ -1,194 +1,250 @@
-import { Pattern, mix, type Point, type Section } from './pattern';
+import * as T from 'three/webgpu';
+import { Pattern, mix, fade, type Point } from './pattern';
 export const skin = 0xf7b678,
   ink = 0x311512;
 export type Expression = 'rest' | 'smile' | 'stubborn' | 'notice' | 'laugh';
-const profile: Section[] = [
-  [1252, 4, 5, 0, 8],
-  [1244, 58, 61, 0, 7],
-  [1209, 97, 97, 0, 8],
-  [1164, 114, 114, 0, 13],
-  [1122, 117, 118, 0, 15],
-  [1084, 118, 114, 0, 21],
-  [1058, 109, 103, 0, 28],
-  [1038, 90, 87, 0, 33],
-  [1019, 65, 70, 0, 41],
-  [1008, 42, 44, 0, 53],
-  [1002, 16, 19, 0, 53],
-  [1001, 1, 1, 0, 55],
-];
-function cheek(x: number, y: number, offset = 2): Point {
-  const i = profile.findIndex((p) => p[0] <= y),
-    a = profile[i - 1],
-    b = profile[i];
-  const k = (a[0] - y) / (a[0] - b[0]);
-  return [
-    x,
-    y,
-    offset + mix(a[4]!, b[4]!, k) + mix(a[2], b[2], k) * Math.sqrt(Math.max(0, 1 - (x / mix(a[1], b[1], k)) ** 2)),
-  ];
+
+const bell = (x: number) => Math.exp(-x * x);
+// The front and profile are two continuous curves in the same coordinate
+// system as the paper pattern. Evaluate them again for ink on the surface.
+function width(y: number) {
+  const t = (y - 1112) / 135;
+  return Math.sqrt(Math.max(0, 1 - t * t)) * (98 + 13 * bell((y - 1037) / 44));
 }
-export function face(g: Pattern, expression: Expression) {
+function center(y: number) {
+  return 9 + 60 * (1 - fade(y, 977, 1084)) + 19 * (1 - fade(y, 1000, 1085));
+}
+function relief(x: number, y: number) {
+  const bridge = (6 * bell((y - 1073) / 19) + 10 * bell((y - 1061) / 10)) * bell(x / 10);
+  const lips = (2 * bell((y - 1033) / 7) + 2 * bell((y - 1024) / 6)) * bell(x / 24);
+  return bridge + lips + 3 * bell((Math.abs(x) - 62) / 30) * bell((y - 1052) / 28);
+}
+function depth(y: number) {
+  const h = (y - 1112) / 135;
+  return (112 - 44 * (1 - fade(y, 977, 1085))) * Math.sqrt(Math.max(0, 1 - h * h)) + 9 * bell((y - 1102) / 61);
+}
+function cheek(x: number, y: number, offset = 2): Point {
+  const t = Math.min(1, Math.abs(x) / Math.max(width(y), 0.001));
+  return [x, y, center(y) + depth(y) * Math.sqrt(1 - t * t) + relief(x, y) + offset];
+}
+
+export function face(close: boolean, expression: Expression) {
+  const g = new Pattern(close);
   const joy = expression === 'laugh',
     grin = joy || expression === 'smile',
     still = expression === 'notice',
     set = expression === 'stubborn';
-  const n = g.close ? 16 : 10;
-  g.outline = true;
-  g.loft('head', skin, profile, 24);
+  const n = close ? 18 : 10;
+  // Map a sphere through both outlines. More meridians near the nose.
+  g.surface(
+    close ? 44 : 26,
+    close ? 48 : 21,
+    'head',
+    0xffbd89,
+    (u, v) => {
+      const phi = (v - 0.074 * Math.sin(v * Math.PI * 2 - 1.3) * Math.sin(v * Math.PI)) * Math.PI;
+      const a = (u - 0.5) * 2 * Math.PI;
+      const angle = a - 0.65 * Math.sin(a);
+      const y = 1112 + 135 * Math.cos(phi);
+      const x = width(y) * Math.sin(angle);
+      const c = Math.cos(angle);
+      return [x, y, center(y) + depth(y) * c + (c > 0 ? relief(x, y) : 0)];
+    },
+    true,
+  );
+  const skull = g.vertexCount;
   g.loft(
     'neck',
     skin,
     [
-      [1060, 32, 36],
-      [1014, 35, 36, 0, 14],
-      [944, 34, 32],
-      [893, 55, 48],
+      [1040, 29, 34],
+      [991, 29, 33, 0, 13],
+      [944, 30, 32],
+      [891, 54, 54],
     ],
     12,
   );
+  const throat = g.vertexCount;
   for (const s of [-1, 1]) {
-    const x = s * 112;
-    g.outline = true;
+    const x = s * 103;
     g.loft(
       'head',
-      skin,
+      0xffb07e,
       [
-        [1100, 5, 10, x, 24],
-        [1091, 20, 22, x, 24],
-        [1067, 22, 20, x, 23],
-        [1054, 12, 14, x, 25],
-        [1050, 3, 8, x, 26],
+        [1095, 2, 4, x, 17],
+        [1087, 18, 20, x, 27],
+        [1063, 19, 23, x, 29],
+        [1047, 14, 16, x, 31],
+        [1043, 3, 4, x, 32],
       ],
       10,
     );
-    g.outline = false;
     g.stroke(
       'head',
       0xb75a32,
       [
-        [s * 128, 1075, 36],
-        [s * 125, 1083, 41],
-        [s * 117, 1080, 45],
-        [s * 120, 1066, 43],
+        [s * 121, 1063, 17],
+        [s * 122, 1076, 28],
+        [s * 117, 1079, 42],
+        [s * 111, 1070, 52],
+        [s * 113, 1060, 50],
       ],
       2.3,
-      1.5,
+      1.2,
     );
-    const eye = (u: number, v: number, h: number) => {
-      const a = u * 2 - 1;
-      const x = s * (52 + a * 25);
-      const y =
-        1091 +
-        (set ? 6 * a : 1.5 * a) +
-        (joy ? 13 * (1 - a * a) : Math.sqrt(1 - a * a) * (v * (set ? 31 : 39) - 15));
+    if (close)
+      g.stroke(
+        'head',
+        0xa75e3e,
+        [
+          [s * 118, 1080, 28],
+          [s * 123, 1072, 24],
+          [s * 124, 1066, 24],
+          [s * 123, 1056, 34],
+          [s * 117, 1054, 44],
+        ],
+        2,
+        1,
+      );
+    // A clipped iris spans the aperture. The lid cuts the top and just
+    // touches the bottom. Its two reflections share the glance joint.
+    const eye = (a: number, v: number, h: number): Point => {
+      const x = s * (55 + 24 * a);
+      const k = Math.sqrt(Math.max(0, 1 - a * a));
+      const y = 1088 + (set ? 6 : 2) * a + (joy ? 12 * (1 - a * a) : k * (v * (set ? 27 : 33) - 14));
       return cheek(x, y, h);
     };
+    const gaze = s > 0 ? 'gazeL' : 'gazeR';
     if (!joy) {
-      g.surface(n, 3, 'eyes', 0xffefcc, (u, v) => eye(u, v, 2.3));
-      for (const [r, dx, dy, color, h] of [
-        [16, -1, 2, 0x391d19, 3.8],
-        [11, -1, 4, 0x1b1010, 5.3],
-        [4.6, -6, 10, 0xfff2de, 7],
+      g.surface(n, 3, 'eyes', 0xfff5de, (u, v) => eye(2 * u - 1, v, 3.2));
+      const dx = -0.06 + (still || grin ? 0.32 * s : 0);
+      for (const [w, low, high, color, h] of [
+        [0.625, 0.008, 1, 0x42241a, 5.3],
+        [0.49, 0.09, 1, 0x201412, 6.4],
+      ]) {
+        g.surface(n, 5, gaze, color, (u, v) => {
+          const k = u * 2 - 1;
+          const span = Math.sqrt(1 - k * k);
+          return eye(dx + k * w, mix(0.57 - (0.57 - low) * span, Math.min(high, 0.57 + 0.64 * span), v), h);
+        });
+      }
+      for (const [du, dv, r] of [
+        [-6, 0.69, 4.25],
+        [7, 0.35, 1.6],
       ]) {
         g.surface(
-          n,
-          2,
-          s > 0 ? 'gazeL' : 'gazeR',
-          color,
-          (u, v) => {
-            const a = Math.PI * 2 * u;
-            return cheek(
-              50 * s + dx + (still ? 6 : 0) + r * v * Math.cos(a),
-              1091 + dy + (still ? 3 : 0) + r * v * Math.sin(a) * (set ? 0.76 : 1.04),
-              h,
-            );
-          },
+          close ? 11 : 7,
+          1,
+          gaze,
+          0xfff9e6,
+          (u, v) =>
+            eye(
+              dx + (s * (du + r * v * Math.cos(u * 2 * Math.PI))) / 25,
+              dv + (r * v * Math.sin(u * 2 * Math.PI)) / 35,
+              7.7,
+            ),
           true,
         );
       }
     }
-    g.stroke(
-      'eyes',
-      ink,
-      Array.from({ length: 9 }, (_, i) => eye(i / 8, 1, 5)),
-      2.1,
-      4,
-    );
+    const lid = Array.from({ length: 11 }, (_, i) => eye(-Math.cos((i * Math.PI) / 10), 1, 7));
+    g.stroke('eyes', 0x2b1210, lid, 1.55, 3.7);
+    g.stroke('eyes', 0x2b1210, [lid[9], cheek(s * 81, 1092, 6), cheek(s * 87, 1096, 5)], 3, 0.2);
     g.surface(n, 1, 'brows', ink, (u, v) => {
-      const y = set ? 1121 + u * 25 : 1133 + 12 * Math.sin(Math.PI * u) - s * (still ? 8 : 3) - u * 5;
-      return cheek(s * (23 + 58 * u), y + (v - 0.5) * (4 + 10 * Math.sin(Math.PI * u)), 4);
+      const y = set ? 1118 + u * 24 : 1124 + 14 * Math.sin(Math.PI * u) - s * (still ? 8 : 2) - u * 3;
+      return cheek(s * (24 + 55 * u), y + (v - 0.5) * (1 + 12 * Math.sin(Math.PI * u)), 4);
     });
-    for (const [x, y, r] of [
-      [10, 1072, 1.8],
-      [21, 1061, 2.1],
-      [34, 1069, 1.5],
-      [43, 1053, 2.7],
-      [55, 1065, 2.1],
-      [68, 1058, 3.4],
-      [82, 1064, 2.1],
-      [74, 1048, 1.5],
-    ]) {
-      g.surface(
-        7,
-        1,
-        'head',
-        0xa65331,
-        (u, v) =>
-          cheek(s * x + r * v * Math.sin(2 * Math.PI * u), y + s * 2 + r * v * Math.cos(2 * Math.PI * u), 2.8),
-        true,
-      );
-    }
+    if (close)
+      for (const [x, y, r] of [
+        [19, 1061, 1.55],
+        [35, 1068, 1.55],
+        [49, 1058, 1.9],
+        [56, 1066, 1.55],
+        [67, 1061, 1.6],
+        [75, 1069, 1.2],
+      ]) {
+        g.surface(
+          7,
+          1,
+          'head',
+          0xc77752,
+          (u, v) =>
+            cheek(s * x + r * v * Math.sin(2 * Math.PI * u), y + 1.6 * s + r * v * Math.cos(2 * Math.PI * u), 2),
+          true,
+        );
+      }
+    g.stroke('head', 0x92452c, [cheek(6 * s, 1056), cheek(9 * s, 1057), cheek(11 * s, 1058)], 1.4, 0.35);
   }
-  g.loft(
-    'head',
-    skin,
-    [
-      [1088, 3, 4, 0, 129],
-      [1065, 11, 12, 0, 134],
-      [1058, 8, 9, 0, 132],
-    ],
-    10,
-  );
-  g.stroke(
-    'head',
-    0x893d24,
-    [
-      [-10, 1060, 140],
-      [-3, 1062, 145],
-      [3, 1061, 145],
-      [9, 1059, 139],
-    ],
-    1.4,
-    1,
-  );
   const mouth = (u: number, v: number, z: number) => {
     const a = u * 2 - 1;
-    const y = grin ? 1050 + 7 * a + 5 * a * a : set ? 1028 - 6 * a * a : still ? 1030 : 1035 + 7 * a * a + 2 * a;
-    const height = grin ? (joy ? 41 : 32) : set ? 1 : still ? 9 : 1.4;
-    return cheek(a * (grin ? 48 : set ? 29 : still ? 13 : 37), y - height * v * (1 - a * a), z);
+    const y = grin
+      ? 1041 + 5 * a + 4 * a * a
+      : set
+        ? 1028 - 4 * a * a
+        : still
+          ? 1032 + 3 * a - 2 * a * a
+          : 1027 + 7 * a * a + 1.5 * a;
+    const height = grin ? (joy ? 36 : 30) : set ? 1 : still ? 4 : 1.2;
+    return cheek(a * (grin ? 46 : set ? 27 : still ? 9 : 34), y - height * v * (1 - a * a), z);
   };
   g.surface(n, 4, 'mouth', 0x561e1b, (u, v) => mouth(u, v, 3));
   g.stroke(
     'mouth',
     ink,
-    [0, 0.2, 0.45, 0.72, 1].map((u) => mouth(u, 0, 4)),
-    1.9,
-    1.8,
+    [0, 0.18, 0.34, 0.5, 0.68, 0.84, 1].map((u) => mouth(u, 0, 4)),
+    1.7,
+    1.75,
   );
   if (grin) {
-    // Three little enamel strokes and one consistent missing incisor.
     for (const [a, b] of [
-      [0.12, 0.31],
+      [0.1, 0.3],
       [0.47, 0.63],
       [0.64, 0.85],
     ]) {
       g.surface(5, 2, 'mouth', 0xfff0cf, (u, v) =>
-        mouth(mix(a, b, u), 0.05 + v * 0.27 * (0.83 + 0.17 * Math.sin(u * Math.PI)), 5),
+        mouth(mix(a, b, u), 0.04 + v * 0.33 * (0.83 + 0.17 * Math.sin(u * Math.PI)), 5),
       );
     }
     g.surface(n, 2, 'mouth', 0xda704e, (u, v) =>
       mouth(0.18 + 0.64 * u, 0.95 - 0.32 * v * Math.sin(Math.PI * u), 6),
     );
   }
-  g.outline = true;
+  if (close) {
+    g.stroke(
+      'head',
+      0xbf724c,
+      [
+        cheek(-11, 1064, 1.5),
+        cheek(-6, 1069, 1.5),
+        cheek(4, 1069, 1.5),
+        cheek(12, 1062, 1.5),
+        cheek(10, 1056, 1.5),
+      ],
+      0.36,
+      1.1,
+    );
+  }
+  const geometry = g.geometry();
+  const { position, normal, color } = geometry.attributes;
+  const p = new T.Vector3(),
+    tint = new T.Color(),
+    shade = new T.Color(0xc07655),
+    blush = new T.Color(0xff936e);
+  for (let i = 0; i < throat; i++) {
+    p.fromBufferAttribute(position, i).multiplyScalar(1000);
+    const { x, y, z } = p;
+    tint.fromBufferAttribute(color, i);
+    if (i < skull) {
+      // A smooth egg normal ignores the sculpted nose and lips. Keep a
+      // painted wash just below the part, with a little warmth on cheeks.
+      p.set(x / 104, (y - 1112) / 138, (z - center(y) - 1) / 111).normalize();
+      normal.setXYZ(i, p.x, p.y, p.z);
+      const fringe = 1148 + 64 * bell((x - 42) / 53);
+      tint.lerp(blush, 0.71 * bell((Math.abs(x) - 63) / 32) * bell((y - 1054) / 21));
+      tint.lerp(shade, 0.36 * fade(y, fringe - 15, fringe + 8));
+    } else tint.lerp(shade, 0.92 * fade(y, 940, 979));
+    color.setXYZ(i, tint.r, tint.g, tint.b);
+  }
+  geometry.userData.skull = skull;
+  return geometry;
 }

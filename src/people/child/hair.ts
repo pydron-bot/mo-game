@@ -9,9 +9,9 @@ const moving: Binding = ([, y]) =>
       ? ['mane', 'plait', 1 - fade(y, 874, 948)]
       : ['plait', 'tip', 1 - fade(y, 762, 821)];
 
-function strand(g: Pattern, bone: Binding, points: Point[], width: number[], tone = dark, d = 0.8) {
+function strand(g: Pattern, bone: Binding, points: Point[], width: number[], tone = dark, d = 0.8, detail = 1) {
   const path = new CatmullRomCurve3(points.map((p) => new Vector3(...p)));
-  const n = (points.length - 1) * (g.close ? 3 : 2);
+  const n = Math.ceil((points.length - 1) * (g.close ? 3 : 2) * detail);
   const line = path.getPoints(n);
   g.surface(
     g.close ? 9 : 6,
@@ -39,7 +39,7 @@ function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: 
     const v = (a: number, b: number, c: number): Point => [
       x + s * scale * a,
       y + b * scale,
-      z + (c + (bone === 'head' ? 0.42 * s * a : 0)) * scale,
+      z + (c + (bone === 'head' ? 0.66 * s * a : 0)) * scale,
     ];
     strand(g, bone, [v(5, 1, 0), v(17, 2, 2), v(28, 4, 1), v(31, 4, 0)], [7, 15, 17, 2], pink, 0.5);
     g.stroke(bone, 0xcd345a, [v(5, 0, 6), v(17, 2, 10)], 2, 0.1);
@@ -57,182 +57,259 @@ function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: 
 }
 export function hair(g: Pattern, braid: boolean) {
   g.outline = true;
+  const ink = 0x241514;
+  // Sweep the hairline down from a part above the left eye.
   g.surface(
     g.close ? 42 : 27,
     g.close ? 16 : 11,
     'head',
     dark,
     (u, v) => {
-      const a = u * Math.PI * 2,
-        c = Math.cos(a);
-      const phi = v * (1.93 - 0.98 * c + 0.14 * Math.sin(2 * a));
-      return [135 * Math.sin(phi) * Math.sin(a), 1137 + 143 * Math.cos(phi), -1 + 139 * Math.sin(phi) * c];
+      const a = (u - 0.5) * Math.PI * 2;
+      const c = Math.cos(a);
+      const part = Math.exp(-((a - 0.36) ** 2) / 0.17);
+      const angle = v * (2.23 - 0.87 * c - 0.36 * part - 0.38 * Math.sin(a) ** 4);
+      return [135 * Math.sin(angle) * Math.sin(a), 1136 + 144 * Math.cos(angle), -2 + 148 * Math.sin(angle) * c];
     },
     true,
   );
   g.outline = false;
+  const sweep: Point[] = [
+    [47, 1222, 57],
+    [22, 1231, 106],
+    [-23, 1203, 131],
+    [-56, 1170, 124],
+    [-92, 1143, 99],
+    [-107, 1116, 19],
+  ];
+  strand(g, 'head', sweep, [11, 26, 31, 25, 22, 14], warm, 0.67);
   strand(
     g,
     'head',
     [
-      [39, 1247, 56],
-      [10, 1234, 99],
-      [-38, 1209, 121],
-      [-90, 1161, 111],
-      [-112, 1125, 66],
-      [-115, 1080, 50],
+      [46, 1232, 61],
+      [35, 1225, 111],
+      [8, 1192, 141],
+      [-19, 1170, 140],
+      [-45, 1152, 129],
     ],
-    [13, 29, 32, 21, 9, 0.3],
-    warm,
+    [9, 13, 11, 6, 0.15],
+    dark,
+    0.46,
   );
   strand(
     g,
     'head',
     [
-      [44, 1239, 65],
-      [87, 1216, 76],
-      [114, 1170, 75],
-      [124, 1130, 62],
+      [49, 1229, 66],
+      [79, 1213, 97],
+      [104, 1174, 86],
+      [116, 1133, 62],
+      [112, 1101, 52],
     ],
-    [13, 22, 18, 0.2],
+    [11, 20, 21, 13, 2],
+    warm,
+    0.74,
+  );
+  // Wide temple lock tucked just in front of the ear.
+  strand(
+    g,
+    'head',
+    [
+      [-73, 1170, 95],
+      [-93, 1140, 91],
+      [-99, 1107, 77],
+      [-93, 1068, 72],
+      [-82, 1037, 86],
+    ],
+    [18, 19, 12, 7, 0.2],
+    dark,
+    0.76,
   );
   strand(
     g,
     'lock',
     [
-      [110, 1160, 57],
-      [124, 1117, 56],
-      [148, 1081, 57],
-      [141, 1060, 66],
-      [121, 1039, 72],
-      [130, 1024, 76],
-      [142, 1032, 77],
+      [109, 1171, 60],
+      [120, 1131, 55],
+      [144, 1092, 55],
+      [139, 1065, 65],
+      [115, 1033, 81],
+      [127, 1014, 91],
+      [140, 1029, 93],
     ],
-    [9, 9, 7, 7, 6, 4, 0.3],
+    [11, 11, 8, 7, 6, 4, 0.3],
   );
-  strand(
-    g,
-    'head',
-    [
-      [43, 1243, 72],
-      [14, 1224, 108],
-      [-43, 1185, 128],
-      [-65, 1169, 114],
-    ],
-    [5, 12, 7, 0.2],
-    dark,
-  );
-  strand(
-    g,
-    'head',
-    [
-      [-68, 1176, 109],
-      [-100, 1136, 97],
-      [-96, 1094, 98],
-      [-80, 1060, 98],
-    ],
-    [14, 11, 6, 0.2],
-  );
-  // Fine lines from the crown to the gathering at the nape.
-  for (let i = -4; i <= 4; i++) {
-    const x = i * 26;
-    g.stroke(
-      'head',
-      0x291817,
+  if (g.close) {
+    for (const line of [
       [
-        [x * 0.23 + 11, 1276, -30],
-        [x * 0.69, 1243, -Math.sqrt(9400 - x * x * 0.48)],
-        [x, 1146, -Math.sqrt(19800 - x * x * 1.08)],
-        [x * 0.96, 1084, -Math.sqrt(16900 - x * x)],
-        [x * 0.4, 1032, -95],
+        [40, 1236, 79],
+        [12, 1222, 134],
+        [-23, 1204, 152],
+        [-63, 1162, 141],
+        [-101, 1129, 97],
       ],
-      1.9,
-      0.7,
-      3,
-    );
+      [
+        [37, 1231, 113],
+        [20, 1205, 139],
+        [-6, 1179, 147],
+        [-28, 1163, 138],
+        [-45, 1152, 128],
+      ],
+      [
+        [51, 1233, 71],
+        [81, 1216, 112],
+        [104, 1174, 102],
+        [118, 1133, 72],
+      ],
+      [
+        [4, 1277, 27],
+        [-54, 1258, 56],
+        [-103, 1212, 62],
+        [-126, 1152, 47],
+      ],
+      [
+        [13, 1279, -21],
+        [-46, 1268, -36],
+        [-104, 1215, -58],
+        [-128, 1174, -21],
+      ],
+    ] as Point[][])
+      g.stroke('head', ink, line, 1.7, 0.28, 3);
   }
+  bow(g, 'head', -100, 1175, 115, 1.06);
   if (braid) {
+    // Plait travels around the shoulder, then lies in front of the tunic.
     for (let j = 0; j < 3; j++) {
       const path: Point[] = [],
         width: number[] = [];
-      for (let i = 0; i <= 24; i++) {
-        const v = i / 24,
-          a = v * Math.PI * 5 + (j * 2 * Math.PI) / 3;
+      for (let i = 0; i <= 30; i++) {
+        const v = i / 30,
+          a = v * Math.PI * 6 + (j * Math.PI * 2) / 3;
+        const travel = fade(v, 0.06, 0.56);
+        const x = 47 + 52 * Math.sin(Math.min(1, v * 2) * 1.8) - 40 * fade(v, 0.53, 1);
         path.push([
-          (27 - 13 * v) * Math.cos(a),
-          1063 - 338 * v,
-          -99 - 22 * Math.sin(v * 2.15) + (20 - 8 * v) * Math.sin(a * 2),
+          x + (23 - 10 * v) * Math.cos(a),
+          1100 - 380 * v,
+          -98 + 209 * travel + (18 - 8 * v) * Math.sin(2 * a),
         ]);
-        width.push(32 - 19 * v);
+        width.push(30 - 15 * v);
       }
-      strand(g, moving, path, width, [dark, warm, 0x412823][j]);
+      strand(g, moving, path, width, [dark, warm, 0x412823][j], 0.98, 0.71);
     }
     strand(
       g,
       'tip',
       [
-        [0, 734, -126],
-        [0, 694, -114],
-        [7, 624, -101],
+        [59, 724, 111],
+        [69, 688, 118],
+        [82, 628, 126],
       ],
-      [14, 25, 0.3],
+      [14, 24, 0.3],
     );
     for (const s of [-1, 1])
       g.stroke(
         'tip',
         0xe75883,
         [
-          [s * 9, 725, -137],
-          [s * 21, 687, -144],
-          [s * 29, 646 + s * 7, -132],
+          [59 + s * 9, 725, 125],
+          [59 + s * 22, 686, 131],
+          [59 + s * 33, 646 + s * 7, 136],
         ],
         9,
-        6,
+        5,
         5,
       );
-    bow(g, 'tip', 0, 726, -134, 1.66);
+    bow(g, 'tip', 59, 722, 134, 1.55);
+    strand(
+      g,
+      'head',
+      [
+        [-93, 1156, 36],
+        [-116, 1122, 0],
+        [-115, 1088, -24],
+        [-134, 1042, -49],
+        [-107, 991, -61],
+        [-53, 1006, -95],
+      ],
+      [14, 22, 27, 33, 26, 8],
+    );
   } else {
-    // Overlapping waves. Drop a short layer over the outer shoulder on each side.
+    // Nine overlapping waves at the back, two around the ears and
+    // four curled ends in front. Vary the phase to avoid a comb edge.
     for (let i = -4; i <= 4; i++) {
-      const tip = [695, 732, 668, 642, 660, 681, 681, 726, 710][i + 4];
-      const x = i * 37,
-        s = i < 0 ? -1 : 1;
-      const z = -125 + Math.abs(i) ** 2 * 6.3;
-      strand(
-        g,
-        moving,
-        [
-          [x * 0.54, 1197, z * 0.56],
-          [x * 0.81, 1116, z],
-          [x, 1020, z - 22],
-          [x - 5 * s, 944, z - 31],
-          [x + 4 * s, 872, z - 43],
-          [x - 12 * s, 802, z - 56],
-          [x + 5 * s, tip + 53, z - 39],
-          [x - 12 * s, tip, z - 15],
-        ],
-        [32, 37, 42, 43, 38, 34, 17, 0.2],
-        i % 2 ? dark : warm,
-        1.13,
-      );
+      const tip = [726, 693, 667, 650, 658, 681, 695, 727, 740][i + 4];
+      const x = i * 36,
+        s = i < 0 ? -1 : 1,
+        z = -138 + i * i * 4.7,
+        dy = 19 * Math.sin(i * 2.9 + 0.54);
+      const path: Point[] = [
+        [x * 0.56, 1204, z * 0.62],
+        [x * 0.79, 1141, z * 0.91],
+        [x, 1047 + dy, z - 3],
+        [x + 21 * s, 972 + dy, z - 33],
+        [x - 6 * s, 905 + dy, z - 22],
+        [x + 23 * s, 827 + dy * 0.42, z - 52],
+        [x - 7 * s, tip + 60, z - 29],
+        [x + 9 * s, tip + 17, z - 41],
+        [x + 28 * s, tip + 7, z - 17],
+      ];
+      strand(g, moving, path, [31, 37, 40, 41, 39, 33, 25, 13, 0.15], i % 2 ? dark : warm, 1.14, 0.72);
+      if (g.close)
+        g.stroke(
+          moving,
+          ink,
+          path.slice(1).map(([x, y, z], k) => [x, y, z - [42, 45, 46, 45, 38, 29, 15, 0][k]]),
+          1.7,
+          0.7,
+          3,
+        );
     }
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
+      const dy = s * 12;
       strand(
         g,
         moving,
         [
-          [s * 107, 1153, 4],
-          [s * 135, 1067, 9],
-          [s * 150, 1016, 19],
-          [s * 142, 947, 8],
-          [s * 166, 873, -7],
-          [s * 151, 814, 4],
-          [s * 168, 782, 0],
+          [s * 115, 1156, -8],
+          [s * 137, 1095, -25],
+          [s * 153, 1030, -24],
+          [s * 132, 975, -19],
+          [s * 172, 907, -9],
+          [s * 152, 837, -15],
+          [s * 175, 767 + dy, 7],
+          [s * 160, 736 + dy, 22],
         ],
-        [13, 23, 27, 25, 27, 14, 0.2],
+        [13, 26, 26, 26, 31, 24, 14, 0.2],
         dark,
+        1,
+        0.81,
       );
-    bow(g, 'head', -89, 1178, 132, 1.07);
+      for (let j = 0; j < 2; j++) {
+        const d = j * 25;
+        const path: Point[] = [
+          [s * 118, 1143, 19 - d],
+          [s * 133, 1097, -12 - d],
+          [s * 121, 1040, -25 - d],
+          [s * (118 + d), 989 + dy, 4 - d],
+          [s * (146 + d), 942 + dy, 33 - d],
+          [s * (129 + d), 896 + dy, 85 - d],
+          [s * (146 + d), 843 + dy, 90 - d],
+          [s * (133 + d), 801 + dy + d, 78 - d],
+          [s * (113 + d), 792 + dy + d, 77 - d],
+        ];
+        strand(g, moving, path, [9, 20, 25, 20, 23, 20, 17, 8, 0.2], j ? dark : warm, 0.88, 0.78);
+        if (g.close)
+          g.stroke(
+            moving,
+            ink,
+            path.slice(2).map(([x, y, z], k) => [x, y, z + [22, 21, 24, 21, 15, 7, 0][k]]),
+            1.65,
+            0.3,
+            3,
+          );
+      }
+    }
   }
   g.outline = true;
 }
