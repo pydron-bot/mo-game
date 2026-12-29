@@ -11,7 +11,7 @@ A complete small game, about fifteen minutes of dream plus a house to explore: t
 | **Title** | Her room at night, rain on the window, the leaf hat on the bedpost. Lacquer creeps over the wall and writes **Mơ**. *Dream · Go on · Settings.* The girl is alive in the picture: she breathes, turns over, tugs at the blanket |
 | **Story, about a minute** | Kitchen, evening. A test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says her one word, *beautiful*. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
 | **The house** | She can be walked through it before bed: kitchen, living room, her room, hall and backyard, at least 25 things to look at or touch, one keepsake to take along. Going to bed starts the dream. [More](plan.md#the-house) |
-| **Learning, inside level 1** | One thing at a time, by doing: move, dash, hit, hold for the strong hit, throw the hat and catch it, gift. Each appears when it is first useful, shows the real button of the phone, keyboard or gamepad in her hands, and goes when it is done. Can be left out and seen again from Settings |
+| **Learning, inside level 1** | One thing at a time, by doing: move, dash, hit, hold for the strong hit, throw the hat and catch it, gift. Last and most important: **stand still and notice**. Each appears when it is first useful, shows the real button of the phone, keyboard or gamepad in her hands, and goes when it is done. Can be left out and seen again from Settings |
 | **Five levels** | Below. After each one a gift is chosen: three offered, one taken |
 | **A rest** | The chapel, between levels 3 and 4. No fight, nothing to buy |
 | **Ending** | She holds out her hand to the golden girl. Morning, one bell, and the house on the day after, free to walk through, with what has changed in it |
@@ -31,7 +31,7 @@ Always in this order in the demo. The rooms are put together anew each night, 40
 
 ## Settings
 
-Sound: music, effects, all. Picture: automatic, or phone, medium, high, ultra. Shaking and flashes: full, less, none. Text: normal, large. Controls: size and side of the buttons, vibration, help with aiming, keys and gamepad to choose. *Sleep well:* less damage after every loss. Learning again. Everything can be reached with thumb, keys and gamepad, from the title and from pause.
+Sound: music, effects, all. Picture: automatic, or phone, medium, high, ultra. Shaking and flashes: full, less, none. *Calm:* one switch for softer sound, no flashes and fewer sparks. Text: normal, large. Controls: size and side of the buttons, vibration, help with aiming, keys and gamepad to choose. *Sleep well:* less damage after every loss. Learning again. Everything can be reached with thumb, keys and gamepad, from the title and from pause.
 
 ## Movement is the most important thing
 

@@ -30,6 +30,21 @@ An action rogue-lite. **Ella**, a Vietnamese-American girl, grows up by day and 
 
 **Keepsakes** are ordinary things from the day that change the night: a lucky red envelope, a grandmother's comb, a lunchbox. She takes one to bed.
 
+## How Ella notices
+
+Ella takes in the world in her own way: every sound at once, every pattern, every thing that is not where it was yesterday. By day some people find that odd. At night it is what makes her extraordinary. **It is hers from the first minute.** Nobody gives it to her, it is never taken away, and the story never wants to change it.
+
+**Her power, *Để ý* ("to notice").** When she stands still for a moment, the dream gets quiet and slow for everyone but her. Thin gold lines show what others cannot see: where each blow will go, which enemy leads the swarm, the crack in the seal, the beat under the noise. The next hit along a line is a strong one. No button: stopping is the power, in a game where everything else tells the player to rush.
+
+- **Her fingers tap.** At the table, in class, on the staff. By day somebody asks her to stop. At night that tapping *is* the beat: the song of every fight begins with her fingers, and the chorus is her rhythm, grown huge.
+- **What she loves, she knows completely.** One subject (open) fills her notebook, her shelves and the way she explains things. It opens doors in the dream that nobody else would have found.
+- **She says what she means.** The best jokes are hers, and she is usually right.
+- **Loud places are loud.** The party, the canteen, the crossing in the rain. The picture and the sound let the player feel it for a moment, and her answers to it are good ones: headphones, a quiet corner, her blanket. Headphones are a keepsake.
+- **At home** her things have their order, her mug is her mug, and the family knows it. Grandma's *beautiful* is said to her exactly as she is.
+- **The mirror girl** is what it looks like to copy everybody all day long: flawless, and worn out. Ella wins with a step only she would dance.
+
+**Rules.** Never named in the game; players may recognize it or simply love her. Never an enemy, a weakness to be overcome, a tragedy or a reason for pity. Not a genius either: she loses, sulks, forgets her lunch. No joke is at her expense. Read before release by people who notice the world as she does.
+
 ## The house
 
 Between dreams she is at home, and the player walks her through it: the view from above as in the fight, walls folded away, warm light, no enemies, no clock. This is where the story is found. Nothing here is a must: whoever wants to fight goes straight to bed.
@@ -227,4 +242,4 @@ The girl is called **Ella** for now and is study **B** (ponytail). The water sta
 
 ## Open
 
-Whether Ella also has a Vietnamese name (the Roll Call takes accents and letters from a name, and *Ella* has no accents and is easy to say), where in Vietnam the family is from (it decides words, food and music), and the final title (*Mơ* until then).
+Whether Ella also has a Vietnamese name (the Roll Call takes accents and letters from a name, and *Ella* has no accents and is easy to say), what Ella loves and knows everything about, where in Vietnam the family is from (it decides words, food and music), and the final title (*Mơ* until then).
