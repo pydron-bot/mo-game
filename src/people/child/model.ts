@@ -13,7 +13,7 @@ import { paint } from './prints';
 import { props } from './gear';
 
 export type Outfit = 'dream' | 'pajamas' | 'hoodie' | Dress;
-export function createChild(outfit: Outfit, close = false, expression: Expression = 'smile') {
+export function createChild(outfit: Outfit, close = false, expression: Expression = 'rest') {
   const child = childRig(),
     { rig, bones: b, skeleton } = child;
   const dream = outfit === 'dream';

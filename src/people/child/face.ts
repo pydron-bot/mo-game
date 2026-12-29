@@ -1,7 +1,7 @@
 import { Pattern, mix, type Point, type Section } from './pattern';
 export const skin = 0xf7b678,
   ink = 0x311512;
-export type Expression = 'smile' | 'stubborn' | 'notice' | 'laugh';
+export type Expression = 'rest' | 'smile' | 'stubborn' | 'notice' | 'laugh';
 const profile: Section[] = [
   [1252, 4, 5, 0, 8],
   [1244, 58, 61, 0, 7],
@@ -29,28 +29,12 @@ function cheek(x: number, y: number, offset = 2): Point {
 }
 export function face(g: Pattern, expression: Expression) {
   const joy = expression === 'laugh',
+    grin = joy || expression === 'smile',
     still = expression === 'notice',
     set = expression === 'stubborn';
   const n = g.close ? 16 : 10;
   g.outline = true;
   g.loft('head', skin, profile, 24);
-  g.outline = false;
-  g.stroke(
-    'head',
-    ink,
-    [
-      [-109, 1075, 67],
-      [-85, 1034, 65],
-      [-51, 1012, 79],
-      [0, 1000, 78],
-      [51, 1012, 79],
-      [85, 1034, 65],
-      [109, 1075, 67],
-    ],
-    1.95,
-    1.5,
-  );
-  g.outline = true;
   g.loft(
     'neck',
     skin,
@@ -179,9 +163,9 @@ export function face(g: Pattern, expression: Expression) {
   );
   const mouth = (u: number, v: number, z: number) => {
     const a = u * 2 - 1;
-    const y = joy ? 1050 + 7 * a + 5 * a * a : set ? 1028 - 6 * a * a : still ? 1030 : 1035 + 7 * a * a + 2 * a;
-    const height = joy ? 41 : set ? 1 : still ? 9 : 1.4;
-    return cheek(a * (joy ? 48 : set ? 29 : still ? 13 : 37), y - height * v * (1 - a * a), z);
+    const y = grin ? 1050 + 7 * a + 5 * a * a : set ? 1028 - 6 * a * a : still ? 1030 : 1035 + 7 * a * a + 2 * a;
+    const height = grin ? (joy ? 41 : 32) : set ? 1 : still ? 9 : 1.4;
+    return cheek(a * (grin ? 48 : set ? 29 : still ? 13 : 37), y - height * v * (1 - a * a), z);
   };
   g.surface(n, 4, 'mouth', 0x561e1b, (u, v) => mouth(u, v, 3));
   g.stroke(
@@ -191,7 +175,7 @@ export function face(g: Pattern, expression: Expression) {
     1.9,
     1.8,
   );
-  if (joy) {
+  if (grin) {
     // Three little enamel strokes and one consistent missing incisor.
     for (const [a, b] of [
       [0.12, 0.31],
@@ -199,13 +183,12 @@ export function face(g: Pattern, expression: Expression) {
       [0.64, 0.85],
     ]) {
       g.surface(5, 2, 'mouth', 0xfff0cf, (u, v) =>
-        mouth(mix(a, b, u), 0.05 + v * (joy ? 0.27 : 0.56) * (0.83 + 0.17 * Math.sin(u * Math.PI)), 5),
+        mouth(mix(a, b, u), 0.05 + v * 0.27 * (0.83 + 0.17 * Math.sin(u * Math.PI)), 5),
       );
     }
-    if (joy)
-      g.surface(n, 2, 'mouth', 0xda704e, (u, v) =>
-        mouth(0.18 + 0.64 * u, 0.95 - 0.32 * v * Math.sin(Math.PI * u), 6),
-      );
+    g.surface(n, 2, 'mouth', 0xda704e, (u, v) =>
+      mouth(0.18 + 0.64 * u, 0.95 - 0.32 * v * Math.sin(Math.PI * u), 6),
+    );
   }
   g.outline = true;
 }
