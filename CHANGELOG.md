@@ -1,5 +1,11 @@
 # Changes
 
+## 0.5.0 · 2026-12-29
+
+- **The new Ella is in the game**, with a dark ink line, cloth and hair that move, and her own moves for walking, fighting, resting and riding the scooter. At home she wears the unicorn hoodie, in dreams the pink tunic. Her newest face is not in yet.
+- **The house looks like a home:** white walls and morning light, wreaths on the kitchen cupboards, a table with chairs, the snack truck, letters on the fridge, and geckos on the television.
+- **The Mirror:** the golden child is now exactly as old and as tall as Ella. Her gold flakes off to red lacquer, and Ella sees herself faintly in the glass.
+
 ## 0.4.0 · 2026-12-29
 
 - **Level 5, The Mirror:** the child everyone compares Ella with steps out of a tall mirror. Her gold flakes away as the dance goes on, and at the end she holds out her hand. All five levels of the demo can now be played.
