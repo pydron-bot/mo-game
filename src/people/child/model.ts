@@ -7,6 +7,7 @@ import { face, type Expression } from './face';
 import { hair } from './hair';
 import { tunic } from './body';
 import { dresses, type Dress } from './dresses';
+import { gestures } from './gestures';
 import { fabric } from './fabric';
 import { pajamas, hoodie } from './home';
 import { paint } from './prints';
@@ -53,8 +54,10 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   const [outline] = addStylizedOutline(body, 0x321911);
   outline.geometry.setDrawRange(0, body.geometry.userData.hull);
   const motion = fabric(group, child, close, outfit);
+  const acting = gestures(child);
   function stand() {
     for (const joint of Object.values(b)) joint.quaternion.identity();
+    acting.detail();
     b.upperArmL.rotation.z = dream ? 0.046 : 0.045;
     b.upperArmR.rotation.z = dream ? -0.124 : -0.045;
     b.upperArmR.rotation.y = dream ? -0.242 : 0;
@@ -86,6 +89,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   };
   return {
     ...child,
+    ...acting,
     group,
     body,
     stand,

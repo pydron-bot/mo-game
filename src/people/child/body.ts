@@ -28,7 +28,7 @@ export function side(s: number) {
 }
 export function hands(g: Pattern, dream: boolean) {
   for (const s of [-1, 1]) {
-    const { arm, hand } = side(s),
+    const { arm } = side(s),
       x = 149 * s;
     g.outline = true;
     const fist = dream && s < 0;
@@ -44,7 +44,9 @@ export function hands(g: Pattern, dream: boolean) {
     for (let i = 0; i < 4; i++) {
       const z = -14 + i * 14;
       g.stroke(
-        fist ? 'fingers' : hand,
+        (s > 0
+          ? (['pinkyL', 'ringL', 'middleL', 'indexL'] as const)
+          : (['pinkyR', 'ringR', 'middleR', 'indexR'] as const))[i],
         skin,
         [
           [x + s * 14, 503, z],
@@ -57,7 +59,7 @@ export function hands(g: Pattern, dream: boolean) {
       );
     }
     g.stroke(
-      hand,
+      s > 0 ? 'thumbL' : 'thumbR',
       skin,
       [
         [x, 527, 21],

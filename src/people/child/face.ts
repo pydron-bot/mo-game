@@ -93,7 +93,7 @@ export function face(g: Pattern, expression: Expression) {
         g.surface(
           n,
           2,
-          'eyes',
+          s > 0 ? 'gazeL' : 'gazeR',
           color,
           (u, v) => {
             const a = Math.PI * 2 * u;

@@ -71,3 +71,53 @@ it.each(outfits)('moves %s cloth with the character, freezes at hitstop and rese
     child.dispose();
   }
 });
+
+it('keeps both palms on a bowl after translating and turning the scene', () => {
+  const girl = createChild('hoodie', true);
+  const stage = new T.Group(),
+    bowl = new T.Group();
+  stage.add(girl.group, bowl);
+  stage.position.set(-3, 1, 4);
+  stage.rotation.y = 1.4;
+  bowl.position.set(0, 0.789, 0.278);
+  bowl.rotation.y = 0.08;
+  try {
+    for (const offset of [0, 0.018, -0.026]) {
+      bowl.position.x = offset;
+      girl.stand();
+      girl.detail({ grip: 0.95 });
+      girl.holdBowl(bowl);
+      for (const s of [-1, 1]) {
+        const palm = girl.bones[s === 1 ? 'handL' : 'handR'].localToWorld(
+          new T.Vector3(-s * 0.022, -0.045, 0.004),
+        );
+        const target = bowl.localToWorld(new T.Vector3(0.101 * s, 0, 0));
+        expect(palm.distanceTo(target)).toBeLessThan(0.001);
+      }
+    }
+  } finally {
+    girl.dispose();
+  }
+});
+it('lands the right index finger on a beat and resets every facial channel', () => {
+  const girl = createChild('pajamas', true),
+    b = girl.bones;
+  try {
+    const y = b.brows.position.y;
+    girl.detail({ grip: 1, beat: 1.78, horizontal: 1, vertical: 0.45, blink: 1, liftBrow: 1, openMouth: 0.86 });
+    expect(b.indexR.rotation.z).toBeCloseTo(0.06, 5);
+    expect(b.gazeR.rotation.y).toBeGreaterThan(0);
+    expect(b.eyes.scale.y).toBeLessThan(0.1);
+    expect(b.brows.position.y).toBeGreaterThan(y);
+    girl.detail({ grip: 1, beat: 2 });
+    expect(b.indexR.rotation.z).toBeCloseTo(0.68, 5);
+    girl.stand();
+    expect(b.brows.position.y).toBe(y);
+    expect(b.eyes.scale.y).toBe(1);
+    expect(b.mouth.scale.y).toBe(1);
+    expect(b.indexR.rotation.z).toBe(0);
+    expect(b.gazeL.rotation.y).toBe(0);
+  } finally {
+    girl.dispose();
+  }
+});
