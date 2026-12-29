@@ -1,3 +1,4 @@
+import { startArt } from './studio-kinds';
 import { storyKind } from './scenes';
 import { playStory } from './story-play';
 import type { StoryBeatDef } from '../shell/story';
@@ -50,8 +51,19 @@ async function start() {
     'phone',
   );
   view.setTitleMode(false);
+  status.dataset.backend = view.pipeline.info.backendName;
   const score = await projectTrack(project, previewLevel(data, entry.kind, doc.id).musicId);
   if (score) listen(document.querySelector('footer')!, score);
+  const piece = entry.kind === MO_DOC_KINDS.piece ? data.pieces.find((p) => p.id === doc.id) : undefined;
+  const art = piece
+    ? await startArt(project, piece, view, (text) => {
+        document.querySelector('#note')!.textContent = text;
+      })
+    : undefined;
+  if (art)
+    window.addEventListener('pagehide', (e) => {
+      if (!e.persisted) art.dispose();
+    });
   const input = { ...EMPTY_INPUT };
   let pointer = -1,
     x = 0,
@@ -96,7 +108,8 @@ async function start() {
     }
     const box = view.sync(sim.state, sim.tuning, dt);
     sim.setViewBounds(box.minX, box.maxX, box.minZ, box.maxZ);
-    status.value = sim.state.weapon + ' · ' + sim.state.phase;
+    const effects = art?.step(dt, { x: sim.state.px, z: sim.state.pz });
+    status.value = sim.state.weapon + ' · ' + sim.state.phase + (effects ? ' · FX' : '');
     if (!view.pipeline.failed) requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

@@ -311,6 +311,7 @@ if (import.meta.env.MO_DESIGNERS) {
       await save();
       const query = new URLSearchParams({ project: project.manifest.id, doc: id });
       if (location.search.includes('webgl')) query.set('webgl', '1');
+      if (query.has('webgl')) query.set('backend', 'webgl');
       location.assign('./designers.html?' + query);
     });
 }

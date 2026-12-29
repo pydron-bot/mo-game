@@ -97,6 +97,9 @@ async function start() {
   const id = query.get('doc');
   const source = await project.read(id);
   level = previewLevel(await gameData(project), project.manifest.documents[id].kind, source.id);
+  connect('pieces', async () => {
+    cleanup = await (await import('./piece-panel')).showPieces(project, source.id, workspace, run, note);
+  });
   connect('score', music);
   connect('moves', async () => (await import('./timeline')).timeline(project, workspace, run, note));
   document.querySelector('#score').setAttribute('aria-pressed', 'true');

@@ -1,3 +1,4 @@
+import { effectKind } from './piece-art';
 import { additionalKinds } from './studio-kinds';
 import { OPENING_STORY_BEATS, type StoryBeatDef } from '../shell/story';
 import { sceneDocument, storyKind, checkScenes } from './scenes';
@@ -51,6 +52,7 @@ function kind<T extends { version: number }>(
 }
 export const moKinds = new ProjectKinds().with(
   ...additionalKinds,
+  effectKind,
   kind(MO_DOC_KINDS.level, 'Level', validateLevelDoc),
   kind(MO_DOC_KINDS.piece, 'Room piece', validateRoomPieceDoc),
   kind(MO_DOC_KINDS.enemy, 'Enemy', validateEnemyDoc),

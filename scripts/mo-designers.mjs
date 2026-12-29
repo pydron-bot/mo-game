@@ -87,18 +87,45 @@ try {
   await page.getByLabel('Move', { exact: true }).selectOption('dash');
   await page.waitForFunction(() => document.querySelector('#message').textContent === 'Project graph');
   console.log('Motion timeline reopened');
-  await page.tap('header a');
+  await page.tap('#pieces');
+  await page.getByLabel('Piece', { exact: true }).selectOption('timber_jetty');
+  await page.waitForFunction(() => document.querySelector('#message').textContent.includes('Original finish'));
+  await page.tap('#material');
+  await page.locator('[data-recipe="brick"]').first().tap();
+  await page.tap('[data-apply]');
+  await page.waitForFunction(() => document.querySelector('#message').textContent.includes('Project finish'));
+  if (out) await page.screenshot({ path: resolve(out, 'finish.jpg') });
+  await page.tap('#effect');
+  await page.waitForSelector('.fireDesigner canvas');
+  await page.tap('.fireDesigner [data-sky=rain]');
+  await page.tap('.fireDesigner [data-attach]');
   await page.waitForFunction(
-    () => document.querySelector('#kind')?.value && !document.querySelector('header').inert,
+    () =>
+      document.querySelector('#message').textContent.startsWith('Project finish') &&
+      !document.querySelector('#message').textContent.includes('No effect'),
   );
-  console.log('Ready for Play');
-  await page.tap('#play');
+  const saved = await page.locator('#message').textContent();
+  await page.reload();
+  await page.waitForSelector('.score-editor');
+  await page.tap('#pieces');
+  await page.getByLabel('Piece', { exact: true }).selectOption('timber_jetty');
+  await page.waitForFunction((text) => document.querySelector('#message').textContent === text, saved);
+  await page.tap('#try');
   await page.waitForURL('**/play.html*', { waitUntil: 'commit' });
   console.log('Entering Play');
-  await page.waitForFunction(() => document.querySelector('output')?.value.includes('playing'), null, {
-    timeout: 80000,
-  });
-  console.log('Running', await page.locator('canvas').count());
+  await page.waitForFunction(
+    () =>
+      document.querySelector('output')?.value.includes('playing') &&
+      document.querySelector('output')?.value.includes('FX'),
+    null,
+    {
+      timeout: 80000,
+    },
+  );
+  const backend = await page.locator('header output').getAttribute('data-backend');
+  console.log('Running', backend);
+  assert.equal(backend, process.argv.includes('--webgl') ? 'WebGL 2' : 'WebGPU');
+  assert.equal(await page.locator('canvas').count(), 1);
   await page.getByRole('button', { name: 'Music' }).tap();
   await page.waitForFunction(() => {
     if (!window.meter) return false;
@@ -106,6 +133,7 @@ try {
     window.meter.getFloatTimeDomainData(signal);
     return signal.some((v) => Math.abs(v) > 0.0001);
   });
+  if (out) await page.screenshot({ path: resolve(out, 'piece.jpg') });
   console.log('Measured audio');
   await page.getByRole('button', { name: 'Mute' }).tap();
   assert.equal(await page.locator('footer button[aria-pressed]').getAttribute('aria-pressed'), 'false');
