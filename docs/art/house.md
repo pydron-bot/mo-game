@@ -69,3 +69,27 @@ The winter list belongs on the closet beside the family table. The pantry is in 
 ![Cutaway of the laundry room](home-laundry.jpg)
 
 The back hallway serves the coat closet and laundry. Keep the floor cushion beside the washer for listening to its steady hum. Place the scooter beside the closed garage door, clear of its swing. Its ribbons, the snail on the bag, the coats and individual boots are separate pieces. The back door only opens in the dream.
+
+## Downstairs bathroom
+
+![Cutaway of the downstairs bathroom](home-soap.jpg)
+
+Keep the paper stars around the mirror. Model the rose soaps separately. Grandma uses the first one on the first day, leaving a visible space in the dish. A rose can then appear in the dream.
+
+## Spare room
+
+![Cutaway of the spare room](home-wrapping.jpg)
+
+Put the wrapping table under the front window. Keep the card blank until a message is chosen. Save the paper, bow and card together so the same gift can be unwrapped on Christmas morning. The loose ribbons suggest paths in the dream.
+
+## Parents' bathroom
+
+![Cutaway of the parents' bathroom](home-double.jpg)
+
+Keep the notes on Dad's side of the mirror. Each needs a separate paper surface with room for a first attempt, a correction and a small heart. The words come from the reviewed text. Keep the two basins and the glass tree visible.
+
+## Mom's closet
+
+![Cutaway of the mom's closet](home-closet.jpg)
+
+Keep an open path to the covered silk áo dài. Part the cover before the fingers reach it. The three ripples are the link to the dream tunic. The fabric can move while its collar stays on the hanger.
