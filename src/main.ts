@@ -1,308 +1,639 @@
 /**
- * Mơ gray-box prototype entry (Job 206).
- * Pure-TS deterministic sim (`./rules/`) + pre-allocated 3D gray-box renderer + Web Audio +
- * Touch (sideways phone), Keyboard/Mouse, Gamepad, `?tune` live drawer, localStorage room saves.
+ * Mơ game entry — Job 210 Complete Demo Shell (`src/main.ts`):
+ *  - Live lacquer Title screen (`Dream · Continue · Settings · Story`)
+ *  - Short playable story + close-up pre-blurred Christmas memory at Grandma's
+ *    (zero live blur, spoon-on-pot rhythm echoed as Level 1's 108 BPM beat,
+ *    word-id gap-filling Vietnamese lines, tap to continue / hold to skip)
+ *  - One-at-a-time Level 1 learning prompts showing the REAL active device button
+ *  - Pause menu (`Esc` / `Start` / Pause button)
+ *  - Full Settings (sound, picture tier, shake/flashes, Vietnamese help + full Vietnamese UI,
+ *    Calm, text size, button size/side, vibration, aim help, Sleep well, Brave, Learn again)
+ *  - Fixed demo level order (`DEMO_ROOM_ORDER`: 5 levels with Chapel rest between 3 & 4)
+ *  - Versioned `SaveStore` (`mo_night`, v2 with v1 migration)
+ *  - Losing = Waking 3-day arc with one-tap `Back to sleep` + Christmas Morning ending
+ *  - Clean `enterMemory` / `exitMemory` switch hook for Job 214 house integration
+ *  - Preserves `?play=1` bypass for automated GPU captures
  */
+import { InputManager, SaveStore, TouchControls } from 'fresnel-engine';
+import { drawLaunchImages, fillHomeScreen, installOffline } from 'fresnel-engine/offline';
 import { MoAudio } from './audio';
 import { MoRenderer } from './render';
 import { GIFT_BY_ID } from './rules/gifts';
-import { ROOM_DEFS } from './rules/rooms';
+import { DEMO_ROOM_ORDER, ROOM_DEFS, roomTag } from './rules/rooms';
 import { MoSim, MO_DT } from './rules/sim';
 import { DEFAULT_MO_TUNING, MO_TUNE_FIELDS, type MoTuning } from './rules/tuning';
-import type { InputState, MoSaveData } from './rules/types';
+import type { InputState } from './rules/types';
+import { DEFAULT_WORDS } from './schema/defaults';
+import { MemoryBackdrop } from './shell/memoryView';
+import {
+  DEFAULT_MO_SETTINGS,
+  DEFAULT_SHELL_SAVE,
+  advanceDayAfterLoss,
+  dayHeaderText,
+  migrateMoSave,
+  wakeStoryBySource,
+  type MoSettings,
+  type MoShellSave,
+  type PictureTierSetting,
+  type ShakeSetting,
+} from './shell/settings';
+import { MEMORY_BY_ID, OPENING_STORY_BEATS, SpoonRhythmTracker, type StoryBeatDef } from './shell/story';
+import { TutorialTracker, type InputDeviceKind } from './shell/tutorial';
+import { findLineById, resolveMemoryLine, uiText, type ResolvedDialogueLine } from './shell/words';
+import { type HouseFloorId, type HouseInteractive } from './house/data';
+import { ScooterLapTracker, findNearestInteractive, resolveHousePosition, roomAtPoint, updateStairFloor } from './house/geometry';
+import { renderHousePanel } from './house/ui';
 
-const SAVE_KEY = 'mo_save_v1';
+type ShellMode = 'title' | 'story' | 'memory' | 'house' | 'playing' | 'paused';
+
 const params = new URLSearchParams(location.search);
 const forceWebGL = params.has('webgl');
 const tuneMode = params.has('tune');
-const lacquerMode = params.get('look') !== 'gray'; // Job 205 default: sơn mài pond of Study A!
+const skipTitle = params.has('play') || params.has('skipTitle');
+const lacquerMode = params.get('look') !== 'gray';
+const sideViewStart = params.has('side');
 const touchForced = params.get('touch') === '1' || matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 if (touchForced) document.body.classList.add('touch-on');
 
-const canvas = document.getElementById('c') as HTMLCanvasElement;
-const renderer = await MoRenderer.create(canvas, forceWebGL, lacquerMode);
-const audio = new MoAudio();
+// Versioned Fresnel `SaveStore` v2 (migrates v1 saves cleanly without losing progress).
+const saveStore = new SaveStore<MoShellSave>('mo_night', 2, DEFAULT_SHELL_SAVE, { migrate: migrateMoSave });
+let shellSave: MoShellSave = saveStore.load();
+let settings: MoSettings = { ...DEFAULT_MO_SETTINGS, ...shellSave.settings };
+if (touchForced && !params.has('noAutoAim')) settings.autoAim = settings.autoAim || touchForced;
+
+// Offline PWA bootstrap
+fillHomeScreen();
+if (import.meta.env.PROD && document.querySelector('link[rel="manifest"]')) {
+  void drawLaunchImages();
+  void installOffline({ worker: './sw.js' });
+}
+
+const stageEl = document.getElementById('stage')!;
+const lostNotice = document.getElementById('lostNotice')!;
+const renderer = await MoRenderer.create(
+  stageEl,
+  forceWebGL,
+  lacquerMode,
+  (msg) => {
+    lostNotice.textContent = `Graphics paused (${msg}). Tap to reload.`;
+    lostNotice.style.display = 'flex';
+    lostNotice.onclick = () => location.reload();
+  },
+  settings.pictureTier,
+);
+const audio = new MoAudio(touchForced || settings.pictureTier === 'phone');
+renderer.setSideView(sideViewStart);
 renderer.onTelegraphStart = (heavy) => audio.telegraph(heavy);
 
-function loadSave(): Partial<MoSaveData> | null {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as MoSaveData;
-    return parsed?.version === 1 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function persistSave(sim: MoSim) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(sim.toSaveData()));
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
-}
-
-const initialSave = loadSave();
 const startSeed = params.has('seed') ? Number(params.get('seed')) | 0 : (Math.floor(Date.now() / 1000) & 0x7fffffff);
 let sim = new MoSim(startSeed, {}, {
-  losses: initialSave?.losses ?? 0,
-  wins: initialSave?.wins ?? 0,
-  sleepWell: true,
+  losses: shellSave.losses,
+  wins: shellSave.wins,
+  sleepWell: settings.sleepWell,
+  difficulty: settings.braveMode ? 'brave' : 'normal',
+  roomOrder: DEMO_ROOM_ORDER,
+  fixedOrder: true,
 });
+let tutorial = new TutorialTracker(shellSave.tutorialDone);
+const spoonRhythm = new SpoonRhythmTracker();
+
+let shellMode: ShellMode = skipTitle ? 'playing' : 'title';
+let activeDevice: InputDeviceKind = touchForced ? 'touch' : 'keyboard';
+let storyIndex = 0;
+let activeMemoryBeat: StoryBeatDef | null = null;
+let memoryReturnCallback: (() => void) | null = null;
+let storyHoldTimer = 0;
+let storyHoldActive = false;
+let storyElapsed = 0;
 let lastSavedStep = -1;
 let lastPhase = sim.state.phase;
 
-// ---- Input state (edge-triggered presses cleared after each fixed tick!) ----
-const keys = new Set<string>();
-const pending = {
-  attack: false,
-  dash: false,
-  throwHat: false,
-  gift: false,
-  swap: false,
-  interact: false,
-  choose: -1,
-};
+// Walkable measured house state (Job 214)
+let houseX = 9.8;
+let houseY = 0;
+let houseZ = 3.2;
+let houseFacingX = 0;
+let houseFacingZ = 1;
+let houseFloor: HouseFloorId = 'first';
+let houseNearest: HouseInteractive | null = null;
+let housePanelOpen = false;
+let houseFocusItemId: string | null = null;
+let houseReverseView = false;
+const scooterLap = new ScooterLapTracker();
+
+// Pre-blurred canvas renderer (warm Christmas home blurred ONCE in advance!)
+const storyCanvas = document.getElementById('storyCanvas') as HTMLCanvasElement;
+const memoryBackdrop = new MemoryBackdrop(storyCanvas);
+
+function persist(cur: MoSim = sim) {
+  const base = cur.toSaveData();
+  shellSave = {
+    ...shellSave,
+    ...base,
+    bestRoomStep: Math.max(shellSave.bestRoomStep, base.roomStep),
+    tutorialDone: tutorial.isDone,
+    lastWakeSource: cur.state.lastWakeSource || shellSave.lastWakeSource,
+    settings: { ...settings },
+  };
+  saveStore.save(shellSave);
+}
+
+// ---- Fresnel `InputManager` + `TouchControls` ----
+const inputMgr = new InputManager();
+inputMgr.attach(renderer.pipeline.renderer.domElement);
+const pending = { attack: false, dash: false, throwHat: false, gift: false, swap: false, interact: false, choose: -1 };
+const touchControls = new TouchControls(
+  [
+    { id: 'gift', label: 'GIFT', accent: true, onPress: () => { audio.unlock(); activeDevice = 'touch'; pending.gift = true; } },
+    { id: 'throw', label: 'HAT', onPress: () => { audio.unlock(); activeDevice = 'touch'; pending.throwHat = true; } },
+    { id: 'dash', label: 'DASH', onPress: () => { audio.unlock(); activeDevice = 'touch'; pending.dash = true; } },
+    { id: 'attack', label: 'HIT', hold: true, danger: true, onPress: () => { audio.unlock(); activeDevice = 'touch'; pending.attack = true; } },
+  ],
+  { autoShowOnTouch: true, floatingStick: true },
+);
+if (touchForced && shellMode === 'playing') touchControls.setVisible(true);
+else touchControls.setVisible(false);
+
 let mouseHeld = false;
 let mouseX = innerWidth * 0.5;
 let mouseY = innerHeight * 0.35;
 let hasMouseAim = false;
-let autoAimOnly = touchForced;
-
-// Floating touch joystick (appears where left thumb lands!)
-let stickId: number | null = null;
-let stickOriginX = 0;
-let stickOriginY = 0;
-let touchMoveX = 0;
-let touchMoveZ = 0;
-let touchAttackHeld = false;
-const stickZone = document.getElementById('stickZone')!;
-const stickBase = document.getElementById('stickBase')!;
-const stickKnob = document.getElementById('stickKnob')!;
-
-stickZone.addEventListener('pointerdown', (e) => {
-  audio.unlock();
-  stickId = e.pointerId;
-  stickOriginX = e.clientX;
-  stickOriginY = e.clientY;
-  stickBase.style.left = `${e.clientX}px`;
-  stickBase.style.top = `${e.clientY}px`;
-  stickBase.style.display = 'block';
-  stickKnob.style.transform = 'translate(0px, 0px)';
-  stickZone.setPointerCapture(e.pointerId);
-});
-stickZone.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== stickId) return;
-  const maxR = 42;
-  let dx = e.clientX - stickOriginX;
-  let dy = e.clientY - stickOriginY;
-  const d = Math.hypot(dx, dy) || 1;
-  // Gently drag stick origin along with the thumb so quick reversals never feel anchored too far away!
-  if (d > maxR) {
-    stickOriginX = e.clientX - (dx / d) * maxR;
-    stickOriginY = e.clientY - (dy / d) * maxR;
-    stickBase.style.left = `${stickOriginX}px`;
-    stickBase.style.top = `${stickOriginY}px`;
-    dx = e.clientX - stickOriginX;
-    dy = e.clientY - stickOriginY;
-  }
-  const nd = Math.hypot(dx, dy) || 1;
-  const clamped = Math.min(maxR, nd);
-  const nx = (dx / nd) * (clamped / maxR);
-  const nz = (dy / nd) * (clamped / maxR);
-  touchMoveX = nx;
-  touchMoveZ = nz;
-  stickKnob.style.transform = `translate(${nx * maxR}px, ${nz * maxR}px)`;
-});
-const endStick = (e: PointerEvent) => {
-  if (e.pointerId !== stickId) return;
-  stickId = null;
-  touchMoveX = 0;
-  touchMoveZ = 0;
-  stickBase.style.display = 'none';
-};
-stickZone.addEventListener('pointerup', endStick);
-stickZone.addEventListener('pointercancel', endStick);
-
-function bindTouchBtn(id: string, onDown: () => void, onUp?: () => void) {
-  const el = document.getElementById(id)!;
-  el.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    audio.unlock();
-    onDown();
-  });
-  if (onUp) {
-    el.addEventListener('pointerup', onUp);
-    el.addEventListener('pointercancel', onUp);
-    el.addEventListener('pointerleave', onUp);
-  }
-}
-bindTouchBtn('btnAttack', () => { pending.attack = true; touchAttackHeld = true; }, () => { touchAttackHeld = false; });
-bindTouchBtn('btnDash', () => { pending.dash = true; });
-bindTouchBtn('btnThrow', () => { pending.throwHat = true; });
-bindTouchBtn('btnGift', () => { pending.gift = true; });
-
-window.addEventListener('keydown', (e) => {
-  audio.unlock();
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (!keys.has(e.code)) {
-    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') pending.dash = true;
-    if (e.code === 'KeyJ') pending.attack = true;
-    if (e.code === 'KeyE' || e.code === 'KeyK') { pending.throwHat = true; pending.interact = true; }
-    if (e.code === 'KeyF' || e.code === 'KeyL') pending.gift = true;
-    if (e.code === 'KeyQ') pending.swap = true;
-    if (e.code === 'Digit1') pending.choose = 0;
-    if (e.code === 'Digit2') pending.choose = 1;
-    if (e.code === 'Digit3') pending.choose = 2;
-  }
-  keys.add(e.code);
-});
-window.addEventListener('keyup', (e) => keys.delete(e.code));
-
+const canvas = renderer.pipeline.renderer.domElement;
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse') {
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-    hasMouseAim = true;
-  }
+  if (e.pointerType === 'mouse') { mouseX = e.clientX; mouseY = e.clientY; hasMouseAim = true; }
 });
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse') return;
+  if (shellMode !== 'playing' || e.pointerType !== 'mouse') return;
   audio.unlock();
-  if (e.button === 0) {
-    pending.attack = true;
-    mouseHeld = true;
-  } else if (e.button === 2) {
-    pending.throwHat = true;
-  }
+  activeDevice = 'keyboard';
+  if (e.button === 0) { pending.attack = true; mouseHeld = true; }
+  else if (e.button === 2) pending.throwHat = true;
 });
-window.addEventListener('pointerup', (e) => {
-  if (e.button === 0) mouseHeld = false;
-});
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('pointerup', (e) => { if (e.button === 0) mouseHeld = false; });
 window.addEventListener('resize', () => renderer.resize(innerWidth, innerHeight));
 
-// Gamepad support (polling edge triggers cleanly)
-let prevPadButtons: boolean[] = [];
-function sampleGamepad(): Partial<InputState> {
-  const pad = navigator.getGamepads?.()?.[0];
-  if (!pad) return {};
-  const dz = (v: number) => (Math.abs(v) < 0.16 ? 0 : v);
-  const edge = (idx: number) => Boolean(pad.buttons[idx]?.pressed) && !prevPadButtons[idx];
-  const out: Partial<InputState> = {
-    moveX: dz(pad.axes[0] ?? 0),
-    moveZ: dz(pad.axes[1] ?? 0),
-    aimX: dz(pad.axes[2] ?? 0),
-    aimZ: dz(pad.axes[3] ?? 0),
-    attackHeld: Boolean(pad.buttons[0]?.pressed || pad.buttons[2]?.pressed),
-    attackPressed: edge(0) || edge(2),
-    dashPressed: edge(1) || edge(5),
-    throwPressed: edge(3) || edge(4),
-    giftPressed: edge(6) || edge(7),
-    switchWeaponPressed: edge(8),
-  };
-  prevPadButtons = pad.buttons.map((b) => Boolean(b.pressed));
-  return out;
-}
+// ---- DOM refs ----
+const titleScreen = document.getElementById('titleScreen')!;
+const titleDaySub = document.getElementById('titleDaySub')!;
+const btnTitleDream = document.getElementById('btnTitleDream')!;
+const btnTitleHouse = document.getElementById('btnTitleHouse')!;
+const btnTitleContinue = document.getElementById('btnTitleContinue')!;
+const btnTitleSettings = document.getElementById('btnTitleSettings')!;
+const btnTitleStory = document.getElementById('btnTitleStory')!;
+const titleFootNote = document.getElementById('titleFootNote')!;
+const houseHud = document.getElementById('houseHud')!;
+const houseRoomTag = document.getElementById('houseRoomTag')!;
+const btnHouseNotebook = document.getElementById('btnHouseNotebook')!;
+const btnHouseBed = document.getElementById('btnHouseBed')!;
+const btnHouseExit = document.getElementById('btnHouseExit')!;
+const btnHouseAct = document.getElementById('btnHouseAct')!;
 
-function gatherInput(): InputState {
-  const gp = sampleGamepad();
-  let moveX = touchMoveX || gp.moveX || 0;
-  let moveZ = touchMoveZ || gp.moveZ || 0;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) moveX -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) moveX += 1;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) moveZ -= 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) moveZ += 1;
+const storyScreen = document.getElementById('storyScreen')!;
+const storyCap = document.getElementById('storyCap')!;
+const storySub = document.getElementById('storySub')!;
+const storyViBlock = document.getElementById('storyViBlock')!;
+const storyViText = document.getElementById('storyViText')!;
+const storyViParts = document.getElementById('storyViParts')!;
+const btnStoryTap = document.getElementById('btnStoryTap')!;
+const btnStoryNext = document.getElementById('btnStoryNext')!;
+const btnStorySkip = document.getElementById('btnStorySkip')!;
+const storyNote = document.getElementById('storyNote')!;
 
-  let aimX = gp.aimX || 0;
-  let aimZ = gp.aimZ || 0;
-  if (!autoAimOnly && hasMouseAim && !aimX && !aimZ) {
-    [aimX, aimZ] = renderer.aimFromPointer(mouseX, mouseY, sim.state.px, sim.state.pz);
-  }
-
-  const inp: InputState = {
-    moveX: Math.max(-1, Math.min(1, moveX)),
-    moveZ: Math.max(-1, Math.min(1, moveZ)),
-    aimX,
-    aimZ,
-    attackPressed: pending.attack || Boolean(gp.attackPressed),
-    attackHeld: mouseHeld || touchAttackHeld || keys.has('KeyJ') || Boolean(gp.attackHeld),
-    dashPressed: pending.dash || Boolean(gp.dashPressed),
-    throwPressed: pending.throwHat || Boolean(gp.throwPressed),
-    giftPressed: pending.gift || Boolean(gp.giftPressed),
-    switchWeaponPressed: pending.swap || Boolean(gp.switchWeaponPressed),
-    interactPressed: pending.interact,
-    chooseIndex: pending.choose,
-  };
-  pending.attack = false;
-  pending.dash = false;
-  pending.throwHat = false;
-  pending.gift = false;
-  pending.swap = false;
-  pending.interact = false;
-  pending.choose = -1;
-  return inp;
-}
-
-// ---- UI wiring ----
 const heroNameEl = document.getElementById('heroName')!;
 const roomTagEl = document.getElementById('roomTag')!;
 const hpFillEl = document.getElementById('hpFill')!;
 const giftFillEl = document.getElementById('giftFill')!;
 const chipRowEl = document.getElementById('chipRow')!;
 const bannerEl = document.getElementById('banner')!;
+const beatPipEl = document.getElementById('beatPip')!;
+const learnToast = document.getElementById('learnToast')!;
+const learnAction = document.getElementById('learnAction')!;
+const learnKey = document.getElementById('learnKey')!;
 const btnWeapon = document.getElementById('btnWeapon')!;
+const btnPause = document.getElementById('btnPause')!;
+const btnOpts = document.getElementById('btnOpts')!;
 const bossBar = document.getElementById('bossBar')!;
 const bossLabel = document.getElementById('bossLabel')!;
 const bossFill = document.getElementById('bossFill')!;
 const overlay = document.getElementById('overlay')!;
 const modalTitle = document.getElementById('modalTitle')!;
 const modalBody = document.getElementById('modalBody')!;
+const modalViBlock = document.getElementById('modalViBlock')!;
+const modalViText = document.getElementById('modalViText')!;
+const modalViParts = document.getElementById('modalViParts')!;
 const modalCards = document.getElementById('modalCards')!;
+const modalFooter = document.getElementById('modalFooter')!;
+const optsDrawer = document.getElementById('optsDrawer')!;
 const perfReadout = document.getElementById('perfReadout')!;
 
-btnWeapon.onclick = () => { pending.swap = true; audio.unlock(); };
-const optsDrawer = document.getElementById('optsDrawer')!;
-document.getElementById('btnOpts')!.onclick = () => optsDrawer.classList.toggle('show');
-document.getElementById('closeOpts')!.onclick = () => optsDrawer.classList.remove('show');
-(document.getElementById('optSleepWell') as HTMLInputElement).onchange = (e) => {
-  sim.state.sleepWell = (e.target as HTMLInputElement).checked;
-};
-(document.getElementById('optLargeText') as HTMLInputElement).onchange = (e) => {
-  document.body.classList.toggle('large-text', (e.target as HTMLInputElement).checked);
-};
-(document.getElementById('optReducedShake') as HTMLInputElement).onchange = (e) => {
-  renderer.setReducedShake((e.target as HTMLInputElement).checked);
-};
-const optAutoAim = document.getElementById('optAutoAim') as HTMLInputElement;
-optAutoAim.checked = autoAimOnly;
-optAutoAim.onchange = () => { autoAimOnly = optAutoAim.checked; };
-(document.getElementById('optMute') as HTMLInputElement).onchange = (e) => {
-  audio.muted = (e.target as HTMLInputElement).checked;
-};
-function restartNight() {
-  sim = new MoSim(Math.floor(Math.random() * 1e6), { ...sim.tuning }, {
-    losses: sim.state.losses,
-    wins: sim.state.wins,
-    sleepWell: (document.getElementById('optSleepWell') as HTMLInputElement).checked,
+// ---- Bilingual Vietnamese UI & Word-ID Gap Rendering ----
+function renderDialogueInto(textEl: HTMLElement, partsEl: HTMLElement, resolved: ResolvedDialogueLine) {
+  textEl.textContent = resolved.vi;
+  partsEl.innerHTML = '';
+  for (const p of resolved.parts) {
+    const span = document.createElement('span');
+    span.className = `vi-part ${p.state}`;
+    const word = document.createElement('span');
+    word.textContent = p.vi;
+    const gloss = document.createElement('small');
+    gloss.textContent = p.display;
+    span.append(word, gloss);
+    partsEl.appendChild(span);
+  }
+}
+
+function applySettings() {
+  const vi = settings.fullVietnamese;
+  audio.muted = settings.muted;
+  audio.calm = settings.calm;
+  audio.setVolumes(settings.musicVolume, settings.sfxVolume);
+  renderer.setCalm(settings.calm);
+  renderer.setShakeMode(settings.shake);
+  sim.state.sleepWell = settings.sleepWell;
+  sim.state.difficulty = settings.braveMode ? 'brave' : 'normal';
+  document.body.classList.toggle('large-text', settings.largeText);
+  document.body.classList.toggle('btn-left', settings.buttonSide === 'left');
+  document.documentElement.style.setProperty('--btn-scale', String(settings.buttonScale));
+
+  btnTitleDream.textContent = uiText('titleDream', vi);
+  btnTitleContinue.textContent = uiText('titleContinue', vi);
+  btnTitleSettings.textContent = uiText('titleSettings', vi);
+  btnTitleStory.textContent = uiText('titleStory', vi);
+  titleDaySub.textContent = dayHeaderText(shellSave.day);
+  titleFootNote.textContent = uiText('draftNote', vi);
+  btnStorySkip.textContent = uiText('skip', vi);
+  storyNote.textContent = uiText('tapNext', vi);
+  btnPause.textContent = uiText('pauseBtn', vi);
+  btnOpts.textContent = uiText('titleSettings', vi);
+  document.getElementById('lblSettingsTitle')!.textContent = uiText('settingsTitle', vi);
+  document.getElementById('closeOpts')!.textContent = uiText('close', vi);
+  document.getElementById('secSound')!.textContent = uiText('soundHeading', vi);
+  document.getElementById('lblMusic')!.textContent = uiText('musicVol', vi);
+  document.getElementById('lblSfx')!.textContent = uiText('sfxVol', vi);
+  document.getElementById('lblMute')!.textContent = uiText('muteAll', vi);
+  document.getElementById('secPicture')!.textContent = uiText('pictureHeading', vi);
+  document.getElementById('lblTier')!.textContent = uiText('pictureHeading', vi);
+  document.getElementById('lblShake')!.textContent = uiText('shakeHeading', vi);
+  document.getElementById('secVi')!.textContent = uiText('viHeading', vi);
+  document.getElementById('lblViHelp')!.textContent = uiText('viHeading', vi);
+  document.getElementById('lblFullVi')!.textContent = uiText('fullViUi', vi);
+  const segLabels = (id: string, map: Record<string, string>) => {
+    document.getElementById(id)!.querySelectorAll('button').forEach((b) => {
+      const k = b.getAttribute('data-val')!;
+      if (map[k]) b.textContent = map[k];
+    });
+  };
+  segLabels('segTier', { auto: uiText('tierAuto', vi), phone: uiText('tierPhone', vi), medium: uiText('tierMedium', vi), high: uiText('tierHigh', vi), ultra: uiText('tierUltra', vi) });
+  segLabels('segShake', { full: uiText('shakeFull', vi), less: uiText('shakeLess', vi), none: uiText('shakeNone', vi) });
+  segLabels('segVi', { more: uiText('viMore', vi), normal: uiText('viNormal', vi), off: uiText('viOff', vi) });
+  segLabels('segSide', { right: uiText('sideRight', vi), left: uiText('sideLeft', vi) });
+  document.getElementById('lblCalm')!.textContent = uiText('calmLabel', vi);
+  document.getElementById('lblLarge')!.textContent = uiText('largeText', vi);
+  document.getElementById('secCtrl')!.textContent = uiText('controlsHeading', vi);
+  document.getElementById('lblBtnSize')!.textContent = uiText('btnSize', vi);
+  document.getElementById('lblBtnSide')!.textContent = uiText('btnSide', vi);
+  document.getElementById('lblVibrate')!.textContent = uiText('vibrate', vi);
+  document.getElementById('lblAutoAim')!.textContent = uiText('autoAim', vi);
+  document.getElementById('lblSleepWell')!.textContent = uiText('sleepWell', vi);
+  document.getElementById('lblBrave')!.textContent = uiText('braveMode', vi);
+  document.getElementById('btnLearnAgain')!.textContent = uiText('learnAgain', vi);
+  document.getElementById('btnNewNight')!.textContent = uiText('newNight', vi);
+  document.getElementById('btnSkipHints')!.textContent = uiText('skipHints', vi);
+  document.getElementById('keyMapText')!.textContent = `${uiText('keysSummary', vi)} · ${uiText('padSummary', vi)}`;
+
+  const syncSeg = (id: string, val: string) => {
+    document.getElementById(id)!.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('on', b.getAttribute('data-val') === val);
+    });
+  };
+  syncSeg('segTier', settings.pictureTier);
+  syncSeg('segShake', settings.shake);
+  syncSeg('segVi', settings.viHelp);
+  syncSeg('segSide', settings.buttonSide);
+  (document.getElementById('optMusic') as HTMLInputElement).value = String(settings.musicVolume);
+  (document.getElementById('optSfx') as HTMLInputElement).value = String(settings.sfxVolume);
+  (document.getElementById('optMute') as HTMLInputElement).checked = settings.muted;
+  (document.getElementById('optFullVi') as HTMLInputElement).checked = settings.fullVietnamese;
+  (document.getElementById('optCalm') as HTMLInputElement).checked = settings.calm;
+  (document.getElementById('optLargeText') as HTMLInputElement).checked = settings.largeText;
+  (document.getElementById('optBtnSize') as HTMLInputElement).value = String(settings.buttonScale);
+  (document.getElementById('optVibrate') as HTMLInputElement).checked = settings.vibrate;
+  (document.getElementById('optAutoAim') as HTMLInputElement).checked = settings.autoAim;
+  (document.getElementById('optSleepWell') as HTMLInputElement).checked = settings.sleepWell;
+  (document.getElementById('optBrave') as HTMLInputElement).checked = settings.braveMode;
+
+  if (shellMode === 'story' || shellMode === 'memory') renderStoryBeat();
+}
+
+function vibrate(ms: number) {
+  if (settings.vibrate && !settings.calm && typeof navigator.vibrate === 'function') {
+    try { navigator.vibrate(ms); } catch { /* ignore */ }
+  }
+}
+
+// ---- Mode Switching (Title / Story / Memory / Playing / Paused) ----
+function setShellMode(mode: ShellMode) {
+  shellMode = mode;
+  document.body.classList.toggle('shell-open', mode !== 'playing');
+  document.body.classList.toggle('in-house', mode === 'house');
+  titleScreen.classList.toggle('show', mode === 'title');
+  storyScreen.classList.toggle('show', mode === 'story' || mode === 'memory');
+  houseHud.classList.toggle('show', mode === 'house');
+  renderer.setTitleMode(mode === 'title');
+  renderer.setHouseMode(mode === 'house');
+  touchControls.setVisible(touchForced && (mode === 'playing' || mode === 'house'));
+  if (mode !== 'house') { housePanelOpen = false; houseFocusItemId = null; houseReverseView = false; }
+
+  const hasContinue = shellSave.losses > 0 || shellSave.wins > 0 || shellSave.roomStep > 0 || shellSave.storySeen;
+  btnTitleContinue.style.display = hasContinue ? 'block' : 'none';
+  if (mode === 'paused') {
+    renderPauseModal();
+  } else if (mode === 'playing') {
+    renderModalIfNeeded();
+  } else {
+    overlay.classList.remove('show');
+  }
+}
+
+function currentBeat(): StoryBeatDef {
+  return shellMode === 'memory' && activeMemoryBeat ? activeMemoryBeat : OPENING_STORY_BEATS[storyIndex];
+}
+
+function renderStoryBeat() {
+  const beat = currentBeat();
+  storyCap.textContent = beat.caption;
+  storySub.textContent = beat.rhythm && spoonRhythm.completed && beat.ellaReply ? beat.ellaReply : beat.subline;
+  const line = beat.lineId ? findLineById(beat.lineId) : undefined;
+  if (line && (!beat.rhythm || spoonRhythm.completed)) {
+    const resolved = resolveMemoryLine(line, new Set(shellSave.learnedWords), settings.viHelp);
+    storyViBlock.style.display = 'block';
+    renderDialogueInto(storyViText, storyViParts, resolved);
+  } else {
+    storyViBlock.style.display = 'none';
+  }
+  if (beat.rhythm && !spoonRhythm.completed) {
+    btnStoryTap.style.display = 'inline-block';
+    btnStoryTap.textContent = `Tap pot rhythm (${spoonRhythm.taps}/${spoonRhythm.targetTaps})`;
+    btnStoryNext.style.display = 'none';
+  } else {
+    btnStoryTap.style.display = 'none';
+    btnStoryNext.style.display = 'inline-block';
+    btnStoryNext.textContent = shellMode === 'memory' ? uiText('close', settings.fullVietnamese) : storyIndex >= OPENING_STORY_BEATS.length - 1 ? uiText('titleDream', settings.fullVietnamese) : 'Continue';
+  }
+}
+
+function openStory(startFresh = true) {
+  audio.unlock();
+  if (startFresh) storyIndex = 0;
+  spoonRhythm.reset();
+  setShellMode('story');
+  renderStoryBeat();
+}
+
+function enterMemory(memoryId: string, onExit?: () => void) {
+  const beat = MEMORY_BY_ID[memoryId] ?? OPENING_STORY_BEATS[2];
+  activeMemoryBeat = beat;
+  memoryReturnCallback = onExit ?? null;
+  spoonRhythm.reset();
+  if (!shellSave.memoriesSeen.includes(memoryId)) {
+    shellSave.memoriesSeen.push(memoryId);
+    persist();
+  }
+  setShellMode('memory');
+  renderStoryBeat();
+}
+
+function exitMemory() {
+  const cb = memoryReturnCallback;
+  activeMemoryBeat = null;
+  memoryReturnCallback = null;
+  if (cb) cb();
+  else setShellMode('title');
+}
+
+function advanceStory() {
+  const beat = currentBeat();
+  if (beat.rhythm && !spoonRhythm.completed) {
+    audio.spoonTap(spoonRhythm.taps === 0);
+    vibrate(14);
+    spoonRhythm.tap();
+    renderStoryBeat();
+    return;
+  }
+  if (shellMode === 'memory') {
+    exitMemory();
+    return;
+  }
+  if (storyIndex < OPENING_STORY_BEATS.length - 1) {
+    storyIndex++;
+    spoonRhythm.reset();
+    renderStoryBeat();
+  } else {
+    shellSave.storySeen = true;
+    startDream(true);
+  }
+}
+
+function skipStory() {
+  if (shellMode === 'memory') {
+    exitMemory();
+    return;
+  }
+  shellSave.storySeen = true;
+  startDream(true);
+}
+
+function startDream(freshSeed = true) {
+  audio.unlock();
+  const seed = freshSeed ? Math.floor(Math.random() * 1e6) : (shellSave.seed || startSeed);
+  sim = new MoSim(seed, { ...sim.tuning }, {
+    losses: shellSave.losses,
+    wins: shellSave.wins,
+    sleepWell: settings.sleepWell,
+    difficulty: settings.braveMode ? 'brave' : 'normal',
+    roomOrder: DEMO_ROOM_ORDER,
+    fixedOrder: true,
   });
+  tutorial = new TutorialTracker(shellSave.tutorialDone);
   lastSavedStep = -1;
   lastPhase = 'playing';
-  overlay.classList.remove('show');
   optsDrawer.classList.remove('show');
-  persistSave(sim);
+  setShellMode('playing');
+  persist(sim);
 }
-document.getElementById('btnNewNight')!.onclick = restartNight;
 
-// Live `?tune` drawer
+function renderPauseModal() {
+  const vi = settings.fullVietnamese;
+  overlay.classList.add('show');
+  modalViBlock.style.display = 'none';
+  modalTitle.textContent = uiText('pauseTitle', vi);
+  modalBody.textContent = `${dayHeaderText(shellSave.day)} · ${ROOM_DEFS[sim.state.currentRoom].label}`;
+  modalCards.innerHTML = '';
+  modalFooter.innerHTML = '';
+  const mk = (label: string, primary: boolean, fn: () => void) => {
+    const b = document.createElement('button');
+    b.className = `pill${primary ? ' primary' : ''}`;
+    b.textContent = label;
+    b.onclick = fn;
+    modalFooter.appendChild(b);
+  };
+  mk(uiText('resume', vi), true, () => setShellMode('playing'));
+  mk(uiText('titleSettings', vi), false, () => optsDrawer.classList.add('show'));
+  mk(uiText('titleStory', vi), false, () => openStory(true));
+  mk(uiText('newNight', vi), false, () => startDream(true));
+  mk(uiText('backToTitle', vi), false, () => setShellMode('title'));
+}
+
+function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
+  audio.unlock();
+  if (roomFloor) houseFloor = roomFloor;
+  if (x !== undefined) houseX = x;
+  if (z !== undefined) houseZ = z;
+  housePanelOpen = false;
+  setShellMode('house');
+}
+
+function openHousePanel(item: HouseInteractive | 'notebook') {
+  if (item !== 'notebook' && item.kind === 'bed') {
+    startDream(true);
+    return;
+  }
+  if (item !== 'notebook' && item.kind === 'memory') {
+    const prevX = houseX, prevZ = houseZ, prevFloor = houseFloor;
+    enterMemory(item.memoryId || 'christmas_pot_1', () => openHouse(prevFloor, prevX, prevZ));
+    return;
+  }
+  housePanelOpen = true;
+  houseFocusItemId = item === 'notebook' ? null : item.id;
+  overlay.classList.add('show');
+  modalViBlock.style.display = 'none';
+  modalCards.innerHTML = '';
+  renderHousePanel(modalTitle, modalBody, modalFooter, item, {
+    day: shellSave.day,
+    calm: settings.calm,
+    learnedWords: shellSave.learnedWords,
+    winterChecked: shellSave.winterChecked,
+    chosenToy: shellSave.chosenToy,
+    hatPaintDataUrl: shellSave.hatPaintDataUrl,
+    bestLapSec: shellSave.bestScooterLap || null,
+    onLearnWord: (id) => {
+      if (!shellSave.learnedWords.includes(id)) {
+        shellSave.learnedWords.push(id);
+        persist();
+      }
+    },
+    onToggleWinter: (id) => {
+      const idx = shellSave.winterChecked.indexOf(id);
+      if (idx >= 0) shellSave.winterChecked.splice(idx, 1);
+      else shellSave.winterChecked.push(id);
+      persist();
+    },
+    onChooseToy: (toy) => { shellSave.chosenToy = toy; persist(); },
+    onSaveHatPaint: (url) => { shellSave.hatPaintDataUrl = url; persist(); },
+    onBeatTap: () => audio.spoonTap(true),
+    onClose: () => { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); },
+  });
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'pill';
+  closeBtn.textContent = uiText('close', settings.fullVietnamese);
+  closeBtn.style.marginTop = '12px';
+  closeBtn.onclick = () => { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); };
+  const closeWrap = document.createElement('div');
+  closeWrap.style.cssText = 'width:100%;display:flex;justify-content:flex-end';
+  closeWrap.appendChild(closeBtn);
+  modalFooter.appendChild(closeWrap);
+}
+
+// ---- Wire Buttons & Settings ----
+btnTitleDream.onclick = () => (shellSave.storySeen ? startDream(true) : openStory(true));
+btnTitleHouse.onclick = () => openHouse('first', 9.2, 3.2);
+btnTitleContinue.onclick = () => startDream(false);
+btnHouseNotebook.onclick = () => openHousePanel('notebook');
+btnHouseBed.onclick = () => startDream(true);
+btnHouseExit.onclick = () => setShellMode('title');
+btnHouseAct.onclick = () => { if (houseNearest) openHousePanel(houseNearest); };
+btnTitleSettings.onclick = () => optsDrawer.classList.toggle('show');
+btnTitleStory.onclick = () => openStory(true);
+btnStoryTap.onclick = () => advanceStory();
+btnStoryNext.onclick = () => advanceStory();
+btnStorySkip.onclick = () => skipStory();
+storyScreen.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement).closest('button')) return;
+  audio.unlock();
+  storyHoldActive = true;
+  storyHoldTimer = 0;
+});
+window.addEventListener('pointerup', () => {
+  if (storyHoldActive) {
+    if (storyHoldTimer < 0.65 && (shellMode === 'story' || shellMode === 'memory')) advanceStory();
+    storyHoldActive = false;
+    storyHoldTimer = 0;
+  }
+});
+
+btnWeapon.onclick = () => { pending.swap = true; audio.unlock(); };
+btnPause.onclick = () => { audio.unlock(); setShellMode(shellMode === 'paused' ? 'playing' : 'paused'); };
+btnOpts.onclick = () => optsDrawer.classList.toggle('show');
+document.getElementById('closeOpts')!.onclick = () => optsDrawer.classList.remove('show');
+document.getElementById('btnSkipHints')!.onclick = () => { tutorial.skip(); persist(); learnToast.classList.remove('show'); };
+document.getElementById('btnLearnAgain')!.onclick = () => { tutorial.reset(); shellSave.tutorialDone = false; persist(); };
+document.getElementById('btnNewNight')!.onclick = () => startDream(true);
+
+const bindSeg = (id: string, cb: (val: string) => void) => {
+  document.getElementById(id)!.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { cb(b.getAttribute('data-val')!); applySettings(); persist(); };
+  });
+};
+bindSeg('segTier', (v) => { settings.pictureTier = v as PictureTierSetting; });
+bindSeg('segShake', (v) => { settings.shake = v as ShakeSetting; });
+bindSeg('segVi', (v) => { settings.viHelp = v as MoSettings['viHelp']; });
+bindSeg('segSide', (v) => { settings.buttonSide = v as MoSettings['buttonSide']; });
+
+(document.getElementById('optMusic') as HTMLInputElement).oninput = (e) => { settings.musicVolume = Number((e.target as HTMLInputElement).value); applySettings(); persist(); };
+(document.getElementById('optSfx') as HTMLInputElement).oninput = (e) => { settings.sfxVolume = Number((e.target as HTMLInputElement).value); applySettings(); persist(); };
+(document.getElementById('optMute') as HTMLInputElement).onchange = (e) => { settings.muted = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+(document.getElementById('optFullVi') as HTMLInputElement).onchange = (e) => { settings.fullVietnamese = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+(document.getElementById('optCalm') as HTMLInputElement).onchange = (e) => { settings.calm = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+(document.getElementById('optLargeText') as HTMLInputElement).onchange = (e) => { settings.largeText = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+(document.getElementById('optBtnSize') as HTMLInputElement).oninput = (e) => { settings.buttonScale = Number((e.target as HTMLInputElement).value); applySettings(); persist(); };
+(document.getElementById('optVibrate') as HTMLInputElement).onchange = (e) => { settings.vibrate = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+(document.getElementById('optAutoAim') as HTMLInputElement).onchange = (e) => { settings.autoAim = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+(document.getElementById('optSleepWell') as HTMLInputElement).onchange = (e) => { settings.sleepWell = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+(document.getElementById('optBrave') as HTMLInputElement).onchange = (e) => { settings.braveMode = (e.target as HTMLInputElement).checked; applySettings(); persist(); };
+
+// Keyboard navigation for Title, Pause, Story, and Escape
+window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (e.code === 'Escape') {
+    if (optsDrawer.classList.contains('show')) { optsDrawer.classList.remove('show'); return; }
+    if (shellMode === 'playing') { setShellMode('paused'); return; }
+    if (shellMode === 'paused') { setShellMode('playing'); return; }
+    if (shellMode === 'memory') { exitMemory(); return; }
+    if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); return; }
+  }
+  if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
+    if (houseNearest) openHousePanel(houseNearest);
+    return;
+  }
+  if (shellMode === 'story' || shellMode === 'memory') {
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advanceStory(); }
+    return;
+  }
+  if (shellMode === 'title' && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+    const btns = Array.from(document.querySelectorAll<HTMLButtonElement>('#titleMenu button')).filter((b) => b.style.display !== 'none');
+    const idx = btns.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.code === 'ArrowDown' ? (idx + 1) % btns.length : (idx - 1 + btns.length) % btns.length;
+    btns[next]?.focus();
+    return;
+  }
+  if (shellMode === 'playing' && !e.code.startsWith('Mouse')) activeDevice = 'keyboard';
+}, { passive: false });
+
+// Live tuning drawer (`?tune`)
 const btnTune = document.getElementById('btnTune')!;
 const tuneDrawer = document.getElementById('tuneDrawer')!;
 const tuneRows = document.getElementById('tuneRows')!;
-if (tuneMode) {
-  btnTune.style.display = 'inline-block';
-  tuneDrawer.classList.add('show');
-}
+if (tuneMode) { btnTune.style.display = 'inline-block'; tuneDrawer.classList.add('show'); }
 btnTune.onclick = () => tuneDrawer.classList.toggle('show');
 const buildTuneUI = () => {
   tuneRows.innerHTML = '';
@@ -313,62 +644,162 @@ const buildTuneUI = () => {
     row.innerHTML = `<span>${field.label}</span><input type="range" min="${field.min}" max="${field.max}" step="${field.step}" value="${val}" /><strong style="width:36px;text-align:right">${val}</strong>`;
     const input = row.querySelector('input')!;
     const out = row.querySelector('strong')!;
-    input.oninput = () => {
-      const n = Number(input.value);
-      (sim.tuning as Record<keyof MoTuning, number>)[field.key] = n;
-      out.textContent = String(n);
-    };
+    input.oninput = () => { const n = Number(input.value); (sim.tuning as Record<keyof MoTuning, number>)[field.key] = n; out.textContent = String(n); };
     tuneRows.appendChild(row);
   }
 };
 buildTuneUI();
-document.getElementById('resetTune')!.onclick = () => {
-  sim.tuning = { ...DEFAULT_MO_TUNING };
-  buildTuneUI();
-};
+document.getElementById('resetTune')!.onclick = () => { sim.tuning = { ...DEFAULT_MO_TUNING }; buildTuneUI(); };
 
+// ---- Gamepad Sampling (also drives menu pause!) ----
+let prevPadButtons: boolean[] = [];
+function sampleGamepad(): Partial<InputState> & { startEdge?: boolean } {
+  const pad = navigator.getGamepads?.()?.[0];
+  if (!pad) return {};
+  const dz = (v: number) => (Math.abs(v) < 0.16 ? 0 : v);
+  const edge = (idx: number) => Boolean(pad.buttons[idx]?.pressed) && !prevPadButtons[idx];
+  const anyPad = pad.buttons.some((b) => b.pressed) || Math.abs(dz(pad.axes[0] ?? 0)) > 0 || Math.abs(dz(pad.axes[1] ?? 0)) > 0;
+  if (anyPad && shellMode === 'playing') activeDevice = 'gamepad';
+  const out = {
+    moveX: dz(pad.axes[0] ?? 0),
+    moveZ: dz(pad.axes[1] ?? 0),
+    aimX: dz(pad.axes[2] ?? 0),
+    aimZ: dz(pad.axes[3] ?? 0),
+    attackHeld: Boolean(pad.buttons[0]?.pressed || pad.buttons[2]?.pressed),
+    attackPressed: edge(0) || edge(2),
+    dashPressed: edge(1) || edge(5),
+    throwPressed: edge(3) || edge(4),
+    giftPressed: edge(6) || edge(7),
+    switchWeaponPressed: edge(8),
+    startEdge: edge(9),
+  };
+  prevPadButtons = pad.buttons.map((b) => Boolean(b.pressed));
+  return out;
+}
+
+function gatherInput(): InputState {
+  const snap = inputMgr.poll(MO_DT);
+  const gp = sampleGamepad();
+  if (gp.startEdge) { setShellMode(shellMode === 'paused' ? 'playing' : 'paused'); }
+  const dashEdge = inputMgr.consumeEdge('Space') || inputMgr.consumeEdge('ShiftLeft') || inputMgr.consumeEdge('ShiftRight');
+  const attackEdge = inputMgr.consumeEdge('KeyJ');
+  const throwEdge = inputMgr.consumeEdge('KeyK') || snap.interactPressed;
+  const giftEdge = inputMgr.consumeEdge('KeyL') || snap.ragdollPressed;
+  const swapEdge = inputMgr.consumeEdge('KeyQ');
+  const chooseIndex = inputMgr.consumeEdge('Digit1') ? 0 : inputMgr.consumeEdge('Digit2') ? 1 : inputMgr.consumeEdge('Digit3') ? 2 : pending.choose;
+
+  let moveX = touchControls.state.moveX || snap.moveX || gp.moveX || 0;
+  let moveZ = -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0;
+  if (touchControls.state.moveX || touchControls.state.moveY) { moveX = touchControls.state.moveX; moveZ = -touchControls.state.moveY; }
+  else if (snap.moveX || snap.moveY) { moveX = snap.moveX; moveZ = -snap.moveY; }
+  let aimX = gp.aimX || 0;
+  let aimZ = gp.aimZ || 0;
+  if (!settings.autoAim && hasMouseAim && !aimX && !aimZ) [aimX, aimZ] = renderer.aimFromPointer(mouseX, mouseY, sim.state.px, sim.state.pz);
+
+  const inp: InputState = {
+    moveX: Math.max(-1, Math.min(1, moveX)),
+    moveZ: Math.max(-1, Math.min(1, moveZ)),
+    aimX, aimZ,
+    attackPressed: pending.attack || attackEdge || Boolean(gp.attackPressed),
+    attackHeld: mouseHeld || Boolean(touchControls.state.holds.attack) || inputMgr.isDown('KeyJ') || Boolean(gp.attackHeld),
+    dashPressed: pending.dash || dashEdge || Boolean(gp.dashPressed),
+    throwPressed: pending.throwHat || throwEdge || Boolean(gp.throwPressed),
+    giftPressed: pending.gift || giftEdge || Boolean(gp.giftPressed),
+    switchWeaponPressed: pending.swap || swapEdge || Boolean(gp.switchWeaponPressed),
+    interactPressed: pending.interact || snap.interactPressed,
+    chooseIndex,
+  };
+  pending.attack = pending.dash = pending.throwHat = pending.gift = pending.swap = pending.interact = false;
+  pending.choose = -1;
+  return inp;
+}
+
+// ---- Modals (Gift, Door, Waking 3-Day Arc, Christmas Morning Ending) ----
 function renderModalIfNeeded() {
+  if (shellMode !== 'playing') return;
   const s = sim.state;
+  const vi = settings.fullVietnamese;
+  modalViBlock.style.display = 'none';
+  modalFooter.innerHTML = '';
+
   if (s.phase === 'gift_choice') {
     overlay.classList.add('show');
-    modalTitle.textContent = 'Take one gift';
-    modalBody.textContent = 'Choose a strength for the rest of tonight (or press 1, 2, 3).';
+    modalTitle.textContent = uiText('giftTitle', vi);
+    modalBody.textContent = uiText('giftBody', vi);
     modalCards.innerHTML = '';
     s.giftChoices.forEach((gid, idx) => {
       const g = GIFT_BY_ID[gid];
       const b = document.createElement('button');
       b.className = 'card';
       b.innerHTML = `<div class="from">${g.from}</div><div class="title">${idx + 1}. ${g.name}</div><div class="desc">${g.short}</div>`;
-      b.onclick = () => { sim.choose(idx); audio.gift(); persistSave(sim); };
+      b.onclick = () => { sim.choose(idx); audio.gift(); persist(sim); };
       modalCards.appendChild(b);
     });
   } else if (s.phase === 'door_choice') {
     overlay.classList.add('show');
-    modalTitle.textContent = s.currentRoom === 'chapel'
-      ? 'Rested at the chapel'
-      : s.roomStep >= 4 ? 'Last door' : 'Choose the next door';
-    modalBody.textContent = s.currentRoom === 'chapel'
-      ? 'Quiet — candles and a bell. You sit down, breathe, and leave fully rested. Nothing is sold here.'
-      : s.roomStep >= 4 ? 'The mirror waits ahead.' : 'Progress is saved after every room.';
+    modalTitle.textContent = s.currentRoom === 'chapel' ? uiText('chapelRest', vi) : s.roomStep >= 4 ? uiText('lastDoor', vi) : uiText('doorTitle', vi);
+    modalBody.textContent = s.currentRoom === 'chapel' ? uiText('chapelBody', vi) : uiText('lastDoor', vi);
     modalCards.innerHTML = '';
     s.doorChoices.forEach((rid, idx) => {
       const d = ROOM_DEFS[rid];
       const b = document.createElement('button');
       b.className = 'card';
       b.innerHTML = `<div class="from">${d.fight ? 'Fight' : 'Calm'}</div><div class="title">${idx + 1}. ${d.label}</div><div class="desc">${d.subtitle}</div>`;
-      b.onclick = () => { sim.choose(idx); persistSave(sim); };
+      b.onclick = () => { sim.choose(idx); persist(sim); };
       modalCards.appendChild(b);
     });
-  } else if (s.phase === 'woke_lost' || s.phase === 'woke_won') {
+  } else if (s.phase === 'woke_lost') {
+    shellSave.day = advanceDayAfterLoss(shellSave.day);
+    shellSave.losses = s.losses;
+    shellSave.lastWakeSource = s.lastWakeSource || '';
+    persist(sim);
+    const wake = wakeStoryBySource(shellSave.lastWakeSource, shellSave.day, s.sleepWell);
     overlay.classList.add('show');
-    modalTitle.textContent = s.phase === 'woke_won' ? 'Morning' : 'Waking up';
-    modalBody.textContent = s.roomMessage + ` (Nights finished: ${s.wins}, woke early: ${s.losses}${s.sleepWell ? ' · Sleep well is on' : ''})`;
+    modalTitle.textContent = `${wake.title} · ${dayHeaderText(shellSave.day)}`;
+    modalBody.textContent = `${wake.body} ${wake.keptStrength}`;
     modalCards.innerHTML = '';
-    const b = document.createElement('button');
-    b.className = 'card';
-    b.innerHTML = `<div class="from">Next night</div><div class="title">One more night</div><div class="desc">New seed, new room order.</div>`;
-    b.onclick = restartNight;
-    modalCards.appendChild(b);
+    const sleepCard = document.createElement('button');
+    sleepCard.className = 'card';
+    sleepCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('backToSleep', vi)}</div><div class="desc">Jump right back in (5 s).</div>`;
+    sleepCard.onclick = () => startDream(true);
+    const houseCard = document.createElement('button');
+    houseCard.className = 'card';
+    houseCard.innerHTML = `<div class="from">Measured house</div><div class="title">Walk through the house</div><div class="desc">Visit the kitchen, bathroom mirror, or Ella’s bed.</div>`;
+    houseCard.onclick = () => openHouse('upper', 10.1, 2.2);
+    modalCards.append(sleepCard, houseCard);
+  } else if (s.phase === 'woke_won') {
+    // Christmas morning! The sentence comes back whole for the first time.
+    for (const w of ['ba_grandma', 'thuong', 'con']) {
+      if (!shellSave.learnedWords.includes(w)) shellSave.learnedWords.push(w);
+    }
+    shellSave.wins = s.wins;
+    persist(sim);
+    audio.phoneRing();
+    overlay.classList.add('show');
+    modalTitle.textContent = uiText('wonTitle', vi);
+    modalBody.textContent = `${uiText('morningCall', vi)} — ${uiText('endingLineHint', vi)}`;
+    const grandmaLine = findLineById('grandma_loves_ella');
+    if (grandmaLine) {
+      modalViBlock.style.display = 'block';
+      renderDialogueInto(modalViText, modalViParts, resolveMemoryLine(grandmaLine, new Set(shellSave.learnedWords), settings.viHelp));
+    }
+    modalCards.innerHTML = '';
+    const again = document.createElement('button');
+    again.className = 'card';
+    again.innerHTML = `
+      <div class="from">${uiText('ellaAnswerLabel', vi)}</div>
+      <div class="title" style="display:flex;align-items:center;gap:10px">
+        <span>Con thương bà.</span>
+        <svg width="76" height="26" viewBox="0 0 76 26" aria-label="Ella drawn tone slightly off">
+          <path d="M4 13 L26 13" fill="none" stroke="rgba(244,196,78,0.45)" stroke-width="2" stroke-dasharray="3 3"/>
+          <path d="M4 15 Q16 5 26 14" fill="none" stroke="#e56c9c" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M36 8 L58 20" fill="none" stroke="#f4c44e" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="desc">Her written words stay right; her spoken tone curls gently high. Play another night.</div>
+    `;
+    again.onclick = () => startDream(true);
+    modalCards.appendChild(again);
   } else {
     overlay.classList.remove('show');
   }
@@ -376,24 +807,42 @@ function renderModalIfNeeded() {
 
 function syncHUD() {
   const s = sim.state;
-  heroNameEl.textContent = s.nameStages[s.nameStage] ?? 'Mơ';
-  roomTagEl.textContent = s.currentRoom === 'mirror_stage' ? 'Mirror' : `Room ${Math.min(5, s.roomStep + 1)}/5`;
+  heroNameEl.textContent = s.nameStages[s.nameStage] ?? DEFAULT_WORDS.rollCallNameStages[0];
+  roomTagEl.textContent = roomTag(s.roomOrder, s.roomStep);
+  document.body.classList.toggle('hint-faded', shellMode === 'playing' && s.time > 5.0);
   hpFillEl.style.width = `${Math.max(0, (s.hp / s.maxHp) * 100)}%`;
   giftFillEl.style.width = `${Math.max(0, (s.giftMeter / sim.tuning.giftMeterMax) * 100)}%`;
-  btnWeapon.textContent = s.weapon === 'staff' ? 'Staff · Tre' : 'Hat · Nón lá';
-  bannerEl.textContent = s.waveBreathTimer > 0
-    ? `${ROOM_DEFS[s.currentRoom].label} · next wave`
-    : s.roomMessage && s.roomStep === 0 && s.tick < 200
-      ? s.roomMessage
-      : ROOM_DEFS[s.currentRoom].label;
+  btnWeapon.textContent = s.weapon === 'staff' ? DEFAULT_WORDS.ui.staffLabel : DEFAULT_WORDS.ui.hatLabel;
+  bannerEl.textContent = s.chorusTimer > 0
+    ? `${ROOM_DEFS[s.currentRoom].label} · Chorus!`
+    : s.waveBreathTimer > 0
+      ? `${ROOM_DEFS[s.currentRoom].label} · next wave`
+      : s.roomMessage && s.roomStep === 0 && s.tick < 260
+        ? s.roomMessage
+        : ROOM_DEFS[s.currentRoom].label;
+
+  if (s.lastComboLabel && (s.attackTimer > 0 || s.chorusTimer > 0)) {
+    beatPipEl.textContent = s.lastComboLabel;
+    beatPipEl.classList.add('show');
+  } else {
+    beatPipEl.classList.remove('show');
+  }
+
+  // One-at-a-time contextual learning toast inside Level 1
+  const prompt = shellMode === 'playing' ? tutorial.current(s, activeDevice) : null;
+  if (prompt) {
+    learnAction.textContent = prompt.action;
+    learnKey.textContent = prompt.control;
+    learnToast.classList.add('show');
+  } else {
+    learnToast.classList.remove('show');
+  }
 
   chipRowEl.innerHTML = '';
-  if (s.hatEmpowered) chipRowEl.innerHTML += `<span class="chip hot">Hat ready!</span>`;
-  if (s.shellReady) chipRowEl.innerHTML += `<span class="chip hot">Shell</span>`;
-  if (s.giftMeter >= sim.tuning.giftMeterMax) chipRowEl.innerHTML += `<span class="chip hot">Gift ready (F)</span>`;
-  for (const gid of s.gifts.slice(0, 4)) {
-    chipRowEl.innerHTML += `<span class="chip">${GIFT_BY_ID[gid].name}</span>`;
-  }
+  if (s.hatEmpowered) chipRowEl.innerHTML += `<span class="chip hot">${DEFAULT_WORDS.ui.hatReady}</span>`;
+  if (s.shellReady) chipRowEl.innerHTML += `<span class="chip hot">${DEFAULT_WORDS.ui.shellReady}</span>`;
+  if (s.giftMeter >= sim.tuning.giftMeterMax) chipRowEl.innerHTML += `<span class="chip hot">${DEFAULT_WORDS.ui.giftReady}</span>`;
+  for (const gid of s.gifts.slice(0, 4)) chipRowEl.innerHTML += `<span class="chip">${GIFT_BY_ID[gid].name}</span>`;
 
   const boss = s.enemies.find((e) => e.kind === 'mirror_girl');
   if (boss) {
@@ -403,26 +852,16 @@ function syncHUD() {
     bossLabel.textContent = s.bossEndingTimer > 0
       ? "You're beautiful."
       : boss.state === 'offer_hand'
-        ? 'Walk closer or press E — take her hand'
+        ? touchForced ? 'Walk closer — take her hand' : 'Walk closer or press E — take her hand'
         : boss.phase === 2
-          ? `Con Nhà Người Ta · New moves ${s.bossScorePlayer}/${sim.tuning.mirrorPhase2PointsTarget} (Mirror ${s.bossScoreMirror})`
+          ? `Con Nhà Người Ta · New moves ${s.bossScorePlayer}/${sim.tuning.mirrorPhase2PointsTarget}`
           : 'Con Nhà Người Ta';
   } else {
     document.body.classList.remove('boss-on');
     bossBar.classList.remove('show');
   }
 
-  const btnDashEl = document.getElementById('btnDash');
-  const btnThrowEl = document.getElementById('btnThrow');
-  const btnGiftEl = document.getElementById('btnGift');
-  if (btnDashEl) btnDashEl.style.opacity = s.dashCooldown > 0 ? '0.45' : '1';
-  if (btnThrowEl) btnThrowEl.style.opacity = s.hatOut || s.hatCooldown > 0 ? '0.45' : '1';
-  if (btnGiftEl) {
-    const ready = s.giftMeter >= sim.tuning.giftMeterMax;
-    btnGiftEl.style.opacity = ready ? '1' : '0.42';
-    btnGiftEl.style.background = ready ? 'rgba(244,196,78,0.28)' : 'rgba(25,28,33,0.72)';
-  }
-
+  touchControls.updateAction('gift', { accent: s.giftMeter >= sim.tuning.giftMeterMax });
   if (s.phase !== lastPhase) {
     if (s.phase === 'woke_won') audio.wake(true);
     if (s.phase === 'woke_lost') audio.wake(false);
@@ -431,53 +870,122 @@ function syncHUD() {
   }
   if (s.roomStep !== lastSavedStep) {
     lastSavedStep = s.roomStep;
-    persistSave(sim);
+    persist(sim);
   }
 }
 
-// ---- Main fixed-step loop ----
+applySettings();
+setShellMode(shellMode);
+
 let acc = 0;
 let lastNow = performance.now();
 let frames = 0;
+let lastBeatIdx = -1;
 const emaMs = { v: 16.6 };
 
 function frame(now: number) {
+  if (renderer.pipeline.failed) return;
   const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
   lastNow = now;
   emaMs.v += (dt * 1000 - emaMs.v) * 0.08;
-  acc += dt;
-  while (acc >= MO_DT) {
-    const inp = gatherInput();
-    sim.step(inp, MO_DT);
-    for (const ev of sim.state.events) {
-      if (ev.kind === 'enemy_hit') {
-        audio.hit(ev.heavy);
-        renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy);
-      } else if (ev.kind === 'enemy_kill') {
-        audio.kill();
-        renderer.spawnBurst(ev.x, ev.z, 16, true);
-      } else if (ev.kind === 'player_hit') {
-        audio.playerHit();
-        renderer.spawnBurst(ev.x, ev.z, 8, true);
-      } else if (ev.kind === 'dash') {
-        audio.dash();
-      } else if (ev.kind === 'throw') {
-        audio.throwHat(ev.heavy);
-      } else if (ev.kind === 'catch') {
-        audio.catchHat();
-      } else if (ev.kind === 'gift') {
-        audio.gift();
-        renderer.spawnBurst(ev.x, ev.z, 14, true);
-      } else if (ev.kind === 'fore_tock') {
-        audio.foreTock();
-        renderer.spawnBurst(ev.x, ev.z, 12, true);
-      }
+
+  if (shellMode === 'story' || shellMode === 'memory') {
+    storyElapsed += dt;
+    if (storyHoldActive) {
+      storyHoldTimer += dt;
+      if (storyHoldTimer >= 0.65) { storyHoldActive = false; skipStory(); }
     }
-    acc -= MO_DT;
+    const beat = currentBeat();
+    if (beat.rhythm && !spoonRhythm.completed) {
+      const hitBeat = spoonRhythm.step(dt);
+      if (hitBeat && !settings.muted) audio.spoonTap(spoonRhythm.demoPulse > 0.8);
+    } else {
+      spoonRhythm.lastTapFlash = Math.max(0, spoonRhythm.lastTapFlash - dt * 3);
+    }
+    memoryBackdrop.render(beat.kind, storyElapsed, spoonRhythm.demoPulse, spoonRhythm.lastTapFlash, settings.calm);
+    requestAnimationFrame(frame);
+    return;
   }
 
-  renderer.sync(sim.state, sim.tuning, dt);
-  syncHUD();
+  if (shellMode === 'house') {
+    if (!housePanelOpen) {
+      const snap = inputMgr.poll(dt);
+      const gp = sampleGamepad();
+      const mx = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
+      const mz = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
+      const moving = Math.hypot(mx, mz) > 0.08;
+      if (moving) {
+        const len = Math.hypot(mx, mz);
+        const speed = 3.4;
+        const nx = houseX + (mx / len) * speed * dt;
+        const nz = houseZ + (mz / len) * speed * dt;
+        const resolved = resolveHousePosition(nx, nz, houseFloor, 0.24);
+        houseX = resolved.x;
+        houseZ = resolved.z;
+        houseFacingX = mx / len;
+        houseFacingZ = mz / len;
+      }
+      const st = updateStairFloor(houseX, houseZ, houseFloor);
+      houseFloor = st.floor;
+      houseY = st.y;
+      houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+      const roomName = roomAtPoint(houseX, houseZ, houseFloor);
+      const lap = scooterLap.observe(roomName, dt);
+      if (lap.finished && (shellSave.bestScooterLap === 0 || lap.timeSec < shellSave.bestScooterLap)) {
+        shellSave.bestScooterLap = Number(lap.timeSec.toFixed(2));
+        persist();
+      }
+      houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
+      btnHouseAct.classList.toggle('show', Boolean(houseNearest));
+      if (houseNearest) btnHouseAct.textContent = `${houseNearest.label} (E)`;
+      if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView);
+    } else {
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView);
+    }
+    frames++;
+    requestAnimationFrame(frame);
+    return;
+  }
+
+  if (shellMode === 'playing') {
+    acc += dt;
+    while (acc >= MO_DT) {
+      const inp = gatherInput();
+      sim.step(inp, MO_DT);
+      tutorial.observe(sim.state, MO_DT);
+      const s = sim.state;
+      audio.setInstrumentsActive(!s.fingersOnly);
+      audio.setNotice(s.noticeActive);
+      if (s.phase === 'playing' && !s.roomCleared && s.beatIndex !== lastBeatIdx) {
+        lastBeatIdx = s.beatIndex;
+        audio.tapBeat(s.fingersOnly, s.beatIndex % 4);
+      }
+      for (const ev of s.events) {
+        const isPond = s.currentRoom === 'water_puppet_stage' || s.currentRoom === 'mirror_stage';
+        if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
+        else if (ev.kind === 'enemy_kill') { audio.kill(); renderer.spawnBurst(ev.x, ev.z, 16, true, 'default'); vibrate(20); }
+        else if (ev.kind === 'player_hit') { audio.playerHit(); renderer.spawnBurst(ev.x, ev.z, 8, true, 'default'); vibrate(35); }
+        else if (ev.kind === 'dash') audio.dash();
+        else if (ev.kind === 'throw') { audio.throwHat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 5, false, 'draw'); }
+        else if (ev.kind === 'catch') { audio.catchHat(); renderer.spawnBurst(ev.x, ev.z, 6, false, 'beat'); }
+        else if (ev.kind === 'gift') { audio.gift(); renderer.spawnBurst(ev.x, ev.z, 14, true, 'draw'); }
+        else if (ev.kind === 'fore_tock') { audio.foreTock(); renderer.spawnBurst(ev.x, ev.z, 12, true, 'default'); }
+        else if (ev.kind === 'beat_hit') { audio.beatHit(ev.amount); renderer.spawnBurst(ev.x, ev.z, 4, ev.heavy, 'beat'); }
+        else if (ev.kind === 'chorus_beat') { audio.chorusBeat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 18 : 8, ev.heavy, 'draw'); }
+        else if (ev.kind === 'weapon_draw') { audio.weaponDraw(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 7, false, 'draw'); }
+      }
+      acc -= MO_DT;
+    }
+  } else {
+    // Title / Pause: still poll gamepad Start edge so controller can unpause cleanly.
+    const gp = sampleGamepad();
+    if (gp.startEdge && shellMode === 'paused') setShellMode('playing');
+  }
+
+  const vb = renderer.sync(sim.state, sim.tuning, shellMode === 'paused' ? 0 : dt);
+  sim.setViewBounds(vb.minX, vb.maxX, vb.minZ, vb.maxZ);
+  if (shellMode === 'playing') syncHUD();
   frames++;
   if (frames % 20 === 0) {
     const st = renderer.stats();
@@ -486,41 +994,153 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-renderModalIfNeeded();
 requestAnimationFrame(frame);
 
-// Read/test hook for automated playtesting & hardware captures.
+// Public hooks for automated checks & Job 214 house switching (`enterMemory` / `exitMemory`).
 (window as unknown as { mo?: unknown }).mo = {
   sim: () => sim,
-  stats: () => ({ ...renderer.stats(), frameMs: emaMs.v, frames, phase: sim.state.phase, room: sim.state.currentRoom, tick: sim.state.tick }),
+  stats: () => ({
+    ...renderer.stats(),
+    frameMs: emaMs.v,
+    frames,
+    mode: shellMode,
+    day: shellSave.day,
+    learnedWords: [...shellSave.learnedWords],
+    phase: sim.state.phase,
+    room: sim.state.currentRoom,
+    roomSize: `${sim.state.roomHalfW * 2}x${sim.state.roomHalfH * 2}`,
+    pieces: sim.state.pieceIds,
+    tick: sim.state.tick,
+    camPos: renderer.camera.position.toArray(),
+  }),
   step: (inp: Partial<InputState>, n = 1) => {
     for (let i = 0; i < n; i++) sim.step(inp, MO_DT);
-    renderer.sync(sim.state, sim.tuning, MO_DT);
+    const vb = renderer.sync(sim.state, sim.tuning, MO_DT);
+    sim.setViewBounds(vb.minX, vb.maxX, vb.minZ, vb.maxZ);
     syncHUD();
   },
-  openGift: () => { sim.state.enemies = []; sim.state.pendingWaves = []; sim.step({}); renderModalIfNeeded(); syncHUD(); },
-  setReveal: (t01: number) => {
-    renderer.setRevealForTest(t01, `${sim.state.roomStep}:${sim.state.currentRoom}`);
-    renderer.sync(sim.state, sim.tuning, MO_DT);
+  openTitle: () => setShellMode('title'),
+  openStory: (idx = 0) => { storyIndex = idx; spoonRhythm.reset(); setShellMode('story'); renderStoryBeat(); },
+  enterMemory: (id = 'christmas_pot_1') => enterMemory(id),
+  exitMemory: () => exitMemory(),
+  tapMemoryPot: () => advanceStory(),
+  openHouse: (floor: HouseFloorId = 'first', x = 9.8, z = 3.2) => openHouse(floor, x, z),
+  houseMoveTo: (floor: HouseFloorId, x: number, z: number) => {
+    houseFloor = floor; houseX = x; houseZ = z; houseY = 0;
+    houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+    renderer.syncHouse(houseX, houseY, houseZ, 0, 1, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
   },
-  jumpBoss: () => {
-    sim.state.roomStep = 5;
-    sim.state.currentRoom = 'mirror_stage';
+  houseOpenNotebook: () => openHousePanel('notebook'),
+  houseOpenMirror: () => {
+    const it = findNearestInteractive(10.05, 4.7, 'upper', 2.0);
+    if (it) openHousePanel(it);
+  },
+  houseOpenFridge: () => {
+    const it = findNearestInteractive(10.0, 3.92, 'first', 2.0);
+    if (it) openHousePanel(it);
+  },
+  houseSetFocus: (itemId: string | null) => {
+    houseFocusItemId = itemId;
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  },
+  houseSetReverse: (v: boolean) => {
+    houseReverseView = v;
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  },
+  openPause: () => setShellMode('paused'),
+  openSettings: (open = true) => optsDrawer.classList.toggle('show', open),
+  setFullVi: (v: boolean) => { settings.fullVietnamese = v; applySettings(); },
+  startPlaying: () => startDream(true),
+  setSideView: (v: boolean) => renderer.setSideView(v),
+  setCalm: (v: boolean) => { settings.calm = v; applySettings(); },
+  openGift: () => { sim.state.enemies = []; sim.state.pendingWaves = []; sim.step({}); renderModalIfNeeded(); syncHUD(); },
+  setReveal: (t01: number) => { renderer.setRevealForTest(t01, `${sim.state.roomStep}:${sim.state.currentRoom}`); const vb = renderer.sync(sim.state, sim.tuning, MO_DT); sim.setViewBounds(vb.minX, vb.maxX, vb.minZ, vb.maxZ); },
+  jumpBoss: () => { sim.state.roomStep = 5; sim.state.currentRoom = 'mirror_stage'; sim.state.enemies = []; sim.state.pendingWaves = []; sim.state.phase = 'door_choice'; sim.state.doorChoices = ['mirror_stage']; sim.choose(0); setShellMode('playing'); renderModalIfNeeded(); syncHUD(); },
+  setMirrorPhase: (phase: 1 | 2 | 3) => {
+    const boss = sim.state.enemies.find((e) => e.kind === 'mirror_girl');
+    if (!boss) return;
+    boss.phase = phase;
+    boss.x = 0;
+    boss.z = phase === 3 ? -0.4 : -2.2;
+    boss.facingX = 0;
+    boss.facingZ = 1;
+    boss.state = phase === 3 ? 'offer_hand' : 'chase';
+    boss.telegraph = undefined;
+    if (phase === 3) {
+      sim.state.px = -0.95;
+      sim.state.pz = 1.45;
+      sim.state.facingX = 0.45;
+      sim.state.facingZ = -0.89;
+    }
+    syncHUD();
+  },
+  jumpStreet: () => {
+    sim.state.roomStep = 0;
     sim.state.enemies = [];
     sim.state.pendingWaves = [];
     sim.state.phase = 'door_choice';
-    sim.state.doorChoices = ['mirror_stage'];
+    sim.state.doorChoices = ['lantern_street'];
     sim.choose(0);
+    setShellMode('playing');
     renderModalIfNeeded();
     syncHUD();
   },
-  triggerWake: () => {
-    sim.state.hp = 1;
-    sim.state.hurtInvuln = 0;
-    sim.state.losses++;
-    sim.state.phase = 'woke_lost';
-    sim.state.roomMessage = 'You wake up in bed. Rain on the window, rice cooker clicking in the kitchen.';
+  jumpClassroom: () => {
+    sim.state.roomStep = 1;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['classroom'];
+    sim.choose(0);
+    // Ensure a Perfect Score stands cleanly visible in the opening classroom shot!
+    if (!sim.state.enemies.some((e) => e.kind === 'perfect_score')) {
+      sim.state.enemies.push({
+        id: sim.state.nextEntityId++,
+        kind: 'perfect_score',
+        x: 3.1, z: -2.2, vx: 0, vz: 0, facingX: -0.7, facingZ: 0.7,
+        radius: 0.72, hp: 110, maxHp: 110, revived: false,
+        slowTimer: 0, hitFlash: 0, state: 'windup', stateTimer: 0.45,
+        cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+      });
+    }
+    setShellMode('playing');
     renderModalIfNeeded();
     syncHUD();
   },
+  foldDesks: (x = 0, z = -2.2, strength = 1.35) => renderer.triggerDeskFold(x, z, strength),
+  jumpRiver: (showAllThree = false) => {
+    sim.state.roomStep = 3;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['motorbike_river'];
+    sim.choose(0);
+    if (showAllThree) {
+      if (!sim.state.enemies.some((e) => e.kind === 'roll_call')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'roll_call', x: -3.2, z: -2.6, vx: 0, vz: 0, facingX: 1, facingZ: 0.4,
+          radius: 0.56, hp: 90, maxHp: 90, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+      if (!sim.state.enemies.some((e) => e.kind === 'perfect_score')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'perfect_score', x: 3.6, z: -2.8, vx: 0, vz: 0, facingX: -1, facingZ: 0.4,
+          radius: 0.72, hp: 110, maxHp: 110, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'windup', stateTimer: 0.45, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+    }
+    setShellMode('playing');
+    renderModalIfNeeded();
+    syncHUD();
+  },
+  riverStats: () => ({
+    scooter: sim.state.scooter,
+    bikes: (sim.state.riverBikes ?? []).map((b) => ({ id: b.id, x: b.x, z: b.z, partOffsetZ: b.partOffsetZ })),
+    px: sim.state.px,
+    pz: sim.state.pz,
+  }),
+  triggerWake: () => { sim.state.hp = 1; sim.state.hurtInvuln = 0; sim.state.losses++; sim.state.lastWakeSource = 'roll_call'; sim.state.phase = 'woke_lost'; lastPhase = 'woke_lost'; renderModalIfNeeded(); syncHUD(); },
+  triggerWin: () => { sim.state.wins++; sim.state.phase = 'woke_won'; lastPhase = 'woke_won'; renderModalIfNeeded(); syncHUD(); },
 };

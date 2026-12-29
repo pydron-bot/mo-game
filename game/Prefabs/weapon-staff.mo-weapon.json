@@ -1,0 +1,30 @@
+{
+  "arcRad": 2.15,
+  "chorus": {
+    "beats": 8,
+    "cameraSweep": true,
+    "damagePerBeat": 18,
+    "durationSec": 4,
+    "radius": 3.8
+  },
+  "comboWindowSec": 0.56,
+  "cooldownSec": 0.23,
+  "damage": [
+    16,
+    18,
+    26
+  ],
+  "fillColor": "#4a92d8",
+  "glowColor": "#e56c9c",
+  "id": "staff",
+  "knockback": 4.2,
+  "label": "Bamboo Staff",
+  "lineColor": "#f4c44e",
+  "range": 2.55,
+  "speed": 0,
+  "sweepDamage": 30,
+  "sweepRange": 3.35,
+  "swingDurationSec": 0.23,
+  "version": 1,
+  "vietnameseName": "Tre"
+}

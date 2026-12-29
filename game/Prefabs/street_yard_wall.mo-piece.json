@@ -1,0 +1,38 @@
+{
+  "id": "street_yard_wall",
+  "label": "Courtyard Wall",
+  "obstacles": [
+    {
+      "hh": 1.6,
+      "hw": 0.7,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "pickup": {
+    "dx": 1.8,
+    "dz": 0.2,
+    "kind": "memory",
+    "note": "Paper stars glow softly over every gate."
+  },
+  "props": [
+    {
+      "h": 3.2,
+      "kind": "sunken_wall",
+      "w": 1.5,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "lantern_street"
+  ],
+  "slots": [
+    "nw_corner",
+    "ne_corner",
+    "west_mid",
+    "east_mid"
+  ],
+  "version": 1
+}

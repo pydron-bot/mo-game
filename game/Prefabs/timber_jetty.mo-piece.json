@@ -1,0 +1,30 @@
+{
+  "id": "timber_jetty",
+  "label": "Timber Jetty",
+  "obstacles": [
+    {
+      "hh": 0.65,
+      "hw": 1.4,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1.8,
+      "kind": "jetty",
+      "w": 3.6,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "west_mid",
+    "east_mid"
+  ],
+  "version": 1
+}

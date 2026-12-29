@@ -2,6 +2,9 @@
  * Shared plain-TypeScript types for Mơ (no Three.js or DOM imports).
  */
 
+import type { StreetTrap } from './traps';
+import type { RiverBike, ScooterState } from './scooterRiver';
+
 export type WeaponId = 'staff' | 'hat';
 
 export type GiftId =
@@ -75,6 +78,31 @@ export const EMPTY_INPUT: InputState = {
   chooseIndex: -1,
 };
 
+export interface RoomProp {
+  kind: 'jetty' | 'stepping_stones' | 'reeds' | 'tree_bank' | 'pavilion_apron' | 'lily_cove' | 'shore_fire' | 'bridge_pier' | 'sunken_wall' | 'lantern_gate' | 'spice_rack' | 'chalk_stand' | 'crate';
+  x: number;
+  z: number;
+  w: number;
+  h: number;
+  rot?: number;
+}
+
+export interface RoomPickup {
+  id: number;
+  kind: 'health' | 'memory';
+  x: number;
+  z: number;
+  collected: boolean;
+  note: string;
+}
+
+export interface ViewBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export interface RectObstacle {
   x: number;
   z: number;
@@ -139,6 +167,8 @@ export interface EnemyState {
   phase: 1 | 2 | 3; // Mirror Girl phases
   moveIndex: number;
   vulnerableTimer: number; // double damage after a well-timed player dodge!
+  noticed?: boolean; // revealed by Để ý — stays marked for the rest of the room
+  weakCooldown?: number; // seconds before next 3x weak-spot opening on surviving elites/boss
   shadowDelay?: number;
   // Paps · Fore! golf-ball launch arc
   arcTimer?: number;
@@ -175,7 +205,24 @@ export interface DecoyState {
 
 export interface HitEvent {
   tick: number;
-  kind: 'player_hit' | 'enemy_hit' | 'enemy_kill' | 'dash' | 'throw' | 'catch' | 'revive' | 'gift' | 'awning_drop' | 'phase' | 'wake' | 'fore_tock';
+  kind:
+    | 'player_hit'
+    | 'enemy_hit'
+    | 'enemy_kill'
+    | 'dash'
+    | 'throw'
+    | 'catch'
+    | 'revive'
+    | 'gift'
+    | 'awning_drop'
+    | 'phase'
+    | 'wake'
+    | 'fore_tock'
+    | 'beat_hit'
+    | 'chorus_beat'
+    | 'notice_start'
+    | 'notice_end'
+    | 'weapon_draw';
   x: number;
   z: number;
   heavy: boolean;
@@ -209,6 +256,8 @@ export interface MoState {
   losses: number;
   wins: number;
   sleepWell: boolean;
+  /** 'normal' = child-friendly default (Level 1 ~95%, night ~50% by try 3); 'brave' = 206 c baseline. */
+  difficulty: 'normal' | 'brave';
 
   // Player
   px: number;
@@ -258,6 +307,30 @@ export interface MoState {
   bufferedThrow: number;
   playerFlash: number;
 
+  // Song beat & weapon chorus (Job 209)
+  songTime: number;
+  beatIndex: number;
+  beatPulse: number;
+  fingersOnly: boolean;
+  onBeat: boolean;
+  chorusTimer: number;
+  chorusDuration: number;
+  chorusWeapon: WeaponId;
+  chorusBeatsFired: number;
+  weaponDrawTimer: number;
+  lastComboLabel: string;
+  lastCatchTimer: number;
+
+  // Ella's own power: Để ý ("to notice" — never named in UI, Job 209)
+  stillTimer: number;
+  noticeActive: boolean;
+  noticeTimer: number;
+  noticeCharge: number; // 0..1 (recharges over ~6 s of fighting)
+  noticeReadyHitTimer: number; // grace after stepping out so next hit along a line is strong
+  noticeWeakTargetId: number;
+  noticeLeaderId: number;
+  noticedKinds: EnemyKind[]; // kinds Ella has noticed in this room (persist until next room!)
+
   // Boss Phase 2 ("Everyone's" — variety score vs copying)
   bossScorePlayer: number;
   bossScoreMirror: number;
@@ -265,6 +338,12 @@ export interface MoState {
   lastMirrorMove: string;
 
   // Active world entities
+  roomHalfW: number;
+  roomHalfH: number;
+  pieceIds: string[];
+  props: RoomProp[];
+  pickups: RoomPickup[];
+  viewBounds: ViewBounds;
   obstacles: RectObstacle[];
   lanes: HazardLane[];
   enemies: EnemyState[];
@@ -282,4 +361,8 @@ export interface MoState {
   totalKills: number;
   totalDamageTaken: number;
   totalDamageDealt: number;
+  lastWakeSource?: string;
+  traps?: StreetTrap[];
+  scooter?: ScooterState;
+  riverBikes?: RiverBike[];
 }

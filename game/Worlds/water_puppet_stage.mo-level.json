@@ -1,0 +1,64 @@
+{
+  "fight": true,
+  "halfH": 14,
+  "halfW": 22,
+  "id": "water_puppet_stage",
+  "introLine": "Moon pond — listen for your fingers tapping the beat.",
+  "label": "Moon Pond",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 6,
+  "pieceCountMin": 4,
+  "pieceIds": [
+    "timber_jetty",
+    "stepping_stones",
+    "sunken_wall",
+    "reed_bank",
+    "pavilion_apron",
+    "tree_bank",
+    "water_fire_pair",
+    "broken_bridge",
+    "lotus_cove",
+    "shore_lantern_islet"
+  ],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Water puppets · moon under your feet",
+  "version": 1,
+  "waves": [
+    [
+      "whisper"
+    ],
+    [
+      "whisper",
+      "whisper"
+    ],
+    [
+      "whisper",
+      "whisper",
+      "whisper"
+    ],
+    [
+      "whisper",
+      "whisper",
+      "whisper",
+      "whisper",
+      "whisper"
+    ],
+    [
+      "whisper",
+      "whisper",
+      "whisper",
+      "whisper",
+      "whisper",
+      "roll_call"
+    ]
+  ],
+  "weather": "clear"
+}

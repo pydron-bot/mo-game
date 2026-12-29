@@ -1,0 +1,29 @@
+{
+  "fight": true,
+  "halfH": 13,
+  "halfW": 20,
+  "id": "giant_kitchen",
+  "introLine": "Giant kitchen — steam rises and hides the floor.",
+  "label": "Giant Kitchen",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 3,
+  "pieceCountMin": 2,
+  "pieceIds": [
+    "kitchen_steam_bank",
+    "kitchen_chopping_block",
+    "kitchen_spice_corner"
+  ],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Steam hides the floor",
+  "version": 1,
+  "waves": [],
+  "weather": "steam"
+}

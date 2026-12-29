@@ -1,0 +1,10 @@
+{
+  "from": "Chú Cuội",
+  "id": "tallTale",
+  "name": "Tall Tale",
+  "params": {
+    "lifeSec": 2.6
+  },
+  "short": "Dashes leave a decoy double.",
+  "version": 1
+}

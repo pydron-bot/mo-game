@@ -26,7 +26,7 @@ Always in this order in the demo. The rooms are put together anew each night, 40
 | **1** | **The Moon Pond:** knee-deep water, the puppet stage, the stone church on the far shore | Controls · Whispers | The moon breaking on the water under her feet |
 | **2** | **Christmas Eve Street:** paper stars over every gate, nativity caves in the yards, a church bell far off | The Roll Call · homemade traps to set before a wave | Round paper lanterns swinging in the wind of her blows, their light running over the walls. The stars hang above it all, untouched |
 | **3** | **The Endless Classroom:** desks to the horizon, a clock without hands, chalk that writes by itself | The Perfect Score | Rows of desks folding away like paper when the stamp comes down |
-| **4** | **The Motorbike River:** headlights streaming through a crossing in the rain | **On her scooter** · traffic to weave through, for her and against them · all three together | Hundreds of lights parting around her |
+| **4** | **The Motorbike River:** headlights streaming through a crossing in the rain | **On her three-wheeled scooter** · traffic to weave through, for her and against them · all three together | Hundreds of lights parting around her |
 | **5** | **The Golden Stage:** the pond of level 1, turned to gold | *Con Nhà Người Ta*, the dance battle | Two girls, one song |
 
 ## Settings

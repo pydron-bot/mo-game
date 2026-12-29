@@ -1,0 +1,28 @@
+{
+  "id": "street_lantern_alcove",
+  "label": "Quiet Star Alcove",
+  "obstacles": [],
+  "pickup": {
+    "dx": 0.2,
+    "dz": 0,
+    "kind": "health",
+    "note": "Warm ginger tea left by the gate (+10 HP)."
+  },
+  "props": [
+    {
+      "h": 0.9,
+      "kind": "shore_fire",
+      "w": 0.9,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "lantern_street"
+  ],
+  "slots": [
+    "sw_corner",
+    "se_corner"
+  ],
+  "version": 1
+}

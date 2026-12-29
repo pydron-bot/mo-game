@@ -1,0 +1,32 @@
+{
+  "id": "river_sidewalk_stall",
+  "label": "Sidewalk Post",
+  "obstacles": [
+    {
+      "hh": 0.75,
+      "hw": 0.75,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1.5,
+      "kind": "crate",
+      "w": 1.5,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "motorbike_river"
+  ],
+  "slots": [
+    "nw_corner",
+    "ne_corner",
+    "sw_corner",
+    "se_corner"
+  ],
+  "version": 1
+}

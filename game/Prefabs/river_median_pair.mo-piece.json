@@ -1,0 +1,30 @@
+{
+  "id": "river_median_pair",
+  "label": "Crossing Median",
+  "obstacles": [
+    {
+      "hh": 0.52,
+      "hw": 1.2,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1,
+      "kind": "sunken_wall",
+      "w": 2.4,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "motorbike_river"
+  ],
+  "slots": [
+    "west_mid",
+    "east_mid"
+  ],
+  "version": 1
+}
