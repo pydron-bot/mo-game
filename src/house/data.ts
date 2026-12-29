@@ -37,6 +37,8 @@ export interface HouseThing {
   base: number;
   top: number;
   color: string;
+  /** The side with the doors, screen, seat or opening. Two values: one half each way. */
+  faces?: string | string[];
 }
 
 export interface HouseTree {

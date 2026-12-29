@@ -1,5 +1,9 @@
 # Changes
 
+## Next
+
+- The house file says which way every piece of furniture faces, and the room pictures show it. The stuffed friend on the sofa is a rainbow dumpling.
+
 ## 0.3.1 · 2026-12-29
 
 - Ella's scooter has three wheels: two in front that steer and stay flat on the road, one behind. The deck leans above them.
