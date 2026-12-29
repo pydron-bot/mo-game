@@ -269,7 +269,19 @@ The family is Vietnamese Catholic. That is part of the home, the year and the co
 - Skin and clothes in few flat tones with fine dark lines; leaf and eggshell only in places that catch the light as the view moves.
 - Rooms arrive as if rubbed out of the lacquer: gold first, then color. An enemy that is beaten flakes into eggshell and leaf.
 - The day looks different: soft daylight, ordinary colors, a little messy. The first lacquer of the night creeps in from the edge of her blanket.
-- Clothes: at night a short pink *áo dài* over blue trousers, bare feet, a leaf hat a little too large; by day a pink hoodie with a blue stripe, blue jeans and sneakers. **No baggy pants:** the jeans are straight and end at the ankle, the silk trousers fall straight and are not gathered. High ponytail with pointed locks, freckles, the curl by her cheek, three cream ripples near the hem, a blue scooter helmet with a flower and a star. The owner chose sheet B of Ella at eight.
+- **Hair:** long, dark brown, thick, parted at the side. By day she wears it **down, with a bow clip**. When she is up to something, and every night in the dream, it is **one long braid** with a ribbon at its end. No ponytail. Hair and braid are real moving hair, and in the fight the braid draws her line behind her.
+- **In the dream:** a short pink *áo dài* over blue silk trousers that fall straight, three cream ripples near the hem, bare feet, a leaf hat a little too large.
+- **At home** she chooses what she wears, one outfit at a time, in real cloth. **No baggy pants anywhere,** and always tights or leggings under a dress:
+
+| Outfit | What it is |
+| --- | --- |
+| **Hoodie** | Warm red, or pink if she prefers, with her own drawing of the plush buffalo on the front. Straight blue jeans turned up once, red canvas sneakers with white toes. For the scooter, with the blue helmet with a flower and a star |
+| **Green dress** | Soft sage green, long sleeves, high waist. Red leggings, red buckle shoes |
+| **Plaid Christmas dress** | Red and black checks with a ruffled hem and a white collar, dark tights, red glitter shoes. Party glasses with paper stars on them, which she refuses to take off |
+| **Santa dress** | Red with white fur trim and a round white collar, black belt, two black buttons, red tights, black boots. For Christmas Eve |
+| **Pajamas** | Teal, long sleeves and legs, with feet, a sleeping cat under a rainbow on the front. For bed, so for the first and last picture of every night |
+
+  Red at home is Christmas and warm. It never comes with the shine of gold lacquer, which is the sign for danger at night.
 
 **Learned from, not copied:** Hades and *K-Pop Demon Hunters*. No heavy black comic shadows, no Greek ornament, no portrait style of theirs. We learn from their rhythm, not their pictures.
 
@@ -309,7 +321,7 @@ See [the demo](demo.md#who-builds-what).
 
 ## Decided
 
-The girl is called **Ella** for now and is **eight** in the demo. Her drawing is study **B** (ponytail), redrawn younger, in pink and blue. The water stage is study **A**, the pond under the moon, for the whole fight. The family is Catholic, her mother Vietnamese and her father American. Gifts come from the tales and from both sides of the family.
+The girl is called **Ella** for now and is **eight** in the demo. Her drawing is study **B**, redrawn at eight with long hair, a braid in the dream and five outfits for home. The water stage is study **A**, the pond under the moon, for the whole fight. The family is Catholic, her mother Vietnamese and her father American. Gifts come from the tales and from both sides of the family.
 
 ## Open
 
