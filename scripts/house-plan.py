@@ -31,7 +31,7 @@ R2 = [
  ('momcloset', "Mom's closet", '', 'carpet', [(610,700),(978,700),(978,973),(610,973)], (775,840)),
  ('storage', 'Storage', 'always locked', 'closet', [(777,45),(1196,45),(1196,425),(777,425)], (985,240)),
  ('storagecloset', 'closet', '', 'closet', [(1210,45),(1288,45),(1288,307),(1210,307)], (1249,130)),
- ('ella', "Ella's room", '', 'carpet', [(1303,45),(1720,45),(1720,405),(1390,405),(1303,325)], (1560,335)),
+ ('ella', "Ella's room", '', 'carpet', [(1303,45),(1720,45),(1720,405),(1390,405),(1303,325)], (1575,385)),
  ('linen', 'linen', '', 'closet', [(1391,418),(1440,418),(1440,495),(1391,495)], (1416,462)),
  ('ellacloset', 'closet', '', 'closet', [(1454,418),(1720,418),(1720,495),(1454,495)], (1587,465)),
  ('upperhall', 'Upstairs hall', '', 'carpet', [(777,438),(1210,438),(1210,322),(1288,322),(1378,408),(1378,703),(1261,703),(1261,563),(985,563),(985,693),(777,693)], (960,510)),
@@ -68,12 +68,12 @@ T1 = [
  ('living','narrow table with two lamps',250,72,620,112,.75,'#b9bcc2',0,None),('living','lamp left',330,78,360,106,1.35,'#efe9df',.75,None),('living','lamp right',510,78,540,106,1.35,'#efe9df',.75,None),
  ('living','rug',235,265,545,570,.02,'#c9c4bd',0,None),('living','sofa, under the bay window',200,132,640,225,.85,'#66666b',0,'sofa'),('living','sofa, side with the long seat',535,225,640,425,.8,'#66666b',0,None),('living','big footstool',330,285,475,385,.45,'#6f6f75',0,None),('living','white bookshelf',129,180,172,262,1.1,'#ffffff',0,'books'),
  ('living','television cabinet',350,610,545,656,.95,'#a39c94',0,'television'),('living','television',375,650,525,658,2.0,'#17181c',1.25,None),
- ('living','pink snack truck',655,235,810,390,1.5,'#ef8fb8',0,'truck'),('living','fish tank',745,135,880,185,1.3,'#5aa9d6',0,'fish'),
+ ('living','pink snack truck',655,235,810,390,1.5,'#ef8fb8',0,'truck'),('living','two fish tanks, one above the other',745,135,880,185,1.3,'#5aa9d6',0,'fish'),
  ('living','toy shelf',900,592,936,655,.9,'#ffffff',0,None),
- ('table','family table',940,235,1180,395,.75,'#7a4a34',0,'table'),('table','plant table',1108,630,1222,676,.9,'#33292a',0,'plants'),
+ ('table','gray rug with a white lattice',925,285,1135,475,.02,'#6b6f73',0,None),('table','family table, short end to the glass door',965,165,1095,395,.75,'#7a4a34',0,'table'),('table','screens and laptop',985,190,1078,240,1.2,'#1f2024',.75,'desk'),('table','office chair',905,195,950,245,1.1,'#26262b',0,None),('table','office chair',1112,195,1157,245,1.1,'#26262b',0,None),('table','wooden chair',912,320,955,363,1.0,'#7a4a34',0,None),('table','wooden chair',1105,310,1148,353,1.0,'#7a4a34',0,None),('table','wooden chair',1008,408,1051,451,1.0,'#7a4a34',0,None),('table','plant table',1108,630,1222,676,.9,'#33292a',0,'plants'),
  ('kitchen','counter with sink',1278,130,1724,212,.92,'#2f2526',0,None),('kitchen','counter',1640,212,1724,578,.92,'#2f2526',0,None),('kitchen','stove',1636,370,1722,472,.95,'#c9ccd0',0,'stove'),
  ('kitchen','wall cabinets',1480,130,1724,172,2.2,'#2f2526',1.45,None),('kitchen','wall cabinets, stove side',1682,172,1724,578,2.2,'#2f2526',1.45,None),('kitchen','wall cabinet by the tree',1278,130,1345,172,2.2,'#2f2526',1.45,None),
- ('kitchen','island',1278,333,1500,445,.95,'#2f2526',0,'island'),('kitchen','fridge',1390,672,1495,768,1.8,'#9aa0a6',0,'fridge'),('kitchen','gingerbread man',1232,400,1268,445,.7,'#b9743c',0,None),
+ ('kitchen','island',1278,333,1500,445,.95,'#2f2526',0,'island'),('kitchen','fridge',1390,672,1495,768,1.8,'#9aa0a6',0,'fridge'),('kitchen','gingerbread bear in a red hat',1236,405,1272,445,.7,'#b9743c',0,None),('kitchen','big plant',1238,350,1272,384,.8,'#4d7050',0,None),
  ('laundry','washing machine',145,690,243,790,1.0,'#f4f5f6',0,None),('laundry','dryer',145,800,243,898,1.0,'#f4f5f6',0,None),('laundry','wall cabinets',140,680,185,905,2.1,'#2f2526',1.45,None),('laundry','shoe rack and coats',262,676,362,708,.9,'#8d8a92',0,None),
  ('bathroom','sink cabinet',390,812,463,912,.85,'#2f2526',0,None),('bathroom','toilet',612,835,658,892,.75,'#ffffff',0,None),
  ('hall','red doormat',1025,1325,1155,1390,.02,'#c4262c',0,None),("hall","Grandma's suitcase",960,1290,995,1340,.6,'#8a5a3c',0,None),
@@ -92,7 +92,7 @@ T2 = [
  ('ella','ribbon board',1402,398,1455,404,1.7,'#ef8fb8',.8,None),('ella','round rug',1400,290,1480,370,.02,'#f7f3ee',0,None),
  ('upperhall','white corner shelf with books',1213,324,1268,372,1.2,'#ffffff',0,'books'),('upperhall','red velvet chair',782,600,840,668,.85,'#a51d2a',0,'chair'),
  ('hallbath','sink cabinet',1392,516,1525,592,.85,'#2f2526',0,None),('hallbath','toilet',1548,516,1606,600,.75,'#ffffff',0,None),('hallbath','tub',1626,516,1719,702,.55,'#fbfaf5',0,None),
- ('guest','bed',1470,895,1703,1085,.6,'#6b6b73',0,'bed'),('guest','white headboard with crystal buttons',1703,885,1717,1095,1.2,'#ffffff',0,None),('guest','little table with radio',1672,1105,1715,1150,.6,'#8a5a3c',0,None),
+ ('guest','bed',1470,895,1703,1085,.6,'#6b6b73',0,'bed'),('guest','white headboard with crystal buttons',1703,885,1717,1095,1.2,'#ffffff',0,None),
  ('guest','white shelf desk with television',1264,935,1308,1085,.75,'#ffffff',0,None),('guest','television',1268,955,1280,1065,1.45,'#17181c',.75,None),('guest','small black drawers',1264,860,1306,925,.75,'#26262b',0,None),
  ('guest','two pink drawer carts',1268,1175,1350,1232,.8,'#e79ab8',0,'gifts'),('guest','tall mirror',1300,1233,1355,1239,1.8,'#c9ccd0',0,None),('guest','rolls of wrapping paper',1340,812,1376,842,1.0,'#c4405f',0,None),
 ]
@@ -120,7 +120,7 @@ OUTSIDE = {'porch': {'min': [6.35, 9.8], 'max': [8.45, 11.3]}, 'driveway': {'min
   'herbs': {'min': [4.95, -.7], 'max': [6.0, -.25], 'height': .35}, 'backTrees': 'a close row of tall dark evergreens, 9 m behind the house', 'backSteps': 'ours: three wooden steps from the glass door to the lawn',
   'frontWindows': 'the upper hall window has a round arch; both windows of the right part have dark shutters'}
 data = {'about': "Ella's house, measured. Meters. x: left to right, y: back to front, 0/0 at the back left outer corner. Openings in meters along their wall.", 'story': 2.75, 'ceiling': 2.44, 'wall': .11, 'outerWall': .15, 'doorHeight': 2.03,
-  'first': floor(F1, R1, W1, RAIL1, T1, X1, S1), 'upper': floor(F2, R2, W2, RAIL2, T2, X2, S1), 'outside': OUTSIDE, 'knock': {'floor': 'upper', 'how': 'two small white air vents, one duct', 'ella': F2(1712, 378), 'guest': F2(1262, 838)}}
+  'first': floor(F1, R1, W1, RAIL1, T1, X1, S1), 'upper': floor(F2, R2, W2, RAIL2, T2, X2, S1), 'outside': OUTSIDE}
 
 D = '#3a2f2a'; FC = {'carpet':'#efe5d6','tile':'#ddd3c4','closet':'#e3d8c6','concrete':'#d9d6cf','void':'#ffffff'}
 TINT = {'ella':'#f8e0e8','parents':'#ecdccb','guest':'#dde2ea','storage':'#e3dfd8'}
@@ -174,8 +174,6 @@ def svg(key, f, R, Ws, T, X, name, depth, yard):
         for x, y, l in ((1090,1312,'front door'),(1660,1360,'red wall')): a = P(f(x, y)); t.append(f'<text x="{a[0]:.1f}" y="{a[1]:.1f}" font-size="11" text-anchor="middle">{l}</text>')
         a = P(f(1025, 755)); t.append(f'<text x="{a[0]:.1f}" y="{a[1]:.1f}" font-size="10" text-anchor="middle">basement</text>')
     else:
-        for who in ('ella', 'guest'):
-          a = P(data['knock'][who]); a = (a[0] + (-26 if who == 'ella' else 26), a[1]); t.append(f'<rect x="{a[0]-22:.1f}" y="{a[1]-9:.1f}" width="44" height="18" rx="9" fill="#fff" stroke="#23719f" stroke-width="2"/><text x="{a[0]:.1f}" y="{a[1]+4:.1f}" font-size="12" font-weight="700" fill="#23719f" text-anchor="middle">vent</text>')
         g = P((3.2, 8.75)); t.append(f'<text x="{g[0]:.1f}" y="{g[1]:.1f}" font-size="13" fill="#7a746c" text-anchor="middle">garage roof</text>')
     open(os.path.join(OUT, name), 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WW:.0f} {H:.0f}" fill="none" font-family="Helvetica,Arial,sans-serif"><rect width="{WW:.0f}" height="{H:.0f}" fill="#faf7f1"/>'+''.join(s)+'<g fill="#2b2320">'+''.join(t)+'</g></svg>\n')
     return WW, H
