@@ -69,12 +69,11 @@ Between dreams she is at home, and the player walks her through it: the view fro
 | **Kitchen** | The pot on the stove, the test on the table, the fridge door full of pictures, the radio, the jars Grandma brought in her suitcase |
 | **Living room** | The home altar, photo albums, a karaoke machine, Dad's notebook of Vietnamese words with the tones wrong, Paps' coloring book |
 | **Her room** | The mirror with the La Vang card, the school bag, a box under the bed, the window, the bed itself |
-| **Guest room, Grandma's for these days** | Her radio, her sewing box, the chair at the window. A thin wall to Ella's room: the two knock rhythms to each other in the evening |
+| **Guest room, Grandma's for these days** | At the front of the house. Her radio, her sewing box, presents to wrap together. The air vent carries sound to Ella's room: the two knock rhythms to each other in the evening |
 | **Parents' room** | The drawer with Mom's photographs, one more each day |
 | **Hall and stairs** | Height marks on a door frame, the gold-framed mirrors, the clock in the back hallway, Grandma's suitcase |
 | **Hall bathroom** | A steamed mirror to draw the tone marks on |
 | **Parents' bathroom and closet** | Dad's paper notes with the words he is learning; Mom's silk *áo dài* at the very back |
-| **Front bedroom** | The wrapping table: a present for somebody, opened on Christmas morning |
 | **Laundry room** | Coats and boots to choose, shoes to pair, a washing machine whose hum is the quietest place in the house |
 | **Backyard** | Mom's herbs, grown from Grandma's seeds, Paps' putter and a coffee cup in the grass, the moon |
 
@@ -127,11 +126,12 @@ Drawn in the same hand as Ella. Each is known from above, by shape and color alo
 They love each other and cannot talk. Ella is often frustrated by it: with the words, with herself, now and then with Grandma. This runs through the whole game.
 
 - **The player is as lost as she is.** Grandma speaks in real, complete Vietnamese. Below it stands only what Ella understands: at first a gap, and one word, *beautiful*. Who reads Vietnamese understands Grandma from the first line, and knows more than Ella does.
+- **Open, the owner's to decide:** whether Grandma has come for Christmas, as written here, or is far away and on the telephone until the end. Nothing that needs her in the house is built before that.
 - **There is little time.** Grandma has come for Christmas and will travel home again. Every day of the demo is one of the few they have, and Ella counts them.
 - **After the visit there is the telephone:** a small picture, a bad connection, somebody else handing it round, and two people who smile and do not know what to say. That is for the later game, and Ella will have words by then.
 - **It may hurt.** She guesses wrong. She nods and is ashamed of it. Mom translates a long story as "she says eat something". Once she snaps, and the door closes too loudly. Later a cut-up fruit stands outside it. Nobody explains it.
 - **Nobody is to blame.** Not Ella for not having learned, not Mom for not having taught her, not Grandma. Grandma is frustrated too, and practises an English sentence when she thinks nobody hears.
-- **They have other languages.** Hands, food, folding laundry, a song hummed together, sitting still, [knocking on the wall](house.md) between their beds. Here Ella notices more than anybody: which pot means a good day, what the tapping of the spoon says.
+- **They have other languages.** Hands, food, folding laundry, a song hummed together, sitting still, [knocking on the air vent](house.md) from room to room. Here Ella notices more than anybody: which pot means a good day, what the tapping of the spoon says.
 - **The way in is hers.** Vietnamese words change their meaning with their melody. Ella hears that melody exactly, long before she knows a word, and taps it with her fingers. She learns it as a pattern and a song, not from a list.
 - **At night** Grandma's voice can be heard from far away in every dream, never understood, always on Ella's side. The words she has learned by day become clear in it. In the tales she can go into what she cannot yet be told.
 - **One word more each morning.** At the end of the demo she understands one whole sentence for the first time. She does not become fluent. She answers with one word of her own, a little wrong, and Grandma understands it perfectly.

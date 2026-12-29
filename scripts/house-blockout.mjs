@@ -30,7 +30,7 @@ async function draw({ house: H, view, w, h }) {
         if (o.kind === 'rail') { for (let i = o.from; i <= o.to; i += .12) put(i, i + .035, 0, .9, '#3a2320'); put(o.from, o.to, .9, .98, '#3a2320'); if (up || view.eye || room) {} continue; }
         if (win) { put(o.from, o.to, 0, .75, col); put(o.from, o.to, .78, 2.05, '#cfe4f2'); }
         else if (o.kind === 'glassdoor' || o.kind === 'sidelight') put(o.from, o.to, .02, D, '#cfe4f2');
-        else if (o.kind === 'slidingdoor' || (o.kind === 'door' && !(view.openDoors ?? true))) put(o.from, o.to, .02, D, '#ffffff');
+        else if (o.kind === 'slidingdoor' || o.kind === 'lockeddoor' || (o.kind === 'door' && !(view.openDoors ?? true))) put(o.from, o.to, .02, D, '#ffffff');
         else if (o.kind === 'garagedoor') put(o.from, o.to, .02, 2.1, '#ffffff');
         put(o.from, o.to, win ? 2.08 : D, 9, col);
       }
@@ -65,7 +65,7 @@ async function draw({ house: H, view, w, h }) {
 const views = extra && existsSync(extra) ? JSON.parse(readFileSync(extra)) : [
   { name: 'floor-first', floor: 'first', pitch: 1.05 }, { name: 'floor-upper', floor: 'upper', pitch: 1.05 },
   ...['living', 'table', 'kitchen', 'dining', 'hall', 'backhall', 'laundry', 'bathroom'].map(room => ({ name: room, floor: 'first', room })),
-  ...['upperhall', 'ella', 'hallbath', 'guest', 'parents', 'parentsbath', 'momcloset', 'front'].map(room => ({ name: room, floor: 'upper', room })),
+  ...['upperhall', 'ella', 'hallbath', 'guest', 'parents', 'parentsbath', 'momcloset'].map(room => ({ name: room, floor: 'upper', room })),
 ];
 const b = await chromium.launch(), w = 960, h = 720;
 await Promise.all([0, 1, 2].map(async k => { for (let i = k; i < views.length; i += 3) {
