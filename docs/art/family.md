@@ -6,16 +6,16 @@
 
 The silver waves, plum frames, pearls, high collar, black band, folded hands and quiet smile carry over. The new drawing uses a smaller head, simplified lines around the eyes and a warmer red jacket.
 
-In the fourth row the white mustache spans the upper lip. A short cup of white hair follows the chin below a little bare skin. Both cheeks and the jaw sides stay clean. The middle three rows use lighter, rosier skin. Keep the hand gesture and both smiles.
+Mom wears a small red barrette. The pink bow belongs to the child. Dad has short, upright tufts, fine brows, a neutral gray hoodie and dark cords. Paps has a wide jaw, a fuller neck and swept gray hair. His short gray-white goatee follows the curve of his chin. Keep the darker cords on his slate hoodie and the light pink tones in both men's faces.
 
 Use the first row for the child beside Mom. Rows fit different numbers of figures, so their scales vary. The last row introduces the maternal grandmother for the Christmas memories. The small silver watch and gold band belong with her folded hands.
 
 | Row | Visible from above | Acting note |
 | --- | --- | --- |
-| Mom | Small bow, dark waves, berry and cream knit | Raise one brow before speaking. Both hands warm the cup. Change boots to slippers indoors. |
-| Dad | Short crop, glasses and gray hood | Rub the back of the neck, then slump a little at the table. |
+| Mom | Small red clip, dark waves, berry and cream knit | Raise one brow before speaking. Both hands warm the cup. Change boots to slippers indoors. |
+| Dad | Tousled hair, glasses and gray hood | Rub the back of the neck, then slump a little at the table. |
 | Nana | Straight blond hair, black frames and high-contrast red checks | Lean in, touch a shoulder and laugh with eyes closed. |
-| Paps | Silver side part, rectangular glasses, white goatee and dark blue-gray hood | Keep his greeting slow. The thumb, index finger and little finger stay up. |
+| Paps | Silver side part, rectangular glasses, close-cut gray-white goatee and dark slate hood | Keep his greeting slow. The thumb, index finger and little finger stay up. |
 | Bà ngoại | Silver waves, pearl studs and dark red jacket | Give her a beat to listen. Her eyes smile first. |
 
 The supplied drawing was checked locally. It stays out of the runtime and all textures. No family photos were used. This is an art study. The five adult rigs and animations are separate work. Keep each future house-view adult within 10,000–12,000 triangles. Use the separate [hoodie study](https://github.com/pydron-bot/mo-game/blob/ed323d59/docs/art/child-b2.jpg) for the child's costume and the small unicorn's colors.
@@ -66,3 +66,13 @@ Source illustration from [the five-row study](https://github.com/pydron-bot/mo-g
 > Edit this existing original character turnaround sheet very precisely. Exactly preserve the tall 2:3 page with five rows, the exact same characters and identical placement and consistent scale of each drawing. The top and bottom rows are approved and should remain visually identical to this input. Preserve all clean sepia ink outlines and subtle grain. Only the following changes are needed:
 > FOURTH row, the elderly silver-haired man wearing rectangular glasses. In both large portraits and all three smaller turnarounds give him a clearly visible short snowy white GOATEE: a very neatly trimmed white mustache across the upper lip and a neatly trimmed solid white half-moon of whiskers covering the entire front of his chin, exactly as WIDE AS THE MOUTH. Bare skin between lower lip and chin goatee. Its top edge is a shallow cup going up at both ends, its bottom edge closely follows the line of his round chin. Short flat white hairs. In side view the short white whiskers hug the chin, with minimal projection. Entire cheeks, jaw sides and neck are completely clean shaven. Preserve smile, tilted head, glasses, side part hair, hand sign, facial proportions, poses. Change the entire fourth row's hoodies to a dark slate blue-gray (#3a4a5f) in each view. His skin must be light ivory with a slight pink blush, including hands and neck.
 > SECOND row and THIRD row: adjust the skin of the short dark-haired man with glasses and the blonde woman with black glasses to fair ivory peach with slightly rosy cheeks, in every view, hands and neck too. Keep their clothes unchanged, same brown gray hoodie on man and same red plaid top on woman. Preserve everyone else's appearance exactly. No lettering, labels, new art, border, lines, extra people or cropped feet. Keep five rows in the exact framing, down to the bottom row.
+
+## Review of the five rows
+
+ImageGen edit of the fictional turnaround sheet at a7992086 using the following prompt.
+
+> Edit this original fictional animated game character sheet. Keep the tall 2:3 five-row warm paper sheet, full page uncropped, all six characters, poses, precisely the same number and placement of figures, expressions, poses and drawings, line quality, hand gesture, garments and props except the requested edits. No lettering. Keep the little girl and her pink bow intact. Keep the blond grandma and the silver-haired grandmother intact. Apply the following changes consistently across the front, side and rear full body figures and both busts.
+> ROW FOUR, older man with the hand sign: make his face noticeably broader, rounder, with a strong wide jaw and thicker neck. Very short gray-white stubble goatee hugging the curve of his broad chin, only a narrow rounded strip of soft gray-white with a little gray visible, no pointed beard, bare jaw sides and bare cheeks. Thin short silver-white mustache just barely wider than his mouth. Straight gray brows and thin warm gray-brown wire slightly rectangular glasses. Short cooler gray side-swept hair, short at sides. His hoodie should be charcoal slate gray with just a hint of blue, dark charcoal cords.
+> ROW TWO, younger man: make his hair very noticeably thicker, taller and tousled, sticking up in short messy dark brown tufts ALL OVER the top, including in profile. Thinner brows, same dark glasses. Mid-neutral gray pullover hoodie with dark charcoal drawstrings. Preserve neck rub.
+> For both men only, keep the complexion LIGHT AND ROSY pale pink rather than orange in both large heads and smaller figures.
+> ROW ONE change only the adult woman's pink bows into a single small red oblong barrette hair clip, in every view. Only the little girl wears a bow. Keep everyone's poses, scale and friendly lively expressions intact. Clean unified dark brown animated linework throughout. Preserve margins above and below.
