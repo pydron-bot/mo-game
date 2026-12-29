@@ -53,6 +53,10 @@ export interface MoShellSave extends MoSaveData {
   bestRoomStep: number;
   learnedWords: string[];
   memoriesSeen: string[];
+  winterChecked: string[];
+  chosenToy: string;
+  hatPaintDataUrl: string;
+  bestScooterLap: number;
   lastWakeSource: string;
   settings: MoSettings;
   [key: string]: unknown;
@@ -74,6 +78,10 @@ export const DEFAULT_SHELL_SAVE: MoShellSave = {
   bestRoomStep: 0,
   learnedWords: ['dep'], // Ella knows "beautiful" from the very first moment!
   memoriesSeen: [],
+  winterChecked: [],
+  chosenToy: '',
+  hatPaintDataUrl: '',
+  bestScooterLap: 0,
   lastWakeSource: '',
   settings: { ...DEFAULT_MO_SETTINGS },
 };

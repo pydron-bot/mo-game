@@ -600,7 +600,7 @@ export const DEFAULT_WORDS: WordsDoc = {
     calmLabel: 'Calm (soft sound, no flashes)',
   },
   learnWords: [
-    { id: 'hong', vi: 'hồng', en: 'pink', tone: 'huyen', contour: [[0, 0.65], [1, 0.25]], foundAt: 'her_room', neededAt: 'hat_paint', returnDays: [1, 2, 3], pictureHint: 'Ella’s hoodie &áo dài ribbon', draft: true },
+    { id: 'hong', vi: 'hồng', en: 'pink', tone: 'huyen', contour: [[0, 0.65], [1, 0.25]], foundAt: 'her_room', neededAt: 'hat_paint', returnDays: [1, 2, 3], pictureHint: 'Ella’s hoodie & áo dài ribbon', draft: true },
     { id: 'xanh', vi: 'xanh', en: 'blue / green', tone: 'ngang', contour: [[0, 0.55], [1, 0.55]], foundAt: 'her_room', neededAt: 'hat_paint', returnDays: [1, 2, 3], pictureHint: 'Blue trousers & pond leaves', draft: true },
     { id: 'den', vi: 'đèn', en: 'lamp / light', tone: 'huyen', contour: [[0, 0.65], [1, 0.25]], foundAt: 'living_room', neededAt: 'lantern_street', returnDays: [1, 2], pictureHint: 'Warm bedside lamp & star lantern', draft: true },
     { id: 'nuoc', vi: 'nước', en: 'water', tone: 'sac', contour: [[0, 0.45], [1, 0.92]], foundAt: 'kitchen', neededAt: 'water_puppet_stage', returnDays: [1, 2], pictureHint: 'Ripple on the moon pond', draft: true },

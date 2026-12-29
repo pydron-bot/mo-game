@@ -240,6 +240,27 @@
     }
     body.btn-left .touch-controls .touch-actions { left: 16px !important; right: auto !important; }
     body.btn-left .touch-controls .touch-stick { right: 16px !important; left: auto !important; }
+    body.in-house .touch-controls .touch-actions { display: none !important; }
+    /* ---- House HUD (Job 214) ---- */
+    #houseHud {
+      position: fixed; inset: 0; pointer-events: none; display: none; z-index: 16;
+    }
+    #houseHud.show { display: block; }
+    .house-tl {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
+      background: rgba(18, 12, 9, 0.88); border: 1.5px solid rgba(244, 196, 78, 0.42);
+      border-radius: 99px; padding: 6px 14px; font-weight: 600; font-size: 0.9em;
+    }
+    .house-tr {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+      display: flex; gap: 6px; pointer-events: auto;
+    }
+    .house-interact {
+      position: fixed; bottom: max(22px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      pointer-events: auto; display: none; padding: 10px 22px; font-size: 1em; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .house-interact.show { display: inline-flex; align-items: center; gap: 8px; }
   </style>
 </head>
 <body class="shell-open">
@@ -252,6 +273,7 @@
     <div class="title-sub" id="titleDaySub">Day 1 · 3 days before Christmas</div>
     <div class="title-menu" id="titleMenu">
       <button class="menu-btn primary" id="btnTitleDream">Dream</button>
+      <button class="menu-btn" id="btnTitleHouse">Walk the house</button>
       <button class="menu-btn" id="btnTitleContinue" style="display:none">Continue</button>
       <button class="menu-btn" id="btnTitleSettings">Settings</button>
       <button class="menu-btn" id="btnTitleStory">Story</button>
@@ -278,6 +300,16 @@
       </div>
       <div class="story-note" id="storyNote">Tap to continue · Hold to skip</div>
     </div>
+  </div>
+
+  <div id="houseHud">
+    <div class="house-tl" id="houseRoomTag">Kitchen · Day 1</div>
+    <div class="house-tr">
+      <button class="pill" id="btnHouseNotebook">Notebook</button>
+      <button class="pill primary" id="btnHouseBed">Sleep (Dream)</button>
+      <button class="pill" id="btnHouseExit">Title</button>
+    </div>
+    <button class="pill primary house-interact" id="btnHouseAct">Touch</button>
   </div>
 
   <!-- In-Game HUD -->

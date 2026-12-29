@@ -40,8 +40,11 @@ import {
 import { MEMORY_BY_ID, OPENING_STORY_BEATS, SpoonRhythmTracker, type StoryBeatDef } from './shell/story';
 import { TutorialTracker, type InputDeviceKind } from './shell/tutorial';
 import { findLineById, resolveMemoryLine, uiText, type ResolvedDialogueLine } from './shell/words';
+import { type HouseFloorId, type HouseInteractive } from './house/data';
+import { ScooterLapTracker, findNearestInteractive, resolveHousePosition, roomAtPoint, updateStairFloor } from './house/geometry';
+import { renderHousePanel } from './house/ui';
 
-type ShellMode = 'title' | 'story' | 'memory' | 'playing' | 'paused';
+type ShellMode = 'title' | 'story' | 'memory' | 'house' | 'playing' | 'paused';
 
 const params = new URLSearchParams(location.search);
 const forceWebGL = params.has('webgl');
@@ -105,6 +108,17 @@ let storyElapsed = 0;
 let lastSavedStep = -1;
 let lastPhase = sim.state.phase;
 
+// Walkable measured house state (Job 214)
+let houseX = 9.8;
+let houseY = 0;
+let houseZ = 3.2;
+let houseFacingX = 0;
+let houseFacingZ = 1;
+let houseFloor: HouseFloorId = 'first';
+let houseNearest: HouseInteractive | null = null;
+let housePanelOpen = false;
+const scooterLap = new ScooterLapTracker();
+
 // Pre-blurred canvas renderer (warm Christmas home blurred ONCE in advance!)
 const storyCanvas = document.getElementById('storyCanvas') as HTMLCanvasElement;
 const memoryBackdrop = new MemoryBackdrop(storyCanvas);
@@ -160,10 +174,17 @@ window.addEventListener('resize', () => renderer.resize(innerWidth, innerHeight)
 const titleScreen = document.getElementById('titleScreen')!;
 const titleDaySub = document.getElementById('titleDaySub')!;
 const btnTitleDream = document.getElementById('btnTitleDream')!;
+const btnTitleHouse = document.getElementById('btnTitleHouse')!;
 const btnTitleContinue = document.getElementById('btnTitleContinue')!;
 const btnTitleSettings = document.getElementById('btnTitleSettings')!;
 const btnTitleStory = document.getElementById('btnTitleStory')!;
 const titleFootNote = document.getElementById('titleFootNote')!;
+const houseHud = document.getElementById('houseHud')!;
+const houseRoomTag = document.getElementById('houseRoomTag')!;
+const btnHouseNotebook = document.getElementById('btnHouseNotebook')!;
+const btnHouseBed = document.getElementById('btnHouseBed')!;
+const btnHouseExit = document.getElementById('btnHouseExit')!;
+const btnHouseAct = document.getElementById('btnHouseAct')!;
 
 const storyScreen = document.getElementById('storyScreen')!;
 const storyCap = document.getElementById('storyCap')!;
@@ -312,10 +333,14 @@ function vibrate(ms: number) {
 function setShellMode(mode: ShellMode) {
   shellMode = mode;
   document.body.classList.toggle('shell-open', mode !== 'playing');
+  document.body.classList.toggle('in-house', mode === 'house');
   titleScreen.classList.toggle('show', mode === 'title');
   storyScreen.classList.toggle('show', mode === 'story' || mode === 'memory');
+  houseHud.classList.toggle('show', mode === 'house');
   renderer.setTitleMode(mode === 'title');
-  touchControls.setVisible(touchForced && mode === 'playing');
+  renderer.setHouseMode(mode === 'house');
+  touchControls.setVisible(touchForced && (mode === 'playing' || mode === 'house'));
+  if (mode !== 'house') housePanelOpen = false;
 
   const hasContinue = shellSave.losses > 0 || shellSave.wins > 0 || shellSave.roomStep > 0 || shellSave.storySeen;
   btnTitleContinue.style.display = hasContinue ? 'block' : 'none';
@@ -457,9 +482,73 @@ function renderPauseModal() {
   mk(uiText('backToTitle', vi), false, () => setShellMode('title'));
 }
 
+function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
+  audio.unlock();
+  if (roomFloor) houseFloor = roomFloor;
+  if (x !== undefined) houseX = x;
+  if (z !== undefined) houseZ = z;
+  housePanelOpen = false;
+  setShellMode('house');
+}
+
+function openHousePanel(item: HouseInteractive | 'notebook') {
+  if (item !== 'notebook' && item.kind === 'bed') {
+    startDream(true);
+    return;
+  }
+  if (item !== 'notebook' && item.kind === 'memory') {
+    const prevX = houseX, prevZ = houseZ, prevFloor = houseFloor;
+    enterMemory(item.memoryId || 'christmas_pot_1', () => openHouse(prevFloor, prevX, prevZ));
+    return;
+  }
+  housePanelOpen = true;
+  overlay.classList.add('show');
+  modalViBlock.style.display = 'none';
+  modalCards.innerHTML = '';
+  renderHousePanel(modalTitle, modalBody, modalFooter, item, {
+    day: shellSave.day,
+    calm: settings.calm,
+    learnedWords: shellSave.learnedWords,
+    winterChecked: shellSave.winterChecked,
+    chosenToy: shellSave.chosenToy,
+    hatPaintDataUrl: shellSave.hatPaintDataUrl,
+    bestLapSec: shellSave.bestScooterLap || null,
+    onLearnWord: (id) => {
+      if (!shellSave.learnedWords.includes(id)) {
+        shellSave.learnedWords.push(id);
+        persist();
+      }
+    },
+    onToggleWinter: (id) => {
+      const idx = shellSave.winterChecked.indexOf(id);
+      if (idx >= 0) shellSave.winterChecked.splice(idx, 1);
+      else shellSave.winterChecked.push(id);
+      persist();
+    },
+    onChooseToy: (toy) => { shellSave.chosenToy = toy; persist(); },
+    onSaveHatPaint: (url) => { shellSave.hatPaintDataUrl = url; persist(); },
+    onBeatTap: () => audio.spoonTap(true),
+    onClose: () => { housePanelOpen = false; overlay.classList.remove('show'); },
+  });
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'pill';
+  closeBtn.textContent = uiText('close', settings.fullVietnamese);
+  closeBtn.style.marginTop = '12px';
+  closeBtn.onclick = () => { housePanelOpen = false; overlay.classList.remove('show'); };
+  const closeWrap = document.createElement('div');
+  closeWrap.style.cssText = 'width:100%;display:flex;justify-content:flex-end';
+  closeWrap.appendChild(closeBtn);
+  modalFooter.appendChild(closeWrap);
+}
+
 // ---- Wire Buttons & Settings ----
 btnTitleDream.onclick = () => (shellSave.storySeen ? startDream(true) : openStory(true));
+btnTitleHouse.onclick = () => openHouse('first', 9.2, 3.2);
 btnTitleContinue.onclick = () => startDream(false);
+btnHouseNotebook.onclick = () => openHousePanel('notebook');
+btnHouseBed.onclick = () => startDream(true);
+btnHouseExit.onclick = () => setShellMode('title');
+btnHouseAct.onclick = () => { if (houseNearest) openHousePanel(houseNearest); };
 btnTitleSettings.onclick = () => optsDrawer.classList.toggle('show');
 btnTitleStory.onclick = () => openStory(true);
 btnStoryTap.onclick = () => advanceStory();
@@ -517,6 +606,11 @@ window.addEventListener('keydown', (e) => {
     if (shellMode === 'playing') { setShellMode('paused'); return; }
     if (shellMode === 'paused') { setShellMode('playing'); return; }
     if (shellMode === 'memory') { exitMemory(); return; }
+    if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; overlay.classList.remove('show'); return; }
+  }
+  if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
+    if (houseNearest) openHousePanel(houseNearest);
+    return;
   }
   if (shellMode === 'story' || shellMode === 'memory') {
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advanceStory(); }
@@ -663,9 +757,13 @@ function renderModalIfNeeded() {
     modalCards.innerHTML = '';
     const sleepCard = document.createElement('button');
     sleepCard.className = 'card';
-    sleepCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('backToSleep', vi)}</div><div class="desc">${uiText('walkHouseNote', vi)}</div>`;
+    sleepCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('backToSleep', vi)}</div><div class="desc">Jump right back in (5 s).</div>`;
     sleepCard.onclick = () => startDream(true);
-    modalCards.appendChild(sleepCard);
+    const houseCard = document.createElement('button');
+    houseCard.className = 'card';
+    houseCard.innerHTML = `<div class="from">Measured house</div><div class="title">Walk through the house</div><div class="desc">Visit the kitchen, bathroom mirror, or Ella’s bed.</div>`;
+    houseCard.onclick = () => openHouse('upper', 10.1, 2.2);
+    modalCards.append(sleepCard, houseCard);
   } else if (s.phase === 'woke_won') {
     // Christmas morning! The sentence comes back whole for the first time.
     for (const w of ['ba_grandma', 'thuong', 'con']) {
@@ -794,6 +892,47 @@ function frame(now: number) {
     return;
   }
 
+  if (shellMode === 'house') {
+    if (!housePanelOpen) {
+      const snap = inputMgr.poll(dt);
+      const gp = sampleGamepad();
+      const mx = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
+      const mz = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
+      const moving = Math.hypot(mx, mz) > 0.08;
+      if (moving) {
+        const len = Math.hypot(mx, mz);
+        const speed = 3.4;
+        const nx = houseX + (mx / len) * speed * dt;
+        const nz = houseZ + (mz / len) * speed * dt;
+        const resolved = resolveHousePosition(nx, nz, houseFloor, 0.24);
+        houseX = resolved.x;
+        houseZ = resolved.z;
+        houseFacingX = mx / len;
+        houseFacingZ = mz / len;
+      }
+      const st = updateStairFloor(houseX, houseZ, houseFloor);
+      houseFloor = st.floor;
+      houseY = st.y;
+      houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+      const roomName = roomAtPoint(houseX, houseZ, houseFloor);
+      const lap = scooterLap.observe(roomName, dt);
+      if (lap.finished && (shellSave.bestScooterLap === 0 || lap.timeSec < shellSave.bestScooterLap)) {
+        shellSave.bestScooterLap = Number(lap.timeSec.toFixed(2));
+        persist();
+      }
+      houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
+      btnHouseAct.classList.toggle('show', Boolean(houseNearest));
+      if (houseNearest) btnHouseAct.textContent = `${houseNearest.label} (E)`;
+      if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt);
+    } else {
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
+    }
+    frames++;
+    requestAnimationFrame(frame);
+    return;
+  }
+
   if (shellMode === 'playing') {
     acc += dt;
     while (acc >= MO_DT) {
@@ -870,6 +1009,21 @@ requestAnimationFrame(frame);
   enterMemory: (id = 'christmas_pot_1') => enterMemory(id),
   exitMemory: () => exitMemory(),
   tapMemoryPot: () => advanceStory(),
+  openHouse: (floor: HouseFloorId = 'first', x = 9.8, z = 3.2) => openHouse(floor, x, z),
+  houseMoveTo: (floor: HouseFloorId, x: number, z: number) => {
+    houseFloor = floor; houseX = x; houseZ = z; houseY = 0;
+    houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+    renderer.syncHouse(houseX, houseY, houseZ, 0, 1, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
+  },
+  houseOpenNotebook: () => openHousePanel('notebook'),
+  houseOpenMirror: () => {
+    const it = findNearestInteractive(10.05, 4.7, 'upper', 2.0);
+    if (it) openHousePanel(it);
+  },
+  houseOpenFridge: () => {
+    const it = findNearestInteractive(10.0, 3.92, 'first', 2.0);
+    if (it) openHousePanel(it);
+  },
   openPause: () => setShellMode('paused'),
   openSettings: (open = true) => optsDrawer.classList.toggle('show', open),
   setFullVi: (v: boolean) => { settings.fullVietnamese = v; applySettings(); },

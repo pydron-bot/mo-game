@@ -25,6 +25,8 @@ import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
 import { buildLacquerPond, type LacquerEnv } from './lacquer';
+import { HouseView } from './house/renderer';
+import type { HouseFloorId } from './house/data';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
 
@@ -164,6 +166,10 @@ export class MoRenderer {
   private arenaGrid: THREE.GridHelper;
   private borderWalls: THREE.Mesh[] = [];
   private lacquer: LacquerEnv | null = null;
+  private houseView: HouseView;
+  private houseMode = false;
+  private dreamOnlyObjects: THREE.Object3D[] = [];
+  private savedVis = new Map<THREE.Object3D, boolean>();
   private lacquerMode = true;
   private revealTime = 0;
   private lastRoomKey = '';
@@ -588,6 +594,12 @@ export class MoRenderer {
       }
       document.body.appendChild(this.edgeLayer);
     }
+
+    this.houseView = new HouseView();
+    this.scene.add(this.houseView.group);
+    this.dreamOnlyObjects = this.scene.children.filter(
+      (c) => c !== this.houseView.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
+    );
   }
 
   static async create(
@@ -663,6 +675,14 @@ export class MoRenderer {
       this.lacquer.setPondVisible(true);
       this.pipeline.render(0);
     }
+    // Pre-compile BOTH floors of the house inside the real houseMode state so entering house or bed compiles 0 pipelines!
+    this.setHouseMode(true);
+    this.houseView.firstGroup.visible = true;
+    this.houseView.upperGroup.visible = true;
+    this.pipeline.render(0);
+    this.houseView.upperGroup.visible = false;
+    this.setHouseMode(false);
+    this.pipeline.render(0);
     this.pipeline.perf.markWarm();
     this.warmPipelines = this.pipeline.perf.snapshot().pipelines;
     this.ready = true;
@@ -680,6 +700,63 @@ export class MoRenderer {
 
   setTitleMode(v: boolean) {
     this.titleMode = v;
+  }
+
+  setHouseMode(active: boolean) {
+    if (this.houseMode === active) return;
+    this.houseMode = active;
+    this.houseView.setVisible(active);
+    if (active) {
+      this.savedVis.clear();
+      for (const obj of this.dreamOnlyObjects) {
+        this.savedVis.set(obj, obj.visible);
+        obj.visible = false;
+      }
+      this.beatRing.visible = false;
+      this.drawArc.visible = false;
+      this.drawFill.visible = false;
+      this.chorusRing.visible = false;
+      this.shadowSlashMesh.visible = false;
+      this.scene.background = new THREE.Color(0xcbd8e3);
+    } else {
+      for (const [obj, vis] of this.savedVis) obj.visible = vis;
+      this.savedVis.clear();
+      this.scene.background = new THREE.Color(this.lacquerMode ? 0x0a0605 : 0x1f2226);
+    }
+    if (this.edgeLayer) this.edgeLayer.style.display = active ? 'none' : '';
+  }
+
+  syncHouse(
+    x: number,
+    y: number,
+    z: number,
+    facingX: number,
+    facingZ: number,
+    moving: boolean,
+    floor: HouseFloorId,
+    nearestX: number | null,
+    nearestZ: number | null,
+    dt: number,
+  ) {
+    this.elapsedSec += dt;
+    this.playerGroup.position.set(x, y, z);
+    this.playerGroup.rotation.y = Math.atan2(facingX, facingZ);
+    if (this.moGirl && this.poseBlender) {
+      this.idlePhase = (this.idlePhase + dt * (moving ? 1.5 : 0.45)) % 1;
+      this.poseBlender.apply(moving ? 'walk' : 'ready', this.idlePhase, dt, false);
+      this.moGirl.group.scale.setScalar(ELLA_SCALE);
+    }
+    this.houseView.sync(x, y, z, floor, nearestX, nearestZ, this.elapsedSec, dt);
+    const camX = x;
+    const camY = y + 5.6;
+    const camZ = z + 6.4;
+    this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * 8));
+    this.camera.lookAt(x, y + 0.65, z);
+    this.camera.up.set(0, 1, 0);
+    this.pipeline.render(dt);
+    const st = this.pipeline.stats;
+    this.lastDraws = st.draws;
+    this.lastTris = st.triangles;
   }
 
   setCalm(v: boolean) {
