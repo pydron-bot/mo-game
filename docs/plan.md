@@ -99,7 +99,25 @@ Between dreams she is at home, and the player walks her through it: the view fro
 | **Nana** | Dad's mother. Alive. Lives close by. Cooks spaghetti for her |
 | **Paps** | Dad's father. Alive. Lives close by. Plays golf, plays and colors with her |
 
-Both sides are home. Neither is the "normal" one, and no side is the joke. Nobody living in this family dies in the story. How they look is the owner's to decide.
+Both sides are home. Neither is the "normal" one, and no side is the joke. Nobody living in this family dies in the story.
+
+### How they look
+
+Drawn in the same hand as Ella. Each is known from above, by shape and color alone, before a face can be seen.
+
+| | Face and hair | Clothes | How they move |
+| --- | --- | --- | --- |
+| **Mom** | Warm brown skin, long dark brown waves with a side part, a small bow clip, little earrings | A thick Christmas sweater in berry red and cream with a knitted pattern, dark pleated skirt, tights and boots. At home slippers | Quick and small. One raised eyebrow says it all. Holds her cup with both hands |
+| **Dad** | Light skin, short dark brown hair that never lies flat, glasses | Gray hoodie, jeans, brown shoes; for work a dark jacket over the same hoodie | A head taller than Mom, a little stooped, one hand at his neck. Falls asleep wherever he sits |
+| **Nana** | Light skin, blond hair to the shoulders, black-framed glasses, laugh lines | Red and black checked flannel shirt, jeans | Laughs with her whole body, eyes closed. One hand always on somebody's shoulder |
+| **Paps** | Light skin, short gray hair combed to one side, gray mustache and white chin beard, thin glasses | Dark gray hoodie | Tall and calm. Instead of waving he makes the hand sign for *I love you*: thumb, first and little finger up |
+| **Bà ngoại** | The owner's to decide | | |
+
+**Two small scenes from this family**
+- **The gingerbread village.** Nana, Paps and Ella build it at the kitchen table: walls, icing, roof. The roof slides, and Paps has icing in his face. Ella places the candies by color and eats every seventh. What they built stands in the kitchen from then on.
+- **Movie night.** Dad says yes to the movie and is asleep before it starts. Mom looks at him for a long time. In the morning his neck hurts and he says he slept like a rock. "You sure did, honey."
+
+**Paps' hand sign** is the first word Ella understands without a sound. She shows it to Grandma, and Grandma, who has no idea what it means, makes it back.
 
 - **Ella does not speak Vietnamese,** and Grandma hardly any English. See below.
 - **Grandpa** is known only from a photograph and from what Mom remembers with a child's eyes. The dream is the one place where the two can meet. He is a figure at the edge of a room, never speaks, is never a trick and never a danger. Each thing Mom tells by day makes him a little clearer at night.
