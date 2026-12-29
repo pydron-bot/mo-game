@@ -6,11 +6,11 @@ import { face, type Expression } from './face';
 import { hair } from './hair';
 import { tunic } from './body';
 import { fabric } from './fabric';
-import { pajamas } from './home';
+import { pajamas, hoodie } from './home';
 import { paint } from './prints';
 import { props } from './gear';
 
-export type Outfit = 'dream' | 'pajamas';
+export type Outfit = 'dream' | 'pajamas' | 'hoodie';
 export function createChild(outfit: Outfit, close = false, expression: Expression = 'smile') {
   const child = childRig(),
     { rig, bones: b, skeleton } = child;
@@ -20,7 +20,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   const light = createStylizedRimController(0, 0, 1);
   function attach(name: string, geometry: T.BufferGeometry) {
     const material = new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide });
-    applyBandedRimShader(material, light, { wear: { value: 0 }, ...{ shadowEdge: 0.17 } });
+    applyBandedRimShader(material, light, { wear: { value: 0 }, ...{ shadowEdge: 0.066 } });
     const mesh = new T.SkinnedMesh(geometry, material);
     mesh.name = name;
     mesh.bind(skeleton, new T.Matrix4());
@@ -32,22 +32,22 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   face(g, expression);
   hair(g, dream);
   if (dream) tunic(g);
-  const mark = outfit === 'pajamas' ? pajamas(g) : null;
+  const mark = outfit === 'pajamas' ? pajamas(g) : outfit === 'hoodie' ? hoodie(g) : null;
   const body = attach(outfit, g.geometry());
   if (mark) body.material.map = paint(body.geometry, mark);
   const [outline] = addStylizedOutline(body, 0x321911);
   outline.geometry.setDrawRange(0, body.geometry.userData.hull);
-  const motion = fabric(group, child, close, dream);
+  const motion = fabric(group, child, close, outfit);
   function stand() {
     for (const joint of Object.values(b)) joint.quaternion.identity();
-    b.upperArmL.rotation.z = dream ? 0.046 : 0.051;
-    b.upperArmR.rotation.z = dream ? -0.124 : -0.051;
+    b.upperArmL.rotation.z = dream ? 0.046 : 0.045;
+    b.upperArmR.rotation.z = dream ? -0.124 : -0.045;
     b.upperArmR.rotation.y = dream ? -0.242 : 0;
     b.upperArmR.rotation.x = dream ? 0.029 : 0;
     b.lowerArmR.rotation.x = dream ? -2.107 : -0.022;
     b.lowerArmL.rotation.x = dream ? 0.175 : -0.022;
     b.lowerArmL.rotation.z = dream ? 0.128 : 0;
-    b.footL.rotation.y = dream ? 0.33 : 0.26;
+    b.footL.rotation.y = dream ? 0.33 : 0.39;
     b.footR.rotation.y = -b.footL.rotation.y;
     group.updateMatrixWorld(true);
     for (const prop of [b.hat, b.staff])

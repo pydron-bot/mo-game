@@ -4,7 +4,7 @@ import { WornClothRig, createFabricMaterial, type WornCapsuleCollider } from 'fr
 import type { ChildRig } from './skeleton';
 import { pink, cream } from './body';
 
-export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boolean, dream: boolean) {
+export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boolean, outfit: string) {
   const capsules: WornCapsuleCollider[] = [
     { bone: b.hips, a: [0, -0.043, 0], b: [0, 0.095, 0], radius: 0.094 },
     { bone: b.chest, a: [0, -0.133, 0], b: [0, 0.051, 0], radius: 0.084 },
@@ -13,7 +13,27 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
     capsules.push({ bone, a: [0, 0, 0], b: [0, -0.257, 0.003], radius: 0.088 });
   const sim = new WornClothRig(rig.root, capsules, { skinClearance: 0.006 });
   const cloth: T.Mesh[] = [];
-  if (dream)
+  if (outfit === 'hoodie') {
+    cloth.push(
+      sim.addPanel(
+        {
+          id: 'hood',
+          pinBone: b.chest,
+          cols: 10,
+          rows: 8,
+          widthTop: 0.28,
+          widthBottom: 0.23,
+          length: 0.149,
+          offset: [0, 0.121, -0.058],
+          outBias: -0.086,
+          damping: 0.133,
+          stiffness: 0.71,
+        },
+        createFabricMaterial({ style: 'drawn', color: pink, rimStrength: 0.025 }),
+      )!,
+    );
+  }
+  if (outfit === 'dream')
     for (const s of [-1, 1]) {
       const material = createFabricMaterial({
         color: pink,
@@ -106,7 +126,7 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
         const u = ((i % cols) / (cols - 1)) * 2 - 1,
           v = Math.floor(i / cols) / (rows - 1);
         const dx = 0.033 * u * (1 - u * u);
-        const dz = -(0.046 + 0.044 * v) * u ** 6;
+        const dz = spec.id === 'hood' ? 0 : -(0.046 + 0.044 * v) * u ** 6;
         vertex.setXYZ(
           i,
           pos[i * 3] + dx * across.x + dz * outward.x,

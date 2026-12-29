@@ -27,9 +27,9 @@ export function props(rig: HumanoidRig, close: boolean) {
   const brim = (u: number, t: number): Point => {
     const a = u * 2 * Math.PI;
     return [
-      left.x + 28 + 120 * (1 - t) + t * (87 * Math.sin(a) - 31 * Math.cos(a)),
-      left.y - 108 + 154 * t * Math.cos(a) + 19 * (1 - t),
-      left.z - 24 + 102 * (1 - t) + t * (-153 * Math.sin(a) + 21 * Math.cos(a)),
+      left.x + 32 + 123 * (1 - t) + t * (87 * Math.sin(a) - 31 * Math.cos(a)),
+      left.y - 118 + 154 * t * Math.cos(a) + 19 * (1 - t),
+      left.z - 24 + 102 * (1 - t) + t * (-158 * Math.sin(a) + 21 * Math.cos(a)),
     ];
   };
   const sides = close ? 42 : 18;

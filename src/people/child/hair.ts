@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { Pattern, type Point, type Binding, fade } from './pattern';
 const dark = 0x36231f,
-  warm = 0x482f29;
+  warm = 0x422b26;
 const moving: Binding = ([, y]) =>
   y > 1030
     ? ['head', 'mane', 1 - fade(y, 1030, 1090)]
@@ -36,7 +36,11 @@ function strand(g: Pattern, bone: Binding, points: Point[], width: number[], ton
 function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: number) {
   const pink = 0xfa6b8f;
   for (const s of [-1, 1]) {
-    const v = (a: number, b: number, c: number): Point => [x + s * scale * a, y + b * scale, z + c * scale];
+    const v = (a: number, b: number, c: number): Point => [
+      x + s * scale * a,
+      y + b * scale,
+      z + (c + (bone === 'head' ? 0.59 * s * a : 0)) * scale,
+    ];
     strand(g, bone, [v(5, 1, 0), v(17, 2, 2), v(28, 4, 1), v(31, 4, 0)], [7, 15, 17, 2], pink, 0.5);
     g.stroke(bone, 0xcd345a, [v(5, 0, 6), v(17, 2, 10)], 2, 0.1);
   }
@@ -71,7 +75,7 @@ export function hair(g: Pattern, braid: boolean) {
     g,
     'head',
     [
-      [39, 1247, 66],
+      [39, 1247, 56],
       [10, 1234, 99],
       [-38, 1209, 121],
       [-90, 1161, 111],
@@ -173,9 +177,9 @@ export function hair(g: Pattern, braid: boolean) {
     // Overlapping waves. Drop a short layer over the outer shoulder on each side.
     for (let i = -4; i <= 4; i++) {
       const tip = [695, 732, 668, 642, 660, 681, 681, 726, 710][i + 4];
-      const x = i * 34,
+      const x = i * 37,
         s = i < 0 ? -1 : 1;
-      const z = -115 + Math.abs(i) ** 2 * 6.3;
+      const z = -125 + Math.abs(i) ** 2 * 6.3;
       strand(
         g,
         moving,
@@ -184,17 +188,33 @@ export function hair(g: Pattern, braid: boolean) {
           [x * 0.81, 1116, z],
           [x, 1020, z - 22],
           [x - 5 * s, 944, z - 31],
-          [x + 4 * s, 872, z - 27],
-          [x - 6 * s, 802, z - 38],
-          [x + 5 * s, tip + 50, z - 33],
-          [x - 7 * s, tip, z - 15],
+          [x + 4 * s, 872, z - 43],
+          [x - 12 * s, 802, z - 56],
+          [x + 5 * s, tip + 53, z - 39],
+          [x - 12 * s, tip, z - 15],
         ],
         [32, 37, 42, 43, 38, 34, 17, 0.2],
         i % 2 ? dark : warm,
         1.13,
       );
     }
-    bow(g, 'head', -94, 1174, 103, 1.02);
+    for (const s of [-1, 1])
+      strand(
+        g,
+        moving,
+        [
+          [s * 107, 1153, 4],
+          [s * 135, 1067, 9],
+          [s * 150, 1016, 19],
+          [s * 142, 947, 8],
+          [s * 166, 873, -7],
+          [s * 151, 814, 4],
+          [s * 168, 782, 0],
+        ],
+        [13, 23, 27, 25, 27, 14, 0.2],
+        dark,
+      );
+    bow(g, 'head', -86, 1178, 142, 1.07);
   }
   g.outline = true;
 }
