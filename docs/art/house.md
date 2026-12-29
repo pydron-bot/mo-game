@@ -28,6 +28,14 @@ Use the sectional under the bay window, two lamps behind it and the high back of
 
 The stove stays on the right and the sink is below the window. The red hat and the plant sit on the floor beside the island. The diagonal pantry door leaves a path past the fridge. The second pass brought the island and fridge within roughly ten pixels of their rectangles. Cabinet trim and appliance heights still vary. The pink tree is shared with the family table view.
 
+## Family table · measured revision
+
+[Painting](home-table.jpg) · [Reference](table-blockout.jpg) · [Local opacity slider](table-review.html)
+
+![Family table and the half-opacity overlay](table-review.jpg)
+
+The short end faces the glass door. Read the dark shapes at the far end as two monitors back to back, with the laptop to one side. The outlines overlap and look like an extra screen here. Place the two office chairs and screens from the measured plan. The table and near edge of the room sit about ten pixels left of the guide. The shelf and tanks on the cut side need a reverse view.
+
 ## Earlier studies
 
 The [earlier furniture and light studies](https://github.com/pydron-bot/mo-game/blob/0ffe762d/docs/art/house.md) predate the measured layout. Only the rooms above are submitted for layout review. Keep the old images out of the build until replaced.

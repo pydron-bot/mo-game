@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family table · layout check</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;color:#41201e;background:#fdf6eb;font:16px system-ui}
+header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;flex-wrap:wrap}
+h1 {font:600 24px Georgia;margin:0}
+label {display:flex;align-items:center;gap:8px}
+input {height:36px;accent-color:#943631}
+main {display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#917555}
+figure {margin:0;position:relative}
+img {display:block;width:100%;height:auto}
+#paint {position:absolute;inset:0;opacity:.5}
+figcaption {position:absolute;bottom:1%;width:100%;text-align:center;font:600 14px system-ui}
+output {min-width:5ch}
+@media (max-width:760px) {main {grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Family table</h1><label>Paint opacity <input id="opacity" type="range" min="0" max="100" value="50"><output for="opacity">50%</output></label></header>
+<main>
+<figure><img src="home-table.jpg" alt="The painted room"><figcaption>Painted room</figcaption></figure>
+<figure><img src="table-blockout.jpg" alt="Measured room from the game camera"><img id="paint" src="home-table.jpg" alt=""><figcaption>Overlay on the measured layout</figcaption></figure>
+</main>
+<script>
+const slider=document.querySelector('#opacity');
+function update(){
+  document.querySelector('output').value=slider.value+'%';
+  document.querySelector('#paint').style.opacity=slider.value/100;
+}
+slider.addEventListener('input',update);
+update();
+</script>
+</body>
+</html>
