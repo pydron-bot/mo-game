@@ -16,11 +16,11 @@ Leave a full lane beside the island past the gingerbread bear. Lift the lid to r
 
 Give the snowy tree a place off the path at the stair turn. Keep the basement door shut. Leave three fast steps past it. Separate the hands of the clock and the pendulum from the case. One of the small mirrors will show a delayed reflection. Grandma's suitcase waits beside the mat. From the front door, turn right to the dining room. On the left the back hallway serves the coat closet, small bathroom and laundry.
 
-## Landing
+## Upstairs hall
 
 ![Cutaway of the landing](home-landing.jpg)
 
-The reading corner sits above the hall. From the cushion a child can see through the uprights. Keep a space beside the open book for the plate of fruit. The upstairs hall wraps around the stair opening. Keep the color-sorted books by the child’s door on the right and use a slim white tree there. Move the reading lamp and a chair to the parents’ end on the left. Keep the path to the linen closet open.
+The reading corner sits above the hall. From the cushion a child can see through the uprights. Keep a space beside the open book for the plate of fruit. The upstairs hall wraps around the stair opening. Keep the color-sorted books by the child’s door on the right and use a slim white tree there. The reading lamp and chair mark the parents’ end on the left. Keep the path to the linen closet open.
 
 ## The child's room
 
@@ -33,6 +33,12 @@ The blue wall on the left backs onto Grandma's closet. This room is at the back 
 ![Cutaway of the living room](home-living.jpg)
 
 Leave space on the window seat for two people to watch the putting game. Give the truck its own bell and moving wheels. Swing the sloth's long striped arms over the sofa when lifted. The fish tank and pink tree stay lit after dusk. Play the cartoon only on the screen. Put the living room on the left, with the fireplace on its outside wall. Keep the blocks beside the hearth outside the route to the hall. Leave the stockings plain. The wooden duck should only appear here if it has moved from upstairs.
+
+## Hall bathroom
+
+![Fogged mirror with a clear center above two toothbrushes](home-hall-bath.jpg)
+
+The child can trace tones in the steam as often as she likes. Leave a broad clear touch area above the faucet. Only the night light and the small ceramic tree glow. Keep the step stool, one pink brush and one blue brush.
 
 ## Guest room
 
