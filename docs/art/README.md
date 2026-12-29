@@ -1,5 +1,9 @@
 # Mơ · concept review
 
+[Choose the design at eight](child.md) · [New study credits](ASSETS_CREDITS.md)
+
+The two pink and blue sheets are the current demo candidates. The older designs below document the starting point.
+
 [Plan](../plan.md) · [The demo](../demo.md)
 
 All pictures here were drawn with an image tool from words alone, for this game. The [prompts and rights](https://github.com/pydron-bot/fresnel-engine/blob/feat/mo-art/ASSETS_CREDITS.md) are in the engine's repository.
