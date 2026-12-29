@@ -7,16 +7,17 @@ import { daylight, type Move as Original } from './moves';
 import { opponent, roles, schoolSeconds, type Act, type Role } from './opponent';
 
 import { createRide, rides, type Ride } from './child/ride';
-type Move = Action | Ride | `${Role}-${Act}`;
+import { closeActions, moments, type Moment } from './child/quiet';
+type Move = Action | Ride | Moment | `${Role}-${Act}`;
 const school = new Map<Move, { role: Role; act: Act }>();
-const seconds = { ...durations, ...rides } as Record<Move, number>;
+const seconds = { ...durations, ...moments, ...rides } as Record<Move, number>;
 for (const role of roles)
   for (const act of Object.keys(schoolSeconds) as Act[]) {
     const name: Move = `${role}-${act}`;
     school.set(name, { role, act });
     seconds[name] = schoolSeconds[act];
   }
-const dayScene = (move: Move) => move in rides || daylight(move as Original);
+const dayScene = (move: Move) => move in moments || move in rides || daylight(move as Original);
 const $ = (id: string) => document.getElementById(id)!;
 const select = document.querySelector('select')!,
   scrub = document.querySelector('input')!,
@@ -39,6 +40,7 @@ function make(day: boolean) {
 }
 const girl = make(false),
   kitchen = make(true);
+const quiet = closeActions(kitchen);
 const ride = createRide(kitchen);
 const cast = roles.map((role) => ({ role, ...opponent(role) }));
 scene.add(...cast.map((c) => c.mesh));
@@ -75,18 +77,23 @@ function draw(move: Move, phase: number, side: View, dt = 0) {
     if (enemy && c.mesh.visible) c.pose(enemy.act, phase * seconds[move]);
   }
   const model = day ? kitchen : girl;
+  quiet.reset();
   ride.show(move in rides);
   if (move in rides) {
     const time = phase * seconds[move];
     ride.pose(move as Ride, time, 3 * time * (move === 'brake' ? 1 - phase * 0.5 : 1));
     if (dt) kitchen.motion.step(dt);
     else kitchen.motion.reset();
+  } else if (move in moments) {
+    kitchen.pose(['listen', 'tapBack', 'sketch'].includes(move) ? 'table' : 'pocket', 1.45, dt);
+    quiet.pose(move as Moment, phase * seconds[move]);
+    if (!dt) kitchen.motion.reset();
   } else if (!enemy) model.pose(move as Action, phase * seconds[move], dt);
   setStylizedOutlineSize(canvas.height, 1.25);
   shade.scale.set(move === 'beaten' ? 0.85 : 0.45, 0.33, 1);
   if (enemy) shade.position.set(0, 0, 0);
   else shade.position.set(model.rig.root.position.x, 0, model.rig.root.position.z);
-  bench.visible = ['chapel', 'table', 'laugh', 'wake'].includes(move);
+  bench.visible = ['chapel', 'table', 'laugh', 'wake', 'listen', 'tapBack', 'sketch'].includes(move);
   const aspect = camera.aspect;
   if (side === 'game') {
     // The game's 16:9 room camera with a centered crop for review.
@@ -108,6 +115,11 @@ function draw(move: Move, phase: number, side: View, dt = 0) {
   if (move in rides) {
     camera.zoom *= move === 'jump' ? 0.705 : 0.84;
     if (side !== 'game') camera.lookAt(0, 0.818, 0);
+  }
+  if ((move === 'inspect' || move === 'align') && side === 'front') {
+    camera.position.set(-2.7, 2.1, -3.2);
+    camera.lookAt(0, 0.81, 0.12);
+    camera.zoom = 1.92 * Math.min(1, aspect * 0.62);
   }
   if (enemy) {
     camera.zoom *= enemy.role === 'rollCall' ? 0.59 : 0.74;
@@ -143,6 +155,9 @@ resize();
 for (const move of [
   'ready',
   'coast',
+  'sketch',
+  'trace',
+  'headphones',
   'chapel',
   'pocket',
   'table',
