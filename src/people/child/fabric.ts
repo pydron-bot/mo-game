@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { uv, mix, color, smoothstep } from 'three/tsl';
 import { WornClothRig, createFabricMaterial, type WornCapsuleCollider } from 'fresnel-engine/experimental';
 import type { ChildRig } from './skeleton';
+import { skirt } from './skirts';
 import { pink, cream } from './body';
 
 export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boolean, outfit: string) {
@@ -13,6 +14,30 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
     capsules.push({ bone, a: [0, 0, 0], b: [0, -0.257, 0.003], radius: 0.088 });
   const sim = new WornClothRig(rig.root, capsules, { skinClearance: 0.006 });
   const cloth: T.Mesh[] = [];
+  const flare =
+    outfit === 'green' || outfit === 'plaid' || outfit === 'santa' ? skirt(outfit, sim, b, close) : null;
+  if (flare) cloth.push(...flare.panels);
+  if (outfit === 'plaid' || outfit === 'santa') {
+    for (const s of [-1, 1])
+      cloth.push(
+        sim.addPanel(
+          {
+            id: 'collar' + s,
+            pinBone: b.chest,
+            cols: 6,
+            rows: 5,
+            widthTop: 0.109,
+            widthBottom: 0.072,
+            length: 0.05,
+            offset: [s * 0.037, 0.131, 0.061],
+            outBias: 0.031,
+            damping: 0.18,
+            stiffness: 0.8,
+          },
+          createFabricMaterial({ style: 'drawn', color: 0xffedd5, rimStrength: 0.01 }),
+        )!,
+      );
+  }
   if (outfit === 'hoodie') {
     cloth.push(
       sim.addPanel(
@@ -114,8 +139,11 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
   };
   function sync() {
     // Simulated geometry already includes the character's transform.
+    flare?.sync();
     for (const mesh of cloth) {
       mesh.matrix.copy(group.matrixWorld).invert();
+      mesh.matrixWorldNeedsUpdate = true;
+      if (flare) continue;
       const { pos, cols, rows, spec } = sim.panels[cloth.indexOf(mesh)];
       const vertex = mesh.geometry.getAttribute('position');
       const sign = spec.id === 'front' ? 1 : -1;
@@ -136,7 +164,6 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
       }
       vertex.needsUpdate = true;
       mesh.geometry.computeVertexNormals();
-      mesh.matrixWorldNeedsUpdate = true;
     }
     rotate(b.mane, 0, 3);
     rotate(b.plait, 3, 6);

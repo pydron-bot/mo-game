@@ -1,16 +1,18 @@
 import * as T from 'three/webgpu';
+import { uv, step, float, vec3 } from 'three/tsl';
 import { createStylizedRimController, applyBandedRimShader, addStylizedOutline } from 'fresnel-engine/stylized';
 import { childRig } from './skeleton';
 import { Pattern } from './pattern';
 import { face, type Expression } from './face';
 import { hair } from './hair';
 import { tunic } from './body';
+import { dresses, type Dress } from './dresses';
 import { fabric } from './fabric';
 import { pajamas, hoodie } from './home';
 import { paint } from './prints';
 import { props } from './gear';
 
-export type Outfit = 'dream' | 'pajamas' | 'hoodie';
+export type Outfit = 'dream' | 'pajamas' | 'hoodie' | Dress;
 export function createChild(outfit: Outfit, close = false, expression: Expression = 'smile') {
   const child = childRig(),
     { rig, bones: b, skeleton } = child;
@@ -32,8 +34,21 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   face(g, expression);
   hair(g, dream);
   if (dream) tunic(g);
+  else if (outfit === 'plaid' || outfit === 'santa' || outfit === 'green') dresses(g, outfit);
   const mark = outfit === 'pajamas' ? pajamas(g) : outfit === 'hoodie' ? hoodie(g) : null;
   const body = attach(outfit, g.geometry());
+  if (outfit === 'plaid') {
+    // Paint the checks in bind space, including the sleeves. Only pattern
+    // pieces with the plaid base dye sample this part of the material.
+    const { position, color, uv: coords } = body.geometry.attributes;
+    const dye = new T.Color(0xc13231);
+    for (let i = 0; i < position.count; i++) {
+      const check = Math.abs(color.getX(i) - dye.r) < 1e-5 && Math.abs(color.getY(i) - dye.g) < 1e-5;
+      coords.setXY(i, check ? (position.getX(i) + 0.3) * 20 : 0, check ? position.getY(i) * 20 : 0);
+    }
+    const band = step(0.63, uv().x.fract()).add(step(0.68, uv().y.fract()));
+    body.material.colorNode = vec3(float(1).sub(band.mul(0.43)));
+  }
   if (mark) body.material.map = paint(body.geometry, mark);
   const [outline] = addStylizedOutline(body, 0x321911);
   outline.geometry.setDrawRange(0, body.geometry.userData.hull);
@@ -47,6 +62,10 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     b.lowerArmR.rotation.x = dream ? -2.107 : -0.022;
     b.lowerArmL.rotation.x = dream ? 0.175 : -0.022;
     b.lowerArmL.rotation.z = dream ? 0.128 : 0;
+    if (outfit === 'green' || outfit === 'plaid' || outfit === 'santa') {
+      b.upperArmL.rotation.z = 0.166;
+      b.upperArmR.rotation.z = -0.166;
+    }
     b.footL.rotation.y = dream ? 0.33 : 0.39;
     b.footR.rotation.y = -b.footL.rotation.y;
     group.updateMatrixWorld(true);

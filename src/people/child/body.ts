@@ -74,7 +74,7 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
   const slim = fit === 'tights',
     sleep = fit === 'sleep',
     denim = fit === 'jeans';
-  const r = slim ? 46 : fit === 'silk' ? 61 : denim ? 56 : 65;
+  const r = slim ? 41 : fit === 'silk' ? 61 : denim ? 56 : 65;
   g.outline = true;
   // Both legs run under a continuous waistband, including the hidden back.
   g.loft(
@@ -82,9 +82,9 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
     color,
     [
       [688, 96, 72],
-      [645, 117, 88],
-      [586, denim ? 124 : 132, denim ? 84 : 92],
-      [533, 112, 83],
+      [645, slim ? 102 : 117, slim ? 72 : 88],
+      [586, slim ? 115 : denim ? 124 : 132, slim ? 72 : denim ? 84 : 92],
+      [533, 112, slim ? 73 : 83],
       [495, 55, 64],
       [491, 1, 1],
     ],
@@ -96,8 +96,8 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
     const end = slim || sleep ? 44 : denim ? 103 : 85;
     const rings: Section[] = [
       [635, 45, 65, x * 0.79],
-      [583, denim ? 61 : 69, denim ? 70 : 88, x * 0.9],
-      [505, denim ? 62 : 70, denim ? 76 : 89, x],
+      [583, slim ? 51 : denim ? 61 : 69, slim ? 64 : denim ? 70 : 88, x * 0.9],
+      [505, slim ? 52 : denim ? 62 : 70, slim ? 63 : denim ? 76 : 89, x],
       [405, r + 5, r + 18, x],
       [359, r + 2, r + 16, x, 1],
       [314, r, r + 14, x, 3],
