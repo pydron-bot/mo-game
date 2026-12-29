@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { upwardGlance } from './child/gestures';
 import { createChild } from './child/model';
 
 const params = new URLSearchParams(location.search);
@@ -65,11 +66,21 @@ function draw(t: number, close = hands, dt = 0) {
     breath = Math.cos(t * Math.PI * 0.5);
   vessel.position.set(0.013 * pulse, 0.793 + 0.01 * breath, 0.275 + 0.009 * pulse);
   vessel.rotation.y = pulse * 0.042;
-  actor.bones.head.rotation.set(0.22 + 0.125 * breath, -0.19 * pulse, 0.048 * pulse);
+  // Let the eyes leave the bowl before the head follows.
+  const glance = upwardGlance(0.8, -0.65);
+  const attention = (t: number) => T.MathUtils.smoothstep(t, 0.76, 1.16) - T.MathUtils.smoothstep(t, 1.82, 2.38);
+  const lift = attention(t),
+    eyes = attention(t + 0.12);
+  const mix = T.MathUtils.lerp;
+  actor.bones.head.rotation.set(
+    mix(0.22 + 0.125 * breath, glance.pitch, lift),
+    mix(-0.19 * pulse, glance.yaw, lift),
+    mix(0.048 * pulse, glance.lean, lift),
+  );
   const blink = Math.max(0, 1 - Math.abs(t - 2.45) * 7.5);
   actor.detail({
-    horizontal: -0.92 * pulse,
-    vertical: -0.28 - 0.71 * breath,
+    horizontal: mix(-0.92 * pulse, glance.horizontal, eyes),
+    vertical: mix(-0.28 - 0.71 * breath, glance.vertical, eyes),
     liftBrow: 0.72 * pulse,
     blink,
     grip: 0.9,

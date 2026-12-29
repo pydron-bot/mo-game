@@ -36,3 +36,32 @@ it('repeats all the small actions after a seek and releases their props', () => 
     actor.dispose();
   }
 });
+
+it('keeps the upward glance within the measured tilt as the eyes follow the speaker', () => {
+  const child = createChild('hoodie', true);
+  const quiet = closeActions(child),
+    player = performer(child);
+  try {
+    for (const move of ['notice', 'laugh', 'look', 'talk'] as const) {
+      for (let frame = 0; frame <= 60; frame++) {
+        const phase = frame / 60;
+        if (move === 'notice' || move === 'laugh') player.pose(move, phase * (move === 'notice' ? 1.4 : 1.6));
+        else {
+          player.pose('pocket', 1.45);
+          quiet.pose(move, phase * moments[move]);
+        }
+        const { head, neck, gazeL, gazeR } = child.bones;
+        expect(neck.rotation.x).toBeCloseTo(0);
+        expect(head.rotation.x).toBeGreaterThanOrEqual(-0.2);
+        expect(head.rotation.x).toBeLessThan(0);
+        expect(Math.abs(head.rotation.z)).toBeGreaterThanOrEqual(0.18);
+        expect(Math.abs(head.rotation.z)).toBeLessThanOrEqual(0.27);
+        expect(gazeL.rotation.x).toBeLessThan(-0.02);
+        expect(gazeR.rotation.x).toBeCloseTo(gazeL.rotation.x);
+      }
+    }
+  } finally {
+    quiet.dispose();
+    child.dispose();
+  }
+});
