@@ -1,0 +1,124 @@
+import {
+  ProjectKinds,
+  ProjectStore,
+  projectRef,
+  type GameProject,
+  type ProjectDocumentKind,
+  readProjectArchive,
+  writeProjectArchive,
+} from 'fresnel-engine/experimental';
+import {
+  MO_DOC_KINDS,
+  MO_SCHEMA_VERSION,
+  createDefaultMoBundle,
+  validateMoBundle,
+  validateEnemyDoc,
+  validateGiftDoc,
+  validateLevelDoc,
+  validateRoomPieceDoc,
+  validateWeaponDoc,
+  validateWordsDoc,
+  type DocIssue,
+  type MoDocKind,
+  type MoProjectBundle,
+} from '../schema';
+
+function check(issues: DocIssue[]) {
+  if (issues.length) throw Error(issues.map((i) => [i.doc, i.field, i.message].join(' · ')).join('\n'));
+}
+function kind<T extends { version: number }>(
+  kind: MoDocKind,
+  label: string,
+  validator: (doc: T) => DocIssue[],
+): ProjectDocumentKind {
+  return {
+    kind,
+    label,
+    folder: 'game',
+    extension: kind + '.json',
+    check(data) {
+      if (!data || typeof data !== 'object' || !('version' in data) || data.version !== MO_SCHEMA_VERSION)
+        throw Error('Unsupported ' + label + ' version');
+      if (kind !== MO_DOC_KINDS.words && (!('id' in data) || typeof data.id !== 'string' || !data.id.trim()))
+        throw Error('Missing ' + label + ' ID');
+      check(validator(data as T));
+    },
+  };
+}
+export const moKinds = new ProjectKinds().with(
+  kind(MO_DOC_KINDS.level, 'Level', validateLevelDoc),
+  kind(MO_DOC_KINDS.piece, 'Room piece', validateRoomPieceDoc),
+  kind(MO_DOC_KINDS.enemy, 'Enemy', validateEnemyDoc),
+  kind(MO_DOC_KINDS.weapon, 'Weapon', validateWeaponDoc),
+  kind(MO_DOC_KINDS.gift, 'Gift', validateGiftDoc),
+  kind(MO_DOC_KINDS.words, 'Words', validateWordsDoc),
+);
+const lists = {
+  [MO_DOC_KINDS.level]: 'levels',
+  [MO_DOC_KINDS.piece]: 'pieces',
+  [MO_DOC_KINDS.enemy]: 'enemies',
+  [MO_DOC_KINDS.weapon]: 'weapons',
+  [MO_DOC_KINDS.gift]: 'gifts',
+} as const;
+
+export async function putGame(project: GameProject, bundle = createDefaultMoBundle()) {
+  check(validateMoBundle(bundle));
+  await project.commit('Add Mơ documents', async (d) => {
+    let first = '';
+    for (const [k, table] of Object.entries(lists)) {
+      const ids = new Set<string>();
+      for (const data of bundle[table]) {
+        if (ids.has(data.id)) throw Error('Duplicate ' + k + ' ' + data.id);
+        ids.add(data.id);
+        const id = await d.add(k, 'label' in data ? data.label : data.name, data);
+        if (k === MO_DOC_KINDS.level && !first) first = id;
+      }
+    }
+    await d.add(MO_DOC_KINDS.words, 'Words', bundle.words);
+    if (first) d.set({ entry: projectRef(MO_DOC_KINDS.level, first) });
+  });
+}
+
+/** Use the identical runtime bundle for Play and cross-document checks.
+ * Keep the game's logical IDs inside documents and Studio IDs in the manifest. */
+export async function gameData(
+  project: GameProject,
+  change?: { id: string; value: unknown },
+): Promise<MoProjectBundle> {
+  const data: Omit<MoProjectBundle, 'words'> = { levels: [], pieces: [], weapons: [], gifts: [], enemies: [] };
+  let words: MoProjectBundle['words'] | undefined;
+  const seen = new Set<string>();
+  for (const [id, entry] of Object.entries(project.manifest.documents)) {
+    if (!Object.hasOwn(lists, entry.kind) && entry.kind !== MO_DOC_KINDS.words) continue;
+    const doc = change?.id === id ? change.value : await project.read(id);
+    moKinds.documents.get(entry.kind)!.check(doc);
+    if (entry.kind === MO_DOC_KINDS.words) {
+      if (words) throw Error('Choose one words document');
+      words = doc as MoProjectBundle['words'];
+    } else {
+      const logical = entry.kind + '/' + (doc as { id: string }).id;
+      if (seen.has(logical)) throw Error('Duplicate ' + logical);
+      seen.add(logical);
+      const table = lists[entry.kind as keyof typeof lists];
+      (data[table] as unknown[]).push(doc);
+    }
+  }
+  if (!words || data.levels.length === 0) throw Error('A game needs words and a level');
+  const bundle = { ...data, words };
+  check(validateMoBundle(bundle));
+  return bundle;
+}
+export async function saveDoc(project: GameProject, id: string, value: unknown) {
+  const entry = project.manifest.documents[id];
+  if (!entry || !Object.values<string>(MO_DOC_KINDS).includes(entry.kind)) throw Error('Select a game document');
+  await gameData(project, { id, value });
+  return project.commit('Edit ' + entry.name, (d) => d.write(id, value));
+}
+export async function archive(project: GameProject) {
+  await gameData(project);
+  return writeProjectArchive({ ...project.contents(), earlier: await project.earlier() });
+}
+export async function importGame(store: ProjectStore, file: Blob) {
+  const contents = await readProjectArchive(file, { kinds: moKinds });
+  return store.add(contents);
+}
