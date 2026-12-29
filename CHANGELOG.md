@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.0 · 2026-12-29
+
+- **Level 4, the Motorbike River:** Ella rides her pink and blue scooter through the rain. She leans into turns and hops over low things, and the traffic parts around her. The motorbikes are still plain blocks.
+- The corner of the screen counts the levels correctly: the chapel is a rest, not a level.
+
 ## 0.2.0 · 2026-12-29
 
 The demo has its whole shape for the first time, from the title to the third level. Much of it is still made of plain blocks.
