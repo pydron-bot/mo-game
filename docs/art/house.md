@@ -33,3 +33,27 @@ The blue wall on the left backs onto Grandma's room. Keep the patch by the pillo
 ![Cutaway of the living room](home-living.jpg)
 
 Leave space on the window seat for two people to watch the putting game. Give the truck its own bell and moving wheels. Swing the sloth's long striped arms over the sofa when lifted. The fish tank and pink tree stay lit after dusk. Play the cartoon only on the screen. Keep the blocks beside the hearth outside the route to the hall. Leave the stockings plain. The wooden duck should only appear here if it has moved from upstairs.
+
+## Guest room
+
+![Cutaway of the guest room](home-guest.jpg)
+
+The bed runs against the right wall. Its pillow faces the same end as the one on the other side. Give both rooms a single shared knocking point. The first beat comes from the child's side until Christmas Eve, when Grandma starts. Keep the chair, cardigan, sewing tin and radio together. The storage boxes stay packed. A rosemary tree and the rosary on the sill are enough for this room.
+
+## Parents' room
+
+![Cutaway of the parents' room](home-parents.jpg)
+
+Leave a pool of light under the door. Give the player time to knock. The envelope lives in the shallow drawer. Take one picture out each morning, still face down. The star on the tree repeats in the quilt. Keep the route to the practice mirror clear.
+
+## Dining room
+
+![Cutaway of the dining room](home-dining.jpg)
+
+The dark red wall faces the cabinet side. Keep the right edge of the table clear for the scooter turn. Each ornament belongs to a year. Use the prayer shelf in the quiet corner, with the picture tipped into the light. There is room to pause here without a reward or a task. The first streak of gold will run across the red wall.
+
+## Family table
+
+![Cutaway of the family table](home-family.jpg)
+
+The winter list is on the pantry door opposite the garden exit on the floor plan. The study brings both into view to show the light. The ten boxes and calendar dial need separate controls. The breakfast side takes the test, bowl and crayons, the work side keeps the papers, screens and pink pen cup. The folded-paper tree is small enough for the stool.
