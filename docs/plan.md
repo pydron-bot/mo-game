@@ -138,7 +138,7 @@ They love each other and cannot talk. Ella is often frustrated by it: with the w
 
 ### Christmas at Grandma's
 
-**Memories of last Christmas, played, not watched.** Each lasts half a minute to a minute. Something at home sets it off: a smell from the pot, a jar, a photograph, a tapping. The room around Ella goes soft and warm, and she stands in Grandma's kitchen, one year smaller.
+**Memories of last Christmas, played, not watched.** Each lasts half a minute to a minute. Something at home sets it off: a smell from the pot, a jar, a photograph, a tapping. The room around Ella goes soft and warm, and she sits beside Grandma, one year smaller.
 
 - **The same visit, again and again, and each time she understands more.** The first time Grandma's long sentence is a gap with one word in it, *beautiful*. Words found at home by day fill the gap. Nothing in the memory has changed. Ella has.
 - **One memory for each of the five levels,** and what happens in it is needed that night:
@@ -152,7 +152,8 @@ They love each other and cannot talk. Ella is often frustrated by it: with the w
 | **Level 5** | Goodbye at the door. Grandma says one sentence, and Ella only nods | The sentence comes back whole |
 
 - **On Christmas morning the telephone rings.** Grandma says the sentence from the door once more, and this time Ella understands it, and answers.
-- **One place, seen warm and a little unsharp at the edges:** Grandma's kitchen and front door, few things, all of them exact. What it looks like is the owner's to tell; until then it stays undrawn.
+- **A tight shot of the two of them.** Grandma and Ella fill the picture, faces and hands close enough to read. Mom and Dad are near, a little out of focus: a shoulder, a laugh, a hand putting a bowl down. Behind them any home at all, so blurred that only warm light and a few round Christmas lamps are left. That is how a child remembers: the person, not the furniture.
+- **Played without walking.** The camera stays close. The player taps the rhythm back, reaches for the bowl, picks a word when Ella has one.
 
 ## Learning Vietnamese
 
