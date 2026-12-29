@@ -939,9 +939,9 @@ function frame(now: number) {
       btnHouseAct.classList.toggle('show', Boolean(houseNearest));
       if (houseNearest) btnHouseAct.textContent = `${houseNearest.label} (E)`;
       if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     } else {
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     }
     frames++;
     requestAnimationFrame(frame);

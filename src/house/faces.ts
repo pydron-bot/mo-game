@@ -46,6 +46,9 @@ export interface HouseCameraFocus {
   camX: number;
   camY: number;
   camZ: number;
+  /** Where Ella steps aside while inspecting so she never blocks the fridge letters or TV screen! */
+  ellaX: number;
+  ellaZ: number;
   face: FaceSide;
 }
 
@@ -58,22 +61,26 @@ export const HOUSE_BACK_FOCUS: Record<string, HouseCameraFocus> = {
     id: 'kitchen_fridge',
     floor: 'first',
     lookX: 10.026,
-    lookY: 1.02,
+    lookY: 0.96,
     lookZ: 4.19,
     camX: 10.026,
-    camY: 1.78,
-    camZ: 2.38,
+    camY: 1.42,
+    camZ: 2.22,
+    ellaX: 9.10,
+    ellaZ: 3.72,
     face: 'back',
   },
   living_tv: {
     id: 'living_tv',
     floor: 'first',
     lookX: 2.558,
-    lookY: 1.56,
+    lookY: 1.48,
     lookZ: 4.02,
     camX: 2.558,
-    camY: 1.98,
-    camZ: 1.75,
+    camY: 1.76,
+    camZ: 1.58,
+    ellaX: 1.52,
+    ellaZ: 3.25,
     face: 'back',
   },
   plant_table: {
@@ -85,6 +92,8 @@ export const HOUSE_BACK_FOCUS: Record<string, HouseCameraFocus> = {
     camX: 7.938,
     camY: 1.85,
     camZ: 1.95,
+    ellaX: 7.05,
+    ellaZ: 3.35,
     face: 'back',
   },
 };

@@ -627,6 +627,7 @@ export class MoRenderer {
         shadows: 'off',
         csm: false,
         ao: false,
+        contactShadows: false,
         giMode: 'off',
         fog: false,
         froxelFog: false,
@@ -799,16 +800,16 @@ export class MoRenderer {
       this.drawFill.visible = false;
       this.chorusRing.visible = false;
       this.shadowSlashMesh.visible = false;
-      this.scene.background = new THREE.Color(0xcbd8e3);
-      // Warm daylight house rig reusing the same 3 scene lights (zero extra shader variants!).
-      this.hemiLight.color.setHex(0xf6ede0);
-      this.hemiLight.groundColor.setHex(0x5c4f44);
-      this.hemiLight.intensity = 1.45;
-      this.keyLight.color.setHex(0xfff1dc);
-      this.keyLight.intensity = 1.75;
-      this.keyLight.position.set(1.5, 11, 14);
-      this.rimLight.color.setHex(0xe8eef8);
-      this.rimLight.intensity = 0.55;
+      this.scene.background = new THREE.Color(0xe6edf4);
+      // Bright warm morning daylight through the bay window reusing the same 3 scene lights (zero extra shaders!).
+      this.hemiLight.color.setHex(0xfffaf2);
+      this.hemiLight.groundColor.setHex(0xb8a898);
+      this.hemiLight.intensity = 1.92;
+      this.keyLight.color.setHex(0xfff5e0);
+      this.keyLight.intensity = 2.05;
+      this.keyLight.position.set(2.5, 11.5, -4.5);
+      this.rimLight.color.setHex(0xffead0);
+      this.rimLight.intensity = 1.15;
     } else {
       for (const [obj, vis] of this.savedVis) obj.visible = vis;
       this.savedVis.clear();
@@ -838,24 +839,32 @@ export class MoRenderer {
     dt: number,
     focusItemId: string | null = null,
     reverseView = false,
+    learnedWords: readonly string[] = ['dep'],
   ) {
     this.elapsedSec += dt;
-    this.playerGroup.position.set(x, y, z);
-    this.playerGroup.rotation.y = Math.atan2(facingX, facingZ);
+    const focus = getHouseCameraFocus(focusItemId);
+    const inFocus = Boolean(focus && focus.floor === floor);
+    // When camera swings close to a back-facing object, Ella steps cleanly to the side so she never blocks it!
+    const drawX = inFocus ? focus!.ellaX : x;
+    const drawZ = inFocus ? focus!.ellaZ : z;
+    const drawFX = inFocus ? focus!.lookX - focus!.ellaX : facingX;
+    const drawFZ = inFocus ? focus!.lookZ - focus!.ellaZ : facingZ;
+    this.playerGroup.position.set(drawX, y, drawZ);
+    this.playerGroup.rotation.y = Math.atan2(drawFX, drawFZ);
     if (this.ellaHome) {
-      this.idlePhase = (this.idlePhase + dt * (moving ? 1.15 : 0.45)) % 1;
+      this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? 1.15 : 0.45)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
-      this.ellaHome.applyMove(moving ? 'walk' : 'ready', this.idlePhase, dt);
+      this.ellaHome.applyMove(moving && !inFocus ? 'walk' : 'ready', this.idlePhase, dt);
     }
-    const focus = getHouseCameraFocus(focusItemId);
-    const camX = focus && focus.floor === floor ? focus.camX : x;
-    const camY = focus && focus.floor === floor ? focus.camY : y + (reverseView ? 4.4 : 5.6);
-    const camZ = focus && focus.floor === floor ? focus.camZ : z + (reverseView ? -5.8 : 6.4);
-    const lookX = focus && focus.floor === floor ? focus.lookX : x;
-    const lookY = focus && focus.floor === floor ? focus.lookY : y + 0.65;
-    const lookZ = focus && focus.floor === floor ? focus.lookZ : z;
-    this.houseView.sync(x, y, z, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ);
+    const camX = inFocus ? focus!.camX : x;
+    const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : 5.6);
+    const camZ = inFocus ? focus!.camZ : z + (reverseView ? -5.8 : 6.4);
+    const lookX = inFocus ? focus!.lookX : x;
+    const lookY = inFocus ? focus!.lookY : y + 0.65;
+    const lookZ = inFocus ? focus!.lookZ : z;
+    this.houseView.updateFridgeMagnets(learnedWords);
+    this.houseView.sync(drawX, y, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ);
     this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * 8));
     this.camera.lookAt(lookX, lookY, lookZ);
     this.camera.up.set(0, 1, 0);

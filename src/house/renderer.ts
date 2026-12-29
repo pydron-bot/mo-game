@@ -12,12 +12,13 @@
 import * as THREE from 'three/webgpu';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId, type HouseThing } from './data';
 import { faceDir, normalizeFaces } from './faces';
+import { createFridgeMagnetsTexture, createGeckoTvTexture } from './textures';
 
 const FLOOR_COLORS: Record<string, string> = {
-  carpet: '#d5c4ac',
-  tile: '#9f9488',
-  closet: '#c7b69e',
-  concrete: '#b4b0aa',
+  carpet: '#e5dac8',
+  tile: '#bcb3a6',
+  closet: '#d8cbb8',
+  concrete: '#c6c2bc',
 };
 
 interface GeoBatch {
@@ -122,9 +123,9 @@ function pushFacePanel(
 }
 
 /**
- * Builds the fluffy pastel **rainbow dumpling** plushie sitting on the long seat of the sofa:
- * round plump layered rainbow body, **two cute stubby arms**, **two cute stubby legs** (NOT an octopus!),
- * tiny happy eyes & rosy cheeks facing `t.faces`. Soft decor: NO collider!
+ * Builds the **child-sized (~1.0 m across) fluffy pastel rainbow dumpling** sitting on the long seat
+ * of the sofa: plump round layered rainbow dome, **two long fluffy arms**, and **two long fluffy legs
+ * hanging over the front edge of the sofa seat** (NOT an octopus!). Soft decor: NO collider!
  */
 function pushRainbowDumpling(batch: GeoBatch, t: HouseThing) {
   const cx = (t.min[0] + t.max[0]) * 0.5;
@@ -135,41 +136,50 @@ function pushRainbowDumpling(batch: GeoBatch, t: HouseThing) {
   const tz = dir.dx;
   const baseY = t.base;
 
+  // Big round child-sized ~1.0 m pastel rainbow plush dome!
   const bands: Array<[number, number, number, string]> = [
-    [0.14, 0.25, 0.27, '#f8b8d0'],
-    [0.24, 0.26, 0.25, '#ffd2a8'],
-    [0.34, 0.24, 0.23, '#fff0a8'],
-    [0.44, 0.21, 0.20, '#bce8c8'],
-    [0.53, 0.16, 0.15, '#b8dcfa'],
-    [0.61, 0.10, 0.11, '#d6c2f4'],
+    [0.20, 0.46, 0.34, '#f8b8d0'],
+    [0.34, 0.48, 0.30, '#ffd2a8'],
+    [0.48, 0.45, 0.28, '#fff0a8'],
+    [0.62, 0.39, 0.26, '#bce8c8'],
+    [0.75, 0.31, 0.22, '#b8dcfa'],
+    [0.86, 0.20, 0.18, '#d6c2f4'],
   ];
   for (const [dy, r, h, col] of bands) {
-    const g = new THREE.SphereGeometry(r, 14, 10);
-    _m.compose(_p.set(cx, baseY + dy, cz), _q.identity(), _s.set(1.06, (h / (r * 2)) * 1.35, 1.02));
+    const g = new THREE.SphereGeometry(r, 16, 12);
+    _m.compose(_p.set(cx, baseY + dy, cz), _q.identity(), _s.set(1.06, (h / (r * 2)) * 1.4, 1.0));
     pushGeo(batch, g, col, _m);
   }
   _s.set(1, 1, 1);
 
+  // Two LONG fluffy arms draping gently over the front edge (`NOT an octopus` — strictly 2 arms!)
   for (const side of [-1, 1]) {
-    const arm = new THREE.SphereGeometry(0.075, 10, 8);
-    _m.compose(_p.set(cx + tx * side * 0.27 + dir.dx * 0.04, baseY + 0.30, cz + tz * side * 0.27 + dir.dz * 0.04), _q.identity(), _s.set(1.15, 0.85, 0.92));
+    const arm = new THREE.CapsuleGeometry(0.088, 0.38, 6, 10);
+    _q.setFromEuler(new THREE.Euler(0.65, 0, side * -0.35));
+    _m.compose(_p.set(cx + tx * side * 0.49 + dir.dx * 0.14, baseY + 0.36, cz + tz * side * 0.49 + dir.dz * 0.14), _q, _s);
     pushGeo(batch, arm, side < 0 ? '#ffd2a8' : '#b8dcfa', _m);
   }
+  // Two LONG fluffy legs dangling right over the front edge of the sofa seat (strictly 2 legs!)
   for (const side of [-1, 1]) {
-    const leg = new THREE.SphereGeometry(0.08, 10, 8);
-    _m.compose(_p.set(cx + tx * side * 0.12 + dir.dx * 0.14, baseY + 0.07, cz + tz * side * 0.12 + dir.dz * 0.14), _q.identity(), _s.set(0.95, 0.72, 1.2));
+    const leg = new THREE.CapsuleGeometry(0.095, 0.42, 6, 10);
+    _q.setFromEuler(new THREE.Euler(1.18, 0, side * -0.10));
+    _m.compose(_p.set(cx + tx * side * 0.20 + dir.dx * 0.40, baseY - 0.04, cz + tz * side * 0.20 + dir.dz * 0.40), _q, _s);
     pushGeo(batch, leg, side < 0 ? '#f4a4c4' : '#c6b4f0', _m);
+    const foot = new THREE.SphereGeometry(0.105, 10, 8);
+    _m.compose(_p.set(cx + tx * side * 0.22 + dir.dx * 0.56, baseY - 0.22, cz + tz * side * 0.22 + dir.dz * 0.56), _q.identity(), _s.set(0.95, 0.72, 1.15));
+    pushGeo(batch, foot, side < 0 ? '#ffd2a8' : '#bce8c8', _m);
   }
+  _q.identity();
   _s.set(1, 1, 1);
 
   for (const side of [-1, 1]) {
-    pushBox(batch, cx + tx * side * 0.085 + dir.dx * 0.245, baseY + 0.39, cz + tz * side * 0.085 + dir.dz * 0.245, 0.032, 0.038, 0.025, '#2b1e24');
-    pushBox(batch, cx + tx * side * 0.135 + dir.dx * 0.235, baseY + 0.34, cz + tz * side * 0.135 + dir.dz * 0.235, 0.045, 0.026, 0.022, '#f294b4');
+    pushBox(batch, cx + tx * side * 0.14 + dir.dx * 0.44, baseY + 0.56, cz + tz * side * 0.14 + dir.dz * 0.44, 0.048, 0.058, 0.030, '#2b1e24');
+    pushBox(batch, cx + tx * side * 0.22 + dir.dx * 0.42, baseY + 0.48, cz + tz * side * 0.22 + dir.dz * 0.42, 0.072, 0.038, 0.025, '#f28eb0');
   }
-  pushBox(batch, cx + dir.dx * 0.248, baseY + 0.34, cz + dir.dz * 0.248, 0.052, 0.018, 0.020, '#8c4c5c');
+  pushBox(batch, cx + dir.dx * 0.455, baseY + 0.48, cz + dir.dz * 0.455, 0.088, 0.026, 0.024, '#8c4c5c');
 }
 
-/** Measured furniture (`things`) oriented strictly by `docs/house.json` `faces`! */
+/** Real handcrafted furniture (`things`) oriented strictly by `docs/house.json` `faces`! */
 function pushThing(batch: GeoBatch, t: HouseThing) {
   const name = t.name.toLowerCase();
   if (name.includes('dumpling')) {
@@ -188,33 +198,123 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
     front: 'back', back: 'front', left: 'right', right: 'left',
   };
 
+  // Sculpted pink snack truck: front cab nose (street side `+z`), serving window w/ striped awning (`+x`), 4 round wheels!
+  if (name.includes('snack truck')) {
+    const bodyCol = '#f298be';
+    const cream = '#faf4ea';
+    const stripe = '#e0588c';
+    // Main cargo box (raised off ground for wheels!)
+    pushBox(batch, cx, 0.82, cz - 0.14, sx * 0.96, 1.18, sz * 0.72, bodyCol);
+    // Rounded cream roof cap + cheerful roof sign
+    pushBox(batch, cx, 1.44, cz - 0.14, sx * 1.0, 0.10, sz * 0.76, cream);
+    pushBox(batch, cx, 1.62, cz - 0.14, sx * 0.58, 0.24, 0.08, '#f4c44e');
+    // Front cab nose facing street (`+z`) with windshield, hood, chrome bumper & round headlights!
+    pushBox(batch, cx, 0.58, cz + sz * 0.34, sx * 0.92, 0.62, sz * 0.34, bodyCol);
+    pushBox(batch, cx, 1.04, cz + sz * 0.24, sx * 0.84, 0.36, sz * 0.12, '#9ec4dc'); // windshield
+    pushBox(batch, cx, 0.34, cz + sz * 0.52, sx * 0.96, 0.10, 0.08, '#dce2e8'); // bumper
+    for (const side of [-1, 1]) {
+      pushBox(batch, cx + side * sx * 0.34, 0.56, cz + sz * 0.52, 0.12, 0.12, 0.05, '#ffe89c'); // headlight
+      // 4 real cylindrical rubber tires w/ cream rims!
+      for (const wz of [-0.30, 0.32]) {
+        const tire = new THREE.CylinderGeometry(0.18, 0.18, 0.10, 14);
+        _q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
+        _m.compose(_p.set(cx + side * (sx * 0.46), 0.18, cz + wz * sz), _q, _s);
+        pushGeo(batch, tire, '#24242a', _m);
+        const rim = new THREE.CylinderGeometry(0.10, 0.10, 0.12, 10);
+        pushGeo(batch, rim, cream, _m);
+      }
+    }
+    _q.identity();
+    // Serving window recessed on the RIGHT side (`+x`) + counter shelf + pink/cream striped awning!
+    pushBox(batch, cx + sx * 0.49, 0.98, cz - 0.14, 0.04, 0.44, sz * 0.54, '#fff2d8');
+    pushBox(batch, cx + sx * 0.54, 0.74, cz - 0.14, 0.16, 0.05, sz * 0.58, cream);
+    for (let i = 0; i < 6; i++) {
+      const az = cz - 0.14 + ((i - 2.5) * sz * 0.58) / 6;
+      const awn = new THREE.BoxGeometry(0.24, 0.05, (sz * 0.58) / 6.1);
+      _q.setFromEuler(new THREE.Euler(0, 0, -0.35));
+      _m.compose(_p.set(cx + sx * 0.59, 1.24, az), _q, _s);
+      pushGeo(batch, awn, i % 2 === 0 ? stripe : cream, _m);
+    }
+    _q.identity();
+    return;
+  }
+
+  // Gingerbread bear wearing a red hat!
+  if (name.includes('gingerbread')) {
+    const brown = '#b5743c';
+    const body = new THREE.SphereGeometry(0.14, 10, 8);
+    _m.makeTranslation(cx, 0.24, cz);
+    pushGeo(batch, body, brown, _m);
+    const head = new THREE.SphereGeometry(0.11, 10, 8);
+    _m.makeTranslation(cx, 0.46, cz);
+    pushGeo(batch, head, brown, _m);
+    for (const sxE of [-0.08, 0.08]) {
+      const ear = new THREE.SphereGeometry(0.042, 8, 6);
+      _m.makeTranslation(cx + sxE, 0.54, cz);
+      pushGeo(batch, ear, brown, _m);
+    }
+    const hat = new THREE.ConeGeometry(0.09, 0.18, 10);
+    _m.makeTranslation(cx, 0.64, cz);
+    pushGeo(batch, hat, '#c93322', _m);
+    return;
+  }
+
+  // Tables & chairs with slim legs (never solid bricks!)
+  if (name.includes('chair')) {
+    pushBox(batch, cx, t.base + 0.42, cz, sx * 0.88, 0.07, sz * 0.88, t.color);
+    for (const lx of [-0.36, 0.36]) for (const lz of [-0.36, 0.36]) {
+      pushBox(batch, cx + lx * sx, t.base + 0.21, cz + lz * sz, 0.055, 0.42, 0.055, t.color);
+    }
+    if (face) pushFacePanel(batch, t, opp[face], 0, t.base + 0.72, (face === 'left' || face === 'right' ? sz : sx) * 0.86, 0.56, 0.06, t.color, -0.02);
+    return;
+  }
+  if (name.includes('long table') || name.includes('family table')) {
+    pushBox(batch, cx, t.top - 0.04, cz, sx, 0.08, sz, t.color);
+    for (const lx of [-0.42, 0.42]) for (const lz of [-0.42, 0.42]) {
+      pushBox(batch, cx + lx * sx, (t.base + t.top - 0.08) * 0.5, cz + lz * sz, 0.075, h - 0.08, 0.075, name.includes('family') ? '#5c3424' : '#dedbd2');
+    }
+    return;
+  }
+
+  // Two stacked fish tanks with glowing cyan water!
+  if (name.includes('fish tanks')) {
+    pushBox(batch, cx, 0.34, cz, sx * 0.96, 0.68, sz * 0.96, '#5c3a28'); // wooden stand
+    pushBox(batch, cx, 0.84, cz, sx * 0.90, 0.30, sz * 0.82, '#4ba8d8');
+    pushBox(batch, cx, 1.18, cz, sx * 0.90, 0.26, sz * 0.82, '#62bae6');
+    for (const fx of [-0.18, 0.06, 0.22]) {
+      pushBox(batch, cx + fx, 0.86, cz + 0.02, 0.05, 0.03, 0.02, '#ff9848');
+      pushBox(batch, cx - fx * 0.8, 1.18, cz + 0.02, 0.045, 0.028, 0.02, '#f6d24c');
+    }
+    return;
+  }
+
+  // Two glowing warm lamps on the bay-window table
+  if (name.startsWith('lamp ')) {
+    const base = new THREE.CylinderGeometry(0.06, 0.08, h * 0.55, 8);
+    _m.makeTranslation(cx, t.base + h * 0.275, cz);
+    pushGeo(batch, base, '#b8b2a6', _m);
+    const shade = new THREE.CylinderGeometry(0.09, 0.14, h * 0.40, 10);
+    _m.makeTranslation(cx, t.base + h * 0.74, cz);
+    pushGeo(batch, shade, '#fff0c8', _m);
+    return;
+  }
+
   pushBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, t.color);
   if (!face) return;
 
   if (name === 'fridge') {
-    pushFacePanel(batch, t, face, -sx * 0.24, t.base + h * 0.66, sx * 0.45, h * 0.60, 0.022, '#cfd5dc');
-    pushFacePanel(batch, t, face, sx * 0.24, t.base + h * 0.66, sx * 0.45, h * 0.60, 0.022, '#cfd5dc');
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.19, sx * 0.92, h * 0.30, 0.022, '#c5cbd4');
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.66, 0.022, h * 0.60, 0.026, '#565c64', 0.015);
-    pushFacePanel(batch, t, face, -0.06, t.base + h * 0.62, 0.026, 0.34, 0.042, '#f0f3f7', 0.028);
-    pushFacePanel(batch, t, face, 0.06, t.base + h * 0.62, 0.026, 0.34, 0.042, '#f0f3f7', 0.028);
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.31, sx * 0.54, 0.028, 0.042, '#f0f3f7', 0.028);
-    const magCols = ['#e56c9c', '#4a92d8', '#f4c44e', '#6cb878', '#e86848', '#a878d8'];
-    for (let i = 0; i < 9; i++) {
-      const mx = ((i % 3) - 1) * 0.16 + (i > 5 ? 0.05 : -0.04);
-      const my = t.base + h * (0.49 + Math.floor(i / 3) * 0.13);
-      pushFacePanel(batch, t, face, mx, my, 0.055, 0.058, 0.018, magCols[i % magCols.length], 0.026);
-    }
-    pushFacePanel(batch, t, opp[face], 0, t.base + 0.24, sx * 0.78, 0.34, 0.018, '#545860', 0.008);
+    // Plain brushed back facing default south camera (actual front doors + letter magnets sit on `fridgeMagMesh`!)
+    pushFacePanel(batch, t, opp[face], 0, t.base + 0.24, sx * 0.78, 0.34, 0.018, '#6c727c', 0.008);
     return;
   }
 
   if (name === 'television') {
     const fw = face === 'left' || face === 'right' ? sz : sx;
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.52, fw * 0.88, h * 0.80, 0.018, '#365878', 0.011);
-    pushFacePanel(batch, t, face, -fw * 0.18, t.base + h * 0.54, fw * 0.18, h * 0.42, 0.012, '#6ea8c8', 0.018);
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.06, fw * 0.18, 0.025, 0.016, '#58c878', 0.014);
+    // Vented back on opposite side; animated gecko CanvasTexture mesh attaches to living room TV front!
     pushFacePanel(batch, t, opp[face], 0, t.base + h * 0.48, fw * 0.58, h * 0.36, 0.016, '#2b2d34', 0.008);
+    if (t.room !== 'living') {
+      pushFacePanel(batch, t, face, 0, t.base + h * 0.52, fw * 0.88, h * 0.80, 0.018, '#365878', 0.011);
+    }
     return;
   }
 
@@ -236,22 +336,72 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
 
   const span = face === 'left' || face === 'right' ? sz : sx;
   if (name.includes('sofa')) {
-    pushFacePanel(batch, t, opp[face], 0, t.top + 0.04, span * 0.96, h * 0.42, 0.14, '#545459', -0.05);
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.42, span * 0.88, h * 0.22, 0.024, '#7d7d84', 0.010);
+    // Plush backrest cushions, seat cushions & colorful throw pillows!
+    pushFacePanel(batch, t, opp[face], 0, t.top + 0.08, span * 0.96, h * 0.52, 0.18, '#5a5a62', -0.06);
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.44, span * 0.90, h * 0.26, 0.032, '#868690', 0.012);
+    if (span > 2.2) {
+      pushBox(batch, cx - 1.1, t.top + 0.16, cz + 0.08, 0.34, 0.28, 0.14, '#e56c9c', 0.25);
+      pushBox(batch, cx + 0.2, t.top + 0.16, cz + 0.08, 0.34, 0.28, 0.14, '#f4c44e', -0.18);
+    }
   } else if (name.includes('bed')) {
-    pushFacePanel(batch, t, opp[face], 0, t.top + 0.06, span * 0.68, 0.12, 0.34, '#f8f4ee', -0.22);
+    pushFacePanel(batch, t, opp[face], 0, t.top + 0.08, span * 0.72, 0.15, 0.36, '#fbf8f4', -0.22);
+    pushFacePanel(batch, t, face, 0, t.top + 0.015, span * 0.96, 0.05, 0.78, t.room === 'ella' ? '#f3b8d0' : '#96a6b8', -0.45);
   } else if (name.includes('fireplace')) {
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.38, span * 0.52, h * 0.56, 0.026, '#261e1a', 0.010);
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.24, span * 0.28, h * 0.24, 0.022, '#e87838', 0.018);
+    // Carved white mantel, warm glowing firebox, 4 plain white stockings & wide silver mirror above!
+    pushFacePanel(batch, t, face, 0, t.top + 0.04, span * 1.06, 0.09, 0.34, '#f8f6f2', 0.08);
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.38, span * 0.52, h * 0.56, 0.03, '#261e1a', 0.012);
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.24, span * 0.30, h * 0.28, 0.025, '#f48636', 0.022);
+    // 4 plain white stockings hanging along the mantel!
+    for (let i = 0; i < 4; i++) {
+      const u = (i - 1.5) * 0.34;
+      pushFacePanel(batch, t, face, u, t.top - 0.14, 0.12, 0.24, 0.045, '#faf8f4', 0.12);
+      pushFacePanel(batch, t, face, u + 0.03, t.top - 0.25, 0.16, 0.08, 0.045, '#f6f2ea', 0.12);
+    }
+    // Wide silver-framed mirror mounted above the mantel!
+    pushFacePanel(batch, t, face, 0, t.top + 0.60, span * 0.74, 0.78, 0.05, '#d6dce2', -0.02);
+    pushFacePanel(batch, t, face, 0, t.top + 0.60, span * 0.66, 0.68, 0.03, '#c8d8e6', 0.01);
+  } else if (name.includes('island')) {
+    // Thick cream stone countertop overhang + recessed dark cabinet panels!
+    pushBox(batch, cx, t.top + 0.025, cz, sx + 0.12, 0.06, sz + 0.14, '#f2eee8');
+    for (const u of [-0.46, 0, 0.46]) {
+      pushFacePanel(batch, t, face, u, t.base + h * 0.46, 0.38, h * 0.72, 0.02, '#443638', 0.012);
+      pushFacePanel(batch, t, face, u, t.base + h * 0.68, 0.08, 0.028, 0.026, '#e2c06c', 0.022);
+    }
+  } else if (name.includes('wall cabinet')) {
+    // Upper kitchen cabinets with recessed doors & small green Christmas wreaths with red bows!
+    const wreathCount = span > 1.8 ? 3 : span > 1.0 ? 2 : 1;
+    for (let i = 0; i < wreathCount; i++) {
+      const u = wreathCount === 1 ? 0 : ((i / (wreathCount - 1)) - 0.5) * (span - 0.55);
+      pushFacePanel(batch, t, face, u, t.base + h * 0.5, Math.min(0.46, span / wreathCount - 0.1), h * 0.78, 0.018, '#3f3436', 0.010);
+      const wDir = faceDir(face);
+      const wx = face === 'left' || face === 'right' ? cx + wDir.dx * (sx * 0.5 + 0.035) : cx + u;
+      const wz = face === 'front' || face === 'back' ? cz + wDir.dz * (sz * 0.5 + 0.035) : cz + u;
+      const ring = new THREE.TorusGeometry(0.11, 0.035, 6, 12);
+      _q.setFromAxisAngle(_yAxis, face === 'left' || face === 'right' ? Math.PI / 2 : 0);
+      _m.compose(_p.set(wx, t.base + h * 0.52, wz), _q, _s);
+      pushGeo(batch, ring, '#3d7c46', _m);
+      pushBox(batch, wx, t.base + h * 0.40, wz, 0.06, 0.05, 0.04, '#cc332a');
+    }
+    _q.identity();
+  } else if (name.includes('television cabinet')) {
+    // Gray patterned cabinet doors + tiny family picture frames standing on top!
+    for (const u of [-0.42, 0, 0.42]) {
+      pushFacePanel(batch, t, face, u, t.base + h * 0.5, 0.34, h * 0.72, 0.02, '#c8c2b8', 0.012);
+      pushFacePanel(batch, t, face, u, t.base + h * 0.52, 0.06, 0.06, 0.024, '#e2be68', 0.022);
+    }
+    for (const [fx, col] of [[-0.45, '#f2d8d0'], [0.0, '#d8e4f0'], [0.44, '#e6e0c8']] as const) {
+      pushBox(batch, cx + fx, t.top + 0.14, cz, 0.18, 0.24, 0.03, '#4c382e');
+      pushBox(batch, cx + fx, t.top + 0.14, cz - 0.02, 0.13, 0.18, 0.02, col);
+    }
   } else if (name.includes('mirror')) {
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.5, span * 0.82, h * 0.84, 0.018, '#b8cad8', 0.010);
-  } else if (faces.length === 2 || name.includes('cabinet') || name.includes('drawer') || name.includes('dresser') || name.includes('shelf') || name.includes('counter') || name.includes('island')) {
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.5, span * 0.82, h * 0.84, 0.018, '#c8d6e2', 0.012);
+  } else if (faces.length === 2 || name.includes('cabinet') || name.includes('drawer') || name.includes('dresser') || name.includes('shelf') || name.includes('counter')) {
     for (const f of faces) {
       const fSpan = f === 'left' || f === 'right' ? sz : sx;
-      pushFacePanel(batch, t, f, 0, t.base + h * 0.5, fSpan * 0.86, h * 0.72, 0.018, '#cfc4b2', 0.008);
+      pushFacePanel(batch, t, f, 0, t.base + h * 0.5, fSpan * 0.86, h * 0.72, 0.018, '#dfd7ca', 0.010);
       if (fSpan >= 0.6) {
-        pushFacePanel(batch, t, f, -fSpan * 0.12, t.base + h * 0.55, 0.036, 0.036, 0.026, '#d8b65c', 0.018);
-        pushFacePanel(batch, t, f, fSpan * 0.12, t.base + h * 0.55, 0.036, 0.036, 0.026, '#d8b65c', 0.018);
+        pushFacePanel(batch, t, f, -fSpan * 0.12, t.base + h * 0.55, 0.036, 0.036, 0.026, '#d8b65c', 0.020);
+        pushFacePanel(batch, t, f, fSpan * 0.12, t.base + h * 0.55, 0.036, 0.036, 0.026, '#d8b65c', 0.020);
       }
     }
   }
@@ -302,7 +452,7 @@ function buildFloorMesh(
     const isHoriz = Math.abs(qz - pz) < 0.05;
     const wallBatch = isHoriz ? newBatch() : staticBatch;
     const wallGlass = glassBatch;
-    const wCol = '#ece6dc';
+    const wCol = '#f6f4ef';
 
     const put = (s: number, e: number, b: number, t: number, col: string, isGlass = false) => {
       if (e - s < 0.01) return;
@@ -380,19 +530,27 @@ function buildFloorMesh(
     pushThing(staticBatch, t);
   }
 
-  // Christmas trees inside every room (`trees`)
+  // Christmas trees with colorful ornaments & warm glowing bulbs inside every room (`trees`)
   const landingH = HOUSE_DATA.first.stairs.landing.height;
+  const ornCols = ['#f4c44e', '#e55c8a', '#59a8e8', '#fff0b8', '#d94838'];
   for (const t of data.trees) {
     const baseY = t.room === 'stairs' ? landingH : 0;
     for (let i = 0; i < 4; i++) {
-      const cone = new THREE.ConeGeometry(0.40 * (t.height * 0.5) * (1 - i * 0.19), t.height * 0.36, 10);
-      _m.makeTranslation(t.at[0], baseY + t.height * (0.22 + i * 0.19), t.at[1]);
+      const rCone = 0.40 * (t.height * 0.5) * (1 - i * 0.19);
+      const yCone = baseY + t.height * (0.22 + i * 0.19);
+      const cone = new THREE.ConeGeometry(rCone, t.height * 0.36, 10);
+      _m.makeTranslation(t.at[0], yCone, t.at[1]);
       pushGeo(staticBatch, cone, t.color, _m);
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + i * 0.9;
+        const orn = new THREE.SphereGeometry(0.036, 6, 5);
+        _m.makeTranslation(t.at[0] + Math.cos(a) * rCone * 0.72, yCone - 0.04, t.at[1] + Math.sin(a) * rCone * 0.72);
+        pushGeo(staticBatch, orn, ornCols[(i + k) % ornCols.length], _m);
+      }
     }
-    // Tiny warm gold star on top
-    const star = new THREE.OctahedronGeometry(0.08);
+    const star = new THREE.OctahedronGeometry(0.085);
     _m.makeTranslation(t.at[0], baseY + t.height * 0.98, t.at[1]);
-    pushGeo(staticBatch, star, '#f6c854', _m);
+    pushGeo(staticBatch, star, '#ffe078', _m);
   }
 
   // Stairs (on first floor, leading up to landing & upper hall)
@@ -463,6 +621,10 @@ export class HouseView {
   private readonly wallMat: THREE.MeshLambertNodeMaterial;
   private readonly glassMat: THREE.MeshBasicNodeMaterial;
   private readonly dimMat: THREE.MeshBasicNodeMaterial;
+  private readonly fridgeMagTex: ReturnType<typeof createFridgeMagnetsTexture>;
+  private readonly geckoTvTex: ReturnType<typeof createGeckoTvTexture>;
+  private lastLearnedKey = '';
+  private lastTvTick = -1;
   private readonly ringMesh: THREE.Mesh;
   private readonly dotGroup = new THREE.Group();
   private activeFloor: HouseFloorId = 'first';
@@ -471,16 +633,47 @@ export class HouseView {
     this.group.name = 'mo-measured-house';
     this.group.visible = false;
 
-    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
-    this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x1a202c, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false });
+    // Zero polygonOffset stippling — clean geometric separations eliminate corner shimmer!
+    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
+    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
+    this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+    this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x262e3e, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
 
     // Lights are owned and retuned by `MoRenderer` (reusing the 3 scene lights avoids 3↔5 light shader recompiles).
     this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
     this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
     this.upperGroup.visible = false;
     this.group.add(this.firstGroup, this.upperGroup);
+
+    // Dynamic magnetic **letters** on the fridge front (`faces: "back"` = window side `-z`!)
+    this.fridgeMagTex = createFridgeMagnetsTexture();
+    const fridgeThing = HOUSE_DATA.first.things.find((th) => th.name === 'fridge');
+    if (fridgeThing) {
+      const fw = fridgeThing.max[0] - fridgeThing.min[0];
+      const fh = fridgeThing.top - fridgeThing.base;
+      const magMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(fw * 0.96, fh * 0.96),
+        new THREE.MeshBasicNodeMaterial({ map: this.fridgeMagTex.texture }),
+      );
+      magMesh.position.set((fridgeThing.min[0] + fridgeThing.max[0]) * 0.5, fridgeThing.base + fh * 0.5, fridgeThing.min[1] - 0.015);
+      magMesh.rotation.y = Math.PI;
+      this.firstGroup.add(magMesh);
+    }
+
+    // Animated soft gecko family CanvasTexture on the living room TV screen (`faces: "back"` = `-z`!)
+    this.geckoTvTex = createGeckoTvTexture();
+    const tvThing = HOUSE_DATA.first.things.find((th) => th.room === 'living' && th.name === 'television');
+    if (tvThing) {
+      const tw = tvThing.max[0] - tvThing.min[0];
+      const thH = tvThing.top - tvThing.base;
+      const tvMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(tw * 0.90, thH * 0.84),
+        new THREE.MeshBasicNodeMaterial({ map: this.geckoTvTex.texture }),
+      );
+      tvMesh.position.set((tvThing.min[0] + tvThing.max[0]) * 0.5, tvThing.base + thH * 0.52, tvThing.min[1] - 0.015);
+      tvMesh.rotation.y = Math.PI;
+      this.firstGroup.add(tvMesh);
+    }
 
     // Per-room dim veils so ONLY the room Ella stands in shines at full brightness!
     for (const [fId, fData] of [['first', HOUSE_DATA.first], ['upper', HOUSE_DATA.upper]] as const) {
@@ -524,10 +717,23 @@ export class HouseView {
     this.group.visible = v;
   }
 
+  updateFridgeMagnets(learnedWords: readonly string[]) {
+    const key = learnedWords.join(',');
+    if (key === this.lastLearnedKey) return;
+    this.lastLearnedKey = key;
+    this.fridgeMagTex.draw(learnedWords);
+  }
+
   sync(ellaX: number, ellaY: number, ellaZ: number, floor: HouseFloorId, nearestX: number | null, nearestZ: number | null, elapsed: number, dt: number, camZ = ellaZ + 6.4) {
     this.activeFloor = floor;
     this.firstGroup.visible = floor === 'first';
     this.upperGroup.visible = floor === 'upper';
+    // Animate gecko family on the living room TV smoothly at ~12 Hz (cheap on phone!).
+    const tvStep = Math.floor(elapsed * 12);
+    if (floor === 'first' && tvStep !== this.lastTvTick) {
+      this.lastTvTick = tvStep;
+      this.geckoTvTex.draw(elapsed);
+    }
 
     // Only the room Ella currently stands in renders at full brightness; other rooms softly dim!
     for (const v of this.dimVeils) {
@@ -589,5 +795,7 @@ export class HouseView {
     this.wallMat.dispose();
     this.glassMat.dispose();
     this.dimMat.dispose();
+    this.fridgeMagTex.texture.dispose();
+    this.geckoTvTex.texture.dispose();
   }
 }
