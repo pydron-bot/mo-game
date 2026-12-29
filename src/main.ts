@@ -806,6 +806,7 @@ function syncHUD() {
   const s = sim.state;
   heroNameEl.textContent = s.nameStages[s.nameStage] ?? DEFAULT_WORDS.rollCallNameStages[0];
   roomTagEl.textContent = roomTag(s.roomOrder, s.roomStep);
+  document.body.classList.toggle('hint-faded', shellMode === 'playing' && s.time > 5.0);
   hpFillEl.style.width = `${Math.max(0, (s.hp / s.maxHp) * 100)}%`;
   giftFillEl.style.width = `${Math.max(0, (s.giftMeter / sim.tuning.giftMeterMax) * 100)}%`;
   btnWeapon.textContent = s.weapon === 'staff' ? DEFAULT_WORDS.ui.staffLabel : DEFAULT_WORDS.ui.hatLabel;

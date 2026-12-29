@@ -169,6 +169,7 @@ export class MoRenderer {
   private street: LanternStreetEnv;
   private classroom: ClassroomEnv;
   private river: MotorbikeRiverEnv;
+  private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
   private houseMode = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
@@ -209,6 +210,7 @@ export class MoRenderer {
     key.position.set(10, 18, 12);
     const rim = new THREE.DirectionalLight(lacquerMode ? 0xbedaff : 0xffe0aa, lacquerMode ? 1.28 : 0.9);
     rim.position.set(-12, 9, -12);
+    this.rimLight = rim;
     this.scene.add(hemi, key, rim);
 
     // 14 base shared materials (14 + 4 crayon + 15 lacquer + 2 moGirl + 3 school = 38 <= 40!)
@@ -1423,12 +1425,16 @@ export class MoRenderer {
     if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isRiver;
     if (isStreet) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1b2c4e);
+      this.rimLight.color.setHex(0xffd896);
+      this.rimLight.intensity = 1.48;
       if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
         this.street.gust(state.px, state.pz, state.chorusTimer > 0 ? 4.5 : 2.2);
       }
       this.street.sync(dt, state.traps ?? [], this.calmMode);
     } else if (isClassroom) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1c2f4c);
+      this.rimLight.color.setHex(0xc8e4ff);
+      this.rimLight.intensity = 1.42;
       if (state.shakeMag > 0.08 || state.chorusTimer > 0) {
         this.classroom.triggerFoldWave(state.px, state.pz, state.chorusTimer > 0 ? 1.25 : 0.9);
       } else {
@@ -1442,8 +1448,13 @@ export class MoRenderer {
       this.classroom.sync(dt, this.calmMode);
     } else if (isRiver) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(this.river.grayMode ? 0x2a2d32 : 0x1c2438);
+      // Warm golden rim on Ella straight from the oncoming motorbike headlights (0 shader recompiles!)
+      this.rimLight.color.setHex(0xffd27a);
+      this.rimLight.intensity = 1.62;
       this.river.sync(dt, state.px, state.pz, state.scooter, state.riverBikes ?? []);
     } else if (!this.houseMode && this.scene.background instanceof THREE.Color) {
+      this.rimLight.color.setHex(this.lacquerMode ? 0xbedaff : 0xffe0aa);
+      this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
       this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
     }
     this.pipeline.render(dt);
