@@ -65,7 +65,7 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
         accentColor: 0xbe295e,
         style: 'drawn',
         rimStrength: 0.02,
-        inkBorder: 0.018,
+        inkBorder: 0,
       });
       if (s > 0) {
         const coord = uv();
@@ -153,8 +153,11 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
       for (let i = 0; i < rows * cols; i++) {
         const u = ((i % cols) / (cols - 1)) * 2 - 1,
           v = Math.floor(i / cols) / (rows - 1);
-        const dx = 0.033 * u * (1 - u * u);
-        const dz = spec.id === 'hood' ? 0 : -(0.057 + 0.049 * v) * u ** 6;
+        // Tuck the pins inside the bodice and flare gradually over the hips.
+        const tuck = spec.id === 'hood' ? 0 : 1 - T.MathUtils.smoothstep(v, 0, 0.29);
+        const dx = 0.033 * u * (1 - u * u) * (1 - tuck) - 0.081 * u * tuck;
+        const dz =
+          spec.id === 'hood' ? 0 : -(0.057 + 0.049 * v) * u ** 6 - 0.025 * tuck + 0.017 * (1 - tuck) * (1 - v);
         vertex.setXYZ(
           i,
           pos[i * 3] + dx * across.x + dz * outward.x,

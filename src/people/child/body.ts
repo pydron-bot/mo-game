@@ -43,19 +43,50 @@ export function hands(g: Pattern, dream: boolean) {
     g.outline = false;
     for (let i = 0; i < 4; i++) {
       const z = -14 + i * 14;
-      g.stroke(
-        (s > 0
+      const bone = (
+        s > 0
           ? (['pinkyL', 'ringL', 'middleL', 'indexL'] as const)
-          : (['pinkyR', 'ringR', 'middleR', 'indexR'] as const))[i],
+          : (['pinkyR', 'ringR', 'middleR', 'indexR'] as const)
+      )[i];
+      const endX = x + s * (fist ? -18 : 7.2),
+        endY = fist ? 491 : 461 + 4 * Math.abs(i - 2);
+      if (g.close) {
+        g.loft(
+          bone,
+          skin,
+          [
+            [endY + 5, 6, 6, endX, z + 7],
+            [endY, 7, 7, endX, z + 7],
+            [endY - 3, 4, 5, endX, z + 7],
+            [endY - 4, 1, 1, endX, z + 7],
+          ],
+          5,
+        );
+        if (i > 0)
+          g.stroke(
+            bone,
+            0x984f36,
+            [
+              [x + s * 21, 498, z - 6],
+              [x + s * 19, 483, z - 3],
+              [endX + s * 8, endY + 3, z + 1],
+            ],
+            0.65,
+            1,
+            3,
+          );
+      }
+      g.stroke(
+        bone,
         skin,
         [
           [x + s * 14, 503, z],
           [x + s * (fist ? 7 : 13), 481, z + 4],
-          [x + s * (fist ? -18 : 5), fist ? 491 : 461 + 4 * Math.abs(i - 2), z + 7],
+          [endX, endY, z + 7],
         ],
         10,
         7,
-        5,
+        g.close ? 8 : 5,
       );
     }
     g.stroke(
@@ -185,14 +216,15 @@ export function tunic(g: Pattern) {
     [
       [956, 49, 46],
       [936, 77, 59],
-      [915, 115, 68],
-      [879, 119, 79],
+      [915, 101, 68],
+      [879, 111, 79],
       [811, 103, 83],
       [740, 99, 81],
       [683, 109, 84],
       [644, 121, 95],
-      [607, 131, 99],
-      [600, 126, 89],
+      [615, 138, 93],
+      [582, 140, 84],
+      [558, 132, 73],
     ],
     18,
   );
@@ -204,8 +236,8 @@ export function tunic(g: Pattern) {
       side(s).arm,
       pink,
       [
-        [918, 4, 9, s * 109],
-        [893, 43, 54, s * 116],
+        [917, 4, 9, s * 97],
+        [893, 40, 54, s * 109],
         [865, 47, 61, s * 121],
         [795, 44, 53, s * 134],
         [750, 42, 48, s * 139],

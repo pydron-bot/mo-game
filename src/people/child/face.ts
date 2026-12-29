@@ -119,8 +119,8 @@ export function face(close: boolean, expression: Expression) {
       g.surface(n, 3, 'eyes', 0xfff5de, (u, v) => eye(2 * u - 1, v, 3.2));
       const dx = -0.06 + (still || grin ? 0.32 * s : 0);
       for (const [w, low, high, color, h] of [
-        [0.625, 0.008, 1, 0x42241a, 4.6],
-        [0.49, 0.09, 1, 0x201412, 5.8],
+        [0.625, 0.008, 1, 0x42241a, 5.3],
+        [0.49, 0.09, 1, 0x201412, 6.4],
       ]) {
         g.surface(n, 5, gaze, color, (u, v) => {
           const k = u * 2 - 1;
@@ -141,7 +141,7 @@ export function face(close: boolean, expression: Expression) {
             eye(
               dx + (s * (du + r * v * Math.cos(u * 2 * Math.PI))) / 25,
               dv + (r * v * Math.sin(u * 2 * Math.PI)) / 35,
-              7,
+              7.7,
             ),
           true,
         );
