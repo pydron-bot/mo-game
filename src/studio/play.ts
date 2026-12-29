@@ -9,6 +9,7 @@ import { previewGame } from './preview';
 const status = document.querySelector('output')!;
 async function start() {
   const query = new URLSearchParams(location.search);
+  if (query.has('webgl')) document.querySelector('header a')!.setAttribute('href', './index.html?webgl');
   const store = new ProjectStore(new IndexedProjectBackend('mo-studio-projects'), { kinds: moKinds });
   const { project } = await store.open(query.get('project')!);
   const id = query.get('doc')!;

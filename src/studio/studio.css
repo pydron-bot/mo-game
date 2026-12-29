@@ -179,7 +179,7 @@ aside label + label {
   color: #ffab93;
 }
 @media (min-width: 761px) {
-  aside label + label {
+  aside .document-row {
     display: none;
   }
   aside {
@@ -207,6 +207,9 @@ aside label + label {
     padding: 12px 14px;
     border-bottom: 1px solid var(--rule);
     border-right: 0;
+  }
+  #project-row {
+    grid-column: 1 / -1;
   }
   #library {
     display: none;

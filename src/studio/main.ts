@@ -10,6 +10,7 @@ import { moKinds, archive, saveDoc, importGame, putGame, gameData } from './proj
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector)!;
 const store = new ProjectStore(new IndexedProjectBackend('mo-studio-projects'), { kinds: moKinds });
 const status = $('[role=status]'),
+  picker = $<HTMLSelectElement>('#project'),
   form = $<HTMLFormElement>('form'),
   kind = $<HTMLSelectElement>('#kind'),
   doc = $<HTMLSelectElement>('#doc');
@@ -159,6 +160,7 @@ function fillLists() {
 async function display(next: string) {
   const data = await project.read<Record<string, unknown>>(next);
   id = next;
+  sessionStorage.setItem(last + '/' + project.manifest.id, id);
   value = structuredClone(data);
   dirty = false;
   fillLists();
@@ -176,10 +178,25 @@ async function save() {
 }
 async function open(p: GameProject) {
   await gameData(p);
+  const list = await store.list();
   project = p;
+  picker.replaceChildren();
+  for (const { name, id, deleted, problem } of list) {
+    if (deleted === undefined && !problem) picker.add(new Option(name + ' · ' + id.slice(-6), id));
+  }
+  picker.value = p.manifest.id;
   localStorage.setItem(last, p.manifest.id);
-  await display(entries()[0][0]);
+  const prev = sessionStorage.getItem(last + '/' + p.manifest.id);
+  await display(entries().find(([id]) => id === prev)?.[0] ?? entries()[0][0]);
 }
+picker.onchange = () => {
+  const next = picker.value;
+  picker.value = project.manifest.id;
+  void run(async () => {
+    await save();
+    await open((await store.open(next)).project);
+  });
+};
 form.onsubmit = (e) => {
   e.preventDefault();
   void run(save);
@@ -235,7 +252,9 @@ file.onchange = () =>
   });
 
 void run(async () => {
-  const key = localStorage.getItem(last);
+  const saved = localStorage.getItem(last);
+  const projects = (await store.list()).filter((p) => p.deleted === undefined && !p.problem);
+  const key = projects.find((p) => p.id === saved)?.id ?? projects[0]?.id;
   if (key) {
     await open((await store.open(key)).project);
     return;

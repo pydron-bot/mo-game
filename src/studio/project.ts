@@ -123,5 +123,7 @@ export async function importGame(store: ProjectStore, file: Blob) {
   const contents = await readProjectArchive(file, { kinds: moKinds });
   const preview = await new ProjectStore(new MemoryProjectBackend(), { kinds: moKinds }).add(contents);
   await gameData(preview);
-  return store.add(contents);
+  // Import is non-destructive even if this is an older export of the
+  // open project. Validate the incoming data before making it visible.
+  return (await store.has(contents.manifest.id)) ? store.copy(contents) : store.add(contents);
 }

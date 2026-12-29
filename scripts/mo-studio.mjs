@@ -67,8 +67,25 @@ try {
   const done = page.waitForEvent('download');
   await page.tap('#export');
   const archive = await done;
+  const project = page.locator('#project');
+  const first = await project.inputValue();
   await page.setInputFiles('#file', await archive.path());
+  await page.waitForFunction(
+    (first) => document.querySelector('#project').value !== first || document.querySelector('.error'),
+    first,
+  );
+  const copy = await project.inputValue();
+  assert.notEqual(copy, first);
+  assert.equal(await page.locator('#project option').count(), 2);
+  await select('mo-enemy');
+  assert.equal(await hp.inputValue(), '97');
+  await hp.fill('98');
+  await project.selectOption(first);
   await page.waitForFunction(() => !document.querySelector('main').inert);
+  assert.equal(await hp.inputValue(), '97');
+  await project.selectOption(copy);
+  await page.waitForFunction(() => !document.querySelector('main').inert);
+  assert.equal(await hp.inputValue(), '98');
   await select('mo-words');
   await page.locator('summary').filter({ hasText: /Lines/ }).first().click();
   await page.locator('details[open] details summary').first().click();
@@ -85,6 +102,10 @@ try {
   await page.tap('#hit');
   await page.tap('#dash');
   await shot('play');
+  await page.tap('header a');
+  await page.waitForURL('**/index.html*');
+  await page.waitForFunction(() => document.querySelector('#kind').value === 'mo-weapon');
+  assert.equal(await project.inputValue(), copy);
   assert.deepEqual(errors, []);
   console.log('All six kinds, save, undo, redo, export, import, words and Play');
 } finally {
