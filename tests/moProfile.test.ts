@@ -20,7 +20,8 @@ it.each([false, true])('preserves the same profile landmarks in both outfits, cl
     expect(at(1063)).toBeGreaterThan(at(1051) + 10);
     expect(at(1032)).toBeGreaterThan(at(1027) + 2);
     expect(at(1021)).toBeGreaterThan(at(1013) + 3);
-    expect(at(1005)).toBeGreaterThan(at(980) + 15);
+    expect(at(1005)).toBeGreaterThan(at(987) + 25);
+    expect(at(985)).toBeCloseTo(68, 1);
     expect(at(1137)).toBeGreaterThan(at(1094) + 4);
   } finally {
     day.dispose();

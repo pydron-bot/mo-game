@@ -28,16 +28,20 @@ it.each([false, true])(
       expect(c.portrait.material.userData.fresnelStylized).toBeUndefined();
       const p = new T.Vector3();
       const spot = new T.Color(0xc77752);
-      let freckles = 0;
+      const freckles = [new Set<string>(), new Set<string>()];
       for (let i = 0; i < position.count; i++) {
         if (
           i < c.portrait.geometry.userData.skull &&
           Math.abs(p.fromBufferAttribute(normal, i).length() - 1) > 1e-5
         )
           throw Error('Bad normal');
-        if (Math.abs(color.getX(i) - spot.r) < 1e-6 && Math.abs(color.getY(i) - spot.g) < 1e-6) freckles++;
+        if (Math.abs(color.getX(i) - spot.r) < 1e-6 && Math.abs(color.getY(i) - spot.g) < 1e-6) {
+          // All meridians share the same centre at radius zero.
+          if (c.portrait.geometry.attributes.uv.getY(i) === 1)
+            freckles[Number(position.getX(i) > 0)].add([position.getX(i), position.getY(i)].join(','));
+        }
       }
-      expect(freckles).toBe(close ? 12 * 14 : 0);
+      for (const cheek of freckles) expect(cheek.size).toBe(close ? 4 : 0);
       for (const horizontal of [-1, 0, 1]) {
         c.detail({ horizontal });
         c.group.updateMatrixWorld(true);

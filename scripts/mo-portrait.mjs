@@ -39,12 +39,22 @@ try {
     const data = await page.evaluate(() => document.querySelector('canvas').toDataURL('image/jpeg', 0.94));
     writeFileSync(out + '/' + file + '.jpg', Buffer.from(data.split(',')[1], 'base64'));
   }
-  await save('portrait');
-  for (const x of [-12, 0, 12]) {
-    const stats = await page.evaluate((x) => window.portrait(0, x, x / 20), x);
-    console.log(x, stats);
-    assert.ok(stats.triangles + stats.outlineTriangles <= (args.includes('phone') ? 15000 : 30000));
-    await save('light' + x);
+  if (process.argv.includes('--play')) {
+    const result = await page.evaluate(() => window.playSize);
+    console.log('Screen height and triangle counts', result);
+    assert.ok(result.height >= 60 && result.height <= 140);
+    assert.ok(result.totals.every((n) => n > 0 && n <= 15000));
+    await save('play');
+  } else {
+    await save('portrait');
+    await page.evaluate(() => window.trace());
+    await save('overlay');
+    for (const x of [-12, 0, 12]) {
+      const stats = await page.evaluate((x) => window.portrait(0, x, x / 20), x);
+      console.log(x, stats);
+      assert.ok(stats.triangles + stats.outlineTriangles <= (args.includes('phone') ? 15000 : 30000));
+      await save('light' + x);
+    }
   }
   assert.deepEqual(errors, []);
 } finally {

@@ -59,7 +59,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     body.material.colorNode = vec3(float(1).sub(band.mul(0.43)));
   }
   if (mark) body.material.map = paint(body.geometry, mark);
-  const motion = fabric(group, child, close, outfit);
+  const motion = fabric(group, child, close, outfit, light);
   const acting = gestures(child);
   function stand() {
     for (const joint of Object.values(b)) joint.quaternion.identity();
