@@ -27,7 +27,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
       // Reserve a fifth of the paint for the moving lights. Keep the rest
       // diffuse and bright even when she turns her back to the key.
       const edge = normalView.z.abs();
-      const emissiveNode = attribute('color', 'vec3').mul(smoothstep(0.107, 0.195, edge).mul(0.825).add(0.005));
+      const emissiveNode = attribute('color', 'vec3').mul(smoothstep(0.055, 0.15, edge).mul(0.765).add(0.065));
       Object.assign(material, { emissiveNode });
       material.color.setScalar(0.19);
     } else applyBandedRimShader(material, light, { wear: { value: 0 }, ...{ shadowEdge: 0.066 } });

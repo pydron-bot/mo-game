@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { Pattern, type Point, type Binding, fade } from './pattern';
-const dark = 0x36231f,
-  warm = 0x422b26;
+const dark = 0x51352c,
+  warm = 0x674539;
 const moving: Binding = ([, y]) =>
   y > 1030
     ? ['head', 'mane', 1 - fade(y, 1030, 1090)]
@@ -68,8 +68,12 @@ export function hair(g: Pattern, braid: boolean) {
       const a = (u - 0.5) * Math.PI * 2;
       const c = Math.cos(a);
       const part = Math.exp(-((a - 0.36) ** 2) / 0.17);
-      const angle = v * (2.23 - 0.87 * c - 0.36 * part - 0.38 * Math.sin(a) ** 4);
-      return [135 * Math.sin(angle) * Math.sin(a), 1136 + 144 * Math.cos(angle), -2 + 148 * Math.sin(angle) * c];
+      const angle = v * (2.16 - 0.86 * c - 0.32 * part - 0.38 * Math.sin(a) ** 4);
+      return [
+        135 * Math.sin(angle) * Math.sin(a),
+        1136 + 144 * Math.cos(angle),
+        -2 + 145 * Math.sin(angle) * c - 18 * Math.max(0, c) * fade(v, 0.72, 1),
+      ];
     },
     true,
   );
@@ -77,21 +81,21 @@ export function hair(g: Pattern, braid: boolean) {
   const sweep: Point[] = [
     [47, 1222, 57],
     [22, 1231, 106],
-    [-23, 1203, 131],
-    [-56, 1170, 124],
-    [-92, 1143, 99],
-    [-107, 1116, 19],
+    [-23, 1203, 116],
+    [-56, 1170, 110],
+    [-92, 1143, 83],
+    [-111, 1091, 24],
   ];
-  strand(g, 'head', sweep, [11, 26, 31, 25, 22, 14], warm, 0.67);
+  strand(g, 'head', sweep, [11, 23, 27, 22, 20, 1], warm, 0.68);
   strand(
     g,
     'head',
     [
       [46, 1232, 61],
       [35, 1225, 111],
-      [8, 1192, 141],
-      [-19, 1170, 140],
-      [-45, 1152, 129],
+      [8, 1192, 130],
+      [-19, 1170, 129],
+      [-45, 1152, 112],
     ],
     [9, 13, 11, 6, 0.15],
     dark,
@@ -117,10 +121,10 @@ export function hair(g: Pattern, braid: boolean) {
     'head',
     [
       [-73, 1170, 95],
-      [-93, 1140, 91],
-      [-99, 1107, 77],
-      [-93, 1068, 72],
-      [-82, 1037, 86],
+      [-93, 1140, 76],
+      [-98, 1107, 62],
+      [-95, 1068, 62],
+      [-78, 1037, 84],
     ],
     [18, 19, 12, 7, 0.2],
     dark,
@@ -144,17 +148,17 @@ export function hair(g: Pattern, braid: boolean) {
     for (const line of [
       [
         [40, 1236, 79],
-        [12, 1222, 134],
-        [-23, 1204, 152],
-        [-63, 1162, 141],
-        [-101, 1129, 97],
+        [12, 1222, 122],
+        [-23, 1204, 135],
+        [-63, 1162, 122],
+        [-101, 1129, 81],
       ],
       [
         [37, 1231, 113],
-        [20, 1205, 139],
-        [-6, 1179, 147],
-        [-28, 1163, 138],
-        [-45, 1152, 128],
+        [20, 1205, 127],
+        [-6, 1179, 134],
+        [-28, 1163, 124],
+        [-45, 1152, 111],
       ],
       [
         [51, 1233, 71],
@@ -177,7 +181,7 @@ export function hair(g: Pattern, braid: boolean) {
     ] as Point[][])
       g.stroke('head', ink, line, 1.7, 0.28, 3);
   }
-  bow(g, 'head', -100, 1175, 115, 1.06);
+  bow(g, 'head', -93, 1170, 107, 1.06);
   if (braid) {
     // Plait travels around the shoulder, then lies in front of the tunic.
     for (let j = 0; j < 3; j++) {
