@@ -1,5 +1,33 @@
 # Building Paper kite
 
+## Camera angles
+
+Run the development server and open [the eight views](../../src/people/portrait.html?turn) at `/src/people/portrait.html?turn`. Each square is another frame of the same rig, from −90° to +90°. Use `?turn&plain` to compare the base mesh, `?turn&night` for the braid and `?turn&phone&webgl` for the gameplay mesh on WebGL 2. Omit `turn` to see the four drawing and model pairs or use `?overlay` for the hand traces. `?play` renders three figures at the landscape phone camera distance.
+
+```sh
+ROADMAP_SHOTS=/tmp/ella-turn node scripts/mo-portrait.mjs "$ENGINE" --turn
+ROADMAP_SHOTS=/tmp/ella-turn-phone node scripts/mo-portrait.mjs "$ENGINE" --turn --phone --webgl
+ROADMAP_SHOTS=/tmp/ella-pairs node scripts/mo-portrait.mjs "$ENGINE"
+```
+
+`createChild` builds five relative morph targets once for each actor. The skinned face, hair and outline share five weights. The outline also adjusts its normals. The targets represent front, both profiles and two upward glances. The open smile uses its own upward drawing. In the reverse view the part comes forward while the bow goes behind the temple. The camera direction is transformed into head space before drawing. The weights fade to zero behind and above the head. Setting the fourth argument to `true` omits the morph buffers entirely for a fixed overhead camera.
+
+```ts
+import { createChild } from './child/model';
+
+const actor = createChild('hoodie', false);
+scene.add(actor.group);
+// The renderer updates the weights automatically. For a CPU-side inspection
+// update both world matrices, then read the same weights.
+actor.group.updateMatrixWorld(true);
+camera.updateMatrixWorld(true);
+const influence = actor.faceCamera?.(camera);
+```
+
+The resting hoodie costs 29,990 triangles close and 14,988 in play. The dream outfit costs 29,980 and 15,000 respectively. These include the ink shell. Morph buffers cost additional memory and setup time. The close face has seven freckles per cheek. For the portrait check the staff is angled away from the eyes. The static images below show the preceding revision.
+
+## Before the angle corrections
+
 [Portrait pairs](fit/portrait.jpg) · [The same pairs with contours](fit/overlay.jpg) · [Dream outfit](fit/night-front.jpg) · [Phone camera scale](fit/play.jpg)
 
 In development open `/src/people/portrait.html`. Each drawing is a fixed crop of the approved sheet. Each adjacent panel shows the rig at 960 × 960. Add `?overlay` to repeat the drawing's hand-traced cyan guides on both panels. The curves stay fixed when the mesh changes. They are visual guides, and do not certify a 4 mm tolerance. Compare the lower jaw and the far eye in particular when she looks up. Add `?night` for the braid over her right shoulder, `?phone` to inspect the simplified mesh, `?small` for 640 px panels and `?webgl` to force WebGL 2. Use `?play` for the 844 × 390 camera check. At this scale the projected height is 96 px from floor to crown.
