@@ -50,3 +50,64 @@ it('winds through two full turns and keeps a different hand open in each chorus'
   }
   expect(sample('hitLeft', 0.1).tilt).toBe(-sample('hitRight', 0.1).tilt);
 });
+
+import * as T from 'three/webgpu';
+import { createChild } from '../src/people/child/model';
+import { performer } from '../src/people/child/perform';
+
+it('holds planted ankles through gathered strikes in a rotated arena', () => {
+  const actor = createChild('dream');
+  const { pose } = performer(actor);
+  actor.group.rotation.y = 1.31;
+  actor.group.position.set(4, 0.4, -2);
+  try {
+    for (const move of [
+      'ready',
+      'notice',
+      'left',
+      'right',
+      'charge',
+      'sweep',
+      'fore',
+      'throw',
+      'catch',
+    ] as const) {
+      let max = 0;
+      for (let i = 0; i < 31; i++) {
+        pose(move, (durations[move] * i) / 30);
+        for (const s of [1, -1]) {
+          const point = actor.group.worldToLocal(
+            actor.bones[s === 1 ? 'footL' : 'footR'].getWorldPosition(new T.Vector3()),
+          );
+          max = Math.max(max, point.distanceTo(new T.Vector3(s * 0.104, 0.054, s * 0.063)));
+        }
+      }
+      console.log(move, max);
+      expect.soft(max, move).toBeLessThan(0.001);
+    }
+  } finally {
+    actor.dispose();
+  }
+});
+it('plays all tracks in succession with moving cloth and no invalid transforms', () => {
+  const actor = createChild('dream');
+  const { pose } = performer(actor);
+  try {
+    for (const move of actions) {
+      for (let frame = 0; frame < durations[move] * 60; frame++) {
+        pose(move, frame / 60, 1 / 60);
+        actor.group.updateMatrixWorld(true);
+        expect(
+          actor.skeleton.bones.every((j) => j.matrixWorld.elements.every(Number.isFinite)),
+          move,
+        ).toBe(true);
+        expect(
+          actor.motion.sim.panels.every((panel) => panel.pos.every(Number.isFinite)),
+          move,
+        ).toBe(true);
+      }
+    }
+  } finally {
+    actor.dispose();
+  }
+});
