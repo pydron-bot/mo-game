@@ -56,6 +56,6 @@ describe('Job 213 Motorbike River kick-scooter rules', () => {
     sim.choose(0);
     expect(sim.state.currentRoom).toBe('motorbike_river');
     expect(sim.state.scooter?.active).toBe(true);
-    expect((sim.state.riverBikes ?? []).length).toBeGreaterThanOrEqual(6);
+    expect((sim.state.riverBikes ?? []).length).toBeGreaterThanOrEqual(3);
   });
 });

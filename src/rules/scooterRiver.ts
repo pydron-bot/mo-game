@@ -35,9 +35,9 @@ export interface RiverBike {
   hitCooldown: number;
 }
 
-export const SCOOTER_TOP_SPEED = 10.6;
-export const SCOOTER_ACCEL = 22.0;
-export const SCOOTER_DRAG = 3.6;
+export const SCOOTER_TOP_SPEED = 7.4;
+export const SCOOTER_ACCEL = 44.0;
+export const SCOOTER_DRAG = 4.8;
 export const SCOOTER_JUMP_VY = 7.4;
 export const SCOOTER_GRAVITY = 21.0;
 export const SCOOTER_JUMP_CLEAR_Y = 0.34;
@@ -58,14 +58,26 @@ export function createScooterState(active: boolean): ScooterState {
   };
 }
 
-export function seedRiverTraffic(room: RoomKind, halfW: number, nextId: () => number): RiverBike[] {
+export function seedRiverTraffic(room: RoomKind, halfW: number, nextId: () => number, lanes?: ReadonlyArray<{ z: number; speed: number; x: number; halfLen: number; halfWidth: number }>): RiverBike[] {
   if (room !== 'motorbike_river') return [];
-  // Four clean two-way lanes spaced away from Ella's spawn curb (`z = +2.8`)
+  if (lanes && lanes.length > 0) {
+    return lanes.map((l) => ({
+      id: nextId(),
+      x: l.x,
+      z: l.z,
+      baseZ: l.z,
+      speed: l.speed,
+      halfLen: l.halfLen,
+      halfWidth: l.halfWidth,
+      partOffsetZ: 0,
+      hitCooldown: 0,
+    }));
+  }
+  // Fallback when no layout lanes supplied (pure unit tests)
   const defs: Array<{ z: number; speed: number; count: number }> = [
-    { z: -4.2, speed: 7.4, count: 2 },
-    { z: -1.8, speed: -8.6, count: 2 },
-    { z: 0.6, speed: 9.2, count: 2 },
-    { z: 4.4, speed: -7.0, count: 2 },
+    { z: -4.2, speed: 6.8, count: 2 },
+    { z: -1.1, speed: -7.2, count: 2 },
+    { z: 1.9, speed: 6.4, count: 2 },
   ];
   const bikes: RiverBike[] = [];
   const span = (halfW + 4) * 2;
@@ -77,8 +89,8 @@ export function seedRiverTraffic(room: RoomKind, halfW: number, nextId: () => nu
         z: lane.z,
         baseZ: lane.z,
         speed: lane.speed,
-        halfLen: 1.05,
-        halfWidth: 0.46,
+        halfLen: 0.90,
+        halfWidth: 0.42,
         partOffsetZ: 0,
         hitCooldown: 0,
       });
@@ -101,14 +113,20 @@ export function stepScooter(
   const tz = ml > 1e-4 ? moveZ / ml : 0;
 
   if (ml > 0.05) {
-    sc.vx += tx * SCOOTER_ACCEL * Math.min(1, ml) * dt;
-    sc.vz += tz * SCOOTER_ACCEL * Math.min(1, ml) * dt;
+    const dot = sc.vx * tx + sc.vz * tz;
+    const revMul = dot < 0 ? 2.0 : 1.0;
+    sc.vx += tx * SCOOTER_ACCEL * revMul * Math.min(1, ml) * dt;
+    sc.vz += tz * SCOOTER_ACCEL * revMul * Math.min(1, ml) * dt;
+    const damp = Math.exp(-SCOOTER_DRAG * dt);
+    sc.vx *= damp;
+    sc.vz *= damp;
+  } else {
+    // Crisp foot-brake when releasing stick so Ella can stop on a dime for Để ý!
+    const brake = Math.exp(-18.0 * dt);
+    sc.vx *= brake;
+    sc.vz *= brake;
+    if (Math.hypot(sc.vx, sc.vz) < 0.15) { sc.vx = 0; sc.vz = 0; }
   }
-
-  // Smooth carving drag — preserves joyful scooter glide when releasing stick!
-  const damp = Math.exp(-SCOOTER_DRAG * dt);
-  sc.vx *= damp;
-  sc.vz *= damp;
 
   const spd = Math.hypot(sc.vx, sc.vz);
   if (spd > SCOOTER_TOP_SPEED) {
@@ -151,8 +169,8 @@ export function stepScooter(
     }
   }
 
-  // Passing-strike bonus scales smoothly from 1.0 (stopped) up to 1.45 (carving at top speed)
-  sc.passStrikeMul = 1.0 + Math.min(1, sc.speed / SCOOTER_TOP_SPEED) * 0.45;
+  // Passing-strike bonus scales smoothly from 1.0 (stopped) up to 1.25 (carving at top speed)
+  sc.passStrikeMul = 1.0 + Math.min(1, sc.speed / SCOOTER_TOP_SPEED) * 0.25;
 }
 
 export interface TrafficHit {
@@ -182,20 +200,20 @@ export function stepRiverTraffic(
     }
     b.hitCooldown = Math.max(0, b.hitCooldown - dt);
 
-    // Gentle parting behavior: approaching bikes steer slightly aside around Ella!
+    // Gentle parting behavior: approaching bikes steer clearly aside around Ella!
     const dx = b.x - px;
-    const approaching = (b.speed > 0 && dx < 0 && dx > -8.5) || (b.speed < 0 && dx > 0 && dx < 8.5);
+    const approaching = (b.speed > 0 && dx < 0.8 && dx > -10.5) || (b.speed < 0 && dx > -0.8 && dx < 10.5);
     let wantOffset = 0;
-    if (approaching && Math.abs(b.baseZ - pz) < 1.55) {
-      wantOffset = b.baseZ >= pz ? 1.25 : -1.25;
+    if (approaching && Math.abs(b.baseZ - pz) < 1.7) {
+      wantOffset = b.baseZ >= pz ? 1.35 : -1.35;
     }
-    b.partOffsetZ += (wantOffset - b.partOffsetZ) * Math.min(1, dt * 4.5);
+    b.partOffsetZ += (wantOffset - b.partOffsetZ) * Math.min(1, dt * 5.5);
     b.z = b.baseZ + b.partOffsetZ;
 
     // Airborne bunny hop clears low bumpers & fenders cleanly!
     if (jumpY < SCOOTER_JUMP_CLEAR_Y && b.hitCooldown <= 0) {
-      if (Math.abs(px - b.x) < b.halfLen + 0.34 && Math.abs(pz - b.z) < b.halfWidth + 0.34) {
-        b.hitCooldown = 0.7;
+      if (Math.abs(px - b.x) < b.halfLen + 0.30 && Math.abs(pz - b.z) < b.halfWidth + 0.30) {
+        b.hitCooldown = 0.8;
         hit = { bikeId: b.id, x: b.x, z: b.z };
       }
     }

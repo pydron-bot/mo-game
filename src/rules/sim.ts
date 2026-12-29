@@ -225,7 +225,10 @@ export class MoSim {
     s.roomEntryTimer = this.tuning.roomEntryGraceSec;
     s.traps = seedStreetTraps(kind, () => s.nextEntityId++);
     s.scooter = createScooterState(kind === 'motorbike_river');
-    s.riverBikes = seedRiverTraffic(kind, s.roomHalfW, () => s.nextEntityId++);
+    s.riverBikes = seedRiverTraffic(kind, s.roomHalfW, () => s.nextEntityId++, layout.lanes);
+    if (s.riverBikes.length > 0) {
+      s.lanes = s.riverBikes.map((b) => ({ z: b.z, speed: b.speed, x: b.x, halfLen: b.halfLen, halfWidth: b.halfWidth }));
+    }
     s.projectiles = [];
     s.decoys = [];
     s.hatOut = false;
@@ -739,10 +742,15 @@ export class MoSim {
 
     // ---- Player movement ----
     if (s.scooter?.active) {
-      s.dashTimer = 0;
       stepScooter(s.scooter, moveXIn, moveZIn, dashPressed, dt);
-      s.pvx = s.scooter.vx;
-      s.pvz = s.scooter.vz;
+      if (s.dashTimer > 0) {
+        s.dashTimer = Math.max(0, s.dashTimer - dt);
+        s.pvx = s.dashDirX * t.dashSpeed;
+        s.pvz = s.dashDirZ * t.dashSpeed;
+      } else {
+        s.pvx = s.scooter.vx;
+        s.pvz = s.scooter.vz;
+      }
       if (s.scooter.speed > 0.4) {
         s.facingX = s.scooter.headingX;
         s.facingZ = s.scooter.headingZ;
@@ -849,6 +857,15 @@ export class MoSim {
     this.updateDecoys(worldDt);
     if (s.riverBikes && s.riverBikes.length > 0) {
       const bikeHit = stepRiverTraffic(s.riverBikes, s.px, s.pz, s.scooter?.jumpY ?? 0, s.roomHalfW, worldDt);
+      if (s.lanes.length !== s.riverBikes.length) {
+        s.lanes = s.riverBikes.map((b) => ({ z: b.z, speed: b.speed, x: b.x, halfLen: b.halfLen, halfWidth: b.halfWidth }));
+      } else {
+        for (let i = 0; i < s.riverBikes.length; i++) {
+          const b = s.riverBikes[i];
+          const l = s.lanes[i];
+          l.x = b.x; l.z = b.z; l.speed = b.speed; l.halfLen = b.halfLen; l.halfWidth = b.halfWidth;
+        }
+      }
       if (bikeHit) this.damagePlayer(6, 'motorbike', bikeHit.x, bikeHit.z);
     }
     this.updateHazardLanes(worldDt);
