@@ -1,12 +1,14 @@
 # Mơ motion review
 
-Open [motion.html](motion.html) from a checkout with the [moves folder](moves) beside it. Use a browser with VP8 WebM playback. Choose a move, then compare **Game** and **Side** together. Pause and step through a catch, or switch between 1× and ¼×. Both speeds use the same 60 fps source frames. There are 60 pairs of silent 576 × 360 clips.
+Open [motion.html](motion.html) from a checkout with the [moves folder](moves) beside it. Use a browser with VP8 WebM playback. Choose a move, then compare **Game** and **Side** together. Pause and step through a catch, or switch between 1× and ¼×. Both speeds use the same 60 fps source frames. There are 62 pairs of silent 576 × 360 clips.
 
 For the live rig, use an engine build with the cloth and two-tone material exports. Follow the engine setup in the [project README](../../README.md), run `npm run dev` and open `/src/people/moves.html`. Add `?webgl` to request WebGL 2. The live book also has a front view. A manual seek resets the cloth. Play from the start to see the hem and hair react to the motion.
 
 - **29 core moves** include the starting steps, stop, pivot, hits from four sides and both eight-beat choruses. In [score.ts](../../src/people/child/score.ts) a cue starts at `first` and ends just before `end`, counted from frame zero. Hat release starts on frame 7 of Throw. Each chorus is four seconds at 120 beats per minute.
 - **18 enemy moves** cover warning, strike, miss, hit, end and idle for three opponents. Each uses one mesh during all six moves.
-- **Six scooter moves** take distance in metres for wheel rotation. The two front tyres steer together on a 24 cm axle. The deck leans independently. In Brake the right heel rises and presses the hinged rear pad while the left shoe stays on the deck. **Seven quiet actions** include listening, tapping the tune back and drawing.
+- **Six scooter moves** take distance in metres for wheel rotation. The two front tyres steer together on a 24 cm axle. The deck leans independently. In Brake the right heel rises and presses the hinged rear pad while the left shoe stays on the deck. **Nine quiet actions** include listening, tapping the tune back, looking up, speaking and drawing. In **Look** and **Talk** she looks up at an adult. Her pupils rise, the tilt stays within 0.18 to 0.27 radians and the head tips back by at most 0.2 radians. **Notice** and **Laugh** use the same limits. Talk is a silent gesture without lip sync.
+
+The live book uses the new head throughout. Look, Talk, Laugh and Notice are the first four updated pairs in the offline review. The other takes still show the earlier model.
 
 ## Drive a pose
 
@@ -37,6 +39,7 @@ npm run typecheck
 npm test
 node scripts/mo-perform.mjs "$ENGINE"
 node scripts/mo-perform.mjs "$ENGINE" --webgl
+node scripts/mo-reels.mjs "$ENGINE"
 ROADMAP_SHOTS=/tmp/moves node scripts/mo-perform.mjs "$ENGINE" --webgl --film
 ```
 
