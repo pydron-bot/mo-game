@@ -251,6 +251,8 @@ export interface MoState {
   losses: number;
   wins: number;
   sleepWell: boolean;
+  /** 'normal' = child-friendly default (Level 1 ~95%, night ~50% by try 3); 'brave' = 206 c baseline. */
+  difficulty: 'normal' | 'brave';
 
   // Player
   px: number;

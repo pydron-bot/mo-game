@@ -23,6 +23,7 @@ import {
   createPavilionBambooTexture,
   createReflectionTexture,
   createRoofTileTexture,
+  createShoreBankTexture,
   createSkyTexture,
 } from './textures';
 
@@ -48,7 +49,7 @@ export interface LacquerEnv {
   setRoomSize(halfW: number, halfH: number): void;
   /** Update visible frustum-culled room piece props without allocating or compiling mid-play. */
   setProps(props: readonly LacquerPieceSpec[], pondVisible: boolean): void;
-  update(time: number, camX: number): void;
+  update(time: number, camX: number, camera?: T.Camera): void;
   dispose(): void;
 }
 
@@ -75,6 +76,7 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const bambooTex = createPavilionBambooTexture();
   const tileTex = createRoofTileTexture();
   const reflTex = createReflectionTexture();
+  const shoreBankTex = createShoreBankTexture();
   const otherFloorTex = createOtherRoomFloorTexture();
 
   const uTime: N = uniform(0);
@@ -91,20 +93,25 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const waveB: N = cos(wp.x.mul(1.25).sub(uTime.mul(0.82)).add(wp.z.mul(0.42))).mul(0.015);
   const goldSample: N = texture(goldTex, q.mul(vec2(5.2, 4.0)).add(vec2(waveA, waveB))).rgb;
 
-  // Lifted ONE step from near-pitch-black (`#101711/#181f16` -> `#1e2b21/#2b3a2d`) so phones read clearly!
+  // Rich lacquer water: darker toward near viewer (`q.y -> 0`), horizontal painterly brush marks!
   const edgeFade: N = smoothstep(0.58, 1.0, abs(q.x.sub(0.5)).mul(2.0).max(abs(q.y.sub(0.5)).mul(2.0)));
-  const jadeNoise: N = sin(wp.x.mul(0.32).add(wp.z.mul(0.26))).mul(0.5).add(0.5);
-  const jade: N = mix(mix(color(0x1e2b21), color(0x2b3a2d), jadeNoise.mul(0.58)), color(0x121812), edgeFade);
+  const frontDark: N = smoothstep(0.05, 0.88, q.y);
+  const brushA: N = sin(wp.z.mul(4.2).add(sin(wp.x.mul(0.55)).mul(2.1))).mul(0.5).add(0.5);
+  const brushB: N = cos(wp.z.mul(9.6).sub(wp.x.mul(0.9)).add(uTime.mul(0.18))).mul(0.5).add(0.5);
+  const brushMask: N = brushA.mul(0.58).add(brushB.mul(0.42));
+  const jadeDeep: N = mix(color(0x0d140f), color(0x233326), frontDark);
+  const jadeLit: N = mix(color(0x162119), color(0x324434), frontDark);
+  const jade: N = mix(mix(jadeDeep, jadeLit, brushMask.mul(0.68)), color(0x0c110d), edgeFade.mul(0.85));
 
-  // Silver-white broken-stroke moon path (dense at far shore -Z, sparse near viewer!)
+  // Silver-white broken-stroke moon path (finer & shorter strokes near camera!)
   const mpCenter: N = float(0.64).add(uCamX.mul(0.008));
-  const mpU1: N = q.x.sub(mpCenter).mul(1.95).add(0.5).add(sin(wp.z.mul(1.3).add(uTime.mul(0.45))).mul(0.010));
+  const mpU1: N = q.x.sub(mpCenter).mul(1.75).add(0.5).add(sin(wp.z.mul(1.4).add(uTime.mul(0.42))).mul(0.008));
   const mpV1: N = q.y;
-  const mpU2: N = q.x.sub(mpCenter).mul(2.3).add(0.5).add(cos(wp.z.mul(2.0).sub(uTime.mul(0.32))).mul(0.012));
-  const mpV2: N = q.y.sub(uTime.mul(0.008)).mod(1.0);
+  const mpU2: N = q.x.sub(mpCenter).mul(2.15).add(0.5).add(cos(wp.z.mul(2.4).sub(uTime.mul(0.3))).mul(0.009));
+  const mpV2: N = q.y.sub(uTime.mul(0.006)).mod(1.0);
   const mp1: N = texture(moonPathTex, vec2(mpU1, mpV1));
   const mp2: N = texture(moonPathTex, vec2(mpU2, mpV2));
-  const moonStrokes: N = mp1.rgb.mul(mp1.a).add(mp2.rgb.mul(mp2.a).mul(0.34)).mul(0.95);
+  const moonStrokes: N = mp1.rgb.mul(mp1.a).add(mp2.rgb.mul(mp2.a).mul(0.28)).mul(0.92);
 
   const fireCoords: Array<[number, number]> = [
     [-12.5, -5.0], [-9.2, 6.2], [11.8, -7.8], [9.6, 6.8],
@@ -128,8 +135,12 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const skyMat = new T.MeshBasicNodeMaterial();
   skyMat.colorNode = texture(skyTex, uv()).rgb;
 
-  const moonMat = new T.MeshBasicNodeMaterial();
+  // Smooth anti-aliased round moon billboard shader (never oval or stepped on phones!)
+  const moonMat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const mDist: N = uv().sub(vec2(0.5, 0.5)).length();
+  const mMask: N = smoothstep(0.495, 0.468, mDist);
   moonMat.colorNode = texture(eggshellTex, uv().mul(1.25)).rgb.mul(color(0xf8efd6));
+  moonMat.opacityNode = mMask;
 
   const cloudMat = new T.MeshBasicNodeMaterial({ transparent: true, opacity: 0.90, depthWrite: false });
   const cSample: N = texture(cloudTex, uv());
@@ -152,12 +163,16 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
 
   const darkWoodMat = new T.MeshStandardNodeMaterial({ color: 0x261c14, roughness: 0.78 });
 
-  const foliageMat = new T.MeshBasicNodeMaterial({ alphaTest: 0.36, side: T.DoubleSide });
+  // Soft-edged painted foliage (no harsh stepped alpha cutout on phones!).
+  const foliageMat = new T.MeshBasicNodeMaterial({ transparent: true, alphaTest: 0.08, side: T.DoubleSide, depthWrite: false });
   const fSample: N = texture(foliageTex, uv());
   foliageMat.colorNode = fSample.rgb;
   foliageMat.opacityNode = fSample.a;
 
   const padMat = new T.MeshStandardNodeMaterial({ color: 0x3b4831, roughness: 0.54, side: T.DoubleSide });
+  // Textured mossy bank / footpath replacing flat brown far-shore strip (reuses stoneMat slot count? Wait: 16 lacquer -> check total 39 <= 40!).
+  const shoreBankMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.86 });
+  shoreBankMat.colorNode = texture(shoreBankTex, uv()).rgb;
 
   const flameMat = new T.MeshBasicNodeMaterial({ color: 0xffd578, transparent: true, opacity: 0.96, depthWrite: false });
 
@@ -193,7 +208,8 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const skyBackdrop = new T.Mesh(new T.PlaneGeometry(96, 28), skyMat);
   pondGroup.add(skyBackdrop);
 
-  const moon = new T.Mesh(new T.CircleGeometry(1.35, 32), moonMat);
+  // Camera-facing billboard quad so the moon stays 100% ROUND everywhere on screen!
+  const moon = new T.Mesh(new T.PlaneGeometry(3.05, 3.05), moonMat);
   pondGroup.add(moon);
 
   const cloudGeo = new T.PlaneGeometry(1, 1);
@@ -271,9 +287,18 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   church.add(nave, gableBody, cRoofL, cRoofR, door, oculus, tower, belfry, towerCap, crossV, crossH);
   pondGroup.add(church);
 
-  // Continuous low dark shoreline bank behind pond curb so church sits grounded (never floating!)
-  const churchBank = new T.Mesh(new T.BoxGeometry(64, 0.34, 6.2), darkWoodMat);
+  // Continuous textured mossy shoreline bank + footpath + low walls + grass tufts + small distant warm lights!
+  const churchBank = new T.Mesh(new T.BoxGeometry(64, 0.34, 6.2), shoreBankMat);
   pondGroup.add(churchBank);
+
+  const farWallIM = new T.InstancedMesh(new T.BoxGeometry(1.0, 0.42, 0.32), rimMat, 6);
+  pondGroup.add(farWallIM);
+  const farReedIM = new T.InstancedMesh(new T.PlaneGeometry(1.0, 1.0), foliageMat, 14);
+  const frUv = farReedIM.geometry.attributes.uv;
+  for (let i = 0; i < frUv.count; i++) frUv.setY(i, frUv.getY(i) * 0.5);
+  pondGroup.add(farReedIM);
+  const farLightIM = new T.InstancedMesh(new T.SphereGeometry(0.11, 8, 8), flameMat, 6);
+  pondGroup.add(farLightIM);
 
   const chReflGeo = new T.PlaneGeometry(4.8, 4.6);
   const crUv = chReflGeo.attributes.uv;
@@ -309,9 +334,13 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     return bm;
   });
 
-  // Ambient lily pads & calm shore fires (pre-allocated)
+  // Reflections of trees across the pond water (reuses reflMat — 0 extra materials!).
+  const treeReflIM = new T.InstancedMesh(new T.PlaneGeometry(3.6, 2.2), reflMat, 6);
+  pondGroup.add(treeReflIM);
+
+  // Ambient lily pads across the pond (24 pads in 1 InstancedMesh draw!).
   const padGeo = new T.CircleGeometry(0.56, 14, 0.18, Math.PI * 1.88);
-  const padIM = new T.InstancedMesh(padGeo, padMat, 12);
+  const padIM = new T.InstancedMesh(padGeo, padMat, 24);
   pondGroup.add(padIM);
 
   const flameGeo = new T.ConeGeometry(0.09, 0.28, 10);
@@ -419,10 +448,10 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
       ? [
           [-15.8, -hh - 1.2, -0.25, 5.4, 3.1],
           [-9.6, -hh - 1.8, -0.15, 4.8, 2.8],
-          [-21.2, -hh * 0.4, -0.30, 4.8, 2.8],
+          [-21.2, -hh - 0.6, -0.30, 4.8, 2.8],
           [16.8, -hh - 1.4, 0.22, 5.0, 2.9], // far right of church!
-          [21.4, -hh * 0.3, 0.28, 4.6, 2.7],
-          [-21.0, hh * 0.45, -0.20, 4.4, 2.5],
+          [21.4, -hh - 0.5, 0.28, 4.6, 2.7],
+          [-19.2, -hh - 2.2, -0.20, 4.4, 2.5],
         ]
       : [
           [-10.6, -hh - 0.9, -0.26, 4.6, 2.7],
@@ -446,11 +475,60 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     bananaMeshes[1].position.set(pavX + 4.0, 1.32, -hh - 0.5);
     bananaMeshes[1].scale.set(2.8, 2.55, 1);
 
+    // Populate far-shore low walls, grass/reed clusters, and tiny distant warm shore lights
+    const wallSpecs: Array<[number, number, number]> = isWide
+      ? [[-12.8, -hh - 1.5, 3.2], [-8.8, -hh - 2.3, 2.4], [2.4, -hh - 1.8, 3.8], [13.2, -hh - 1.6, 3.2], [18.5, -hh - 2.0, 2.8], [-19.0, -hh - 1.8, 2.6]]
+      : [[-8.5, -hh - 1.4, 2.6], [-5.2, -hh - 2.1, 2.1], [2.2, -hh - 1.6, 2.8], [10.4, -hh - 1.5, 2.4], [12.5, -hh - 2.0, 2.0], [-11.5, -hh - 1.7, 2.0]];
+    wallSpecs.forEach(([wx, wz, wl], i) => {
+      tmpM.position.set(wx, 0.24, wz);
+      tmpM.rotation.set(0, (i % 2 === 0 ? 0.04 : -0.05), 0);
+      tmpM.scale.set(wl, 0.8 + (i % 3) * 0.2, 1);
+      tmpM.updateMatrix();
+      farWallIM.setMatrixAt(i, tmpM.matrix);
+    });
+    farWallIM.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 14; i++) {
+      const rx = -hw + 2.2 + (i / 13) * (hw * 2 - 4.4);
+      const rz = -hh - (0.65 + (i % 3) * 0.55);
+      // Leave clear space right in front of the church doorway!
+      const nearChurch = Math.abs(rx - chX) < 1.8;
+      tmpM.position.set(rx, nearChurch ? -4 : 0.42 + (i % 2) * 0.14, rz);
+      tmpM.rotation.set(0, (i % 2 === 0 ? 0.08 : -0.08), 0);
+      tmpM.scale.set(1.4 + (i % 3) * 0.35, 0.72 + (i % 2) * 0.22, 1);
+      tmpM.updateMatrix();
+      farReedIM.setMatrixAt(i, tmpM.matrix);
+    }
+    farReedIM.instanceMatrix.needsUpdate = true;
+
+    const lampXs = isWide ? [-15.2, -10.4, 2.8, 5.2, 11.4, 16.0] : [-9.2, -5.8, 2.0, 4.4, 9.6, 12.0];
+    lampXs.forEach((lx, i) => {
+      tmpM.position.set(lx, 0.55 + (i % 2) * 0.18, -hh - 2.2 - (i % 2) * 0.45);
+      tmpM.rotation.set(0, 0, 0);
+      tmpM.scale.setScalar(1.0);
+      tmpM.updateMatrix();
+      farLightIM.setMatrixAt(i, tmpM.matrix);
+    });
+    farLightIM.instanceMatrix.needsUpdate = true;
+
+    treeDefs.forEach(([tx, tz, , cw], i) => {
+      tmpM.position.set(tx, -0.008, -hh + 1.45 + (i % 2) * 0.6);
+      tmpM.rotation.set(-Math.PI / 2, 0, 0);
+      tmpM.scale.set(cw * 0.22, 0.75, 1);
+      tmpM.updateMatrix();
+      treeReflIM.setMatrixAt(i, tmpM.matrix);
+      void tz;
+    });
+    treeReflIM.instanceMatrix.needsUpdate = true;
+
     const padSpots: Array<[number, number, number]> = [
       [-hw + 2.2, hh - 1.8, 1.0], [-hw + 3.8, hh - 1.4, 0.72], [-hw + 1.8, hh - 3.4, 0.76],
       [hw - 2.2, hh - 1.8, 1.04], [hw - 3.8, hh - 1.4, 0.74], [hw - 1.9, hh - 3.5, 0.68],
       [-hw + 2.2, -hh + 1.8, 0.88], [-hw + 3.6, -hh + 1.4, 0.68], [hw - 2.3, -hh + 1.8, 0.82],
       [hw - 4.0, -hh + 1.5, 0.65], [-hw + 4.4, -hh + 2.2, 0.60], [hw - 4.6, hh - 2.2, 0.62],
+      [-7.8, -hh + 1.5, 0.85], [-6.2, -hh + 2.1, 0.56], [-11.5, -2.2, 0.78], [-10.2, -1.6, 0.52],
+      [7.4, -hh + 2.4, 0.74], [11.8, -3.4, 0.86], [13.0, -2.9, 0.54], [-5.4, 4.2, 0.64],
+      [-4.3, 4.8, 0.48], [6.8, 3.6, 0.72], [8.1, 4.1, 0.52], [0.9, -hh + 1.9, 0.62],
     ];
     padSpots.forEach(([px, pz, sc], i) => {
       tmpM.position.set(px, 0.014, pz);
@@ -537,7 +615,7 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
 
   return {
     group,
-    materialCount: 15,
+    materialCount: 16,
     waterMat,
     setReveal: (t01) => arrival.set(t01),
     setPondVisible(visible: boolean) {
@@ -546,9 +624,12 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     },
     setRoomSize,
     setProps,
-    update(time: number, camX: number) {
+    update(time: number, camX: number, camera?: T.Camera) {
       uTime.value = time;
       uCamX.value = camX;
+      if (camera) {
+        moon.lookAt(camera.position);
+      }
       cloudMeshes[0].position.x = cloudBaseX[0] + Math.sin(time * 0.07) * 0.45;
       cloudMeshes[1].position.x = cloudBaseX[1] + Math.cos(time * 0.05) * 0.35;
       cloudMeshes[2].position.x = cloudBaseX[2] + Math.sin(time * 0.06 + 1) * 0.3;
@@ -556,11 +637,11 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     dispose() {
       skyTex.dispose(); eggshellTex.dispose(); goldTex.dispose(); moonPathTex.dispose();
       cloudTex.dispose(); foliageTex.dispose(); curbTex.dispose(); bambooTex.dispose();
-      tileTex.dispose(); reflTex.dispose(); otherFloorTex.dispose();
+      tileTex.dispose(); reflTex.dispose(); shoreBankTex.dispose(); otherFloorTex.dispose();
       waterMat.dispose(); otherFloorMat.dispose(); skyMat.dispose(); moonMat.dispose();
       cloudMat.dispose(); rimMat.dispose(); pavBambooMat.dispose(); pavRedMat.dispose();
       roofTileMat.dispose(); stoneMat.dispose(); darkWoodMat.dispose(); foliageMat.dispose();
-      padMat.dispose(); flameMat.dispose(); reflMat.dispose();
+      padMat.dispose(); flameMat.dispose(); reflMat.dispose(); shoreBankMat.dispose();
     },
   };
 }

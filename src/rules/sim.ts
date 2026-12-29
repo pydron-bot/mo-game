@@ -43,7 +43,7 @@ export class MoSim {
   private externalViewBounds = false;
   flowFieldRebuilds = 0;
 
-  constructor(seed: number, tuning: Partial<MoTuning> = {}, prior?: { losses?: number; wins?: number; sleepWell?: boolean }) {
+  constructor(seed: number, tuning: Partial<MoTuning> = {}, prior?: { losses?: number; wins?: number; sleepWell?: boolean; difficulty?: 'normal' | 'brave' }) {
     this.rng = new SeededRng(seed);
     this.tuning = { ...DEFAULT_MO_TUNING, ...tuning };
     const order = generateRoomOrder(this.rng);
@@ -63,6 +63,7 @@ export class MoSim {
       losses: prior?.losses ?? 0,
       wins: prior?.wins ?? 0,
       sleepWell: prior?.sleepWell ?? true,
+      difficulty: prior?.difficulty ?? 'normal',
 
       px: 0,
       pz: 4.4,
@@ -810,7 +811,7 @@ export class MoSim {
       }
       s.roomCleared = true;
       s.roomClearTime = s.time;
-      s.hp = Math.min(s.maxHp, s.hp + 16); // gentle breather between rooms
+      s.hp = Math.min(s.maxHp, s.hp + (s.difficulty === 'normal' ? 28 : 16)); // gentle breather between rooms
       if (this.hasGift('banyanLeaf')) {
         s.hp = Math.min(s.maxHp, s.hp + t.banyanHeal * this.giftMult('banyanLeaf'));
       }
@@ -890,8 +891,8 @@ export class MoSim {
     const s = this.state;
     const t = this.tuning;
     const isHat = s.chorusWeapon === 'hat';
-    const radius = finale ? t.giftBurstRadius * 1.15 : isHat ? 4.4 : 3.9;
-    const dmg = (finale ? t.giftBurstDamage * 1.1 : isHat ? 14 : 16) * this.dmgMult();
+    const radius = finale ? t.giftBurstRadius * 1.05 : isHat ? 4.1 : 3.6;
+    const dmg = (finale ? 18 : isHat ? 6 : 7) * this.dmgMult();
     s.lastComboLabel = comboCountLabel(beatIdx % 3);
     s.attackTimer = 0.2;
     this.emit('chorus_beat', s.px, s.pz, finale, beatIdx);
@@ -907,7 +908,7 @@ export class MoSim {
       const d = Math.hypot(dx, dz);
       if (d <= radius + e.radius) {
         this.damageEnemy(e, dmg, dx / (d || 1), dz / (d || 1), finale ? t.staffKnockback * 1.8 : t.staffKnockback * 0.65, finale);
-        e.slowTimer = Math.max(e.slowTimer, finale ? 2.4 : 0.8);
+        e.slowTimer = Math.max(e.slowTimer, finale ? 1.1 : 0);
       }
     }
     if (finale) {
@@ -1206,7 +1207,8 @@ export class MoSim {
     e.vx += kx * knock * poise;
     e.vz += kz * knock * poise;
     s.totalDamageDealt += finalDmg;
-    s.giftMeter = Math.min(this.tuning.giftMeterMax, s.giftMeter + this.tuning.giftGainPerHit);
+    const meterGain = s.difficulty === 'brave' ? 4 : this.tuning.giftGainPerHit;
+    s.giftMeter = Math.min(this.tuning.giftMeterMax, s.giftMeter + meterGain * (s.chorusTimer > 0 ? 0 : 1));
     this.emit('enemy_hit', e.x, e.z, heavy || vulnMult > 1 || noticeMult > 1, finalDmg);
 
     // Perfect Score stands back up once with 2 HP!
@@ -1271,7 +1273,9 @@ export class MoSim {
       }
     }
     const cut = s.sleepWell ? Math.min(t.sleepWellMaxCut, s.losses * t.sleepWellPerLoss) : 0;
-    const dmg = Math.max(1, rawDmg * (1 - cut));
+    // 'normal' (default for an 8-year-old): gentler damage (0.42x room 1, 0.54x rooms 2-5); 'brave' = exact 206 c!
+    const diffMul = s.difficulty === 'brave' ? 1.0 : s.roomStep === 0 ? 0.42 : 0.54;
+    const dmg = Math.max(1, rawDmg * diffMul * (1 - cut));
     s.hp = Math.max(0, s.hp - dmg);
     s.totalDamageTaken += dmg;
     s.hurtInvuln = t.hurtInvulnSec;

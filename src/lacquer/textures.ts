@@ -122,7 +122,7 @@ export function createGoldLeafTexture(): T.CanvasTexture {
   return tex;
 }
 
-/** 1,150 short, thin, broken silver-white horizontal strokes — dense at far shore, sparse near viewer. */
+/** 2,200 fine, short, thin horizontal silver-white strokes — dense at far shore, delicate near viewer. */
 export function createMoonPathTexture(): T.CanvasTexture {
   const w = 512;
   const h = 512;
@@ -132,24 +132,27 @@ export function createMoonPathTexture(): T.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
   const rnd = makeRng(20566);
-  for (let i = 0; i < 1150; i++) {
-    const v = Math.pow(rnd(), 1.65);
-    const spread = 0.06 + (1 - v) * 0.03 + v * 0.16;
+  for (let i = 0; i < 2200; i++) {
+    const v = Math.pow(rnd(), 1.35);
+    const spread = 0.05 + (1 - v) * 0.03 + v * 0.14;
     const u = 0.5 + ((rnd() + rnd() + rnd()) / 3 - 0.5) * 2.1 * spread;
     const px = u * w;
     const py = v * h;
-    const len = (4 + rnd() * 20) * (0.55 + (1 - v) * 0.85);
-    const thick = 0.65 + rnd() * (v < 0.30 ? 1.55 : 0.95);
-    const alpha = (0.14 + rnd() * 0.48) * (1.0 - v * 0.58);
-    ctx.fillStyle = rnd() > 0.3
-      ? `rgba(236,228,202,${alpha.toFixed(3)})`
-      : `rgba(202,198,184,${alpha.toFixed(3)})`;
+    // Keep foreground strokes fine and short (never coarse bars near camera!)
+    const len = (2.5 + rnd() * 9.5) * (0.45 + (1 - v) * 0.72);
+    const thick = 0.5 + rnd() * (v < 0.32 ? 1.05 : 0.65);
+    const alpha = (0.12 + rnd() * 0.44) * (1.0 - v * 0.62);
+    ctx.fillStyle = rnd() > 0.32
+      ? `rgba(238,230,204,${alpha.toFixed(3)})`
+      : `rgba(200,198,186,${alpha.toFixed(3)})`;
     ctx.fillRect(px - len * 0.5, py - thick * 0.5, len, thick);
   }
   const tex = new T.CanvasTexture(canvas);
   tex.wrapS = T.ClampToEdgeWrapping;
   tex.wrapT = T.ClampToEdgeWrapping;
   tex.colorSpace = T.SRGBColorSpace;
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.magFilter = T.LinearFilter;
   return tex;
 }
 
@@ -485,6 +488,48 @@ export function createReflectionTexture(): T.CanvasTexture {
   ctx.fillRect(0, 0, w, h);
 
   const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+/** Textured dark far-shore riverbank with muted footpath, mossy stone flecks, and grass washes. */
+export function createShoreBankTexture(): T.CanvasTexture {
+  const w = 512;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const rnd = makeRng(20911);
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0.0, '#17130d');
+  g.addColorStop(0.32, '#2a2217');
+  g.addColorStop(0.58, '#3d3324'); // soft trodden footpath
+  g.addColorStop(0.84, '#242519'); // mossy grass edge meeting pond
+  g.addColorStop(1.0, '#161710');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // Subtle dry grass strokes and damp mud brush marks
+  for (let i = 0; i < 650; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const isGrass = y > h * 0.65 || y < h * 0.35;
+    ctx.fillStyle = isGrass
+      ? (rnd() > 0.5 ? 'rgba(84,92,58,0.34)' : 'rgba(56,60,38,0.38)')
+      : (rnd() > 0.5 ? 'rgba(134,116,84,0.20)' : 'rgba(28,20,14,0.28)');
+    ctx.fillRect(x, y, 2 + rnd() * 14, 1 + rnd() * 2.2);
+  }
+  // Tiny scattered pale stones along the footpath
+  for (let i = 0; i < 95; i++) {
+    const x = rnd() * w;
+    const y = h * (0.42 + rnd() * 0.30);
+    ctx.fillStyle = `rgba(182,172,148,${0.16 + rnd() * 0.24})`;
+    ctx.fillRect(x, y, 2 + rnd() * 4, 1 + rnd() * 2);
+  }
+  const tex = new T.CanvasTexture(canvas);
+  tex.wrapS = T.RepeatWrapping;
+  tex.wrapT = T.ClampToEdgeWrapping;
+  tex.repeat.set(6, 1);
   tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }

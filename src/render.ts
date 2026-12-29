@@ -111,6 +111,11 @@ export class MoRenderer {
   private runPhase = 0;
   private idlePhase = 0;
   private beatRing: THREE.Mesh;
+  private rippleRings: THREE.Mesh[] = [];
+  private rippleAges = [0, 0.55, 1.1];
+  private enemyReflIM: THREE.InstancedMesh;
+  private cornerSprayL: THREE.Mesh | null = null;
+  private cornerSprayR: THREE.Mesh | null = null;
   private drawArc: THREE.Mesh;
   private drawFill: THREE.Mesh;
   private chorusRing: THREE.Mesh;
@@ -295,6 +300,47 @@ export class MoRenderer {
     this.beatRing = new THREE.Mesh(new THREE.RingGeometry(0.76, 0.80, 36), this.mats.telegraphGold);
     this.beatRing.rotation.x = -Math.PI / 2;
     this.beatRing.position.y = 0.028;
+
+    // 3 pooled expanding soft ripple rings round Ella's feet in the knee-deep pond water.
+    const rippleGeo = new THREE.RingGeometry(0.42, 0.455, 32);
+    for (let i = 0; i < 3; i++) {
+      const rr = new THREE.Mesh(rippleGeo, this.mats.ellaBlue);
+      rr.rotation.x = -Math.PI / 2;
+      rr.position.y = 0.018;
+      this.scene.add(rr);
+      this.rippleRings.push(rr);
+    }
+
+    // Soft enemy pond reflections in 1 InstancedMesh draw (reuses telegraphFill — 0 extra materials!).
+    this.enemyReflIM = new THREE.InstancedMesh(new THREE.CircleGeometry(0.55, 14), this.mats.telegraphFill, MAX_ENEMIES);
+    this.enemyReflIM.count = 0;
+    this.enemyReflIM.frustumCulled = false;
+    this.scene.add(this.enemyReflIM);
+
+    // Subtle foliage leaf sprays dipping over the upper corners on the pond room (like the sheet!).
+    if (lacquerMode && this.lacquer) {
+      let leafMatRef: THREE.Material | null = null;
+      this.lacquer.group.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!leafMatRef && mesh.isMesh && mesh.material && (mesh.material as THREE.Material & { alphaTest?: number }).alphaTest === 0.08) {
+          leafMatRef = mesh.material as THREE.Material;
+        }
+      });
+      if (leafMatRef) {
+        const cGeo = new THREE.PlaneGeometry(1.55, 0.95);
+        const uvAttr = cGeo.attributes.uv;
+        for (let i = 0; i < uvAttr.count; i++) uvAttr.setY(i, 0.5 + uvAttr.getY(i) * 0.5);
+        this.cornerSprayL = new THREE.Mesh(cGeo, leafMatRef);
+        this.cornerSprayL.position.set(-2.35, 1.18, -2.5);
+        this.cornerSprayL.rotation.z = -0.25;
+        this.cornerSprayR = new THREE.Mesh(cGeo, leafMatRef);
+        this.cornerSprayR.position.set(2.35, 1.18, -2.5);
+        this.cornerSprayR.scale.x = -1;
+        this.cornerSprayR.rotation.z = 0.25;
+        this.camera.add(this.cornerSprayL, this.cornerSprayR);
+        this.scene.add(this.camera);
+      }
+    }
 
     // Weapon-drawn-out-of-light calligraphic arcs (thin gold line -> pink/blue sweep near Ella's hand).
     this.drawArc = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.765, 28, 1, -0.9, 2.35), this.mats.telegraphGold);
@@ -566,12 +612,12 @@ export class MoRenderer {
         lens: false,
         toneMap: 'none',
         bloom: 'energy-conserving',
-        aa: isSmall ? 'off' : 'FXAA',
+        aa: 'FXAA',
         renderScale: 1,
         upscaler: 'browser bilinear',
         dynRes: false,
       },
-      renderer: { antialias: !isSmall },
+      renderer: { antialias: true },
       onLost,
     };
     const pipeline = await GamePipeline.create(scene, camera, opts);
@@ -716,7 +762,28 @@ export class MoRenderer {
     if (this.lacquer) {
       this.lacquer.setPondVisible(isPondRoom);
       this.lacquer.setReveal(this.revealTime / 1.25);
-      this.lacquer.update(this.elapsedSec, this.camera.position.x);
+      this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera);
+    }
+    if (this.cornerSprayL && this.cornerSprayR) {
+      this.cornerSprayL.visible = this.cornerSprayR.visible = isPondRoom && !this.sideView;
+      const sway = Math.sin(this.elapsedSec * 0.65) * 0.03;
+      this.cornerSprayL.rotation.z = -0.25 + sway;
+      this.cornerSprayR.rotation.z = 0.25 - sway;
+    }
+
+    // Expanding soft ripple rings around Ella's feet on the pond water.
+    const moveBoost = Math.hypot(state.pvx, state.pvz) > 0.4 ? 1.55 : 0.72;
+    for (let i = 0; i < this.rippleRings.length; i++) {
+      const rr = this.rippleRings[i];
+      if (!isPondRoom) {
+        rr.visible = false;
+        continue;
+      }
+      this.rippleAges[i] = (this.rippleAges[i] + dt * moveBoost * (state.noticeActive ? 0.5 : 1.0)) % 1.65;
+      const u = this.rippleAges[i] / 1.65;
+      rr.visible = u > 0.04;
+      rr.position.set(state.px, 0.016, state.pz);
+      rr.scale.setScalar(0.75 + u * 2.15);
     }
 
     // Update player with fluid bone-level pose blending (`createPoseBlender`).
@@ -1075,6 +1142,23 @@ export class MoRenderer {
       this.whisperFlock.mesh.visible = wCount > 0;
       this.whisperFlock.mesh.instanceMatrix.needsUpdate = true;
     }
+    // Soft pond reflections beneath every active enemy (1 InstancedMesh draw!).
+    let reflCount = 0;
+    if (isPondRoom) {
+      for (const e of state.enemies) {
+        if (reflCount >= MAX_ENEMIES) break;
+        const sc = e.kind === 'perfect_score' ? 1.35 : e.kind === 'roll_call' ? 0.95 : e.kind === 'mirror_girl' ? 0.85 : 0.62;
+        this.tmpPos.set(e.x, 0.008, e.z + sc * 0.25);
+        this.tmpEuler.set(-Math.PI / 2, 0, 0);
+        this.tmpQ.setFromEuler(this.tmpEuler);
+        this.tmpScale.set(sc * 0.78, sc * 0.95, 1);
+        this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
+        this.enemyReflIM.setMatrixAt(reflCount++, this.tmpMat4);
+      }
+    }
+    this.enemyReflIM.count = reflCount;
+    this.enemyReflIM.visible = reflCount > 0;
+    this.enemyReflIM.instanceMatrix.needsUpdate = true;
     for (let i = rcCount; i < MAX_ROLL_CALLS; i++) this.rollCallPool[i].visible = false;
     for (let i = psCount; i < MAX_SCORES; i++) this.scorePool[i].visible = false;
     if (!hasMirror) this.mirrorRig.visible = false;

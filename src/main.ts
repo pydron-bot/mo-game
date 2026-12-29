@@ -230,6 +230,9 @@ btnWeapon.onclick = () => { pending.swap = true; audio.unlock(); };
 const optsDrawer = document.getElementById('optsDrawer')!;
 document.getElementById('btnOpts')!.onclick = () => optsDrawer.classList.toggle('show');
 document.getElementById('closeOpts')!.onclick = () => optsDrawer.classList.remove('show');
+(document.getElementById('optBrave') as HTMLInputElement).onchange = (e) => {
+  sim.state.difficulty = (e.target as HTMLInputElement).checked ? 'brave' : 'normal';
+};
 (document.getElementById('optCalm') as HTMLInputElement).onchange = (e) => {
   const calm = (e.target as HTMLInputElement).checked;
   audio.calm = calm;
