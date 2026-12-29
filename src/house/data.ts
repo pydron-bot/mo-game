@@ -125,10 +125,10 @@ export const HOUSE_INTERACTIVES: readonly HouseInteractive[] = [
     afterDreamLine: 'The mirror remembers the song from the pond.',
   },
   {
-    id: 'grandma_suitcase', floor: 'first', room: 'hall', label: 'Grandma’s suitcase',
-    x: 6.52, z: 8.95, kind: 'memory', memoryId: 'christmas_pot_1',
-    dayLines: ['Cedar and star anise still cling to the handle. Touching it brings back last Christmas.', 'The ribbon tag is worn soft. Tap Grandma’s rhythm again.', 'Almost time to travel. One more listen to the spoon on the pot.'],
-    afterDreamLine: 'The beat of the dream came right out of this memory.',
+    id: 'christmas_photo', floor: 'first', room: 'hall', label: 'Last Christmas, a photo',
+    x: 6.52, z: 8.05, kind: 'memory', memoryId: 'christmas_pot_1',
+    dayLines: ['Grandma and Ella, both blurry, both laughing. Mom took it without looking.', 'Ella knows what the kitchen smelled like that day. She taps the frame: once, twice, then the quick one.', 'One year ago. Ella still had the other tooth.'],
+    afterDreamLine: 'The beat of the dream came right out of this picture.',
   },
   {
     id: 'hall_clock', floor: 'first', room: 'backhall', label: 'Curled round clock',

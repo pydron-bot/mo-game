@@ -1,5 +1,15 @@
 # Changes
 
+## 0.2.0 · 2026-12-29
+
+The demo has its whole shape for the first time, from the title to the third level. Much of it is still made of plain blocks.
+
+- **Start:** a title over the living pond, a short story with a memory of last Christmas, settings, saving, learning by doing.
+- **The house:** both floors after the measured plan, 26 things to look at or touch, ten small things to do before Christmas. A photograph in the hall opens the memory. Grandma does not live here.
+- **Words:** the six tones to draw on a steamed mirror, letters on the fridge, a picture dictionary, and the *đàn bầu* that plays each word's melody. The Vietnamese is a draft until a fluent speaker has checked it.
+- **Level 1, the Moon Pond:** larger, warmer, and standing still to notice now helps clearly.
+- **Level 2, Christmas Eve Street,** with four homemade traps. **Level 3, the Endless Classroom,** with desks that fold away like paper.
+
 ## 0.1.0 · 2026-12-29
 
 The game moves out of the engine's repository into its own: the fight in one finished room, the girl with her moves, three enemies, the plan and the drawings.

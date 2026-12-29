@@ -76,7 +76,7 @@ T1 = [
  ('kitchen','island',1278,333,1500,445,.95,'#2f2526',0,'island'),('kitchen','fridge',1390,672,1495,768,1.8,'#9aa0a6',0,'fridge'),('kitchen','gingerbread bear in a red hat',1236,405,1272,445,.7,'#b9743c',0,None),('kitchen','big plant',1238,350,1272,384,.8,'#4d7050',0,None),
  ('laundry','washing machine',145,690,243,790,1.0,'#f4f5f6',0,None),('laundry','dryer',145,800,243,898,1.0,'#f4f5f6',0,None),('laundry','wall cabinets',140,680,185,905,2.1,'#2f2526',1.45,None),('laundry','shoe rack and coats',262,676,362,708,.9,'#8d8a92',0,None),
  ('bathroom','sink cabinet',390,812,463,912,.85,'#2f2526',0,None),('bathroom','toilet',612,835,658,892,.75,'#ffffff',0,None),
- ('hall','red doormat',1025,1325,1155,1390,.02,'#c4262c',0,None),("hall","Grandma's suitcase",960,1290,995,1340,.6,'#8a5a3c',0,None),
+ ('hall','red doormat',1025,1325,1155,1390,.02,'#c4262c',0,None),
  ('dining','long table',1410,900,1560,1185,.76,'#f3f1ec',0,'long table'),('dining','glass cabinet',1450,787,1660,840,2.0,'#5a3127',0,'glass cabinet'),('dining','small cart',1385,787,1435,830,.85,'#b9bcc2',0,None),
  ('dining','dark bench',1244,960,1300,1120,.45,'#33333a',0,'bench'),('dining','home altar, ours',1255,1375,1335,1400,1.2,'#8a5a3c',0,'altar'),
 ]

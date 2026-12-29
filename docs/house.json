@@ -79,7 +79,6 @@
 {"room":"bathroom","name":"sink cabinet","min":[2.107,5.245],"max":[2.656,5.997],"base":0,"top":0.85,"color":"#2f2526"},
 {"room":"bathroom","name":"toilet","min":[3.777,5.418],"max":[4.123,5.847],"base":0,"top":0.75,"color":"#ffffff"},
 {"room":"hall","name":"red doormat","min":[6.885,9.105],"max":[7.863,9.594],"base":0,"top":0.02,"color":"#c4262c"},
-{"room":"hall","name":"Grandma's suitcase","min":[6.396,8.841],"max":[6.659,9.217],"base":0,"top":0.6,"color":"#8a5a3c"},
 {"room":"dining","name":"long table","min":[9.782,5.907],"max":[10.91,8.051],"base":0,"top":0.76,"color":"#f3f1ec"},
 {"room":"dining","name":"glass cabinet","min":[10.083,5.056],"max":[11.663,5.455],"base":0,"top":2.0,"color":"#5a3127"},
 {"room":"dining","name":"small cart","min":[9.594,5.056],"max":[9.97,5.38],"base":0,"top":0.85,"color":"#b9bcc2"},

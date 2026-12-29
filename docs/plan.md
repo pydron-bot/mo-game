@@ -107,10 +107,10 @@ Drawn in the same hand as Ella. Each is known from above, by shape and color alo
 | | Face and hair | Clothes | How they move |
 | --- | --- | --- | --- |
 | **Mom** | Warm brown skin, long dark brown waves with a side part, a small bow clip, little earrings | A thick Christmas sweater in berry red and cream with a knitted pattern, dark pleated skirt, tights and boots. At home slippers | Quick and small. One raised eyebrow says it all. Holds her cup with both hands |
-| **Dad** | Light skin, short dark brown hair that never lies flat, glasses | Gray hoodie, jeans, brown shoes; for work a dark jacket over the same hoodie | A head taller than Mom, a little stooped, one hand at his neck. Falls asleep wherever he sits |
-| **Nana** | Light skin, blond hair to the shoulders, black-framed glasses, laugh lines | Red and black checked flannel shirt, jeans | Laughs with her whole body, eyes closed. One hand always on somebody's shoulder |
-| **Paps** | Light skin, short gray hair combed to one side, gray mustache and white chin beard, thin glasses | Dark gray hoodie | Tall and calm. Instead of waving he makes the hand sign for *I love you*: thumb, first and little finger up |
-| **Bà ngoại** | The owner's to decide | | |
+| **Dad** | Light skin, **short** dark brown hair that stands up a little in front, clean-shaven, thin rectangular glasses | Gray hoodie, jeans, brown shoes; for work a dark jacket over the same hoodie | A head taller than Mom, a little stooped, one hand at his neck. Falls asleep wherever he sits |
+| **Nana** | Light skin, smooth **straight** blond hair to the shoulders, turned in a little at the ends, black-framed glasses, laugh lines | Red and black checked flannel shirt, jeans | Laughs with her whole body, eyes closed. One hand always on somebody's shoulder |
+| **Paps** | Light skin, short gray hair combed neatly to one side; a short trimmed mustache and a **small white patch of beard on the chin only**, cheeks and jaw bare; thin **rectangular** glasses | Dark gray hoodie | Tall and calm. Instead of waving he makes the hand sign for *I love you*: thumb, first and little finger up |
+| **Bà ngoại** ([picture to compare with](reference/grandma.jpg)) | Warm light skin with soft lines, chin-length silver hair in loose waves, parted at the side; brown eyes behind thin, dark plum-colored glasses, small pearl earrings | Dark red jacket with a small stand-up collar and a black band down the front, straight black trousers, flat black shoes; a small wristwatch, a plain gold ring | Small and upright, hands folded in front of her. A quiet smile with closed lips that reaches her eyes first |
 
 **Two small scenes from this family**
 - **The gingerbread village.** Nana, Paps and Ella build it at the kitchen table: walls, icing, roof. The roof slides, and Paps has icing in his face. Ella places the candies by color and eats every seventh. What they built stands in the kitchen from then on.
