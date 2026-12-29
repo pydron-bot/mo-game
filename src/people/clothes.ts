@@ -29,7 +29,7 @@ function hoodie(g: Pattern) {
     navy,
     [
       [1120, 135, 115, 0, 10],
-      [1033, 130, 122, 0, 13],
+      [1033, 130, 126, 0, 16],
     ],
     16,
   );
@@ -37,9 +37,9 @@ function hoodie(g: Pattern) {
     torso,
     mustard,
     [
-      [1033, 130, 122, 0, 13],
-      [953, 130, 126, 0, 13],
-      [860, 158, 128, 0, 12],
+      [1033, 130, 126, 0, 16],
+      [953, 133, 131, 0, 13],
+      [860, 158, 136, 0, 9],
       [818, 162, 120, 0, 11],
       [805, 152, 118, 0, 10],
     ],
@@ -49,8 +49,8 @@ function hoodie(g: Pattern) {
     torso,
     cuff,
     [
-      [810, 157, 121, 0, 9],
-      [765, 157, 116, 0, 9],
+      [810, 157, 128, 0, 9],
+      [765, 157, 123, 0, 9],
       [763, 98, 67],
     ],
     16,
@@ -132,13 +132,13 @@ function tunic(g: Pattern) {
     [
       [1324, 43, 44],
       [1306, 79, 67],
-      [1282, 127, 81],
-      [1230, 124, 89],
+      [1282, 127, 81, 0, 8],
+      [1230, 124, 89, 0, 9],
       [1172, 115, 89, 0, 7],
       [1109, 99, 81, 0, 6],
       [1066, 98, 83],
       [1015, 112, 95],
-      [958, 128, 104],
+      [958, 128, 104, 0, 4],
     ],
     16,
   );
@@ -161,7 +161,11 @@ function tunic(g: Pattern) {
   function panel(u: number, t: number, s: number): Point {
     const a = (u - 0.5) * Math.PI;
     const w = 128 + (s < 0 ? 61 : 68) * t + 15 * Math.sin(t * Math.PI);
-    return [Math.sin(a) * w, 958 - 536 * t, s * (Math.cos(a) * (104 + 35 * t) + 9 * t + 5 * Math.sin(14 * u) * t)];
+    return [
+      Math.sin(a) * w,
+      958 - 536 * t,
+      s * (Math.cos(a) * (104 + (s < 0 ? 67 : 30) * t) + 10 * t + 5 * Math.sin(14 * u) * t) + 4 - 9 * t,
+    ];
   }
   const cloth =
     (s: number): Binding =>
@@ -176,7 +180,7 @@ function tunic(g: Pattern) {
     g.outline = false;
     for (const edge of [0, 1]) {
       g.surface(2, 8, cloth(s), 0x3e1916, (u, t) => {
-        const p = panel(Math.abs(edge - u * 0.19 * t), t, s);
+        const p = panel(Math.abs(edge - u * 0.085 * t), t, s);
         p[2] += s * 2;
         return p;
       });
@@ -215,16 +219,16 @@ function legs(g: Pattern, night: boolean, s: number) {
     foot = s > 0 ? 'footL' : 'footR';
   const leg: Binding = ([, y]) =>
     y > 660 ? ['hips', thigh, 1 - fade(y, 677, 840)] : [thigh, shin, 1 - fade(y, 340, 493)];
-  const x = s * (night ? 83 : 127);
+  const x = s * (night ? 79 : 127);
   const rows: Section[] = night
     ? [
         [899, 61, 70, s * 62],
         [805, 70, 94, s * 74],
-        [652, 72, 106, s * 75],
-        [458, 78, 125, s * 80, -13],
-        [289, 88, 134, s * 89, -15],
-        [77, 95, 134, s * 96, -17],
-        [67, 94, 132, s * 95, -17],
+        [652, 66, 86, s * 68],
+        [458, 77, 103, s * 77, -9],
+        [289, 91, 130, s * 93, -8],
+        [77, 96, 137, s * 97, -9],
+        [67, 95, 134, s * 96, -9],
         [64, 29, 68, s * 94],
       ]
     : [
@@ -235,10 +239,10 @@ function legs(g: Pattern, night: boolean, s: number) {
         [411, 86, 110, 109 * s, -12],
         [329, 89, 98, 109 * s, -17],
         [292, 93, 103, 116 * s, -26],
-        [207, 98, 118, x, -28],
-        [168, 85, 103, x, -23],
-        [146, 92, 110, x + 6 * s, -20],
-        [121, 91, 110, x + 3 * s, -20],
+        [207, 98, 125, x, -33],
+        [168, 85, 113, x, -25],
+        [146, 92, 118, x + 6 * s, -26],
+        [121, 91, 114, x + 3 * s, -26],
         [90, 83, 109, x, -20],
         [73, 76, 106, x, -16],
         [62, 55, 66, x, -20],
@@ -250,9 +254,9 @@ function legs(g: Pattern, night: boolean, s: number) {
       skin,
       [
         [87, 39, 66, x, -34],
-        [51, 46, 96, x, -1],
-        [29, 51, 122, x, 31],
-        [5, 51, 124, x, 31],
+        [51, 44, 81, x, 3],
+        [29, 46, 97, x, 20],
+        [5, 46, 99, x, 21],
         [2, 3, 5, x, 56],
       ],
       12,
@@ -260,7 +264,7 @@ function legs(g: Pattern, night: boolean, s: number) {
     g.outline = false;
     for (let j = 0; j < 5; j++) {
       const cx = x + s * (j * 18 - 34),
-        z = 144 - j * j * 1.5;
+        z = 120 - j * j * 1.5;
       g.loft(
         foot,
         skin,
@@ -278,9 +282,9 @@ function legs(g: Pattern, night: boolean, s: number) {
       foot,
       0x393440,
       [
-        [109, 46, 55, x],
-        [82, 54, 91, x, 32],
-        [53, 57, 115, x, 54],
+        [109, 46, 79, x, 42],
+        [82, 54, 121, x, 18],
+        [53, 57, 138, x, 32],
         [19, 66, 143, x, 30],
       ],
       10,
@@ -289,9 +293,9 @@ function legs(g: Pattern, night: boolean, s: number) {
       foot,
       cream,
       [
-        [67, 26, 32, x, 143],
-        [52, 58, 59, x, 140],
-        [20, 62, 62, x, 140],
+        [69, 36, 44, x, 159],
+        [52, 58, 59, x, 153],
+        [20, 62, 62, x, 152],
       ],
       10,
     );
@@ -299,8 +303,8 @@ function legs(g: Pattern, night: boolean, s: number) {
       foot,
       0xf5d8aa,
       [
-        [32, 68, 157, x, 43],
-        [6, 69, 158, x, 43],
+        [31, 68, 174, x, 40],
+        [6, 69, 175, x, 40],
         [3, 1, 1, x, 57],
       ],
       12,
@@ -311,9 +315,9 @@ function legs(g: Pattern, night: boolean, s: number) {
         foot,
         cream,
         [
-          [x - 43, 82 - j * 8, 79 + j * 12],
-          [x, 87 - j * 8, 99 + j * 12],
-          [x + 43, 82 - j * 8, 79 + j * 12],
+          [x - 43, 101 - j * 11, 93 + j * 11],
+          [x, 108 - j * 11, 107 + j * 13],
+          [x + 43, 101 - j * 11, 93 + j * 11],
         ],
         3,
       );
@@ -369,8 +373,8 @@ function sleeve(g: Pattern, night: boolean, s: number) {
         [1095, 39, 50, 129 * s],
         [1003, 40, 48, 139 * s],
         [940, 40, 46, 145 * s],
-        [880, 42, 49, x],
-        [873, 25, 37, x],
+        [851, 45, 48, x],
+        [845, 31, 37, x],
       ],
       10,
     );
@@ -378,7 +382,7 @@ function sleeve(g: Pattern, night: boolean, s: number) {
       arm,
       skin,
       [
-        [895, 24, 33, x],
+        [895, 27, 33, x],
         [804, 19, 27, x],
         [749, 22, 29, x],
       ],
@@ -392,7 +396,7 @@ function sleeve(g: Pattern, night: boolean, s: number) {
         [1256, 11, 23, s * 93],
         [1230, 36, 58, s * 124],
         [1197, 46, 68, s * 132],
-        [1121, 50, 74, s * 144],
+        [1099, 50, 74, s * 144],
       ],
       10,
     );
@@ -400,8 +404,8 @@ function sleeve(g: Pattern, night: boolean, s: number) {
       arm,
       navy,
       [
-        [1121, 50, 74, s * 144],
-        [1025, 51, 76, s * 155],
+        [1099, 50, 74, s * 144],
+        [1007, 51, 76, s * 155],
       ],
       10,
     );
@@ -409,7 +413,7 @@ function sleeve(g: Pattern, night: boolean, s: number) {
       arm,
       mustard,
       [
-        [1025, 51, 76, s * 155],
+        [1007, 51, 76, s * 155],
         [965, 57, 77, x],
         [892, 76, 84, x],
         [860, 79, 88, x],

@@ -58,11 +58,11 @@ function draw(i: number) {
     // The drawings nod in different directions.
     const k = i - 6;
     current.rig.bones.head.rotation.set([-0.13, 0.21, -0.3][k], [-0.08, 0.02, -0.03][k], [0.12, -0.04, 0.06][k]);
-    const center = 1.411;
-    camera.top = center + 0.188;
-    camera.bottom = center - 0.188;
-    camera.left = -0.264;
-    camera.right = 0.193;
+    const center = [1.416, 1.447, 1.416][k];
+    camera.top = center + 0.18;
+    camera.bottom = center - 0.18;
+    camera.left = -0.269;
+    camera.right = 0.19;
     camera.updateProjectionMatrix();
   }
   setStylizedOutlineSize(h, (1.65 * 720) / h);

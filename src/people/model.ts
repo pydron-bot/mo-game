@@ -18,10 +18,10 @@ function props(rig: HumanoidRig, close: boolean) {
     y,
     r,
     r,
-    right.x + 0.013 * (y - 1110),
-    right.z - 0.018 * (y - 1110),
+    right.x + 0.014 * (y - 1110),
+    right.z - 0.022 * (y - 1110),
   ];
-  g.loft('handR', 0xe2a448, [shaft(1428, 1), shaft(1427, 11), shaft(18, 12), shaft(17, 1)], 10);
+  g.loft('handR', 0xe2a448, [shaft(1433, 1), shaft(1432, 12), shaft(18, 12), shaft(17, 1)], 10);
   for (let i = 0; i < 8; i++) {
     const h = 48 + 175 * i;
     g.loft('handR', dark, [shaft(h + 11, 12), shaft(h + 7, 15), shaft(h + 3, 14)], close ? 8 : 5);
@@ -31,20 +31,21 @@ function props(rig: HumanoidRig, close: boolean) {
     g.stroke(
       'handR',
       dark,
-      [1427, 15].map((y) => [right.x + 0.013 * (y - 1110) + s * 11, y, right.z - 0.018 * (y - 1110) + 4]),
-      2.4,
-      2.4,
+      [1432, 15].map((y) => [right.x + 0.014 * (y - 1110) + s * 11, y, right.z - 0.022 * (y - 1110) + 6]),
+      3.6,
+      3.6,
     );
   // The cone leans away from the wrist. Its near edge tucks into her fingers.
   const brim = (u: number, t: number): Point => {
     const a = u * 2 * Math.PI;
     return [
-      left.x + 28 + 143 * (1 - t) + t * (101 * Math.sin(a) - 20 * Math.cos(a)),
+      left.x + 36 + 141 * (1 - t) + t * (110 * Math.sin(a) - 29 * Math.cos(a)),
       left.y - 103 + 190 * t * Math.cos(a) + 19 * (1 - t),
-      left.z - 42 - 102 * (1 - t) + t * (99 * Math.sin(a) + 16 * Math.cos(a)),
+      left.z - 21 + 94 * (1 - t) + t * (-83 * Math.sin(a) + 21 * Math.cos(a)),
     ];
   };
   const sides = close ? 42 : 18;
+  const crown = g.vertexCount;
   g.surface(sides, 1, 'handL', 0xf6c978, (u, v) => brim(u, v), true);
   for (const r of [0.25, 0.46, 0.68, 0.86, 1]) {
     g.surface(
@@ -54,7 +55,7 @@ function props(rig: HumanoidRig, close: boolean) {
       r === 1 ? dark : 0xa97039,
       (u, v) => {
         const p = brim(u, r - v * (r === 1 ? 0.033 : 0.011));
-        p[0] -= 2;
+        p[0] += 2;
         p[2] += 2;
         return p;
       },
@@ -64,10 +65,10 @@ function props(rig: HumanoidRig, close: boolean) {
   for (let i = 0; i < 16; i++) {
     const p = brim(i / 16, 0.04),
       q = brim(i / 16, 1);
-    g.stroke('handL', i % 4 ? 0xb4773a : dark, [p, q], 1.3, 1.8, 3);
+    g.stroke('handL', i % 4 ? 0x85401a : dark, [p, q], 1.3, 1.8, 3);
   }
   for (const s of [-1, 1]) {
-    const [x, y, z] = brim(0.49 + s * 0.024, 0.99);
+    const [x, y, z] = brim(0.527 + s * 0.046, 0.99);
     g.loft(
       'handL',
       s > 0 ? 0xe8a43c : 0xb16b22,
@@ -81,6 +82,15 @@ function props(rig: HumanoidRig, close: boolean) {
     );
   }
   const geo = g.geometry();
+  // A seam-free disc with its upper edge next to the hand. The rest of
+  // the combined draw samples white from the unpainted lower corner.
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0, 0);
+  for (let i = 0; i < sides; i++) {
+    const a = (i * 2 * Math.PI) / sides;
+    uv.setXY(crown + i, 0.5, 0.5);
+    uv.setXY(crown + sides + i, 0.5 + 0.46 * Math.sin(a), 0.5 + 0.46 * Math.cos(a));
+  }
   // Put both props in the bind frame, centered on their sockets.
   const p = geo.attributes.position,
     ids = geo.attributes.skinIndex;
@@ -162,16 +172,16 @@ export function createMoGirl(close = false, ink = false, expression: Expression 
     extra.eyes.scale.y = extra.smile.scale.y = 1;
     extra.brows.position.y = browY;
     show(dream);
-    rig.bones.upperArmL.rotation.z = dream ? 0.145 : 0.095;
+    rig.bones.upperArmL.rotation.z = dream ? 0.146 : 0.095;
     rig.bones.upperArmR.rotation.z = dream ? -0.19 : -0.09;
-    rig.bones.upperArmR.rotation.y = dream ? -0.209 : 0;
+    rig.bones.upperArmR.rotation.y = dream ? -0.202 : 0;
     rig.bones.upperArmR.rotation.x = dream ? 0.322 : 0;
     rig.bones.lowerArmR.rotation.x = dream ? -2.247 : -0.095;
     rig.bones.lowerArmL.rotation.x = dream ? 0.12 : -0.095;
     rig.bones.thighL.rotation.z = 0;
     rig.bones.thighR.rotation.z = 0;
-    rig.bones.footL.rotation.y = dream ? 0.145 : 0.32;
-    rig.bones.footR.rotation.y = dream ? -0.145 : -0.32;
+    rig.bones.footL.rotation.y = dream ? 0.33 : 0.37;
+    rig.bones.footR.rotation.y = dream ? -0.33 : -0.37;
     group.updateMatrixWorld(true);
     for (const prop of [extra.bamboo, extra.leaf]) {
       prop
@@ -207,6 +217,11 @@ export function createMoGirl(close = false, ink = false, expression: Expression 
     rig,
     dress,
     move,
+    /** Caller owns the texture. Paint inside the disc and keep its corners white. */
+    paintHat(texture: T.Texture | null) {
+      leaf.map = texture;
+      leaf.needsUpdate = true;
+    },
     dispose() {
       for (const m of [night, day, gear]) m.geometry.dispose();
       cloth.map?.dispose();

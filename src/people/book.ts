@@ -1,3 +1,4 @@
+import { setStylizedOutlineSize } from 'fresnel-engine/stylized';
 import * as T from 'three/webgpu';
 import { createMoGirl } from './model';
 import { daylight, seconds, type Move } from './moves';
@@ -17,8 +18,8 @@ key.position.set(-3, 5, 4);
 const rim = new T.DirectionalLight(0xffd699, 2.4);
 rim.position.set(2, 2, -3);
 scene.add(key, rim, new T.HemisphereLight(0xfffaff, 0xffd7c2, 1.6));
-const girl = createMoGirl(),
-  kitchen = createMoGirl(true);
+const girl = createMoGirl(false, true),
+  kitchen = createMoGirl(true, true);
 scene.add(girl.group, kitchen.group);
 const shade = new T.Mesh(
   new T.CircleGeometry(1, 48),
@@ -81,6 +82,7 @@ function draw(move: Move, phase: number, side: View) {
   }
   if (!inspect) camera.zoom *= innerHeight < 460 ? 0.78 : innerWidth < 540 ? 1.28 : 0.86;
   camera.updateProjectionMatrix();
+  setStylizedOutlineSize(canvas.height, 1.85);
   renderer.render(scene, camera);
 }
 // Three updates skinning once per animation frame. Coalesce input events

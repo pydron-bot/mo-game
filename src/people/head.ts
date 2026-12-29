@@ -62,9 +62,9 @@ export function portrait(g: Pattern, mood: Expression = 'smile') {
       2.6,
     );
     const eye = (u: number, v: number, lift: number) => {
-      const x = (12 + 46 * u) * s;
+      const x = (10 + 49 * u) * s;
       const curve = Math.sin(Math.PI * u);
-      const y = 1455 + u * (angry ? 13 : 6) + (laugh ? curve * 9 : curve * (v * 15 - 7));
+      const y = 1455 + u * (angry ? 13 : 6) + (laugh ? curve * 9 : curve * (v * 16 - 8));
       return front(x, y, lift);
     };
     g.surface(g.close ? 16 : 8, 2, 'eyes', 0xffebb8, (u, v) => eye(u, v, 2.4));
@@ -81,7 +81,7 @@ export function portrait(g: Pattern, mood: Expression = 'smile') {
     // One straight, weighty brush stroke with a taper at each temple.
     g.surface(12, 2, 'brows', ink, (u, v) => {
       const top = (angry ? 1470 + 22 * u : 1485 + u * 5 + s * 4) - 10 * u ** 6;
-      return front(s * (12 + 51 * u), top - (1 - v) * (11 - 9 * u ** 4), 4);
+      return front(s * (12 + 51 * u), top - (1 - v) * (12 - 10 * u ** 4), 4);
     });
     for (const [x, y, r] of [
       [11, 1441, 1.3],
@@ -96,7 +96,7 @@ export function portrait(g: Pattern, mood: Expression = 'smile') {
         6,
         1,
         'head',
-        0xa64e24,
+        0x96431e,
         (u, v) =>
           front(x * s + r * v * Math.sin(u * Math.PI * 2), y + 2 * s + v * r * Math.cos(u * Math.PI * 2), 2.2),
         true,
@@ -142,7 +142,7 @@ export function portrait(g: Pattern, mood: Expression = 'smile') {
   const lip = (u: number, v: number, d: number) => {
     const a = u * 2 - 1;
     const y = laugh ? 1408 + 6 * a + 4 * a * a : angry ? 1399 - 6 * a * a : 1396 + 7 * a * a + 3 * a;
-    return front(a * (angry ? 23 : 35), y - (1 - v) * (laugh ? 36 : 3) * (1 - a * a), d);
+    return front(a * (angry ? 23 : 39), y - (1 - v) * (laugh ? 41 : 3) * (1 - a * a), d);
   };
   g.surface(14, 3, 'smile', 0x451c16, (u, v) => lip(u, v, 3));
   g.stroke(

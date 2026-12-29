@@ -1,3 +1,4 @@
+import { setStylizedOutlineSize } from 'fresnel-engine/stylized';
 import * as T from 'three/webgpu';
 import { createMoGirl } from './model';
 
@@ -20,8 +21,8 @@ const key = new T.DirectionalLight(0xffedcf, 1.9),
 key.position.set(-2, 4, 5);
 rim.position.set(3, 2, -3);
 scene.add(key, rim, new T.HemisphereLight(0xfff5ee, 0xffd6bd, 1.53));
-const street = createMoGirl(),
-  kitchen = createMoGirl(true);
+const street = createMoGirl(false, true),
+  kitchen = createMoGirl(true, true);
 scene.add(street.group, kitchen.group);
 type View = 'game' | 'close' | 'full';
 let night = params.has('night'),
@@ -32,6 +33,7 @@ function render() {
   const model = view === 'close' ? kitchen : street;
   model.group.rotation.y = angle;
   renderer.info.reset();
+  setStylizedOutlineSize(canvas.height, 1.85);
   renderer.render(scene, camera);
 }
 function update() {
@@ -45,7 +47,7 @@ function update() {
     stats.draws +
     (stats.draws === 1 ? ' draw' : ' draws') +
     '\n' +
-    stats.triangles.toLocaleString('en-US') +
+    (stats.triangles + stats.outlineTriangles).toLocaleString('en-US') +
     ' triangles';
   for (const b of document.querySelectorAll('button')) {
     if (b.id !== 'front')

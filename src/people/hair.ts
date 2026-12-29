@@ -1,3 +1,4 @@
+import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { Pattern, type Point } from './pattern';
 
 // Broad, tapered locks with a turned ridge rather than round cords.
@@ -6,16 +7,22 @@ export function hairstyle(g: Pattern) {
     light = 0x3a2120;
   function lock(bone: 'locks' | 'tail' | 'head', path: Point[], radii: number[], tone = ink, depth = 0.82) {
     const sides = g.close ? 9 : 5;
-    const track = path.map(([x, y, z], j) => ({ x, y, z, r: radii[j] }));
+    const curve = new CatmullRomCurve3(path.map((p) => new Vector3(...p)));
+    const steps = (path.length - 1) * (g.close ? 3 : 1);
+    const track = curve.getPoints(steps).map(({ x, y, z }, j) => {
+      const index = (j * (path.length - 1)) / steps;
+      const left = Math.min(Math.floor(index), path.length - 2);
+      return { x, y, z, r: radii[left] + (index - left) * (radii[left + 1] - radii[left]) };
+    });
     g.surface(
       sides,
-      path.length - 1,
+      steps,
       bone,
       tone,
       (u, _v, _i, j) => {
         const { x, y, z, r } = track[j];
         const a = track[Math.max(0, j - 1)],
-          b = track[Math.min(j + 1, path.length - 1)];
+          b = track[Math.min(j + 1, steps)];
         const theta = Math.atan2(b.x - a.x, a.y - b.y);
         const w = Math.cos(2 * Math.PI * u) * r;
         return [x + Math.cos(theta) * w, y + Math.sin(theta) * w, z + Math.sin(2 * Math.PI * u) * r * depth];
@@ -65,8 +72,8 @@ export function hairstyle(g: Pattern) {
   lock(
     'head',
     [
-      [29, 1555, 40],
-      [10, 1554, 67],
+      [29, 1550, 40],
+      [10, 1546, 67],
       [-20, 1533, 90],
       [-51, 1502, 96],
       [-72, 1479, 72],
@@ -77,7 +84,7 @@ export function hairstyle(g: Pattern) {
   lock(
     'head',
     [
-      [24, 1555, 53],
+      [24, 1546, 53],
       [10, 1535, 88],
       [-7, 1503, 106],
       [-25, 1484, 108],
@@ -87,7 +94,7 @@ export function hairstyle(g: Pattern) {
   lock(
     'head',
     [
-      [27, 1553, 56],
+      [27, 1544, 56],
       [18, 1526, 104],
       [14, 1503, 112],
       [8, 1488, 111],
@@ -97,7 +104,7 @@ export function hairstyle(g: Pattern) {
   lock(
     'head',
     [
-      [27, 1553, 51],
+      [27, 1544, 51],
       [53, 1540, 63],
       [70, 1520, 76],
       [93, 1472, 52],
@@ -108,10 +115,10 @@ export function hairstyle(g: Pattern) {
   lock(
     'locks',
     [
-      [33, 1555, 45],
-      [62, 1541, 74],
-      [91, 1521, 59],
-      [109, 1489, 54],
+      [33, 1544, 45],
+      [70, 1540, 74],
+      [101, 1517, 59],
+      [118, 1485, 54],
     ],
     [6, 10, 6, 0],
   );
@@ -144,30 +151,36 @@ export function hairstyle(g: Pattern) {
   );
   // Eight independently pointed wisps fan out from the same tie.
   for (const [i, [x, y, z, w]] of [
-    [-163, 1545, -188, 18],
-    [-182, 1421, -199, 24],
-    [-151, 1310, -174, 24],
-    [-117, 1190, -137, 30],
-    [-94, 1212, -123, 30],
-    [-67, 1258, -94, 25],
-    [-80, 1327, -106, 23],
-    [-114, 1260, -177, 21],
+    [-154, 1543, -173, 16],
+    [-187, 1416, -229, 17],
+    [-149, 1270, -174, 24],
+    [-111, 1175, -152, 30],
+    [-90, 1200, -120, 32],
+    [-65, 1230, -87, 27],
+    [-74, 1327, -107, 21],
+    [-117, 1250, -174, 23],
   ].entries()) {
     const short = i < 2;
     const radius = short ? 0.67 : 1;
     const p: Point[] = [
       [-35, 1530, -60],
-      [-44, 1553, -84],
-      [-74, 1570, -105],
-      [-101, 1557, -121],
+      [-46, 1555, -84],
+      [-72, 1572, -103],
+      [-96, 1569, -129],
     ];
-    if (i === 0) p[3] = [-122, 1575, -137];
-    if (!short) p.push([x * 0.36 - 61, 1512, z * 0.44 - 63], [x * 0.74 - 22, 1459, z * 0.73 - 30]);
-    p.push([x * 0.93, y + (i === 0 ? 10 : 75), z - 8], [x, y, z]);
+    if (i === 0) p[3] = [-102, 1577, -131];
+    if (short) p.push(i === 0 ? [-137, 1564, -165] : [-151, 1513, -194]);
+    else
+      p.push(
+        [x * 0.33 - 63, 1512, z * 0.44 - 71],
+        [x * 0.72 - 25, 1450, z * 0.73 - 48],
+        [x - 6, y + 0.43 * (1450 - y), z - 7],
+      );
+    p.push([x, y, z]);
     lock(
       'tail',
       p,
-      [20, 21, 24, 24, ...(short ? [] : [w + 6, w]), w * 0.72, 0.15].map((x) => x * radius),
+      [16, 19, 22, 23, ...(short ? [] : [w + 6, w + 5]), w * 0.77, 0.15].map((x) => x * radius),
       i % 3 === 0 ? 0x2e1b17 : ink,
       1.15,
     );
@@ -191,9 +204,9 @@ export function hairstyle(g: Pattern) {
         'head',
         0xba4d21,
         [
-          [-65, y, -49],
-          [-56, y + 33, -58],
-          [-33, y + 42, -71],
+          [-65, y - 7, -49],
+          [-56, y + 18, -58],
+          [-35, y + 29, -71],
         ],
         1.4,
         0.3,

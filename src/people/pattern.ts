@@ -19,6 +19,10 @@ export class Pattern {
   private triangles: number[] = [];
   constructor(readonly close: boolean) {}
 
+  get vertexCount() {
+    return this.points.length / 3;
+  }
+
   surface(
     cols: number,
     rows: number,
