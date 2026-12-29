@@ -1,0 +1,31 @@
+{
+  "id": "classroom_desk_pair",
+  "label": "Desk Row Pair",
+  "obstacles": [
+    {
+      "hh": 0.48,
+      "hw": 0.92,
+      "kind": "desk",
+      "x": -2.2,
+      "z": 0
+    },
+    {
+      "hh": 0.48,
+      "hw": 0.92,
+      "kind": "desk",
+      "x": 2.2,
+      "z": 0
+    }
+  ],
+  "props": [],
+  "rooms": [
+    "classroom"
+  ],
+  "slots": [
+    "nw_corner",
+    "ne_corner",
+    "sw_corner",
+    "se_corner"
+  ],
+  "version": 1
+}

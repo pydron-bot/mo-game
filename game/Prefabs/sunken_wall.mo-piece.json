@@ -1,0 +1,31 @@
+{
+  "id": "sunken_wall",
+  "label": "Sunken Wall",
+  "obstacles": [
+    {
+      "hh": 0.52,
+      "hw": 2,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1.1,
+      "kind": "sunken_wall",
+      "w": 4.1,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "nw_inner",
+    "ne_inner",
+    "south_center"
+  ],
+  "version": 1
+}

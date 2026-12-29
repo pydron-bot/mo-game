@@ -1,0 +1,25 @@
+{
+  "id": "market_awning_stall",
+  "label": "Awning Stall",
+  "obstacles": [
+    {
+      "hh": 1.05,
+      "hp": 1,
+      "hw": 1.65,
+      "kind": "awning",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [],
+  "rooms": [
+    "morning_market"
+  ],
+  "slots": [
+    "nw_corner",
+    "ne_corner",
+    "sw_corner",
+    "se_corner"
+  ],
+  "version": 1
+}

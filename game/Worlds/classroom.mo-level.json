@@ -1,0 +1,29 @@
+{
+  "fight": true,
+  "halfH": 13,
+  "halfW": 20,
+  "id": "classroom",
+  "introLine": "Endless classroom — weave between the desks.",
+  "label": "Endless Classroom",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 3,
+  "pieceCountMin": 2,
+  "pieceIds": [
+    "classroom_desk_pair",
+    "classroom_podium",
+    "classroom_window_row"
+  ],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Rows of desks",
+  "version": 1,
+  "waves": [],
+  "weather": "chalk"
+}

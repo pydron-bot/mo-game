@@ -1,0 +1,31 @@
+{
+  "id": "market_crate_stack",
+  "label": "Crate Stack",
+  "obstacles": [
+    {
+      "hh": 0.85,
+      "hw": 1.15,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1.7,
+      "kind": "crate",
+      "w": 2.3,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "morning_market"
+  ],
+  "slots": [
+    "west_mid",
+    "east_mid",
+    "north_center"
+  ],
+  "version": 1
+}

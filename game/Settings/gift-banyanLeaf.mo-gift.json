@@ -1,0 +1,10 @@
+{
+  "from": "Chú Cuội",
+  "id": "banyanLeaf",
+  "name": "Banyan Leaf",
+  "params": {
+    "heal": 12
+  },
+  "short": "Heal a little after each room.",
+  "version": 1
+}

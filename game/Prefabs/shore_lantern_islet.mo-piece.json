@@ -1,0 +1,23 @@
+{
+  "id": "shore_lantern_islet",
+  "label": "Calm Shore Fire",
+  "obstacles": [],
+  "props": [
+    {
+      "h": 0.8,
+      "kind": "shore_fire",
+      "w": 0.8,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "ne_corner",
+    "west_mid",
+    "east_mid"
+  ],
+  "version": 1
+}

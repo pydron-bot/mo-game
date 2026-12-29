@@ -1,0 +1,10 @@
+{
+  "from": "Thủy Tinh (sea king of the tale)",
+  "id": "undertow",
+  "name": "Undertow",
+  "params": {
+    "pull": 3.8
+  },
+  "short": "Slowed enemies pull together.",
+  "version": 1
+}

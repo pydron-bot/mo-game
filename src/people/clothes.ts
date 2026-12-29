@@ -1,13 +1,14 @@
 import { Pattern, mix, fade, type Binding, type Point, type Section } from './pattern';
 import { skin, shade } from './head';
 
-const mustard = 0xe5a439,
-  cuff = 0xc5832c,
-  navy = 0x283554,
-  indigo = 0x26283a,
-  cream = 0xffe0a3;
-const red = 0xb12f19,
-  hem = 0x741a12;
+// Ella's signature lacquer palette: deep warm pink & blue (cream ripples near hem).
+const mustard = 0xe06b98,
+  cuff = 0xb64b75,
+  navy = 0x3b7ec2,
+  indigo = 0x26446e,
+  cream = 0xffe8b8;
+const red = 0xd45b8d,
+  hem = 0x9b3360;
 const torso: Binding = ([, y]) =>
   y > 1000 ? ['spine', 'chest', fade(y, 1000, 1160)] : ['hips', 'spine', fade(y, 890, 1000)];
 

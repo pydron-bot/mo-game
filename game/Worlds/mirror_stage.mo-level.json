@@ -1,0 +1,29 @@
+{
+  "fight": true,
+  "halfH": 7.5,
+  "halfW": 11,
+  "id": "mirror_stage",
+  "introLine": "Con Nhà Người Ta steps forward.",
+  "label": "The Golden Stage",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 0,
+  "pieceCountMin": 0,
+  "pieceIds": [],
+  "startX": 0,
+  "startZ": 4.4,
+  "subtitle": "Con Nhà Người Ta",
+  "version": 1,
+  "waves": [
+    [
+      "mirror_girl"
+    ]
+  ],
+  "weather": "clear"
+}

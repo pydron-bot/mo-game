@@ -1,0 +1,27 @@
+{
+  "id": "market_tea_corner",
+  "label": "Tea Stall Corner",
+  "obstacles": [],
+  "pickup": {
+    "dx": 1,
+    "dz": 0,
+    "kind": "health",
+    "note": "Warm broth before dawn (+10 HP)."
+  },
+  "props": [
+    {
+      "h": 0.8,
+      "kind": "shore_fire",
+      "w": 0.8,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "morning_market"
+  ],
+  "slots": [
+    "south_center"
+  ],
+  "version": 1
+}

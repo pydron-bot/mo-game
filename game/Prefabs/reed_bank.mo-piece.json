@@ -1,0 +1,36 @@
+{
+  "id": "reed_bank",
+  "label": "Reed Bank",
+  "obstacles": [],
+  "pickup": {
+    "dx": 0.1,
+    "dz": -0.1,
+    "kind": "memory",
+    "note": "A warm breeze smells like rain on warm mud."
+  },
+  "props": [
+    {
+      "h": 1.4,
+      "kind": "reeds",
+      "w": 2,
+      "x": -1.2,
+      "z": -0.4
+    },
+    {
+      "h": 1.3,
+      "kind": "reeds",
+      "w": 1.8,
+      "x": 0.9,
+      "z": 0.6
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "sw_corner",
+    "nw_corner",
+    "se_corner"
+  ],
+  "version": 1
+}
