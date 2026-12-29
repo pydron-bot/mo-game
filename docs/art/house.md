@@ -20,6 +20,14 @@ Open `hall-review.html` locally and adjust the opacity. Both layers use the same
 
 Use the sectional under the bay window, two lamps behind it and the high back of the snack truck as landmarks. The octopus hangs over the seat and the two tanks share a shelf. This is one open space with the family table and kitchen. Keep the camera cut at the TV clear of collision geometry. The footstool and TV align closely after the second pass. The chaise and truck finish about 14 and 21 pixels short of their template edges. Use the measured footprints for play.
 
+## Kitchen · measured revision
+
+[Painting](home-kitchen.jpg) · [Reference](kitchen-blockout.jpg) · [Local opacity slider](kitchen-review.html)
+
+![Kitchen and the half-opacity overlay](kitchen-review.jpg)
+
+The stove stays on the right and the sink is below the window. The red hat and the plant sit on the floor beside the island. The diagonal pantry door leaves a path past the fridge. The second pass brought the island and fridge within roughly ten pixels of their rectangles. Cabinet trim and appliance heights still vary. The pink tree is shared with the family table view.
+
 ## Earlier studies
 
 The [earlier furniture and light studies](https://github.com/pydron-bot/mo-game/blob/0ffe762d/docs/art/house.md) predate the measured layout. Only the rooms above are submitted for layout review. Keep the old images out of the build until replaced.
