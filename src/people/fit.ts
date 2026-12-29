@@ -15,27 +15,34 @@ const scene = new T.Scene(),
 const key = new T.DirectionalLight(0xfff8ee, 0.86);
 key.position.set(-3, 6, 4);
 const girl = createMoGirl(true, true);
-scene.add(girl.group, key, new T.AmbientLight(0xffecda, 2.32));
+const portraits = [girl, createMoGirl(true, true, 'anger'), createMoGirl(true, true, 'laugh')];
+const phone = createMoGirl(false, true);
+scene.add(...portraits.map((p) => p.group), key, new T.AmbientLight(0xffecda, 2.32));
 // Native sheet coordinates. Align the floor, center line and crown. No
 // stretching, per-row alignment, mask cleanup or omissions for accessories.
 const views = [
   ['Day front', 255, 433, 422, 0],
-  ['Day side', 594, 432, 422, -Math.PI / 2],
-  ['Day back', 924, 432, 422, Math.PI],
-  ['Night front', 251, 983, 525, 0],
+  ['Day side', 596, 432, 422, -Math.PI / 2],
+  ['Day back', 925, 432, 422, Math.PI],
+  ['Night front', 252, 983, 525, 0],
   ['Night side', 590, 983, 525, -Math.PI / 2],
-  ['Night back', 923, 983, 525, Math.PI],
+  ['Night back', 920, 983, 525, Math.PI],
 ] as const;
 function draw(i: number) {
-  const [name, cx, base, height, angle] = views[i];
-  const night = i >= 3;
-  const width = 316,
-    h = night ? 566 : 452,
-    top = night ? 445 : 0;
+  const face = i >= 6;
+  const mood = ['Smile', 'Anger', 'Laugh'][i - 6];
+  const [label, cx, base, height, angle] = views[face ? 0 : i];
+  const name = face ? mood : label;
+  const current = face ? portraits[i - 6] : girl;
+  for (const person of portraits) person.group.visible = current === person;
+  const night = !face && i >= 3;
+  const width = face ? 408 : 316,
+    h = face ? 320 : night ? 566 : 452,
+    top = face ? [0, 320, 650][i - 6] : night ? 445 : 0;
   const size = 1.6 / height;
   canvas.width = 2 * width;
   canvas.height = h;
-  ctx.drawImage(picture, cx - width / 2, top, width, h, 0, 0, width, h);
+  ctx.drawImage(picture, face ? 1128 : cx - width / 2, top, width, h, 0, 0, width, h);
   const ref = ctx.getImageData(0, 0, width, h).data;
   renderer.setSize(width, h, false);
   camera.position.set(0, 0, 4);
@@ -44,8 +51,20 @@ function draw(i: number) {
   camera.top = (base - top) * size;
   camera.bottom = camera.top - h * size;
   camera.updateProjectionMatrix();
-  girl.group.rotation.y = -angle;
-  const stats = girl.dress(night);
+  current.group.rotation.y = face ? 0.47 : -angle;
+  const stats = current.dress(night);
+  const phoneStats = phone.dress(night);
+  if (face) {
+    // The drawings nod in different directions.
+    const k = i - 6;
+    current.rig.bones.head.rotation.set([-0.13, 0.21, -0.3][k], [-0.08, 0.02, -0.03][k], [0.12, -0.04, 0.06][k]);
+    const center = 1.411;
+    camera.top = center + 0.188;
+    camera.bottom = center - 0.188;
+    camera.left = -0.264;
+    camera.right = 0.193;
+    camera.updateProjectionMatrix();
+  }
   setStylizedOutlineSize(h, (1.65 * 720) / h);
   renderer.render(scene, camera);
   ctx.drawImage(renderer.domElement, width, 0);
@@ -79,6 +98,7 @@ function draw(i: number) {
   return {
     name,
     stats,
+    phoneStats,
     reference,
     model,
     iou: intersection / union,
@@ -100,10 +120,11 @@ function button(label: string, action: () => void) {
 }
 function update() {
   for (const [i, b] of [...document.querySelectorAll('button')].entries())
-    b.setAttribute('aria-pressed', String(i === views.length ? difference : index === i));
+    b.setAttribute('aria-pressed', String(i === views.length + 3 ? difference : index === i));
   draw(index);
 }
 views.forEach(([name], i) => button(name, () => (index = i)));
+['Smile', 'Anger', 'Laugh'].forEach((name, k) => button(name, () => (index = 6 + k)));
 button('Difference', () => (difference = !difference));
 update();
 if (params.has('inspect')) Object.assign(window, { fit: draw });

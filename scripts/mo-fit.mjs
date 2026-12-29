@@ -1,7 +1,9 @@
 import { createServer } from 'vite';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const {launchGpuBrowser}=await import(pathToFileURL(resolve(process.argv[2], 'scripts/headless-gpu.mjs')).href);
+const { launchGpuBrowser } = await import(
+  pathToFileURL(resolve(process.argv[2], 'scripts/headless-gpu.mjs')).href
+);
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false }, logLevel: 'error' });
@@ -23,7 +25,7 @@ try {
       (process.argv.includes('--webgl') ? '&webgl' : ''),
   );
   await page.waitForFunction(() => window.fit !== undefined);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 9; i++) {
     const { name, pair, diff, ...stats } = await page.evaluate(async (i) => {
       await new Promise(requestAnimationFrame);
       return window.fit(i);

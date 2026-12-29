@@ -44,15 +44,6 @@ export function drawnLines() {
     for (const s of [-1, 1]) {
       mark(
         [
-          [s * 79, 1369],
-          [s * 57, 1342],
-          [s * 34, 1325],
-          [s * 19, 1322],
-        ],
-        1.7,
-      );
-      mark(
-        [
           [s * 24, 1524],
           [s * 58, 1497],
           [s * 73, 1472],
@@ -92,7 +83,7 @@ export function drawnLines() {
             [s * 92, 628],
             [s * 117, 502],
           ],
-          1.55,
+          2.7,
         );
       } else {
         mark([
@@ -130,6 +121,13 @@ export function drawnLines() {
             [131, 831],
           ],
     );
+  }
+  // Paper tooth in object space. Keep it still even when the camera moves.
+  let seed = 473;
+  for (let k = 0; k < data.length; k += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const tone = data[k] * (1 - (0.24 * (seed >>> 24)) / 255);
+    data[k] = data[k + 1] = data[k + 2] = tone;
   }
   const texture = new T.DataTexture(data, width, height);
   texture.magFilter = T.LinearFilter;

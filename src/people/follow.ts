@@ -44,9 +44,9 @@ export function followers(rig: HumanoidRig, close: boolean) {
     hem: joint('hem', back, 0, 0.658, -0.15),
     bamboo: socket('bamboo', rig.gripR),
     leaf: socket('leaf', rig.gripL),
-    eyes: joint('eyes', b.head, 0, 1.4 + 0.011 * size, 0.095 * size),
-    smile: joint('smile', b.head, 0, 1.4 - 0.044 * size, 0.096 * size),
-    brows: joint('brows', b.head, 0, 1.4 + 0.038 * size, 0.095 * size),
+    eyes: joint('eyes', b.head, 0, 1.4 + 0.055 * size, 0.095 * size),
+    smile: joint('smile', b.head, 0, 1.4 - 0.005 * size, 0.096 * size),
+    brows: joint('brows', b.head, 0, 1.4 + 0.08 * size, 0.095 * size),
     fingers: joint('fingers', b.handL, 0.198, 0.697, 0),
   };
   rig.root.updateMatrixWorld(true);

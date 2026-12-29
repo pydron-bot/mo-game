@@ -1,14 +1,10 @@
 import * as T from 'three/webgpu';
 import { buildHumanoidRig, humanoidDims, type HumanoidRig } from 'fresnel-engine/characters';
 import { Pattern, type Point } from './pattern';
-import { portrait } from './head';
+import { portrait, type Expression } from './head';
 import { drawnLines } from './lines';
 import { followers, joints } from './follow';
-import {
-  createStylizedRimController,
-  applyBandedRimShader,
-  addStylizedOutline,
-} from 'fresnel-engine/stylized';
+import { createStylizedRimController, applyBandedRimShader, addStylizedOutline } from 'fresnel-engine/stylized';
 import { motion } from './moves';
 import { clothes } from './clothes';
 
@@ -22,20 +18,20 @@ function props(rig: HumanoidRig, close: boolean) {
     y,
     r,
     r,
-    right.x + 0.016 * (y - 1110),
+    right.x + 0.013 * (y - 1110),
     right.z - 0.018 * (y - 1110),
   ];
   g.loft('handR', 0xe2a448, [shaft(1428, 1), shaft(1427, 11), shaft(18, 12), shaft(17, 1)], 10);
   for (let i = 0; i < 8; i++) {
     const h = 48 + 175 * i;
-    g.loft('handR', dark, [shaft(h + 11, 12), shaft(h + 7, 15), shaft(h + 3, 14)], 8);
-    g.loft('handR', 0xeab950, [shaft(h + 7, 16), shaft(h + 4, 15)], 8);
+    g.loft('handR', dark, [shaft(h + 11, 12), shaft(h + 7, 15), shaft(h + 3, 14)], close ? 8 : 5);
+    g.loft('handR', 0xeab950, [shaft(h + 7, 16), shaft(h + 4, 15)], close ? 8 : 5);
   }
   for (const s of [-1, 1])
     g.stroke(
       'handR',
       dark,
-      [1427, 15].map((y) => [right.x + 0.016 * (y - 1110) + s * 11, y, right.z - 0.018 * (y - 1110) + 4]),
+      [1427, 15].map((y) => [right.x + 0.013 * (y - 1110) + s * 11, y, right.z - 0.018 * (y - 1110) + 4]),
       2.4,
       2.4,
     );
@@ -43,12 +39,12 @@ function props(rig: HumanoidRig, close: boolean) {
   const brim = (u: number, t: number): Point => {
     const a = u * 2 * Math.PI;
     return [
-      left.x + 24 + 144 * (1 - t) + t * (85 * Math.sin(a) - 22 * Math.cos(a)),
-      left.y - 119 + 185 * t * Math.cos(a) + 19 * (1 - t),
-      left.z - 12 - 143 * (1 - t) + t * (73 * Math.sin(a) + 12 * Math.cos(a)),
+      left.x + 28 + 143 * (1 - t) + t * (101 * Math.sin(a) - 20 * Math.cos(a)),
+      left.y - 103 + 190 * t * Math.cos(a) + 19 * (1 - t),
+      left.z - 42 - 102 * (1 - t) + t * (99 * Math.sin(a) + 16 * Math.cos(a)),
     ];
   };
-  const sides = close ? 42 : 22;
+  const sides = close ? 42 : 18;
   g.surface(sides, 1, 'handL', 0xf6c978, (u, v) => brim(u, v), true);
   for (const r of [0.25, 0.46, 0.68, 0.86, 1]) {
     g.surface(
@@ -79,7 +75,7 @@ function props(rig: HumanoidRig, close: boolean) {
         [y + 51, 13, 5, x, z],
         [y + 3, 13, 5, x + s * 6, z],
         [y - 87, 12, 4, x + s * 8, z + 7],
-        [y - 131 - s * 25, 15, 4, x + s * 12, z + 10],
+        [y - 155 - s * 25, 15, 4, x + s * 12, z + 10],
       ],
       5,
     );
@@ -106,7 +102,7 @@ function props(rig: HumanoidRig, close: boolean) {
   return geo;
 }
 
-export function createMoGirl(close = false, ink = false) {
+export function createMoGirl(close = false, ink = false, expression: Expression = 'smile') {
   const rig = buildHumanoidRig(humanoidDims({ height: 0.875, shoulders: 0.64, limbs: 0.82, hips: 1.18 }));
   const group = new T.Group();
   group.add(rig.root);
@@ -121,7 +117,8 @@ export function createMoGirl(close = false, ink = false) {
   });
   const leaf = new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide });
   const paint = createStylizedRimController(0x000000, 0, 1);
-  for (const mat of [cloth, leaf]) applyBandedRimShader(mat, paint, { wear: { value: 0 }, ...{ shadowEdge: 0.17 } });
+  for (const mat of [cloth, leaf])
+    applyBandedRimShader(mat, paint, { wear: { value: 0 }, ...{ shadowEdge: 0.17 } });
   function attach(name: string, geometry: T.BufferGeometry, material: T.Material) {
     const mesh = new T.SkinnedMesh(geometry, material);
     mesh.name = name;
@@ -131,7 +128,7 @@ export function createMoGirl(close = false, ink = false) {
   }
   function outfit(night: boolean) {
     const g = new Pattern(close);
-    portrait(g);
+    portrait(g, expression);
     g.outline = true;
     clothes(g, night);
     return attach(night ? 'Dream' : 'Morning', g.geometry(night, true), cloth);
