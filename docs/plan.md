@@ -62,7 +62,7 @@ She is never too old for any of it, and nobody in the story who matters tells he
 
 ## The house
 
-Between dreams she is at home, and the player walks her through it: the view from above as in the fight, walls folded away, warm light, no enemies, no clock. This is where the story is found. Nothing here is a must: whoever wants to fight goes straight to bed.
+Between dreams she is at home, and the player walks her through it: the view from above as in the fight, walls folded away, warm light, no enemies, no clock. This is where the story is found. Nothing here is a must: whoever wants to fight goes straight to bed. [Floor plan and rooms](house.md).
 
 | Room | To look at, open, touch (examples) |
 | --- | --- |
