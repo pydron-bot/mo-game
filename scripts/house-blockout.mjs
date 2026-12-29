@@ -21,7 +21,7 @@ async function draw({ house: H, view, w, h }) {
     for (const r of L.rooms) if (FL[r.floor]) { const s = new T.Shape(r.outline.map(p => new T.Vector2(p[0], -p[1]))); const m = new T.Mesh(new T.ShapeGeometry(s), new T.MeshLambertMaterial({ color: FL[r.floor], side: 2 })); m.rotation.x = -Math.PI / 2; m.position.y = lift; m.receiveShadow = true; scene.add(m); }
     for (const a of L.walls) {
       const [p, q] = [a.from, a.to], len = Math.hypot(q[0] - p[0], q[1] - p[1]), rot = -Math.atan2(q[1] - p[1], q[0] - p[0]);
-      const flat = Math.abs(q[1] - p[1]) < .02, my = (p[1] + q[1]) / 2, near = !view.eye && (room ? flat && my > cy && my > y1 - 1.5 : false);
+      const flat = Math.abs(q[1] - p[1]) < .02, my = (p[1] + q[1]) / 2, near = !view.eye && (room ? flat && (view.reverse ? my < cy && my < y0 + 1.5 : my > cy && my > y1 - 1.5) : false);
       const high = room || view.eye ? H.ceiling : 1.15, col = room ? room.walls : view.eye ? '#e6e2da' : '#efe9df', th = .11;
       const put = (s, e, b, t, c) => { if (e - s < .01) return; if (near) { b = Math.min(b, .12); t = Math.min(t, .12); if (t <= b) return; } t = Math.min(t, high); if (t <= b) return; const d = (s + e) / 2 / len; box(p[0] + (q[0] - p[0]) * d, lift + (b + t) / 2, p[1] + (q[1] - p[1]) * d, e - s + (s <= 0 || e >= len ? .05 : 0), t - b, th, c, rot); };
       let at = 0;
@@ -37,6 +37,12 @@ async function draw({ house: H, view, w, h }) {
       put(at, len, 0, 9, col);
     }
     if (L.railings) for (const r of L.railings) { if (L === H.first) continue; const [p, q] = [r.from, r.to], len = Math.hypot(q[0] - p[0], q[1] - p[1]), rot = -Math.atan2(q[1] - p[1], q[0] - p[0]); for (let i = 0; i <= len; i += .12) box(p[0] + (q[0] - p[0]) * i / len, lift + .45, p[1] + (q[1] - p[1]) * i / len, .035, .9, .035, '#3a2320'); box((p[0] + q[0]) / 2, lift + .93, (p[1] + q[1]) / 2, len, .07, .07, '#3a2320', rot); }
+    for (const t of L.things) for (const way of [t.faces ?? []].flat()) { // yellow = the side it faces, with an arrow
+      const [dx, dz] = { back: [0, -1], front: [0, 1], left: [-1, 0], right: [1, 0] }[way], wx = t.max[0] - t.min[0], wz = t.max[1] - t.min[1], X = (t.min[0] + t.max[0]) / 2 + dx * wx / 2, Z = (t.min[1] + t.max[1]) / 2 + dz * wz / 2;
+      const plate = box(X + dx * .008, lift + (t.base + t.top) / 2, Z + dz * .008, dx ? .016 : wx * .86, (t.top - t.base) * .8, dz ? .016 : wz * .86, '#ffd23f'); plate.castShadow = false;
+      const a = new T.Mesh(new T.ShapeGeometry(new T.Shape([[-.1, -.12], [.1, -.12], [.1, .06], [.2, .06], [0, .3], [-.2, .06], [-.1, .06]].map(p => new T.Vector2(...p)))), new T.MeshBasicMaterial({ color: '#ffd23f', side: 2 }));
+      a.rotation.set(-Math.PI / 2, 0, Math.atan2(-dx, -dz)); a.position.set(X, lift + t.top + .015, Z); scene.add(a); const e = a.clone(); e.scale.setScalar(1.35); e.material = new T.MeshBasicMaterial({ color: '#2b2320', side: 2 }); e.position.y -= .008; e.position.x -= dx * .03; e.position.z -= dz * .03; scene.add(e);
+    }
     for (const t of L.things) box((t.min[0] + t.max[0]) / 2, lift + (t.base + t.top) / 2, (t.min[1] + t.max[1]) / 2, t.max[0] - t.min[0], t.top - t.base, t.max[1] - t.min[1], t.color);
     const st = H.first.stairs, landing = st.landing.height;
     for (const t of L.trees) for (let i = 0; i < 4; i++) { const m = new T.Mesh(new T.ConeGeometry(.42 * t.height / 2 * (1 - i * .2), t.height * .36, 14), mat(t.color)); m.position.set(t.at[0], lift + (t.room === 'stairs' ? landing : 0) + t.height * (.22 + i * .2), t.at[1]); m.castShadow = true; scene.add(m); }
@@ -56,8 +62,8 @@ async function draw({ house: H, view, w, h }) {
   if (view.eye) { cam = new T.PerspectiveCamera(view.fov ?? 75, w / h, .05, 60); cam.position.set(view.eye[0], view.eye[2] ?? 1.5, view.eye[1]); cam.lookAt(view.look[0], view.look[2] ?? 1.2, view.look[1]); }
   else {
     const m = .14; if (room) R.clippingPlanes = [new T.Plane(new T.Vector3(1, 0, 0), -(x0 - m)), new T.Plane(new T.Vector3(-1, 0, 0), x1 + m), new T.Plane(new T.Vector3(0, 0, 1), -(y0 - m)), new T.Plane(new T.Vector3(0, 0, -1), y1 + m)];
-    cam = new T.PerspectiveCamera(28, w / h, .1, 200); const pitch = view.pitch ?? .92, dir = new T.Vector3(0, Math.sin(pitch), Math.cos(pitch)), mid = new T.Vector3(cx, room ? .7 : .2, cy); let dist = 4;
-    const cs = []; for (const x of [x0, x1]) for (const z of [y0, y1]) for (const y of [0, room && z === y0 ? 2.4 : room ? 1 : .8]) cs.push(new T.Vector3(x, y, z));
+    cam = new T.PerspectiveCamera(28, w / h, .1, 200); const pitch = view.pitch ?? .92, dir = new T.Vector3(0, Math.sin(pitch), (view.reverse ? -1 : 1) * Math.cos(pitch)), mid = new T.Vector3(cx, room ? .7 : .2, cy); let dist = 4;
+    const cs = []; for (const x of [x0, x1]) for (const z of [y0, y1]) for (const y of [0, room && z === (view.reverse ? y1 : y0) ? 2.4 : room ? 1 : .8]) cs.push(new T.Vector3(x, y, z));
     for (; dist < 90; dist += .2) { cam.position.copy(mid).addScaledVector(dir, dist); cam.lookAt(mid); cam.updateMatrixWorld(); if (cs.every(c => { const v = c.clone().project(cam); return Math.abs(v.x) < .93 && Math.abs(v.y) < .93; })) break; }
   }
   R.render(scene, cam);
@@ -65,6 +71,8 @@ async function draw({ house: H, view, w, h }) {
 const views = extra && existsSync(extra) ? JSON.parse(readFileSync(extra)) : [
   { name: 'floor-first', floor: 'first', pitch: 1.05 }, { name: 'floor-upper', floor: 'upper', pitch: 1.05 },
   ...['living', 'table', 'kitchen', 'dining', 'hall', 'backhall', 'laundry', 'bathroom'].map(room => ({ name: room, floor: 'first', room })),
+  // From the window side: what stands against the front wall shows only its back to the game's camera.
+  ...['living', 'table', 'kitchen'].map(room => ({ name: room + '-reverse', floor: 'first', room, reverse: true })), { name: 'parents-reverse', floor: 'upper', room: 'parents', reverse: true }, { name: 'guest-reverse', floor: 'upper', room: 'guest', reverse: true },
   ...['upperhall', 'ella', 'hallbath', 'guest', 'parents', 'parentsbath', 'momcloset'].map(room => ({ name: room, floor: 'upper', room })),
 ];
 const b = await chromium.launch(), w = 960, h = 720;
