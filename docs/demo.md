@@ -1,0 +1,101 @@
+# The demo
+
+[The whole plan](plan.md) · [Drawings](art/README.md)
+
+A complete small game, about fifteen minutes long: title, a short story, learning the controls, five levels, an ending. It should look and move like a finished game, at a smooth 60 frames per second from a phone to a strong computer.
+
+## From the first tap to the end
+
+| | What happens |
+| --- | --- |
+| **Title** | Her room at night, rain on the window, the leaf hat on the bedpost. Lacquer creeps over the wall and writes **Mơ**. *Dream · Go on · Settings.* The girl is alive in the picture: she breathes, turns over, tugs at the blanket |
+| **Story, about a minute** | Kitchen, evening. A test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says her one word, *beautiful*. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
+| **Learning, inside level 1** | One thing at a time, by doing: move, dash, hit, hold for the strong hit, throw the hat and catch it, gift. Each appears when it is first useful, shows the real button of the phone, keyboard or gamepad in her hands, and goes when it is done. Can be left out and seen again from Settings |
+| **Five levels** | Below. After each one a gift is chosen: three offered, one taken |
+| **A rest** | The chapel, between levels 3 and 4. No fight, nothing to buy |
+| **Ending** | She holds out her hand to the golden girl. Morning, kitchen, one bell, and one thing on the table has changed |
+| **Losing** | She wakes up. One line from the kitchen, and back to sleep within five seconds. She keeps one small strength |
+
+## Five levels
+
+Always in this order in the demo. The rooms are put together anew each night, 40–50 × 25–32 m, as the plan says.
+
+| | Place | New here | It should be remembered for |
+| --- | --- | --- | --- |
+| **1** | **The Moon Pond:** knee-deep water, the puppet stage, the stone church on the far shore | Controls · Whispers | The moon breaking on the water under her feet |
+| **2** | **Christmas Eve Street:** paper stars over every gate, nativity caves in the yards, a church bell far off | The Roll Call | Lanterns swinging in the wind of her blows, their light running over the walls |
+| **3** | **The Endless Classroom:** desks to the horizon, a clock without hands, chalk that writes by itself | The Perfect Score | Rows of desks folding away like paper when the stamp comes down |
+| **4** | **The Motorbike River:** headlights streaming through a crossing in the rain | Traffic to time, for her and against them · all three together | Hundreds of lights parting around her |
+| **5** | **The Golden Stage:** the pond of level 1, turned to gold | *Con Nhà Người Ta*, the dance battle | Two girls, one song |
+
+## Settings
+
+Sound: music, effects, all. Picture: automatic, or phone, medium, high, ultra. Shaking and flashes: full, less, none. Text: normal, large. Controls: size and side of the buttons, vibration, help with aiming, keys and gamepad to choose. *Sleep well:* less damage after every loss. Learning again. Everything can be reached with thumb, keys and gamepad, from the title and from pause.
+
+## Movement is the most important thing
+
+- **Every attack has four parts:** she gathers, strikes, follows through, settles. The strike is 2–3 frames and has one clear shape that can be read as a shadow.
+- **Weight.** The hips lead, the feet stay where they are put, the staff bends the wrists. Nothing slides.
+- **Hair, tunic and hat follow late** and swing on. They are never stiff and never go through her.
+- **From anything to anything.** Run, turn, hit, dash, land and stand flow together, also when the player changes their mind halfway. No snapping, no return to a neutral pose in between. The control answers on the next frame regardless.
+- **Faces.** Brows, eyes and mouth change with the moment: set, hurt, delighted, tired.
+- **Enemies act too.** Whispers gossip and startle. The Roll Call licks its pencil. The Perfect Score sulks when it misses.
+- **Everything in the world gives way:** water, lanterns, paper, puddles, desks.
+- **The song leads.** Strikes fall on the beat, as [the plan](plan.md#fights-that-move-like-a-song) says.
+
+**How we check it:** films at 60 frames per second from the game's view and from the side, at full and at quarter speed, next to the list above. Pictures of single poses are not enough.
+
+## Picture
+
+The lacquer look of [the pond sheet](art/stage-a.jpg), the girl as close to [her sheet](art/girl-b.jpg) as 3D allows. The same picture everywhere, richer on stronger machines:
+
+| | Phone | Medium and high | Ultra |
+| --- | --- | --- | --- |
+| Reflections in water and wet street | drawn | real, at half size | real, full |
+| Light | baked, plus the moon and four moving lights | shadows from the moon, 16 moving lights | soft shadows, every lantern and headlight |
+| Leaf, eggshell, rain, sparks | fewer | full | full, with glow and HDR |
+| Limits per picture | 120 draws, 180,000 triangles | 250 draws, 600,000 | 400 draws, 1.5 million |
+
+**60 frames per second at every level,** with twenty enemies and a chorus going off. The picture gives way before the speed does. Nothing is compiled during play. First tap to title within 4 s on a fast connection.
+
+## Everything from the engine, everything editable in Studio
+
+1. **The game uses Fresnel Engine's public parts only.** What is missing is built in the engine, with a test and a page of its own, and then used here.
+2. **What makes the game is data, not code.** `game/` is a [Studio project](https://github.com/pydron-bot/fresnel-engine/blob/main/docs/roadmap/studio-project.md) saved as a folder: `project.fresnel` and one readable file per document. Studio opens that folder, changes it, plays it and saves it back. The game reads the same files.
+3. In short: *someone who cannot program can change it.*
+
+| Document | What can be changed in Studio |
+| --- | --- |
+| **Level** | Which pieces, waves, places to start, things to find, light, colors, weather, music |
+| **Room piece** | Its models, obstacles, things that break, where doors may be, by hand in 3D |
+| **Enemy** | Health, speed, attacks, warnings, how it thinks, its model and moves |
+| **Weapon and gift** | Damage, reach, timing, words, picture, effect |
+| **Move** | Poses and timing on the motion editor's time line, with the moment of the hit marked |
+| **Effect, material, song, sound** | In the designers Studio has already |
+| **Scene** | Pictures of the story, words, pauses, camera |
+| **Words** | Every line in one place, with its Vietnamese and a note for the reader |
+
+**Play here** starts the game from the open document: this level, this wave, this enemy alone, this move in a loop.
+
+The rules of the fight stay code, with tests. Their numbers are data.
+
+## Who builds what
+
+| | Graphics card agent | Studio agent | Main session |
+| --- | --- | --- | --- |
+| **1 · A strong first level** | The game on the engine's parts · the larger pond · the girl and enemies moving in the fight · fighting to the beat | The girl like her sheet · her moves, fluid · moves of the three enemies | Review, playing, putting together |
+| **2 · Start and end** | Title, settings, pause, learning, levels in order, saving | The kitchen and her room, moving pictures for the story | Story and all words |
+| **3 · Levels 2, 3 and 4** | The three places from pieces, lights, rain, traffic | Their models: lanterns, gates, desks, motorbikes and riders | Balance |
+| **4 · Level 5 and the ending** | The golden stage, leaf flaking, the dance battle | The mirror girl and her dance | Ending |
+| **5 · Everything in Studio** | The game reads documents (from step 1 on, not at the end) | The new documents and *Play here* in Studio | The project folder |
+| **6 · Polish** | Speed on every machine | Movement once more, from beginning to end | Test nights, readers, publishing |
+
+After each step there is a version to play online. The first one is step 1.
+
+## Finished when
+
+- Somebody who has never seen it gets from the title to the end, or loses and wants to try again, on a phone, without help.
+- 60 frames per second on the owner's iPhone and laptop, by their own report. We cannot measure either ourselves.
+- Every document above can be changed in Studio, played there and saved, and the game shows the change.
+- The films pass the movement list, and nothing on screen is a gray shape.
+- Vietnamese-American readers, Catholics among them, have read every line.

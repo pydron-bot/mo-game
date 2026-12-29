@@ -1,0 +1,28 @@
+{
+  "name": "mo-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mơ: a rogue-lite in a dream, built on Fresnel Engine.",
+  "engineCommit": "b07b89c9465800a0a1650f9192a53cffd122f12f",
+  "scripts": {
+    "engine": "node scripts/engine.mjs",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+    "fresnel-engine": "file:./engine",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/three": "^0.186.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.1.4"
+  }
+}
