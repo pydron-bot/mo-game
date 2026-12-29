@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Designers · Mơ</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./studio.css" />
+    <style>
+      :root {
+        --line: var(--rule);
+        --text: var(--ink);
+        --dim: #a2b8c2;
+        --accent: var(--green);
+        --amber: #ffcd92;
+        --bad: #ff9892;
+        --panel2: #263a43;
+        --bg: #101a20;
+      }
+      header a {
+        padding: 10px;
+        color: var(--green);
+      }
+      #shelf {
+        max-width: 74rem;
+        margin: auto;
+        padding: 1rem;
+      }
+      #shelf h1 {
+        margin-bottom: 1rem;
+      }
+      #shelf label {
+        display: grid;
+        gap: 0.3rem;
+      }
+      #shelf .transport,
+      .music-panel .actions {
+        display: flex;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        align-items: end;
+        margin-bottom: 1rem;
+      }
+      .transport input {
+        width: 7rem;
+      }
+      #shelf output {
+        display: block;
+        min-height: 2.5rem;
+        padding: 0.45rem 0;
+      }
+      #shelf .primary {
+        background: var(--green);
+        color: #101a20;
+      }
+      #shelf button[aria-pressed='true'] {
+        color: var(--amber);
+        border-color: var(--amber);
+      }
+      .music-panel {
+        min-width: 0;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="./index.html">← Studio</a>
+      <div class="brand"><i>Mơ</i> Designers</div>
+    </header>
+    <section id="shelf">
+      <nav><button id="score">Music</button></nav>
+      <output id="message" role="status" aria-live="polite">Opening project…</output>
+      <section id="workspace"></section>
+    </section>
+    <script type="module" src="./designers.js"></script>
+  </body>
+</html>

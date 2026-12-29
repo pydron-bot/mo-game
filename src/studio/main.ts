@@ -278,6 +278,7 @@ async function open(p: GameProject) {
   localStorage.setItem(last, p.manifest.id);
   const prev = sessionStorage.getItem(last + '/' + p.manifest.id);
   await display(entries().find(([id]) => id === prev)?.[0] ?? entries()[0][0]);
+  $<HTMLButtonElement>('#play').disabled = false;
 }
 $('#opening').onclick = () =>
   run(async () => {
@@ -303,6 +304,16 @@ form.onsubmit = (e) => {
   e.preventDefault();
   void run(save);
 };
+if (import.meta.env.MO_DESIGNERS) {
+  $('#designers').hidden = false;
+  $('#designers').onclick = () =>
+    run(async () => {
+      await save();
+      const query = new URLSearchParams({ project: project.manifest.id, doc: id });
+      if (location.search.includes('webgl')) query.set('webgl', '1');
+      location.assign('./designers.html?' + query);
+    });
+}
 $('#play').onclick = () =>
   run(async () => {
     await save();
