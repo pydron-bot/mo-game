@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { uv, step, float, vec3 } from 'three/tsl';
+import { uv, step, float, vec3, attribute, normalView, smoothstep } from 'three/tsl';
 import { createStylizedRimController, applyBandedRimShader, addStylizedOutline } from 'fresnel-engine/stylized';
 import { childRig } from './skeleton';
 import { Pattern } from './pattern';
@@ -21,9 +21,16 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   const group = new T.Group();
   group.add(rig.root);
   const light = createStylizedRimController(0, 0, 1);
-  function attach(name: string, geometry: T.BufferGeometry) {
+  function attach(name: string, geometry: T.BufferGeometry, soft = false) {
     const material = new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide });
-    applyBandedRimShader(material, light, { wear: { value: 0 }, ...{ shadowEdge: 0.066 } });
+    if (soft) {
+      // Reserve a fifth of the paint for the moving lights. Keep the rest
+      // diffuse and bright even when she turns her back to the key.
+      const edge = normalView.z.abs();
+      const emissiveNode = attribute('color', 'vec3').mul(smoothstep(0.107, 0.195, edge).mul(0.825).add(0.005));
+      Object.assign(material, { emissiveNode });
+      material.color.setScalar(0.19);
+    } else applyBandedRimShader(material, light, { wear: { value: 0 }, ...{ shadowEdge: 0.066 } });
     const mesh = new T.SkinnedMesh(geometry, material);
     mesh.name = name;
     mesh.bind(skeleton, new T.Matrix4());
@@ -32,7 +39,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     return mesh;
   }
   const g = new Pattern(close);
-  face(g, expression);
+  const portrait = attach('Portrait', face(close, expression), true);
   hair(g, dream);
   if (dream) tunic(g);
   else if (outfit === 'plaid' || outfit === 'santa' || outfit === 'green') dresses(g, outfit);
@@ -81,7 +88,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   }
   stand();
   const gear = dream ? attach('Hat and staff', props(rig, close)) : null;
-  const active = [body, ...motion.cloth, ...(gear ? [gear] : [])];
+  const active = [body, portrait, ...motion.cloth, ...(gear ? [gear] : [])];
   const stats = {
     triangles: active.reduce((sum, mesh) => sum + mesh.geometry.index!.count / 3, 0),
     outlineTriangles: outline.geometry.drawRange.count / 3,
@@ -92,6 +99,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     ...acting,
     group,
     body,
+    portrait,
     stand,
     motion,
     stats,
@@ -104,7 +112,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     dispose() {
       motion.dispose();
       body.material.map?.dispose();
-      for (const mesh of [body, gear, outline])
+      for (const mesh of [body, portrait, gear, outline])
         if (mesh) {
           mesh.geometry.dispose();
           if (mesh !== outline) (mesh.material as T.Material).dispose();
