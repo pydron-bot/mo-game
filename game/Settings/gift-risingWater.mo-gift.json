@@ -1,0 +1,12 @@
+{
+  "from": "Thủy Tinh (sea king of the tale)",
+  "id": "risingWater",
+  "name": "Rising Water",
+  "params": {
+    "damage": 14,
+    "push": 10.5,
+    "speed": 8.5
+  },
+  "short": "Dashes leave a pushing wave.",
+  "version": 1
+}

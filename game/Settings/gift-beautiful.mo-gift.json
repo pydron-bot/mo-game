@@ -1,0 +1,11 @@
+{
+  "from": "Bà ngoại",
+  "id": "beautiful",
+  "name": "Beautiful",
+  "params": {
+    "hpThreshold": 30,
+    "scatterSec": 4
+  },
+  "short": "Below 30 HP once a room: Whispers scatter 4 s & weakening lifts.",
+  "version": 1
+}

@@ -1,0 +1,45 @@
+{
+  "id": "broken_bridge",
+  "label": "Broken Bridge",
+  "obstacles": [
+    {
+      "hh": 0.6,
+      "hw": 0.7,
+      "kind": "block",
+      "x": -2.9,
+      "z": 0
+    },
+    {
+      "hh": 0.6,
+      "hw": 0.7,
+      "kind": "block",
+      "x": 2.9,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1.3,
+      "kind": "bridge_pier",
+      "w": 1.5,
+      "x": -2.9,
+      "z": 0
+    },
+    {
+      "h": 1.3,
+      "kind": "bridge_pier",
+      "w": 1.5,
+      "x": 2.9,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "south_center",
+    "ne_inner",
+    "nw_inner"
+  ],
+  "version": 1
+}

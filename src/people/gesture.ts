@@ -1,5 +1,4 @@
 import * as T from 'three/webgpu';
-import { setStylizedOutlineSize } from 'fresnel-engine/stylized';
 import { createChild } from './child/model';
 
 const params = new URLSearchParams(location.search);
@@ -59,7 +58,6 @@ const inspect = params.has('inspect');
 let active = !inspect && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hands = false,
   beat = 0;
-setStylizedOutlineSize(540, 1.65);
 function draw(t: number, close = hands, dt = 0) {
   beat = t;
   hands = close;

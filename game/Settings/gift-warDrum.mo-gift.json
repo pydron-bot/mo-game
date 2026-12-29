@@ -1,0 +1,12 @@
+{
+  "from": "Hai Bà Trưng",
+  "id": "warDrum",
+  "name": "War Drum",
+  "params": {
+    "bonus": 1.22,
+    "hits": 6,
+    "windowSec": 6.5
+  },
+  "short": "Fast clears power up next hits.",
+  "version": 1
+}

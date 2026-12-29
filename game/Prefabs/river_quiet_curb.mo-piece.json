@@ -1,0 +1,28 @@
+{
+  "id": "river_quiet_curb",
+  "label": "Quiet Curb",
+  "obstacles": [],
+  "pickup": {
+    "dx": 0.2,
+    "dz": 0,
+    "kind": "health",
+    "note": "A break between headlights (+10 HP)."
+  },
+  "props": [
+    {
+      "h": 0.7,
+      "kind": "shore_fire",
+      "w": 0.7,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "motorbike_river"
+  ],
+  "slots": [
+    "south_center",
+    "north_center"
+  ],
+  "version": 1
+}

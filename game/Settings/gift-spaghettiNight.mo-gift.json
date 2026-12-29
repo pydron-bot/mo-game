@@ -1,0 +1,12 @@
+{
+  "from": "Nana",
+  "id": "spaghettiNight",
+  "name": "Spaghetti Night",
+  "params": {
+    "heal": 12,
+    "slowCount": 3,
+    "slowSec": 3
+  },
+  "short": "12 HP after each fight; slows first 3 enemies next room 3 s.",
+  "version": 1
+}

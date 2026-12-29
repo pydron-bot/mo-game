@@ -1,0 +1,28 @@
+{
+  "id": "kitchen_spice_corner",
+  "label": "Spice Shelf Corner",
+  "obstacles": [],
+  "pickup": {
+    "dx": 1.5,
+    "dz": 0,
+    "kind": "health",
+    "note": "Warm rice from the pot (+10 HP)."
+  },
+  "props": [
+    {
+      "h": 1.2,
+      "kind": "crate",
+      "w": 1.6,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "giant_kitchen"
+  ],
+  "slots": [
+    "south_center",
+    "se_corner"
+  ],
+  "version": 1
+}

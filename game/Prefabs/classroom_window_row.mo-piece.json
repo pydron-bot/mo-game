@@ -1,0 +1,28 @@
+{
+  "id": "classroom_window_row",
+  "label": "Window Desk Row",
+  "obstacles": [
+    {
+      "hh": 1.15,
+      "hw": 0.95,
+      "kind": "desk",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "pickup": {
+    "dx": 1.9,
+    "dz": 0,
+    "kind": "memory",
+    "note": "Chalk dust floats in the moonlight."
+  },
+  "props": [],
+  "rooms": [
+    "classroom"
+  ],
+  "slots": [
+    "west_mid",
+    "east_mid"
+  ],
+  "version": 1
+}

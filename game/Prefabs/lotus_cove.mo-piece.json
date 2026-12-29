@@ -1,0 +1,28 @@
+{
+  "id": "lotus_cove",
+  "label": "Quiet Lily Cove",
+  "obstacles": [],
+  "pickup": {
+    "dx": 0,
+    "dz": 0,
+    "kind": "health",
+    "note": "A quiet breath among the leaves (+10 HP)."
+  },
+  "props": [
+    {
+      "h": 2.6,
+      "kind": "lily_cove",
+      "w": 3.4,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "se_corner",
+    "sw_corner"
+  ],
+  "version": 1
+}

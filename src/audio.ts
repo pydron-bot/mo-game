@@ -1,124 +1,327 @@
 /**
- * Zero-asset procedural Web Audio cues for Mơ (Job 206).
- * Distinct warning tones so telegraphs are announced by pose, gold edge AND sound (never color alone).
+ * Fresnel Engine audio stack for Mơ (Job 209):
+ *  - `Mixer` (`fresnel-engine`): named `sfx`, `music`, and `ui` channels + `-4 dB` limiter.
+ *  - `ProceduralMusicEngine` (`fresnel-engine`): warm pentatonic moonlit pond bed.
+ *  - `suspendWhenHidden` & `getNoiseBuffer` (`fresnel-engine`).
+ *
+ * Job 209 additions:
+ *  - Song starts with **Ella's fingers tapping alone** for 4 beats before instruments enter.
+ *  - *Để ý* narrowing: low-pass sweeps down so the dream feels quiet & far away while
+ *    Ella's finger tapping + one clear soft *đàn bầu*-style note remain crisp.
+ *  - Brighter drum/clapper layer on on-beat hits, weapon draw shimmer, playable chorus accents.
+ *  - `calm` switch: softer sound, gentler transients, zero harsh peaks.
  */
+import {
+  Mixer,
+  ProceduralMusicEngine,
+  getNoiseBuffer,
+  suspendWhenHidden,
+  type MusicDef,
+} from 'fresnel-engine';
+
+const MO_NIGHT_MOOD: MusicDef = {
+  id: 'mo-pond-night',
+  name: 'Moonlit Pond',
+  use: 'night',
+  order: 'cycle',
+  chords: [
+    { notes: 'D3 A3 E4', bass: 'D2', bells: 'D5 E5 G5 A5 C6' },
+    { notes: 'C3 G3 D4', bass: 'C2', bells: 'C5 D5 E5 G5 A5' },
+    { notes: 'A2 E3 B3', bass: 'A1', bells: 'A4 C5 D5 E5 G5' },
+    { notes: 'G2 D3 A3', bass: 'G1', bells: 'G4 A4 C5 D5 E5' },
+  ],
+  chordMin: 7.5,
+  chordMax: 10.5,
+  swell: 3.2,
+  release: 3.6,
+  pad: 0.42,
+  padTone: 'soft',
+  brightness: 0.36,
+  bass: 0.25,
+  bells: 0.42,
+  bellTone: 'harp',
+  bellGapMin: 1.4,
+  bellGapMax: 3.4,
+  pulse: 0,
+  drums: 0,
+  arp: 0,
+  lead: 0,
+  air: 0.14,
+  echo: 0.28,
+  space: 0.55,
+  level: 0.62,
+};
+
 export class MoAudio {
   private ctx: AudioContext | null = null;
-  muted = false;
+  private mixer: Mixer | null = null;
+  private musicFilter: BiquadFilterNode | null = null;
+  private music: ProceduralMusicEngine | null = null;
+  private unbindVis: (() => void) | null = null;
+  private _muted = false;
+  private _calm = false;
+  private _musicVol = 0.72;
+  private _sfxVol = 0.92;
+  private noticeNarrowed = false;
+  private instrumentsActive = false;
+  private readonly lite: boolean;
 
-  unlock() {
-    if (this.muted) return;
+  constructor(lite = false) {
+    this.lite = lite;
+  }
+
+  private applyGains() {
+    if (!this.mixer) return;
+    const calmSfx = this._calm ? 0.56 : 1.0;
+    const calmMus = this._calm ? 0.58 : 1.0;
+    this.mixer.channel('sfx').gain.value = this._sfxVol * calmSfx;
+    this.mixer.channel('ui').gain.value = this._sfxVol * 0.85 * calmSfx;
+    this.mixer.channel('music').gain.value = this.instrumentsActive ? this._musicVol * 0.28 * calmMus : 0.001;
+  }
+
+  setVolumes(musicVolume: number, sfxVolume: number) {
+    this._musicVol = Math.max(0, Math.min(1, musicVolume));
+    this._sfxVol = Math.max(0, Math.min(1, sfxVolume));
+    this.applyGains();
+  }
+
+  get muted(): boolean {
+    return this._muted;
+  }
+
+  set muted(v: boolean) {
+    this._muted = v;
+    if (this.mixer) {
+      this.mixer.mute('sfx', v, 0.04);
+      this.mixer.mute('music', v, 0.08);
+      this.mixer.mute('ui', v, 0.04);
+    }
+    if (this.ctx) {
+      if (v && this.ctx.state === 'running') void this.ctx.suspend().catch(() => {});
+      else if (!v && this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+    }
+  }
+
+  get calm(): boolean {
+    return this._calm;
+  }
+
+  set calm(v: boolean) {
+    this._calm = v;
+    this.applyGains();
+  }
+
+  unlock(): void {
+    if (this._muted) return;
     if (!this.ctx && typeof AudioContext !== 'undefined') {
       try {
         this.ctx = new AudioContext();
+        this.mixer = new Mixer(this.ctx, this.ctx.destination, {
+          channels: { sfx: this._calm ? 0.52 : 0.92, music: 0.001, ui: this._calm ? 0.48 : 0.8 },
+          limit: -4,
+        });
+        this.musicFilter = this.ctx.createBiquadFilter();
+        this.musicFilter.type = 'lowpass';
+        this.musicFilter.frequency.value = 12000;
+        this.musicFilter.Q.value = 0.7;
+        this.musicFilter.connect(this.mixer.channel('music'));
+
+        this.unbindVis = suspendWhenHidden(this.ctx, () => !this._muted);
+        this.music = new ProceduralMusicEngine(
+          this.ctx,
+          this.musicFilter,
+          () => MO_NIGHT_MOOD,
+          1.0,
+          3.5,
+          true,
+          { lite: this.lite, maxVoices: this.lite ? 8 : 14 },
+        );
       } catch {
         return;
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      void this.ctx.resume().catch(() => {});
     }
   }
 
-  private tone(freq: number, endFreq: number, dur: number, gain: number, type: OscillatorType = 'triangle') {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+  /** Fade pond instruments in once Ella's 4-beat finger-tap intro finishes. */
+  setInstrumentsActive(active: boolean) {
+    if (this.instrumentsActive === active) return;
+    this.instrumentsActive = active;
+    if (!this.ctx || !this.mixer) return;
+    const target = active ? (this._calm ? 0.12 : 0.2) : 0.001;
+    const g = this.mixer.channel('music').gain;
+    const now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0005, g.value), now);
+    g.linearRampToValueAtTime(target, now + (active ? 0.9 : 0.3));
+  }
+
+  /** Narrow the soundscape during *Để ý*: dream recedes far away, finger tap + one clear note shine. */
+  setNotice(active: boolean) {
+    if (this.noticeNarrowed === active) return;
+    this.noticeNarrowed = active;
+    if (!this.ctx || !this.musicFilter) return;
+    const now = this.ctx.currentTime;
+    this.musicFilter.frequency.cancelScheduledValues(now);
+    this.musicFilter.frequency.setValueAtTime(this.musicFilter.frequency.value, now);
+    this.musicFilter.frequency.exponentialRampToValueAtTime(active ? 580 : 12000, now + 0.18);
+    if (active) {
+      // One clear warm đàn bầu-like bending note marking stillness.
+      this.tone('ui', 293.66, 329.63, 0.72, this._calm ? 0.045 : 0.08, 'sine');
+    }
+  }
+
+  /** Soft finger tap (`phách` / wooden table tap) driving the beat from bar 1 beat 1. */
+  tapBeat(fingersOnly: boolean, inBar: number) {
+    const gScale = this._calm ? 0.55 : 1.0;
+    const accent = inBar === 0 ? 1.25 : 0.85;
+    this.clack(0.032, (fingersOnly ? 0.12 : 0.065) * accent * gScale, inBar === 0 ? 1050 : 1280);
+    if (fingersOnly && inBar === 0) {
+      this.tone('ui', 196, 175, 0.065, 0.04 * gScale, 'sine');
+    }
+  }
+
+  private tone(channel: 'sfx' | 'ui', freq: number, endFreq: number, dur: number, gain: number, type: OscillatorType = 'triangle') {
+    if (this._muted || !this.ctx || !this.mixer || this.ctx.state !== 'running') return;
     const t0 = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = type;
+    osc.type = this._calm && type === 'sawtooth' ? 'triangle' : type;
     osc.frequency.setValueAtTime(freq, t0);
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+    const vol = gain * (this._calm ? 0.58 : 1.0);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(gain, t0 + 0.008);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     osc.connect(g);
-    g.connect(this.ctx.destination);
+    g.connect(this.mixer.channel(channel));
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   }
 
   private clack(dur: number, gain: number, pitch: number) {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this._muted || !this.ctx || !this.mixer || this.ctx.state !== 'running') return;
     const t0 = this.ctx.currentTime;
-    const len = Math.max(128, Math.floor(this.ctx.sampleRate * dur));
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.24));
-    }
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = getNoiseBuffer(this.ctx);
     const filt = this.ctx.createBiquadFilter();
     filt.type = 'bandpass';
     filt.frequency.setValueAtTime(pitch, t0);
     filt.Q.value = 3.2;
     const g = this.ctx.createGain();
-    g.gain.value = gain;
+    g.gain.setValueAtTime(Math.max(0.0002, gain * (this._calm ? 0.6 : 1.0)), t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(filt);
     filt.connect(g);
-    g.connect(this.ctx.destination);
-    src.start(t0);
+    g.connect(this.mixer.channel('sfx'));
+    src.start(t0, Math.random() * 0.4, dur + 0.02);
   }
 
   telegraph(heavy: boolean) {
     if (heavy) {
-      // Deep resonant warning bell for heavy attacks (>= 0.80 s)
-      this.tone(240, 185, 0.28, 0.09, 'sine');
-      this.tone(480, 465, 0.14, 0.035, 'triangle');
+      this.tone('sfx', 240, 185, 0.28, 0.11, 'sine');
+      this.tone('sfx', 480, 465, 0.14, 0.04, 'triangle');
     } else {
-      // Crisp high tick for light attacks (>= 0.45 s)
-      this.tone(660, 520, 0.09, 0.045, 'triangle');
+      this.tone('sfx', 660, 520, 0.09, 0.055, 'triangle');
     }
   }
 
   hit(heavy: boolean) {
     if (heavy) {
-      this.tone(135, 52, 0.18, 0.16, 'sine');
-      this.clack(0.08, 0.11, 900);
+      this.tone('sfx', 135, 52, 0.18, 0.18, 'sine');
+      this.clack(0.08, 0.14, 900);
+      this.mixer?.duck('music', 0.28, 0.16, 0.35);
     } else {
-      this.clack(0.045, 0.085, 1350);
+      this.clack(0.045, 0.10, 1350);
     }
   }
 
+  beatHit(step: number) {
+    const notes = [440, 523.25, 659.25];
+    const f = notes[step % 3];
+    this.tone('ui', f, f * 1.04, 0.09, 0.055, 'triangle');
+  }
+
+  chorusBeat(finale: boolean) {
+    if (finale) {
+      this.tone('sfx', 196, 98, 0.38, 0.2, 'sine');
+      this.tone('ui', 587.33, 880, 0.32, 0.1, 'triangle');
+    } else {
+      this.tone('sfx', 293.66, 146.83, 0.14, 0.12, 'sine');
+      this.clack(0.05, 0.09, 1520);
+    }
+  }
+
+  weaponDraw(isHat: boolean) {
+    this.tone('ui', isHat ? 523 : 392, isHat ? 784 : 587, 0.14, 0.06, 'sine');
+  }
+
   kill() {
-    this.tone(180, 58, 0.22, 0.16, 'triangle');
-    this.tone(440, 660, 0.11, 0.05, 'sine');
+    this.tone('sfx', 180, 58, 0.22, 0.16, 'triangle');
+    this.tone('sfx', 440, 660, 0.11, 0.055, 'sine');
+    this.mixer?.duck('music', 0.34, 0.2, 0.45);
   }
 
   dash() {
-    this.clack(0.09, 0.05, 620);
+    this.clack(0.09, 0.065, 620);
   }
 
   throwHat(empowered: boolean) {
-    this.tone(empowered ? 540 : 380, empowered ? 860 : 610, 0.14, 0.06, 'sine');
+    this.tone('sfx', empowered ? 540 : 380, empowered ? 860 : 610, 0.14, 0.075, 'sine');
   }
 
   catchHat() {
-    this.tone(659, 659, 0.11, 0.07, 'sine');
-    this.tone(987, 987, 0.16, 0.06, 'sine');
+    this.tone('ui', 659, 659, 0.11, 0.08, 'sine');
+    this.tone('ui', 987, 987, 0.16, 0.07, 'sine');
   }
 
   playerHit() {
-    this.tone(110, 48, 0.22, 0.18, 'sawtooth');
+    this.tone('sfx', 110, 48, 0.22, 0.16, this._calm ? 'triangle' : 'sawtooth');
+    this.mixer?.duck('music', 0.42, 0.24, 0.55);
   }
 
   gift() {
-    this.tone(523, 523, 0.12, 0.07, 'sine');
-    this.tone(659, 784, 0.22, 0.07, 'sine');
+    this.tone('ui', 523, 523, 0.12, 0.085, 'sine');
+    this.tone('ui', 659, 784, 0.22, 0.085, 'sine');
   }
 
   /** Clean wooden golf-driver "tock" for Paps · Fore! */
   foreTock() {
-    this.clack(0.055, 0.14, 1650);
-    this.tone(1120, 420, 0.075, 0.11, 'triangle');
+    this.clack(0.055, 0.17, 1650);
+    this.tone('sfx', 1120, 420, 0.075, 0.13, 'triangle');
+  }
+
+  /** Wooden spoon tapping Grandma's enamel pot (echoed as Level 1's beat!). */
+  spoonTap(accent: boolean) {
+    this.clack(0.036, accent ? 0.14 : 0.09, accent ? 920 : 1180);
+    this.tone('ui', accent ? 587 : 494, accent ? 520 : 440, 0.09, accent ? 0.055 : 0.035, 'sine');
+  }
+
+  /** Soft old-fashioned telephone ring for Christmas morning ending. */
+  phoneRing() {
+    this.tone('ui', 440, 440, 0.16, 0.05, 'triangle');
+    this.tone('ui', 554.37, 554.37, 0.16, 0.05, 'triangle');
   }
 
   wake(won: boolean) {
     if (won) {
-      this.tone(392, 523, 0.35, 0.07, 'sine');
-      this.tone(659, 784, 0.48, 0.05, 'triangle');
+      this.tone('ui', 392, 523, 0.35, 0.085, 'sine');
+      this.tone('ui', 659, 784, 0.48, 0.065, 'triangle');
     } else {
-      this.tone(330, 261, 0.42, 0.06, 'sine');
+      this.tone('ui', 330, 261, 0.42, 0.075, 'sine');
     }
+  }
+
+  dispose(): void {
+    this.music?.dispose();
+    this.music = null;
+    this.unbindVis?.();
+    this.unbindVis = null;
+    void this.ctx?.close().catch(() => {});
+    this.ctx = null;
+    this.mixer = null;
+    this.musicFilter = null;
   }
 }

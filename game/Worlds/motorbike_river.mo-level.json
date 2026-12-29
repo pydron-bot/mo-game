@@ -1,0 +1,29 @@
+{
+  "fight": true,
+  "halfH": 13,
+  "halfW": 20,
+  "id": "motorbike_river",
+  "introLine": "Motorbike river — time the headlights.",
+  "label": "Motorbike River",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 3,
+  "pieceCountMin": 2,
+  "pieceIds": [
+    "river_median_pair",
+    "river_sidewalk_stall",
+    "river_quiet_curb"
+  ],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Time the headlights",
+  "version": 1,
+  "waves": [],
+  "weather": "rain"
+}

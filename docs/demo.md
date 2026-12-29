@@ -9,12 +9,12 @@ A complete small game, about fifteen minutes of dream plus a house to explore: t
 | | What happens |
 | --- | --- |
 | **Title** | Her room at night, rain on the window, the leaf hat on the bedpost. Lacquer creeps over the wall and writes **Mơ**. *Dream · Go on · Settings.* The girl is alive in the picture: she breathes, turns over, tugs at the blanket |
-| **Story, about a minute** | Kitchen, evening, three days before Christmas. Grandma has come from far away, her suitcase is still in the hall. A spelling test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says something long that Ella does not understand, then the one word she does, *beautiful*. Ella says "okay", and hates that it is all she has. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
-| **The house** | She can be walked through it before bed: [fifteen rooms and the backyard](house.md), at least 25 things to look at or touch, her hat to paint, one toy to take along. Going to bed starts the dream. [More](plan.md#the-house) |
+| **Story, about a minute** | Evening at the family table, three days before Christmas, Mom's screen still on. A spelling test beside it: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Then a little picture of Grandma on the telephone, far away. The smell from the pot, and Ella is back in [Grandma's kitchen last Christmas](plan.md#christmas-at-grandmas): Grandma pushes a bowl over, says something long that Ella does not understand, then the one word she does, *beautiful*. Ella says "okay", and hates that it is all she has. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
+| **The house** | She can be walked through it before bed: [fourteen rooms and both yards](house.md), at least 25 things to look at or touch, her hat to paint, one toy to take along. Going to bed starts the dream. [More](plan.md#the-house) |
 | **Learning, inside level 1** | One thing at a time, by doing: move, dash, hit, hold for the strong hit, throw the hat and catch it, gift. Last and most important: **stand still and notice**. Each appears when it is first useful, shows the real button of the phone, keyboard or gamepad in her hands, and goes when it is done. Can be left out and seen again from Settings |
 | **Five levels** | Below. After each one a gift is chosen: three offered, one taken |
 | **A rest** | The chapel, between levels 3 and 4. No fight, nothing to buy |
-| **Ending** | She holds out her hand to the golden girl. Christmas morning, one bell, and the house on that day, free to walk through, with what has changed in it. Grandma says one sentence, and Ella understands all of it |
+| **Ending** | She holds out her hand to the golden girl. Christmas morning, one bell, and the telephone rings. Grandma says one sentence, and Ella understands all of it. Then the house on that day, free to walk through, with what has changed in it |
 | **Losing** | She wakes up at home, on a new day. *Back to sleep* is one tap away and takes five seconds. Or she walks through the house, where what beat her has left a trace. Three different days in the demo, the last ones before Christmas. She keeps one small strength |
 
 ## Five levels
@@ -26,7 +26,7 @@ Always in this order in the demo. The rooms are put together anew each night, 40
 | **1** | **The Moon Pond:** knee-deep water, the puppet stage, the stone church on the far shore | Controls · Whispers | The moon breaking on the water under her feet |
 | **2** | **Christmas Eve Street:** paper stars over every gate, nativity caves in the yards, a church bell far off | The Roll Call · homemade traps to set before a wave | Round paper lanterns swinging in the wind of her blows, their light running over the walls. The stars hang above it all, untouched |
 | **3** | **The Endless Classroom:** desks to the horizon, a clock without hands, chalk that writes by itself | The Perfect Score | Rows of desks folding away like paper when the stamp comes down |
-| **4** | **The Motorbike River:** headlights streaming through a crossing in the rain | **On her scooter** · traffic to weave through, for her and against them · all three together | Hundreds of lights parting around her |
+| **4** | **The Motorbike River:** headlights streaming through a crossing in the rain | **On her three-wheeled scooter** · traffic to weave through, for her and against them · all three together | Hundreds of lights parting around her |
 | **5** | **The Golden Stage:** the pond of level 1, turned to gold | *Con Nhà Người Ta*, the dance battle | Two girls, one song |
 
 ## Settings

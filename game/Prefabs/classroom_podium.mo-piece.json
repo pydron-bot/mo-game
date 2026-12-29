@@ -1,0 +1,30 @@
+{
+  "id": "classroom_podium",
+  "label": "Chalkboard Podium",
+  "obstacles": [
+    {
+      "hh": 0.72,
+      "hw": 1.5,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1.5,
+      "kind": "chalk_stand",
+      "w": 3.1,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "classroom"
+  ],
+  "slots": [
+    "north_center",
+    "south_center"
+  ],
+  "version": 1
+}

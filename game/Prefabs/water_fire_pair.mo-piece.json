@@ -1,0 +1,31 @@
+{
+  "id": "water_fire_pair",
+  "label": "Water Fire Pair",
+  "obstacles": [
+    {
+      "hh": 0.95,
+      "hw": 0.95,
+      "kind": "fire",
+      "x": -1.8,
+      "z": -0.4
+    },
+    {
+      "hh": 0.95,
+      "hw": 0.95,
+      "kind": "fire",
+      "x": 1.8,
+      "z": 0.5
+    }
+  ],
+  "props": [],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "nw_inner",
+    "se_corner",
+    "east_mid",
+    "ne_inner"
+  ],
+  "version": 1
+}

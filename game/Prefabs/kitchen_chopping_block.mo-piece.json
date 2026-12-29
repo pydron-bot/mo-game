@@ -1,0 +1,31 @@
+{
+  "id": "kitchen_chopping_block",
+  "label": "Chopping Block",
+  "obstacles": [
+    {
+      "hh": 0.95,
+      "hw": 1.4,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 1.9,
+      "kind": "spice_rack",
+      "w": 2.8,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "giant_kitchen"
+  ],
+  "slots": [
+    "west_mid",
+    "east_mid",
+    "north_center"
+  ],
+  "version": 1
+}

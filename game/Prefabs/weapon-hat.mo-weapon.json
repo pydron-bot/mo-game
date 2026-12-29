@@ -1,0 +1,30 @@
+{
+  "arcRad": 1,
+  "chorus": {
+    "beats": 8,
+    "cameraSweep": true,
+    "damagePerBeat": 16,
+    "durationSec": 4,
+    "radius": 4.4
+  },
+  "comboWindowSec": 0.6,
+  "cooldownSec": 0.4,
+  "damage": [
+    18,
+    18,
+    27
+  ],
+  "fillColor": "#e56c9c",
+  "glowColor": "#4a92d8",
+  "id": "hat",
+  "knockback": 3,
+  "label": "Leaf Hat",
+  "lineColor": "#f4c44e",
+  "range": 7.4,
+  "speed": 15.5,
+  "sweepDamage": 27,
+  "sweepRange": 7.4,
+  "swingDurationSec": 0.4,
+  "version": 1,
+  "vietnameseName": "Nón lá"
+}

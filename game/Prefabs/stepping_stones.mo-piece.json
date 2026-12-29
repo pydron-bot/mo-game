@@ -1,0 +1,37 @@
+{
+  "id": "stepping_stones",
+  "label": "Stepping Stones",
+  "obstacles": [],
+  "props": [
+    {
+      "h": 1,
+      "kind": "stepping_stones",
+      "w": 1.2,
+      "x": -1.6,
+      "z": -0.4
+    },
+    {
+      "h": 0.9,
+      "kind": "stepping_stones",
+      "w": 1.1,
+      "x": 0,
+      "z": 0.3
+    },
+    {
+      "h": 1,
+      "kind": "stepping_stones",
+      "w": 1.1,
+      "x": 1.6,
+      "z": -0.1
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "sw_corner",
+    "se_corner",
+    "east_mid"
+  ],
+  "version": 1
+}

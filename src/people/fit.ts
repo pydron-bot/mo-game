@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu';
 import { createChild, type Outfit } from './child/model';
 import type { Expression } from './child/face';
-import { setStylizedOutlineSize } from 'fresnel-engine/stylized';
 import wardrobe from '../../docs/art/child-wardrobe.jpg?url';
 import sheet from '../../docs/art/child-b2.jpg?url';
 
@@ -74,7 +73,7 @@ function draw(i: number) {
   camera.top = (base - top) * size;
   camera.bottom = camera.top - h * size;
   camera.updateProjectionMatrix();
-  current.group.rotation.y = face ? 0.47 : -angle;
+  current.group.rotation.y = face ? [0.31, 0.47, 0.36, 0.31][i - 6] : -angle;
   current.stand();
   const stats = current.stats;
   const phoneStats = low ? stats : numbers.get(outfit)!;
@@ -82,19 +81,20 @@ function draw(i: number) {
     // The drawings nod in different directions.
     const k = i - 6;
     current.rig.bones.head.rotation.set(
-      [-0.13, 0.18, -0.23, -0.25][k],
-      [-0.08, -0.24, 0.03, 0][k],
-      [0.12, -0.04, 0.06, 0.1][k],
+      [-0.19, 0.18, -0.2, -0.19][k],
+      [0, -0.24, 0, 0][k],
+      [0.18, -0.04, 0.27, 0.18][k],
     );
-    const center = [1.115, 1.086, 1.092, 1.098][k];
+    if (k !== 1) current.detail({ vertical: 0.75 });
+    const center = [1.115, 1.086, 1.108, 1.115][k];
     camera.top = center + 0.182;
     camera.bottom = center - 0.182;
-    camera.left = -0.275;
-    camera.right = 0.277;
+    const pan = k === 1 ? 0 : 0.032;
+    camera.left = -0.275 - pan;
+    camera.right = 0.277 - pan;
     camera.updateProjectionMatrix();
   }
   current.motion.reset();
-  setStylizedOutlineSize(h, (2.1 * 720) / h);
   renderer.render(scene, camera);
   ctx.drawImage(renderer.domElement, width, 0);
   const img = ctx.getImageData(width, 0, width, h);

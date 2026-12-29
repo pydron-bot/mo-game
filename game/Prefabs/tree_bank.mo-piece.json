@@ -1,0 +1,31 @@
+{
+  "id": "tree_bank",
+  "label": "Small Tree Bank",
+  "obstacles": [
+    {
+      "hh": 0.9,
+      "hw": 1.25,
+      "kind": "block",
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "props": [
+    {
+      "h": 2.1,
+      "kind": "tree_bank",
+      "w": 2.8,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "nw_corner",
+    "sw_corner",
+    "west_mid"
+  ],
+  "version": 1
+}

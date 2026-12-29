@@ -1,0 +1,17 @@
+{
+  "aiStyle": "sweep_mark",
+  "attackRange": 3.65,
+  "cooldownSec": 2.1,
+  "damage": 12,
+  "heavy": true,
+  "hp": 155,
+  "id": "roll_call",
+  "label": "The Roll Call",
+  "modelRef": "src/people/rollCall.ts",
+  "radius": 0.56,
+  "reviveHp": 0,
+  "speed": 2.85,
+  "telegraphSec": 0.92,
+  "version": 1,
+  "vietnameseName": "Điểm Danh"
+}

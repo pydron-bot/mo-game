@@ -1,5 +1,26 @@
 # Building Paper kite
 
+[Portrait pairs](fit/portrait.jpg) · [The same pairs with contours](fit/overlay.jpg) · [Dream outfit](fit/night-front.jpg) · [Phone camera scale](fit/play.jpg)
+
+In development open `/src/people/portrait.html`. Each drawing is a fixed crop of the approved sheet. Each adjacent panel shows the rig at 960 × 960. Add `?overlay` to repeat the drawing's hand-traced cyan guides on both panels. The curves stay fixed when the mesh changes. They are visual guides, and do not certify a 4 mm tolerance. Compare the lower jaw and the far eye in particular when she looks up. Add `?night` for the braid over her right shoulder, `?phone` to inspect the simplified mesh, `?small` for 640 px panels and `?webgl` to force WebGL 2. Use `?play` for the 844 × 390 camera check. At this scale the projected height is 96 px from floor to crown.
+
+The game checkout used for these pictures is based on 0.4.0. Set `ENGINE` to a Fresnel checkout with Playwright. For the game dependency I used a local package built from 95ac8802 with the cloth exports from 9dca5e56 and the two-tone shader change from 7bcc9865. The release owner maintains the pin.
+
+```sh
+npm run engine -- "$ENGINE"
+ROADMAP_SHOTS=/tmp/ella-close node scripts/mo-portrait.mjs "$ENGINE"
+ROADMAP_SHOTS=/tmp/ella-play node scripts/mo-portrait.mjs "$ENGINE" --play --webgl
+ROADMAP_SHOTS=/tmp/ella-fit node scripts/mo-fit.mjs "$ENGINE"
+```
+
+The portrait mesh shares a skeleton with the clothing. Include both `child.portrait` and `child.body` for picking. The face follows a common profile at both resolutions. Four freckles per cheek appear only in close views. Her eyes and sideways lean carry the upward glance. The smiling jaw opens slightly below the resting chin.
+
+A single extra draw carries ink for the body, head and props. Each patch uses its own winding and a reduced grid sized to the remaining triangle budget. The shell sits 16 mm behind the surface. Its nominal width is 9 pixels at the front portrait's scale (3.69 mm), with a one-pixel minimum and lighter weights at the ears, nose and fingertips. The moving cloth uses edge shading. At rest the hoodie costs 29,938 triangles close and 14,992 in play. The dream outfit costs 29,970 and 14,994. These figures include ink.
+
+The remaining pictures, including the [bowl pose](fit/lift.jpg) and [side glance](fit/look.jpg), document earlier revisions.
+
+## Earlier full-body study
+
 [Approved design direction, source prompts and credits](https://github.com/pydron-bot/mo-game/blob/0938c48f/docs/art/child.md) · [Fitting sheet](child-b2.jpg) · [Wardrobe](child-wardrobe.jpg)
 
 Use a local Fresnel package with the two-tone shader option from 7bcc9865 and the experimental cloth exports from 9dca5e56. The release owner updates the game pin separately. The model uses the standard Fresnel character hierarchy with child-specific offsets and the existing hand sockets. Garments attach to the same skeleton. In metres the hip line is 0.594, knees 0.314, ankles 0.054 and crown 1.28. Extra bones sit at the brows, eyelids, mouth, cheek curl, hair, right fingers and props. The loose hair and single braid use the same guide joints.

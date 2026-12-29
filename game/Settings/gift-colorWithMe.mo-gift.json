@@ -1,0 +1,11 @@
+{
+  "from": "Paps",
+  "id": "colorWithMe",
+  "name": "Color With Me",
+  "params": {
+    "halfWidth": 0.36,
+    "lifeSec": 2.5
+  },
+  "short": "Dashes draw crayon lines enemies walk around.",
+  "version": 1
+}

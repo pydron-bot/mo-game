@@ -1,0 +1,29 @@
+{
+  "fight": true,
+  "halfH": 13,
+  "halfW": 20,
+  "id": "morning_market",
+  "introLine": "4 AM market — hit awnings to drop them on troubles.",
+  "label": "4 AM Market",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 3,
+  "pieceCountMin": 2,
+  "pieceIds": [
+    "market_awning_stall",
+    "market_crate_stack",
+    "market_tea_corner"
+  ],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Cut the awnings down",
+  "version": 1,
+  "waves": [],
+  "weather": "clear"
+}

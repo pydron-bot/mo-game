@@ -1,11 +1,19 @@
 import * as T from 'three/webgpu';
-import { uv, mix, color, smoothstep } from 'three/tsl';
+import { uv, mix, color, smoothstep, fwidth } from 'three/tsl';
 import { WornClothRig, createFabricMaterial, type WornCapsuleCollider } from 'fresnel-engine/experimental';
 import type { ChildRig } from './skeleton';
 import { skirt } from './skirts';
 import { pink, cream } from './body';
+import { applyBandedRimShader, createStylizedRimController } from 'fresnel-engine/stylized';
+import { inkColor, inkWidth } from './ink';
 
-export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boolean, outfit: string) {
+export function fabric(
+  group: T.Group,
+  { bones: b, rig }: ChildRig,
+  close: boolean,
+  outfit: string,
+  light: ReturnType<typeof createStylizedRimController>,
+) {
   const capsules: WornCapsuleCollider[] = [
     { bone: b.hips, a: [0, -0.043, 0], b: [0, 0.095, 0], radius: 0.094 },
     { bone: b.chest, a: [0, -0.133, 0], b: [0, 0.051, 0], radius: 0.084 },
@@ -60,14 +68,11 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
   }
   if (outfit === 'dream')
     for (const s of [-1, 1]) {
-      const material = createFabricMaterial({
-        color: pink,
-        accentColor: 0xbe295e,
-        style: 'drawn',
-        rimStrength: 0.02,
-        // A zero width generates equal smoothstep edges, rejected in WGSL.
-        inkBorder: 0.001,
-      });
+      // Match the bodice's dye and lighting at the waist. Keep the
+      // moving hem in the panel draw rather than duplicating the simulation.
+      const material = new T.MeshLambertNodeMaterial({ side: T.DoubleSide });
+      applyBandedRimShader(material, light, { wear: { value: 0 }, shadowEdge: 0.066 });
+      material.colorNode = color(pink);
       if (s > 0) {
         const coord = uv();
         const d = coord.y
@@ -79,11 +84,7 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
           )
           .sub(0.211);
         const line = d.abs().min(d.add(0.083).abs()).min(d.sub(0.083).abs());
-        material.colorNode = mix(
-          color(cream),
-          material.colorNode as T.Node<'vec3'>,
-          smoothstep(0.018, 0.021, line),
-        );
+        material.colorNode = mix(color(cream), color(pink), smoothstep(0.018, 0.021, line));
       }
       cloth.push(
         sim.addPanel(
@@ -121,6 +122,16 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
   });
   const guide = sim.panels.at(-1)!;
   for (const mesh of cloth) {
+    const mat = mesh.material as T.MeshBasicNodeMaterial;
+    const { x, y } = uv();
+    // Keep the upper seam unpainted as it blends into the bodice.
+    const edge = x.min(x.oneMinus()).min(y);
+    const width = fwidth(edge).max(inkWidth / 0.45);
+    mat.colorNode = mix(
+      color(inkColor),
+      mat.colorNode as T.Node<'vec3'>,
+      smoothstep(width.mul(0.55), width.mul(1.2), edge),
+    );
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
   }

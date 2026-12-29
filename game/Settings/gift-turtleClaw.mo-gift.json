@@ -1,0 +1,10 @@
+{
+  "from": "Kim Quy",
+  "id": "turtleClaw",
+  "name": "Turtle's Claw",
+  "params": {
+    "splitScale": 0.34
+  },
+  "short": "Hat throws split into three.",
+  "version": 1
+}

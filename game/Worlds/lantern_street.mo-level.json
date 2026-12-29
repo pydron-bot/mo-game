@@ -1,0 +1,29 @@
+{
+  "fight": true,
+  "halfH": 13,
+  "halfW": 20,
+  "id": "lantern_street",
+  "introLine": "Christmas Eve — paper stars glow over quiet gates.",
+  "label": "Christmas Eve Street",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 3,
+  "pieceCountMin": 2,
+  "pieceIds": [
+    "street_gate_pair",
+    "street_yard_wall",
+    "street_lantern_alcove"
+  ],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Paper stars · quiet gates",
+  "version": 1,
+  "waves": [],
+  "weather": "clear"
+}
