@@ -79,7 +79,18 @@ it('holds planted ankles through gathered strikes in a rotated arena', () => {
           const point = actor.group.worldToLocal(
             actor.bones[s === 1 ? 'footL' : 'footR'].getWorldPosition(new T.Vector3()),
           );
-          max = Math.max(max, point.distanceTo(new T.Vector3(s * 0.104, 0.054, s * 0.063)));
+          const step = ['left', 'right', 'fore', 'throw'].includes(move);
+          const t = i / 30;
+          if (
+            step &&
+            ((s === 1 && t > 0.04 && t < (move === 'throw' ? 0.31 : 0.42)) ||
+              (s === -1 && t > (move === 'throw' ? 0.38 : 0.54) && t < 0.97))
+          ) {
+            expect(point.y).toBeGreaterThanOrEqual(0.054 - 1e-5);
+            continue;
+          }
+          const advance = step ? (s === 1 && t > 0.04 ? 0.11 : s === -1 && t >= 0.97 ? 0.063 : 0) : 0;
+          max = Math.max(max, point.distanceTo(new T.Vector3(s * 0.104, 0.054, s * 0.063 + advance)));
         }
       }
       console.log(move, max);

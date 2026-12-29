@@ -38,10 +38,10 @@ export function performer(actor: Actor) {
   function rotate(j: T.Object3D, x: number, y = 0, z = 0) {
     j.rotation.set(x * rad, y * rad, z * rad, 'YXZ');
   }
-  function plant(sign: number) {
+  function plant(sign: number, advance = 0, lift = 0) {
     const id = sign > 0 ? 'L' : 'R';
     const ankle = b[`foot${id}`];
-    anchor.set(sign * 0.104, 0.054, sign * 0.063).applyMatrix4(group.matrixWorld);
+    anchor.set(sign * 0.104, 0.054 + lift, sign * 0.063 + advance).applyMatrix4(group.matrixWorld);
     pole.set(0.19 * sign, 0, 1).applyQuaternion(base);
     solveTwoBone(b[`thigh${id}`], b[`shin${id}`], ankle, anchor, pole);
     current.copy(base).multiply(new T.Quaternion().setFromAxisAngle(axis.set(0, 1, 0), sign * 0.17));
@@ -92,8 +92,13 @@ export function performer(actor: Actor) {
     if (planted.has(move)) height = Math.min(0.562, height);
     b.root.position.set(p.x * 0.72, height - 0.594 + p.y * 0.72, p.z * 0.72);
     if (planted.has(move)) {
-      plant(1);
-      plant(-1);
+      const step = move === 'throw' || move === 'left' || move === 'right' || move === 'fore';
+      // Step onto the forward foot. Only the trailing foot leaves
+      // the floor after contact. Both feet finish in a stable stance.
+      const f = step ? ease(t, 0.04, move === 'throw' ? 0.31 : 0.42) : 0;
+      const follow = step ? ease(t, move === 'throw' ? 0.38 : 0.54, 0.97) : 0;
+      plant(1, 0.11 * f, 0.064 * sin(PI * f));
+      plant(-1, 0.063 * follow, (move === 'throw' ? 0.16 : 0.082) * sin(PI * follow));
     }
     const hurt = move.startsWith('hit') || move === 'beaten';
     const laugh = move === 'laugh' || move.endsWith('Chorus');

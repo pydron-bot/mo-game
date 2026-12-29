@@ -106,6 +106,49 @@ export function sample(move: Action, time: number): Pose {
       p.y -= 0.037 * pull;
       p.lean -= 6 * pull;
       p.roll += (move === 'right' ? -1 : 1) * 6 * pull;
+      if (move === 'left' || move === 'right' || move === 'throw' || move === 'fore') {
+        const toss = move === 'throw';
+        const sign = move === 'right' || toss ? -1 : 1;
+        // Wind against the swing and drive from the hips. The shoulder
+        // starts later and the wrist catches up during the contact frames.
+        const hips = ease(frame, cue.first - 3, cue.end - 1);
+        const shoulder = ease(frame, cue.first - 2, cue.end);
+        const hand = ease(frame, cue.first - 1, cue.end);
+        const brake = ease(frame, cue.end + 0.3, 60 * durations[move]);
+        const gather = ease(frame, 0, cue.first - 2);
+        const reach = hand - 0.76 * brake;
+        p.turn = sign * (-21 * gather + 49 * hips - 24 * brake);
+        p.twist = sign * (-26 * gather + 51 * shoulder - 22 * brake);
+        p.look = -(p.turn + p.twist) * 0.82;
+        p.z = -0.066 * gather + 0.205 * hips - 0.076 * brake;
+        p.x = 0.04 * sign * reach;
+        p.y = -0.053 * gather - 0.045 * hips + 0.054 * brake;
+        p.tilt = -sign * (11 * reach - 9 * pull);
+        p.lean = 8 - 17 * gather + 39 * shoulder - 20 * brake;
+        if (toss) {
+          p.l = [
+            32 + 24 * gather - 125 * hand + 85 * brake,
+            -23 + 16 * hand - 14 * brake,
+            29 + 22 * gather - 19 * hand,
+            8 + 18 * hand,
+          ];
+          p.r = [-24 + 68 * reach, -32, 25, 3];
+          p.brim = 72 - 21 * brake;
+          p.open = hand;
+          p.pitch = -99;
+          p.yaw = -p.turn + 12;
+        } else {
+          p.r = [
+            -41 + 28 * gather - 80 * hand + 47 * brake,
+            -56 + 47 * hand - 22 * brake,
+            20 + 13 * pull,
+            sign * (29 * hand - 13 * brake),
+          ];
+          p.l = [-36 + 71 * reach, -36, 22 + 14 * reach, 7];
+          p.yaw = sign * (-61 * gather + 105 * hand - 32 * brake);
+          p.pitch = move === 'fore' ? 89 - 64 * brake : 90 + sign * (14 * gather - 23 * hand);
+        }
+      }
       return p;
     }
   }
