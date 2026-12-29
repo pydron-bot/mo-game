@@ -25,6 +25,16 @@ export const ALL_NIGHT_ROOMS: readonly RoomKind[] = [
   'laughing_pavilion',
 ] as const;
 
+/** Fixed demo sequence per docs/demo.md: five levels with the Chapel rest between 3 and 4. */
+export const DEMO_ROOM_ORDER: readonly RoomKind[] = [
+  'water_puppet_stage',
+  'lantern_street',
+  'classroom',
+  'chapel',
+  'motorbike_river',
+  'mirror_stage',
+] as const;
+
 export const ROOM_DEFS: Record<RoomKind, RoomDef> = {
   water_puppet_stage: { id: 'water_puppet_stage', label: 'Water Puppet Stage', subtitle: 'Moon pond · water fires', fight: true },
   lantern_street: { id: 'lantern_street', label: 'Lantern Street', subtitle: 'Christmas Eve · paper stars', fight: true },

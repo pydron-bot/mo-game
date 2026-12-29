@@ -93,7 +93,9 @@ export class MoRenderer {
   private warmPipelines = 0;
   private materialCount = 0;
   private reducedShake = false;
+  private shakeMode: 'full' | 'less' | 'none' = 'full';
   private calmMode = false;
+  private titleMode = false;
   private sideView = false;
   private lastDraws = 0;
   private lastTris = 0;
@@ -593,14 +595,16 @@ export class MoRenderer {
     forceWebGL: boolean,
     lacquerMode = true,
     onLost?: (message: string) => void,
+    preferredTier: 'auto' | 'phone' | 'medium' | 'high' | 'ultra' = 'auto',
   ): Promise<MoRenderer> {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, Math.max(0.2, innerWidth / Math.max(1, innerHeight)), 0.5, 110);
     const isSmall = innerHeight < 500 || matchMedia('(pointer: coarse)').matches;
+    const tier = preferredTier === 'auto' ? (isSmall ? 'phone' : 'high') : preferredTier;
     const opts: GamePipelineOptions = {
       container,
       backend: forceWebGL ? 'webgl' : 'auto',
-      tier: isSmall ? 'phone' : 'high',
+      tier,
       bloomStrength: 0.14,
       exposure: 1.0,
       skyDither: true,
@@ -666,6 +670,16 @@ export class MoRenderer {
 
   setReducedShake(v: boolean) {
     this.reducedShake = v;
+    this.shakeMode = v ? 'none' : 'full';
+  }
+
+  setShakeMode(mode: 'full' | 'less' | 'none') {
+    this.shakeMode = mode;
+    this.reducedShake = mode === 'none';
+  }
+
+  setTitleMode(v: boolean) {
+    this.titleMode = v;
   }
 
   setCalm(v: boolean) {
@@ -746,11 +760,18 @@ export class MoRenderer {
 
     // Strictly level-horizon soft-follow OverheadCameraRig:
     // Brought closer for 8-year-old Ella (1.28 m) so she still fills ~1/6 viewport height!
-    const shakeMul = this.reducedShake || this.calmMode ? 0.0 : 1.0;
+    const shakeMul = this.calmMode || this.shakeMode === 'none' ? 0.0 : this.shakeMode === 'less' ? 0.35 : 1.0;
     this.shakeX += (state.shakeX * shakeMul - this.shakeX) * Math.min(1, 24 * dt);
     this.shakeZ += (state.shakeZ * shakeMul - this.shakeZ) * Math.min(1, 24 * dt);
-    const chorusZoom = state.chorusTimer > 0 && !this.reducedShake && !this.calmMode ? 0.88 : 1.0;
-    if (this.sideView) {
+    const chorusZoom = state.chorusTimer > 0 && shakeMul > 0 ? 0.88 : 1.0;
+    if (this.titleMode) {
+      // Gentle living moonlit pond vista behind the creeping lacquer "Mơ" title.
+      const driftX = Math.sin(this.elapsedSec * 0.16) * 2.2;
+      const driftY = 4.6 + Math.sin(this.elapsedSec * 0.12) * 0.28;
+      this.camera.position.set(driftX, driftY, 10.6);
+      this.camera.lookAt(driftX * 0.35, 0.85, -3.5);
+      this.camera.up.set(0, 1, 0);
+    } else if (this.sideView) {
       const sideX = state.px + 0.0;
       const sideZ = state.pz + 6.4;
       this.camera.position.set(sideX, 1.55, sideZ);

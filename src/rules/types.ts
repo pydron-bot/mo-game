@@ -358,4 +358,5 @@ export interface MoState {
   totalKills: number;
   totalDamageTaken: number;
   totalDamageDealt: number;
+  lastWakeSource?: string;
 }

@@ -60,12 +60,29 @@ export class MoAudio {
   private unbindVis: (() => void) | null = null;
   private _muted = false;
   private _calm = false;
+  private _musicVol = 0.72;
+  private _sfxVol = 0.92;
   private noticeNarrowed = false;
   private instrumentsActive = false;
   private readonly lite: boolean;
 
   constructor(lite = false) {
     this.lite = lite;
+  }
+
+  private applyGains() {
+    if (!this.mixer) return;
+    const calmSfx = this._calm ? 0.56 : 1.0;
+    const calmMus = this._calm ? 0.58 : 1.0;
+    this.mixer.channel('sfx').gain.value = this._sfxVol * calmSfx;
+    this.mixer.channel('ui').gain.value = this._sfxVol * 0.85 * calmSfx;
+    this.mixer.channel('music').gain.value = this.instrumentsActive ? this._musicVol * 0.28 * calmMus : 0.001;
+  }
+
+  setVolumes(musicVolume: number, sfxVolume: number) {
+    this._musicVol = Math.max(0, Math.min(1, musicVolume));
+    this._sfxVol = Math.max(0, Math.min(1, sfxVolume));
+    this.applyGains();
   }
 
   get muted(): boolean {
@@ -91,11 +108,7 @@ export class MoAudio {
 
   set calm(v: boolean) {
     this._calm = v;
-    if (this.mixer) {
-      this.mixer.channel('sfx').gain.value = v ? 0.52 : 0.92;
-      this.mixer.channel('music').gain.value = this.instrumentsActive ? (v ? 0.12 : 0.2) : 0.001;
-      this.mixer.channel('ui').gain.value = v ? 0.48 : 0.8;
-    }
+    this.applyGains();
   }
 
   unlock(): void {
@@ -278,6 +291,18 @@ export class MoAudio {
   foreTock() {
     this.clack(0.055, 0.17, 1650);
     this.tone('sfx', 1120, 420, 0.075, 0.13, 'triangle');
+  }
+
+  /** Wooden spoon tapping Grandma's enamel pot (echoed as Level 1's beat!). */
+  spoonTap(accent: boolean) {
+    this.clack(0.036, accent ? 0.14 : 0.09, accent ? 920 : 1180);
+    this.tone('ui', accent ? 587 : 494, accent ? 520 : 440, 0.09, accent ? 0.055 : 0.035, 'sine');
+  }
+
+  /** Soft old-fashioned telephone ring for Christmas morning ending. */
+  phoneRing() {
+    this.tone('ui', 440, 440, 0.16, 0.05, 'triangle');
+    this.tone('ui', 554.37, 554.37, 0.16, 0.05, 'triangle');
   }
 
   wake(won: boolean) {

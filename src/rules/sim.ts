@@ -43,12 +43,25 @@ export class MoSim {
   private lastPlayerCellZ = -9999;
   private lastFlowFieldTick = -9999;
   private externalViewBounds = false;
+  private readonly fixedOrder: boolean;
   flowFieldRebuilds = 0;
 
-  constructor(seed: number, tuning: Partial<MoTuning> = {}, prior?: { losses?: number; wins?: number; sleepWell?: boolean; difficulty?: 'normal' | 'brave' }) {
+  constructor(
+    seed: number,
+    tuning: Partial<MoTuning> = {},
+    prior?: {
+      losses?: number;
+      wins?: number;
+      sleepWell?: boolean;
+      difficulty?: 'normal' | 'brave';
+      roomOrder?: readonly RoomKind[];
+      fixedOrder?: boolean;
+    },
+  ) {
     this.rng = new SeededRng(seed);
     this.tuning = { ...DEFAULT_MO_TUNING, ...tuning };
-    const order = generateRoomOrder(this.rng);
+    this.fixedOrder = Boolean(prior?.fixedOrder);
+    const order = prior?.roomOrder && prior.roomOrder.length > 0 ? [...prior.roomOrder] : generateRoomOrder(this.rng);
     this.flowField = new FlowFieldGrid({ minX: -22, minZ: -14, maxX: 22, maxZ: 14, cellSize: 2.0 });
     this.state = {
       seed,
@@ -436,12 +449,18 @@ export class MoSim {
 
   private openDoorChoice() {
     const s = this.state;
-    if (s.roomStep >= 4) {
-      s.doorChoices = ['mirror_stage'];
+    const lastIdx = s.roomOrder.length - 1;
+    if (s.roomStep >= lastIdx - 1) {
+      s.doorChoices = [s.roomOrder[lastIdx] ?? 'mirror_stage'];
       s.phase = 'door_choice';
       return;
     }
     const nextPlanned = s.roomOrder[s.roomStep + 1];
+    if (this.fixedOrder) {
+      s.doorChoices = [nextPlanned];
+      s.phase = 'door_choice';
+      return;
+    }
     const altPool = ALL_NIGHT_ROOMS.filter((r) => r !== nextPlanned && r !== s.currentRoom);
     const alt = this.rng.pick(altPool);
     s.doorChoices = [nextPlanned, alt];
@@ -1365,6 +1384,7 @@ export class MoSim {
 
     if (s.hp <= 0) {
       s.losses++;
+      s.lastWakeSource = source;
       s.phase = 'woke_lost';
       s.roomMessage = 'You wake up in bed. Rain on the window, rice cooker clicking in the kitchen.';
       this.emit('wake', s.px, s.pz, true, 0);
