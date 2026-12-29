@@ -287,7 +287,9 @@ export function hoodie(g: Pattern) {
         (80 + swell) * Math.cos(a) - 6,
       ];
     };
+    g.ink = 'hood';
     g.surface(g.close ? 15 : 10, 9, 'chest', rose, fold);
+    g.ink = undefined;
     for (const arc of [0.09, 0.42]) {
       const edge = Array.from({ length: 10 }, (_, i) => fold(i / 10, arc));
       g.stroke('chest', arc < 0.3 ? 0x792142 : 0x531227, edge, 2.4, 1.1, 3);

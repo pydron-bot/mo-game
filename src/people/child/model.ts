@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { uv, step, float, vec3, attribute, normalView, smoothstep } from 'three/tsl';
-import { createStylizedRimController, applyBandedRimShader, addStylizedOutline } from 'fresnel-engine/stylized';
+import { createStylizedRimController, applyBandedRimShader } from 'fresnel-engine/stylized';
+import { inkMesh, makeShell } from './ink';
 import { childRig } from './skeleton';
 import { Pattern } from './pattern';
 import { face, type Expression } from './face';
@@ -58,8 +59,6 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     body.material.colorNode = vec3(float(1).sub(band.mul(0.43)));
   }
   if (mark) body.material.map = paint(body.geometry, mark);
-  const [outline] = addStylizedOutline(body, 0x321911);
-  outline.geometry.setDrawRange(0, body.geometry.userData.hull);
   const motion = fabric(group, child, close, outfit);
   const acting = gestures(child);
   function stand() {
@@ -89,9 +88,16 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   stand();
   const gear = dream ? attach('Hat and staff', props(rig, close)) : null;
   const active = [body, portrait, ...motion.cloth, ...(gear ? [gear] : [])];
+  const triangles = active.reduce((sum, mesh) => sum + mesh.geometry.index!.count / 3, 0);
+  const budget = (close ? 30000 : 15000) - triangles;
+  const outline = inkMesh(
+    body,
+    makeShell([body.geometry, portrait.geometry, ...(gear ? [gear.geometry] : [])], budget),
+  );
+  group.add(outline);
   const stats = {
-    triangles: active.reduce((sum, mesh) => sum + mesh.geometry.index!.count / 3, 0),
-    outlineTriangles: outline.geometry.drawRange.count / 3,
+    triangles,
+    outlineTriangles: outline.geometry.index!.count / 3,
     draws: active.length + 1,
   };
   return {
@@ -115,7 +121,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
       for (const mesh of [body, portrait, gear, outline])
         if (mesh) {
           mesh.geometry.dispose();
-          if (mesh !== outline) (mesh.material as T.Material).dispose();
+          (mesh.material as T.Material).dispose();
         }
       skeleton.dispose();
       group.removeFromParent();

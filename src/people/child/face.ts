@@ -94,6 +94,7 @@ export function face(close: boolean, expression: Expression) {
   if (close) {
     for (let i = heights.length - 1; i > 0; i -= 2) heights.splice(i, 0, (heights[i - 1] + heights[i]) / 2);
   }
+  g.ink = 'skull';
   g.surface(
     close ? 42 : 24,
     heights.length - 1,
@@ -109,6 +110,7 @@ export function face(close: boolean, expression: Expression) {
     },
     true,
   );
+  g.ink = undefined;
   const skull = g.vertexCount;
   g.loft(
     'neck',
@@ -127,6 +129,7 @@ export function face(close: boolean, expression: Expression) {
     // A rolled helix surrounding a recessed, warmer bowl. The back
     // tucks into the temple even when the head is turned in profile.
     const ear = g.vertexCount;
+    g.ink = 'ear';
     const rings = [
       [0, 103],
       [0.35, 104],
@@ -152,6 +155,7 @@ export function face(close: boolean, expression: Expression) {
       },
       true,
     );
+    g.ink = undefined;
     bowls.push({ ear, cols });
     g.stroke(
       'head',
@@ -211,8 +215,8 @@ export function face(close: boolean, expression: Expression) {
     g.stroke('eyes', 0x2b1210, lid, 1.55, 2.95);
     g.stroke('eyes', 0x2b1210, [lid[9], cheek(s * 80, 1092, 5), cheek(s * 83, 1094, 4)], 3, 0.2);
     g.surface(n, 1, 'brows', ink, (u, v) => {
-      const y = set ? 1118 + u * 24 : 1121 + 8 * Math.sin(Math.PI * u) - s * (still ? 6 : 0.8) - u * 3;
-      return cheek(s * (24 + 55 * u), y + (v - 0.5) * (1 + 9 * Math.sin(Math.PI * u)), 4);
+      const y = set ? 1118 + u * 24 : 1121 + 5 * Math.sin(Math.PI * u) - s * (still ? 6 : 0.8) - u * 3;
+      return cheek(s * (24 + 55 * u), y + (v - 0.5) * (2.2 + 10.4 * Math.sin(Math.PI * u)), 4);
     });
     if (close)
       for (const [x, y, r] of [

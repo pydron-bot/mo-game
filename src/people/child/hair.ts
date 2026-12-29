@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { Pattern, type Point, type Binding, fade } from './pattern';
-const dark = 0x51352c,
-  warm = 0x674539;
+const dark = 0x3a2c28,
+  warm = 0x4a3933;
 const moving: Binding = ([, y]) =>
   y > 1030
     ? ['head', 'mane', 1 - fade(y, 1030, 1090)]
@@ -28,7 +28,9 @@ function strand(g: Pattern, bone: Binding, points: Point[], width: number[], ton
     const { x, y, z } = line[j];
     return [x + Math.cos(a) * w, y + Math.sin(a) * w, z + Math.sin(turn) * r * d];
   }
+  g.ink = tone === 0xfa6b8f ? 'bow' : 'hair';
   g.surface(around, n, bone, tone, (u, _v, _i, j) => at(u * Math.PI * 2, j), true);
+  g.ink = undefined;
   if (g.close && (tone === warm || tone === dark) && points.length >= 5) {
     const sign = Math.sign(points[0][0]) || 1;
     for (const [a, color] of [
@@ -54,6 +56,7 @@ function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: 
     strand(g, bone, [v(5, 1, 0), v(17, 2, 2), v(28, 4, 1), v(31, 4, 0)], [7, 15, 17, 2], pink, 0.5);
     g.stroke(bone, 0xcd345a, [v(5, 0, 6), v(17, 2, 10)], 2, 0.1);
   }
+  g.ink = 'bow';
   g.loft(
     bone,
     pink,
@@ -64,10 +67,11 @@ function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: 
     ],
     8,
   );
+  g.ink = undefined;
 }
 export function hair(g: Pattern, braid: boolean) {
   g.outline = true;
-  const ink = 0x241514;
+  const ink = 0x1a1212;
   // Sweep the hairline down from a part above the left eye.
   g.surface(
     g.close ? 42 : 27,
@@ -212,7 +216,7 @@ export function hair(g: Pattern, braid: boolean) {
         ]);
         width.push(30 - 15 * v);
       }
-      strand(g, moving, path, width, [dark, warm, 0x412823][j], 0.98, 0.71);
+      strand(g, moving, path, width, [dark, warm, 0x2e2220][j], 0.98, 0.71);
     }
     strand(
       g,
