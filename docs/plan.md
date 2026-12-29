@@ -4,7 +4,7 @@
 
 *Working title. **Mơ** is Vietnamese for "to dream". Without its accent it is only "Mo", which is what the first enemy tries to make of it.*
 
-An action rogue-lite. A Vietnamese-American girl grows up by day and fights by night. Every fight is a dream, and every enemy is a trouble she carries. When she loses, she wakes up.
+An action rogue-lite. **Ella**, a Vietnamese-American girl, grows up by day and fights by night. Every fight is a dream, and every enemy is a trouble she carries. When she loses, she wakes up.
 
 **Status:** in work. The fight is playable in one finished room. The first goal is one playable night, about ten minutes long, on phones and computers.
 
@@ -223,8 +223,8 @@ See [the demo](demo.md#who-builds-what).
 
 ## Decided
 
-The girl is study **B** (ponytail). The water stage is study **A**, the pond under the moon, for the whole fight. The family is Catholic, her mother Vietnamese and her father American. Gifts come from the tales and from both sides of the family.
+The girl is called **Ella** for now and is study **B** (ponytail). The water stage is study **A**, the pond under the moon, for the whole fight. The family is Catholic, her mother Vietnamese and her father American. Gifts come from the tales and from both sides of the family.
 
 ## Open
 
-Her name in the game, where in Vietnam the family is from (it decides words, food and music), and the final title (*Mơ* until then).
+Whether Ella also has a Vietnamese name (the Roll Call takes accents and letters from a name, and *Ella* has no accents and is easy to say), where in Vietnam the family is from (it decides words, food and music), and the final title (*Mơ* until then).
