@@ -117,9 +117,9 @@ export class MemoryBackdrop {
         ctx.fill();
       }
 
-      // Grandma (left-center, warm golden rim, gentle nod)
+      // Grandma (left-center, silver bob NO bun, burgundy mandarin jacket per docs/reference/grandma.jpg)
       const gNod = Math.sin(t * 1.1) * 3;
-      this.drawFigure(w * 0.36, h * 0.52 + gNod, 1.0, '#6e3d36', '#e8ccb4', '#d8d2cb', true);
+      this.drawFigure(w * 0.36, h * 0.52 + gNod, 1.0, '#8f2d2c', '#f0d4bc', '#d9dde2', true);
       // Ella (right-center, one year smaller, pink/blue lacquer, dark braid)
       const eBob = Math.sin(t * 1.4 + 0.8) * 2.5;
       this.drawFigure(w * 0.64, h * 0.58 + eBob, 0.78, '#d4588a', '#f0cfb2', '#36231f', false);
@@ -209,7 +209,7 @@ export class MemoryBackdrop {
       ctx.beginPath();
       ctx.roundRect(w * 0.405, h * 0.20, w * 0.19, h * 0.58, 14);
       ctx.fill();
-      this.drawFigure(w * 0.5, h * 0.52, 0.62, '#7d463e', '#ebd0b8', '#d8d2cb', true);
+      this.drawFigure(w * 0.5, h * 0.52, 0.62, '#8f2d2c', '#f0d4bc', '#d9dde2', true);
       // Gentle signal shimmer
       const bar = 0.3 + 0.25 * Math.sin(t * 2.2);
       ctx.fillStyle = `rgba(255, 222, 160, ${bar})`;
@@ -298,19 +298,31 @@ export class MemoryBackdrop {
     ctx.beginPath();
     ctx.ellipse(0, 56, 48, 42, 0, Math.PI, Math.PI * 2);
     ctx.fill();
-    // Collar / scarf accent
-    ctx.fillStyle = isGrandma ? '#e6d3b6' : '#4a92d8';
-    ctx.beginPath();
-    ctx.ellipse(0, 26, 20, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Hair back + Ella's braid peeking behind shoulder
+    // Collar / mandarin jacket trim (Grandma: black trim down burgundy front per grandma.jpg)
+    if (isGrandma) {
+      ctx.fillStyle = '#1f1a1c';
+      ctx.fillRect(-5, 22, 10, 38);
+      ctx.beginPath();
+      ctx.ellipse(0, 24, 21, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#8f2d2c';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#4a92d8';
+      ctx.beginPath();
+      ctx.ellipse(0, 26, 20, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Hair back: Grandma has soft wavy chin-length silver bob (NO bun!); Ella has her braid
     ctx.fillStyle = hair;
     ctx.beginPath();
     ctx.arc(0, -14, 34, 0, Math.PI * 2);
     ctx.fill();
     if (isGrandma) {
       ctx.beginPath();
-      ctx.arc(-28, -28, 12, 0, Math.PI * 2);
+      ctx.ellipse(-28, -4, 15, 22, 0.12, 0, Math.PI * 2);
+      ctx.ellipse(28, -4, 15, 22, -0.12, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.beginPath();
@@ -326,6 +338,27 @@ export class MemoryBackdrop {
     ctx.beginPath();
     ctx.arc(0, -8, 28, 0, Math.PI * 2);
     ctx.fill();
+    // Grandma's swept silver side bangs, pearl earrings, and thin brown-tortoise glasses
+    if (isGrandma) {
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.ellipse(-10, -32, 22, 10, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(14, -30, 18, 9, 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8f5ee';
+      ctx.beginPath();
+      ctx.arc(-26, -2, 3.2, 0, Math.PI * 2);
+      ctx.arc(26, -2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5c3c2a';
+      ctx.lineWidth = 2.0;
+      ctx.strokeRect(-20, -17, 16, 12);
+      ctx.strokeRect(4, -17, 16, 12);
+      ctx.beginPath();
+      ctx.moveTo(-4, -12);
+      ctx.lineTo(4, -12);
+      ctx.stroke();
+    }
     // Eyes + warm smile
     ctx.fillStyle = '#241814';
     ctx.beginPath();

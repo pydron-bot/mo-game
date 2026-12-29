@@ -203,11 +203,11 @@ export class MoRenderer {
     this.scene.background = new THREE.Color(lacquerMode ? 0x0a0605 : 0x1f2226);
     this.scene.fog = new THREE.Fog(lacquerMode ? 0x0a0605 : 0x1f2226, lacquerMode ? 42 : 34, lacquerMode ? 88 : 68);
 
-    // Warm moonlit key + cool silver-blue rim edge light so Ella and enemies lift cleanly off the dark pond!
-    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xf8ecd2 : 0xf3f4f6, lacquerMode ? 0x3b2d20 : 0x3b3f46, lacquerMode ? 1.48 : 1.45);
-    const key = new THREE.DirectionalLight(lacquerMode ? 0xffe8ba : 0xffffff, lacquerMode ? 1.62 : 1.2);
+    // Bright readable key + cool silver-blue rim so Ella pops as the brightest figure on screen!
+    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xfcf2dc : 0xf3f4f6, lacquerMode ? 0x52463c : 0x3b3f46, lacquerMode ? 1.68 : 1.5);
+    const key = new THREE.DirectionalLight(lacquerMode ? 0xfff0cc : 0xffffff, lacquerMode ? 1.92 : 1.35);
     key.position.set(10, 18, 12);
-    const rim = new THREE.DirectionalLight(lacquerMode ? 0xa8caff : 0xffe0aa, lacquerMode ? 1.15 : 0.85);
+    const rim = new THREE.DirectionalLight(lacquerMode ? 0xbedaff : 0xffe0aa, lacquerMode ? 1.28 : 0.9);
     rim.position.set(-12, 9, -12);
     this.scene.add(hemi, key, rim);
 
@@ -277,7 +277,7 @@ export class MoRenderer {
         let nm = seenMat.get(src);
         if (!nm) {
           nm = toNodeMaterial<THREE.NodeMaterial>(src);
-          fx(nm).add(silhouetteRimFeature(0xdbeeff, 0.78).feature);
+          fx(nm).add(silhouetteRimFeature(0xffffff, 1.08).feature);
           seenMat.set(src, nm);
         }
         mesh.material = nm;
@@ -668,42 +668,101 @@ export class MoRenderer {
   }
 
   private async prewarm() {
-    // Register hidden pool variants so GamePipeline.prewarm compiles EVERY pipeline before play starts!
+    // Expose every room, trap, bike, pool mesh & InstancedMesh behind the Title screen BEFORE
+    // `GamePipeline.prewarm`, so `compileAsync` + `awaitGpu` finishes 100% of pipelines before play!
+    this.camera.position.set(0, 4.4, 12.2);
+    this.camera.lookAt(0, 1.3, 0);
+    const restoredVis: Array<[THREE.Object3D, boolean]> = [];
+    const showTmp = (o: THREE.Object3D | null | undefined) => {
+      if (!o) return;
+      restoredVis.push([o, o.visible]);
+      o.visible = true;
+    };
+    const origCounts: Array<[THREE.InstancedMesh, number]> = [];
+    const idMat = new THREE.Matrix4().makeTranslation(0, 0.5, 0);
+    for (const im of [this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM]) {
+      if (!im) continue;
+      origCounts.push([im, im.count]);
+      im.count = 1;
+      im.setMatrixAt(0, idMat);
+      im.instanceMatrix.needsUpdate = true;
+      showTmp(im);
+    }
+    showTmp(this.rollCallPool[0]);
+    showTmp(this.scorePool[0]);
+    showTmp(this.mirrorRig);
+    showTmp(this.fireHazardRigs[0]);
+    showTmp(this.drawArc);
+    showTmp(this.drawFill);
+    showTmp(this.chorusRing);
+    showTmp(this.shadowSlashMesh);
+    showTmp(this.weakDiamond);
+    showTmp(this.noticeLines[0]);
+    showTmp(this.playerChargeRing);
+    showTmp(this.playerShellRing);
+    for (let i = 0; i < Math.min(4, this.particles.length); i++) showTmp(this.particles[i].mesh);
+    showTmp(this.projMeshes[0]);
+    showTmp(this.telegraphRigs[0]?.group);
+    if (this.telegraphRigs[0]) {
+      for (const ch of this.telegraphRigs[0].group.children) showTmp(ch);
+    }
+    showTmp(this.enemyAux[0]?.hpRoot);
+    showTmp(this.laneMeshes[0]);
+    showTmp(this.decoyMeshes[0]);
+    for (const cm of this.crayonMeshes) showTmp(cm);
+    showTmp(this.pickupMeshes[0]);
+    showTmp(this.cornerSprayL);
+    showTmp(this.cornerSprayR);
+    for (const rr of this.rippleRings) showTmp(rr);
+
+    // Phase 1: warm ALL dream rooms under the EXACT 3-light dream rig (`houseView` hidden!)
+    this.houseView.setVisible(false);
+    this.street.setVisible(true);
+    this.street.sync(0, [
+      { id: 1, kind: 'marbles', x: -2, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+      { id: 2, kind: 'light_string', x: 2, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+      { id: 3, kind: 'paint_bucket', x: -4, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+      { id: 4, kind: 'sled', x: 4, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+    ], false);
+    this.classroom.setVisible(true);
+    this.classroom.sync(0, false);
+    this.river.setVisible(true);
+    this.river.sync(0, 0, 0, { active: true, speed: 1, vx: 0, vz: 0, headingX: 0, headingZ: -1, lean: 0, jumpY: 0, jumpVy: 0, jumpCooldown: 0, passStrikeMul: 1 }, [
+      { id: 1, x: 0, z: -1, baseZ: -1, speed: 5, halfLen: 0.9, halfWidth: 0.4, partOffsetZ: 0, hitCooldown: 0 },
+    ]);
+    if (this.lacquer) this.lacquer.setPondVisible(true);
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
-      sliceMs: 200,
+      sliceMs: 250,
       frames: 1,
-      settleFrames: 0,
+      settleFrames: 1,
       awaitGpu: true,
     });
-    // Also warm the non-pond lacquer floor so entering classroom/etc. compiles 0 pipelines mid-play!
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);
-      this.pipeline.render(0);
+      this.pipeline.render(1 / 60);
       this.lacquer.setPondVisible(true);
-      this.pipeline.render(0);
     }
-    this.street.setVisible(true);
-    this.street.sync(0, [], false);
-    this.pipeline.render(0);
+
+    // Phase 2: warm BOTH floors of the house separately under its EXACT 5-light houseMode rig!
     this.street.setVisible(false);
-    this.classroom.setVisible(true);
-    this.classroom.sync(0, false);
-    this.pipeline.render(0);
     this.classroom.setVisible(false);
-    this.river.setVisible(true);
-    this.river.sync(0, 0, 0, undefined, []);
-    this.pipeline.render(0);
     this.river.setVisible(false);
-    // Pre-compile BOTH floors of the house inside the real houseMode state so entering house or bed compiles 0 pipelines!
     this.setHouseMode(true);
     this.houseView.firstGroup.visible = true;
     this.houseView.upperGroup.visible = true;
-    this.pipeline.render(0);
+    this.pipeline.render(1 / 60);
     this.houseView.upperGroup.visible = false;
     this.setHouseMode(false);
-    this.pipeline.render(0);
+
+    for (const [o, v] of restoredVis) o.visible = v;
+    for (const [im, c] of origCounts) im.count = c;
+    this.pipeline.render(1 / 60);
+    const gpuDevice = (this.pipeline.renderer.backend as { device?: { queue?: { onSubmittedWorkDone?: () => Promise<void> } } } | undefined)?.device;
+    if (gpuDevice?.queue?.onSubmittedWorkDone) {
+      await gpuDevice.queue.onSubmittedWorkDone().catch(() => {});
+    }
     this.pipeline.perf.markWarm();
     this.warmPipelines = this.pipeline.perf.snapshot().pipelines;
     this.ready = true;
@@ -882,15 +941,17 @@ export class MoRenderer {
       this.camera.lookAt(state.px, 0.85, state.pz);
       this.camera.up.set(0, 1, 0);
     } else {
+      const isPhone = innerHeight < 500;
+      const phoneMul = isPhone ? 0.62 : 1.0;
       this.overheadCam.update(
         dt,
         { x: state.px, z: state.pz, vx: state.pvx, vz: state.pvz, shakeX: this.shakeX, shakeZ: this.shakeZ },
         { minX: -hw, maxX: hw, minZ: -hh, maxZ: hh },
         isPondRoom
-          ? { height: 4.9 * chorusZoom, offsetZ: 9.4 * chorusZoom, lookY: 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+          ? { height: 4.9 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.15 : 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
           : isStreet || isClassroom || isRiver
-            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom, offsetZ: (isRiver ? 10.2 : 9.6) * chorusZoom, lookY: isClassroom ? 1.78 : isRiver ? 1.5 : 1.82, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
-            : { height: 5.8 * chorusZoom, offsetZ: 6.9 * chorusZoom, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
+            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom * phoneMul, offsetZ: (isRiver ? 10.2 : 9.6) * chorusZoom * phoneMul, lookY: isPhone ? 1.25 : isClassroom ? 1.78 : isRiver ? 1.5 : 1.82, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+            : { height: 5.8 * chorusZoom * phoneMul, offsetZ: 6.9 * chorusZoom * phoneMul, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
       );
     }
 
@@ -1361,13 +1422,13 @@ export class MoRenderer {
     this.river.setVisible(isRiver);
     if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isRiver;
     if (isStreet) {
-      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x110c16);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1b2c4e);
       if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
         this.street.gust(state.px, state.pz, state.chorusTimer > 0 ? 4.5 : 2.2);
       }
       this.street.sync(dt, state.traps ?? [], this.calmMode);
     } else if (isClassroom) {
-      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x161419);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1c2f4c);
       if (state.shakeMag > 0.08 || state.chorusTimer > 0) {
         this.classroom.triggerFoldWave(state.px, state.pz, state.chorusTimer > 0 ? 1.25 : 0.9);
       } else {
@@ -1380,7 +1441,7 @@ export class MoRenderer {
       }
       this.classroom.sync(dt, this.calmMode);
     } else if (isRiver) {
-      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(this.river.grayMode ? 0x2a2d32 : 0x0c0d14);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(this.river.grayMode ? 0x2a2d32 : 0x1c2438);
       this.river.sync(dt, state.px, state.pz, state.scooter, state.riverBikes ?? []);
     } else if (!this.houseMode && this.scene.background instanceof THREE.Color) {
       this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);

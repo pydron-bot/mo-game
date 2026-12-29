@@ -783,7 +783,18 @@ function renderModalIfNeeded() {
     modalCards.innerHTML = '';
     const again = document.createElement('button');
     again.className = 'card';
-    again.innerHTML = `<div class="from">${uiText('ellaAnswerLabel', vi)}</div><div class="title">Con thương bà.</div><div class="desc">Play another dream night.</div>`;
+    again.innerHTML = `
+      <div class="from">${uiText('ellaAnswerLabel', vi)}</div>
+      <div class="title" style="display:flex;align-items:center;gap:10px">
+        <span>Con thương bà.</span>
+        <svg width="76" height="26" viewBox="0 0 76 26" aria-label="Ella drawn tone slightly off">
+          <path d="M4 13 L26 13" fill="none" stroke="rgba(244,196,78,0.45)" stroke-width="2" stroke-dasharray="3 3"/>
+          <path d="M4 15 Q16 5 26 14" fill="none" stroke="#e56c9c" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M36 8 L58 20" fill="none" stroke="#f4c44e" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="desc">Her written words stay right; her spoken tone curls gently high. Play another night.</div>
+    `;
     again.onclick = () => startDream(true);
     modalCards.appendChild(again);
   } else {

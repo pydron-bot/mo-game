@@ -613,6 +613,7 @@ export const DEFAULT_WORDS: WordsDoc = {
     { id: 'ba_grandma', vi: 'bà', en: 'grandma', tone: 'huyen', contour: [[0, 0.65], [1, 0.25]], foundAt: 'kitchen', neededAt: 'ending', returnDays: [1, 2, 3], pictureHint: 'Grandma by the pot', draft: true },
     { id: 'thuong', vi: 'thương', en: 'love / cherish', tone: 'ngang', contour: [[0, 0.55], [1, 0.55]], foundAt: 'kitchen', neededAt: 'ending', returnDays: [2, 3], pictureHint: 'Cut fruit by the door', draft: true },
     { id: 'con', vi: 'con', en: 'child / you (warm)', tone: 'ngang', contour: [[0, 0.55], [1, 0.55]], foundAt: 'kitchen', neededAt: 'ending', returnDays: [1, 2, 3], pictureHint: 'Small girl in pink & blue', draft: true },
+    { id: 'lam', vi: 'lắm', en: 'so very', tone: 'sac', contour: [[0, 0.42], [1, 0.90]], foundAt: 'kitchen', neededAt: 'christmas_pot_1', returnDays: [2, 3], pictureHint: 'Warm steam rising high', draft: true },
   ],
   lines: [
     {
@@ -622,7 +623,7 @@ export const DEFAULT_WORDS: WordsDoc = {
       parts: [
         { vi: 'Con', en: 'you', learnWord: 'con' },
         { vi: 'đẹp', en: 'beautiful', learnWord: 'dep' },
-        { vi: 'lắm.', en: 'so very' },
+        { vi: 'lắm.', en: 'so very', learnWord: 'lam' },
       ],
       draft: true,
       noteForReader: 'DRAFT — needs fluent Vietnamese-American reader check.',

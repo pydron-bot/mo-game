@@ -120,7 +120,8 @@ function buildFloorMesh(
       const maxX = Math.max(...xs);
       const minZ = Math.min(...zs);
       const maxZ = Math.max(...zs);
-      pushBox(staticBatch, maxX - 0.015, ceil * 0.5, (minZ + maxZ) * 0.5, 0.03, ceil, maxZ - minZ, r.accent.color);
+      // Offset 0.085 m off wall plane (th/2=0.06) to prevent ANY coplanar wall z-fight speckles!
+      pushBox(staticBatch, maxX - 0.095, ceil * 0.5, (minZ + maxZ) * 0.5, 0.025, ceil - 0.04, Math.max(0.2, maxZ - minZ - 0.14), r.accent.color);
     }
   }
 
@@ -144,13 +145,8 @@ function buildFloorMesh(
       const wx = px + (qx - px) * d;
       const wz = pz + (qz - pz) * d;
       const target = isGlass ? wallGlass : wallBatch;
-      const sx = e - s + (s <= 0 || e >= len ? 0.05 : 0);
-      if (isHoriz && !isGlass) {
-        // Store in local coordinates anchored at `y = 0` so folding scales cleanly from floor!
-        pushBox(target, wx, (b + top) * 0.5, wz, sx, top - b, th, col, rot);
-      } else {
-        pushBox(target, wx, (b + top) * 0.5, wz, sx, top - b, th, col, rot);
-      }
+      const sx = e - s + (s <= 0 ? 0.02 : 0) + (e >= len ? 0.02 : 0);
+      pushBox(target, wx, (b + top) * 0.5, wz, sx, top - b, th, col, rot);
     };
 
     const sorted = [...w.openings].sort((a, b) => a.from - b.from);
@@ -289,14 +285,26 @@ function buildFloorMesh(
   return group;
 }
 
+interface RoomDimVeil {
+  id: string;
+  floor: HouseFloorId;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  mesh: THREE.Mesh;
+}
+
 export class HouseView {
   readonly group = new THREE.Group();
   readonly firstGroup: THREE.Group;
   readonly upperGroup: THREE.Group;
   private readonly foldWalls: FoldingWall[] = [];
+  private readonly dimVeils: RoomDimVeil[] = [];
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
   private readonly wallMat: THREE.MeshLambertNodeMaterial;
   private readonly glassMat: THREE.MeshBasicNodeMaterial;
+  private readonly dimMat: THREE.MeshBasicNodeMaterial;
   private readonly ringMesh: THREE.Mesh;
   private readonly dotGroup = new THREE.Group();
   private activeFloor: HouseFloorId = 'first';
@@ -305,19 +313,38 @@ export class HouseView {
     this.group.name = 'mo-measured-house';
     this.group.visible = false;
 
-    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+    this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x1a202c, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false });
 
-    const key = new THREE.DirectionalLight(0xfff1dc, 1.35);
+    const key = new THREE.DirectionalLight(0xfff1dc, 1.45);
     key.position.set(1.5, 11, 14);
-    const hemi = new THREE.HemisphereLight(0xf6ede0, 0x5c4f44, 1.15);
+    const hemi = new THREE.HemisphereLight(0xf6ede0, 0x5c4f44, 1.25);
     this.group.add(key, hemi);
 
     this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
     this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
     this.upperGroup.visible = false;
     this.group.add(this.firstGroup, this.upperGroup);
+
+    // Per-room dim veils so ONLY the room Ella stands in shines at full brightness!
+    for (const [fId, fData] of [['first', HOUSE_DATA.first], ['upper', HOUSE_DATA.upper]] as const) {
+      const targetParent = fId === 'first' ? this.firstGroup : this.upperGroup;
+      for (const r of fData.rooms) {
+        const xs = r.outline.map((p) => p[0]);
+        const zs = r.outline.map((p) => p[1]);
+        const minX = Math.min(...xs), maxX = Math.max(...xs);
+        const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+        const shape = new THREE.Shape(r.outline.map((p) => new THREE.Vector2(p[0], -p[1])));
+        const vGeo = new THREE.ShapeGeometry(shape);
+        vGeo.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(vGeo, this.dimMat);
+        mesh.position.y = 0.035;
+        targetParent.add(mesh);
+        this.dimVeils.push({ id: r.id, floor: fId, minX, maxX, minZ, maxZ, mesh });
+      }
+    }
 
     // Subtle soft gold glow ring under nearest interactive object
     this.ringMesh = new THREE.Mesh(
@@ -347,6 +374,13 @@ export class HouseView {
     this.activeFloor = floor;
     this.firstGroup.visible = floor === 'first';
     this.upperGroup.visible = floor === 'upper';
+
+    // Only the room Ella currently stands in renders at full brightness; other rooms softly dim!
+    for (const v of this.dimVeils) {
+      if (v.floor !== floor) { v.mesh.visible = false; continue; }
+      const inside = ellaX >= v.minX && ellaX <= v.maxX && ellaZ >= v.minZ && ellaZ <= v.maxZ;
+      v.mesh.visible = !inside;
+    }
 
     // Smoothly fold south-facing horizontal walls sitting between camera and Ella down to baseboards!
     for (const fw of this.foldWalls) {
@@ -398,5 +432,6 @@ export class HouseView {
     this.solidMat.dispose();
     this.wallMat.dispose();
     this.glassMat.dispose();
+    this.dimMat.dispose();
   }
 }

@@ -91,12 +91,12 @@ export class MotorbikeRiverEnv {
 
     const staticB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
     const litB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
-    const roadCol = grayMode ? '#4b4e54' : '#1b1d24';
-    const curbCol = grayMode ? '#747880' : '#3a3438';
-    const stripeCol = grayMode ? '#d4d8de' : '#bfa77e';
+    const roadCol = grayMode ? '#4b4e54' : '#313a4e';
+    const curbCol = grayMode ? '#747880' : '#586070';
+    const stripeCol = grayMode ? '#d4d8de' : '#ead4a2';
 
-    // Wide 84 m wet street surface + raised curbs
-    pushBox(staticB, 0, -0.08, 0, 84, 0.14, 48, grayMode ? '#3a3d42' : '#111218');
+    // Wide 84 m wet rain-lit slate street surface + raised curbs
+    pushBox(staticB, 0, -0.08, 0, 84, 0.14, 48, grayMode ? '#3a3d42' : '#222838');
     pushBox(staticB, 0, -0.01, 0, 78, 0.04, 12.2, roadCol);
     pushBox(staticB, 0, 0.10, -6.2, 78, 0.22, 1.4, curbCol);
     pushBox(staticB, 0, 0.10, 6.2, 78, 0.22, 1.4, curbCol);
@@ -112,7 +112,7 @@ export class MotorbikeRiverEnv {
     for (let i = 0; i < 9; i++) {
       const bx = -36 + i * 9.0;
       const h = 4.6 + (i % 3) * 0.9;
-      pushBox(staticB, bx, h * 0.5, -10.4, 8.2, h, 4.4, grayMode ? '#5e6268' : i % 2 ? '#2c242e' : '#252632');
+      pushBox(staticB, bx, h * 0.5, -10.4, 8.2, h, 4.4, grayMode ? '#5e6268' : i % 2 ? '#44384a' : '#363b52');
       if (!grayMode) {
         // Rolled awning + tiled eave
         pushBox(staticB, bx, 2.15, -7.8, 7.6, 0.16, 1.15, i % 3 === 0 ? '#5c3330' : i % 3 === 1 ? '#2c4252' : '#4a3d28');

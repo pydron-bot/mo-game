@@ -42,16 +42,17 @@ describe('Job 210 shell rules', () => {
     const line = findLineById('grandma_beautiful')!;
     const initial = resolveMemoryLine(line, new Set(['dep']), 'normal');
     expect(initial.filledCount).toBe(1);
-    expect(initial.totalGated).toBe(2);
+    expect(initial.totalGated).toBe(3);
     expect(initial.isComplete).toBe(false);
     expect(initial.parts.find((p) => p.learnWord === 'con')?.display).toBe('_____');
     expect(initial.parts.find((p) => p.learnWord === 'dep')?.display).toBe('beautiful');
+    expect(initial.parts.find((p) => p.learnWord === 'lam')?.display).toBe('_____');
 
     const moreMode = resolveMemoryLine(line, new Set(['dep']), 'more');
     expect(moreMode.parts.find((p) => p.learnWord === 'con')?.state).toBe('hint');
     expect(moreMode.parts.find((p) => p.learnWord === 'con')?.display).toBe('you');
 
-    const offMode = resolveMemoryLine(line, new Set(['dep', 'con']), 'off');
+    const offMode = resolveMemoryLine(line, new Set(['dep', 'con', 'lam']), 'off');
     expect(offMode.parts.every((p) => p.display === '')).toBe(true);
 
     const ending = findLineById('grandma_loves_ella')!;

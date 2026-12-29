@@ -119,8 +119,8 @@ export class LanternStreetEnv {
     pCanvas.width = pCanvas.height = 128;
     const pCtx = pCanvas.getContext('2d')!;
     const pGrad = pCtx.createRadialGradient(64, 64, 4, 64, 64, 64);
-    pGrad.addColorStop(0, 'rgba(255, 206, 112, 0.24)');
-    pGrad.addColorStop(0.45, 'rgba(244, 166, 72, 0.09)');
+    pGrad.addColorStop(0, 'rgba(255, 214, 128, 0.40)');
+    pGrad.addColorStop(0.45, 'rgba(248, 178, 86, 0.18)');
     pGrad.addColorStop(1, 'rgba(244, 166, 72, 0)');
     pCtx.fillStyle = pGrad;
     pCtx.fillRect(0, 0, 128, 128);
@@ -141,21 +141,27 @@ export class LanternStreetEnv {
     const staticB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
     const starB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
 
-    // Wet cobblestone lane & wide side grounds (76 m wide so far west/east dashes never see wall ends!)
-    pushBox(staticB, 0, -0.08, 0, 84, 0.14, 48, '#1b161b');
-    pushBox(staticB, 0, -0.02, 0, 78, 0.05, 11.4, '#2d2625');
+    // Wet slate-blue cobblestone lane & wide grounds (readable winter night, NOT pitch black!)
+    pushBox(staticB, 0, -0.08, 0, 84, 0.14, 48, '#283144');
+    pushBox(staticB, 0, -0.02, 0, 78, 0.05, 11.4, '#465066');
     // Curbstone strips framing north & south edges of the lane
-    pushBox(staticB, 0, 0.06, -5.25, 78, 0.14, 0.35, '#4b3f3c');
-    pushBox(staticB, 0, 0.06, 5.45, 78, 0.14, 0.35, '#3b312f');
-    // Subtle cobblestone center dashes for speed/space readability
-    for (let x = -34; x <= 34; x += 3.2) pushBox(staticB, x, 0.01, -0.2, 1.4, 0.02, 0.24, '#413734');
+    pushBox(staticB, 0, 0.06, -5.25, 78, 0.14, 0.35, '#727a8a');
+    pushBox(staticB, 0, 0.06, 5.45, 78, 0.14, 0.35, '#5a6375');
+    // Subtle lighter slate cobblestone dashes for carving/space readability
+    for (let x = -34; x <= 34; x += 3.2) pushBox(staticB, x, 0.01, -0.2, 1.4, 0.02, 0.24, '#667188');
+    // Soft drifted snow banks in yard corners & beside gate pillars (warm Christmas Eve!)
+    for (const sx of [-28, -20, -12, -4, 4, 12, 20, 28]) {
+      pushBox(staticB, sx - 1.55, 0.10, -4.95, 1.65, 0.18, 0.85, '#dce6f4');
+      pushBox(staticB, sx + 1.55, 0.09, -4.98, 1.35, 0.15, 0.72, '#cfe0f2');
+      pushBox(staticB, sx + 0.2, 0.07, 4.95, 2.2, 0.12, 0.85, '#cfdcee');
+    }
 
     // North brick yard walls & arched gates framed directly in view (`northZ = -5.6`),
     // south wall farther out (`z = 11.8`) so camera never clips behind lanterns/walls.
     const northZ = -5.6;
-    pushBox(staticB, 0, 0.72, northZ, 78, 1.45, 0.45, '#5f372d');
+    pushBox(staticB, 0, 0.72, northZ, 78, 1.45, 0.45, '#8a5042');
     // Brick cap cornice along wall top for rich lacquer silhouette
-    pushBox(staticB, 0, 1.48, northZ, 78, 0.12, 0.56, '#79483b');
+    pushBox(staticB, 0, 1.48, northZ, 78, 0.12, 0.56, '#b06c58');
     // Continuous dark wire linking the hanging round lanterns across the lane
     pushBox(staticB, 0, 3.12, -4.6, 72, 0.03, 0.03, '#221716');
 

@@ -101,19 +101,19 @@ export class ClassroomEnv {
     const staticB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
     const brightB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
 
-    // Wide dark wooden plank floor (`84 × 56 m`) with subtle aisle runners
-    pushBox(staticB, 0, -0.08, 0, 84, 0.14, 56, '#231b16');
+    // Readable warm honey-oak floorboards (`84 × 56 m`) contrasting cold moonlight!
+    pushBox(staticB, 0, -0.08, 0, 84, 0.14, 56, '#503b2a');
     for (let z = -22; z <= 14; z += 2.2) {
-      pushBox(staticB, 0, -0.005, z, 78, 0.015, 0.08, '#362920');
+      pushBox(staticB, 0, -0.005, z, 78, 0.015, 0.08, '#6a4f38');
     }
-    // Center pale aisle guide strip
-    pushBox(staticB, 0, 0.004, 1.5, 4.2, 0.012, 22, '#2d231c');
+    // Center pale warm aisle guide strip
+    pushBox(staticB, 0, 0.004, 1.5, 4.2, 0.012, 22, '#624833');
 
-    // North chalkboard wall (`z = -6.2`), `78 m` wide with warm wooden wainscoting
+    // North chalkboard wall (`z = -6.2`), cool slate plaster over warm oak wainscoting
     const northZ = -6.2;
-    pushBox(staticB, 0, 2.2, northZ, 78, 4.4, 0.4, '#3a342c');
-    pushBox(staticB, 0, 0.55, northZ + 0.24, 78, 1.1, 0.12, '#4f3a2c'); // wainscoting
-    pushBox(staticB, 0, 1.12, northZ + 0.28, 78, 0.10, 0.16, '#6e523e'); // chair rail
+    pushBox(staticB, 0, 2.2, northZ, 78, 4.4, 0.4, '#4e5d70');
+    pushBox(staticB, 0, 0.55, northZ + 0.24, 78, 1.1, 0.12, '#7d5639'); // wainscoting
+    pushBox(staticB, 0, 1.12, northZ + 0.28, 78, 0.10, 0.16, '#9e704c'); // chair rail
     // Wide tiled chalkboard frames across the endless classroom wall
     for (const bx of [-22, -11, 0, 11, 22]) {
       pushBox(staticB, bx, 2.55, northZ + 0.24, 8.6, 2.35, 0.14, '#5a3d2a'); // oak frame
@@ -177,13 +177,13 @@ export class ClassroomEnv {
       this.group.add(bm);
     }
 
-    // Soft slanted moonlight beams falling across the floor
+    // Cold silver-blue moonlight beams falling clearly onto warm oak floorboards!
     const bCanvas = document.createElement('canvas');
     bCanvas.width = bCanvas.height = 128;
     const bCtx = bCanvas.getContext('2d')!;
     const bg = bCtx.createRadialGradient(64, 64, 6, 64, 64, 64);
-    bg.addColorStop(0, 'rgba(198, 222, 248, 0.14)');
-    bg.addColorStop(0.55, 'rgba(244, 210, 142, 0.06)');
+    bg.addColorStop(0, 'rgba(176, 214, 255, 0.30)');
+    bg.addColorStop(0.55, 'rgba(148, 194, 245, 0.14)');
     bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
     bCtx.fillStyle = bg;
     bCtx.fillRect(0, 0, 128, 128);
@@ -206,8 +206,8 @@ export class ClassroomEnv {
     // ---- ONE `InstancedMesh` holding ALL folding school desks (endless rows!) ----
     const dB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
     // Pivot sits at floor `y = 0` so folding forward hinges neatly flat onto the floorboards like paper!
-    pushBox(dB, 0, 0.72, 0, 1.18, 0.07, 0.62, '#b68352'); // desktop slab
-    pushBox(dB, 0, 0.60, 0.02, 1.04, 0.14, 0.50, '#8d5e37'); // book cubby
+    pushBox(dB, 0, 0.72, 0, 1.18, 0.07, 0.62, '#d29860'); // warm oak desktop slab
+    pushBox(dB, 0, 0.60, 0.02, 1.04, 0.14, 0.50, '#a87243'); // book cubby
     pushBox(dB, -0.48, 0.36, -0.22, 0.07, 0.72, 0.07, '#4a3d36'); // legs
     pushBox(dB, 0.48, 0.36, -0.22, 0.07, 0.72, 0.07, '#4a3d36');
     pushBox(dB, -0.48, 0.36, 0.22, 0.07, 0.72, 0.07, '#4a3d36');
