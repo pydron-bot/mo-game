@@ -30,6 +30,28 @@ An action rogue-lite. A Vietnamese-American girl grows up by day and fights by n
 
 **Keepsakes** are ordinary things from the day that change the night: a lucky red envelope, a grandmother's comb, a lunchbox. She takes one to bed.
 
+## The house
+
+Between dreams she is at home, and the player walks her through it: the view from above as in the fight, walls folded away, warm light, no enemies, no clock. This is where the story is found. Nothing here is a must: whoever wants to fight goes straight to bed.
+
+| Room | To look at, open, touch (examples) |
+| --- | --- |
+| **Kitchen** | The pot on the stove, the test on the table, the fridge door full of pictures, the radio, Grandma's jars |
+| **Living room** | The home altar, photo albums, a karaoke machine, Dad's notebook of Vietnamese words with the tones wrong, Paps' coloring book |
+| **Her room** | The mirror with the La Vang card, the school bag, a box under the bed, the window, the bed itself |
+| **Hall and stairs** | Height marks on a door frame, shoes in a row, coats, a suitcase nobody talks about |
+| **Backyard** | Grandma's herbs, Paps' putter and a coffee cup in the grass, laundry, the moon |
+
+- **Things tell, they do not lecture.** One or two lines, or only a small act: she straightens the picture, hums with the radio, steals a piece of fruit.
+- **The house answers the night.** What she met in the dream has a cause here. After the Roll Call the class photo is on the table. After the Perfect Score she can turn the test over and find what is written on the back. What she has understood changes how the enemy behaves the next night: a hint, a weaker moment, another line. Never just a bigger number.
+- **It changes every day.** Other lines, other light and weather, things moved, somebody in another room. The same object has something new to say on the second and third day.
+- **Family.** They cook, mend, water the herbs, fall asleep in front of the television. She can talk to them, sit with them, help. What Mom tells about Grandpa fills in the card *Someone Beside Me*, line by line. Grandma's words get clearer, one each morning.
+- **Her notebook** keeps what she has found, in her own words and drawings. It is also the place to read the tales again.
+- **Small games,** a minute at most: a putt into the coffee cup with Paps, coloring with him, rolling spring rolls on the beat, one song at the karaoke machine.
+- **One keepsake goes to bed with her** and changes the night.
+- **The altar is for remembering and praying,** never for rewards. She can stop there. That is all, and it is enough.
+- The same song as at night, played softly by a few instruments.
+
 ## Her family
 
 | | |

@@ -2,7 +2,7 @@
 
 [The whole plan](plan.md) · [Drawings](art/README.md)
 
-A complete small game, about fifteen minutes long: title, a short story, learning the controls, five levels, an ending. It should look and move like a finished game, at a smooth 60 frames per second from a phone to a strong computer.
+A complete small game, about fifteen minutes of dream plus a house to explore: title, a short story, learning the controls, five levels, an ending. It should look and move like a finished game, at a smooth 60 frames per second from a phone to a strong computer.
 
 ## From the first tap to the end
 
@@ -10,11 +10,12 @@ A complete small game, about fifteen minutes long: title, a short story, learnin
 | --- | --- |
 | **Title** | Her room at night, rain on the window, the leaf hat on the bedpost. Lacquer creeps over the wall and writes **Mơ**. *Dream · Go on · Settings.* The girl is alive in the picture: she breathes, turns over, tugs at the blanket |
 | **Story, about a minute** | Kitchen, evening. A test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says her one word, *beautiful*. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
+| **The house** | She can be walked through it before bed: kitchen, living room, her room, hall and backyard, at least 25 things to look at or touch, one keepsake to take along. Going to bed starts the dream. [More](plan.md#the-house) |
 | **Learning, inside level 1** | One thing at a time, by doing: move, dash, hit, hold for the strong hit, throw the hat and catch it, gift. Each appears when it is first useful, shows the real button of the phone, keyboard or gamepad in her hands, and goes when it is done. Can be left out and seen again from Settings |
 | **Five levels** | Below. After each one a gift is chosen: three offered, one taken |
 | **A rest** | The chapel, between levels 3 and 4. No fight, nothing to buy |
-| **Ending** | She holds out her hand to the golden girl. Morning, kitchen, one bell, and one thing on the table has changed |
-| **Losing** | She wakes up. One line from the kitchen, and back to sleep within five seconds. She keeps one small strength |
+| **Ending** | She holds out her hand to the golden girl. Morning, one bell, and the house on the day after, free to walk through, with what has changed in it |
+| **Losing** | She wakes up at home, on a new day. *Back to sleep* is one tap away and takes five seconds. Or she walks through the house, where what beat her has left a trace. Three different days in the demo. She keeps one small strength |
 
 ## Five levels
 
@@ -72,6 +73,7 @@ The lacquer look of [the pond sheet](art/stage-a.jpg), the girl as close to [her
 | **Weapon and gift** | Damage, reach, timing, words, picture, effect |
 | **Move** | Poses and timing on the motion editor's time line, with the moment of the hit marked |
 | **Effect, material, song, sound** | In the designers Studio has already |
+| **House** | The rooms, where things stand, what each says on which day and after which dream, who is where |
 | **Scene** | Pictures of the story, words, pauses, camera |
 | **Words** | Every line in one place, with its Vietnamese and a note for the reader |
 
@@ -85,10 +87,11 @@ The rules of the fight stay code, with tests. Their numbers are data.
 | --- | --- | --- | --- |
 | **1 · A strong first level** | The game on the engine's parts · the larger pond · the girl and enemies moving in the fight · fighting to the beat | The girl like her sheet · her moves, fluid · moves of the three enemies | Review, playing, putting together |
 | **2 · Start and end** | Title, settings, pause, learning, levels in order, saving | The kitchen and her room, moving pictures for the story | Story and all words |
-| **3 · Levels 2, 3 and 4** | The three places from pieces, lights, rain, traffic | Their models: lanterns, gates, desks, motorbikes and riders | Balance |
-| **4 · Level 5 and the ending** | The golden stage, leaf flaking, the dance battle | The mirror girl and her dance | Ending |
-| **5 · Everything in Studio** | The game reads documents (from step 1 on, not at the end) | The new documents and *Play here* in Studio | The project folder |
-| **6 · Polish** | Speed on every machine | Movement once more, from beginning to end | Test nights, readers, publishing |
+| **3 · The house** | Walking, folding walls, touching things, days that remember, notebook, two small games (golf, karaoke) | The five rooms and their things, sitting, picking up, cooking, waking | Every thing and every line |
+| **4 · Levels 2, 3 and 4** | The three places from pieces, lights, rain, traffic | Their models: lanterns, gates, desks, motorbikes and riders | Balance |
+| **5 · Level 5 and the ending** | The golden stage, leaf flaking, the dance battle | The mirror girl and her dance | Ending |
+| **6 · Everything in Studio** | The game reads documents (from step 1 on, not at the end) | The new documents and *Play here* in Studio | The project folder |
+| **7 · Polish** | Speed on every machine | Movement once more, from beginning to end | Test nights, readers, publishing |
 
 After each step there is a version to play online. The first one is step 1.
 
@@ -96,6 +99,7 @@ After each step there is a version to play online. The first one is step 1.
 
 - Somebody who has never seen it gets from the title to the end, or loses and wants to try again, on a phone, without help.
 - 60 frames per second on the owner's iPhone and laptop, by their own report. We cannot measure either ourselves.
+- Someone who only wants the story finds a reason to look round the house on the second day.
 - Every document above can be changed in Studio, played there and saved, and the game shows the change.
 - The films pass the movement list, and nothing on screen is a gray shape.
 - Vietnamese-American readers, Catholics among them, have read every line.
