@@ -1,6 +1,7 @@
 import {
   ProjectKinds,
   ProjectStore,
+  MemoryProjectBackend,
   projectRef,
   type GameProject,
   type ProjectDocumentKind,
@@ -120,5 +121,7 @@ export async function archive(project: GameProject) {
 }
 export async function importGame(store: ProjectStore, file: Blob) {
   const contents = await readProjectArchive(file, { kinds: moKinds });
+  const preview = await new ProjectStore(new MemoryProjectBackend(), { kinds: moKinds }).add(contents);
+  await gameData(preview);
   return store.add(contents);
 }

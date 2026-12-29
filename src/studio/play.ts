@@ -1,0 +1,87 @@
+import { IndexedProjectBackend, ProjectStore } from 'fresnel-engine/experimental';
+import { MoRenderer } from '../render';
+import { MO_DT } from '../rules/sim';
+import { EMPTY_INPUT } from '../rules/types';
+import { MO_DOC_KINDS } from '../schema';
+import { moKinds, gameData } from './project';
+import { previewGame } from './preview';
+
+const status = document.querySelector('output')!;
+async function start() {
+  const query = new URLSearchParams(location.search);
+  const store = new ProjectStore(new IndexedProjectBackend('mo-studio-projects'), { kinds: moKinds });
+  const { project } = await store.open(query.get('project')!);
+  const id = query.get('doc')!;
+  const entry = project.manifest.documents[id];
+  const data = await gameData(project);
+  const doc = await project.read<{ id: string }>(id);
+  const sim = previewGame(data, entry.kind, doc.id);
+  const title = document.querySelector('strong')!;
+  title.textContent = entry.name;
+  const words = data.words.lines[0];
+  document.querySelector('#note')!.textContent =
+    entry.kind === MO_DOC_KINDS.words && words
+      ? words.vi + ' · ' + words.parts.map((p) => p.en).join(' ')
+      : 'Drag to move';
+  const stage = document.getElementById('stage')!;
+  const view = await MoRenderer.create(
+    stage,
+    query.has('webgl'),
+    true,
+    (msg) => (status.textContent = msg),
+    'phone',
+  );
+  view.setTitleMode(false);
+  const input = { ...EMPTY_INPUT };
+  let pointer = -1,
+    x = 0,
+    y = 0;
+  stage.onpointerdown = (e) => {
+    if (pointer !== -1) return;
+    pointer = e.pointerId;
+    stage.setPointerCapture(pointer);
+    x = e.clientX;
+    y = e.clientY;
+  };
+  stage.onpointermove = (e) => {
+    if (e.pointerId !== pointer) return;
+    const dx = e.clientX - x,
+      dy = e.clientY - y;
+    const length = Math.max(40, Math.hypot(dx, dy));
+    input.moveX = dx / length;
+    input.moveZ = dy / length;
+  };
+  stage.onlostpointercapture = (e) => {
+    if (pointer === e.pointerId) {
+      pointer = -1;
+      input.moveX = input.moveZ = 0;
+    }
+  };
+  document.getElementById('dash')!.onclick = () => (input.dashPressed = true);
+  document.getElementById('hit')!.onclick = () => {
+    if (sim.state.weapon === 'hat') input.throwPressed = true;
+    else input.attackPressed = true;
+  };
+  window.onresize = () => view.resize(innerWidth, innerHeight);
+  let last = performance.now(),
+    remain = 0;
+  function tick(ms: number) {
+    const dt = Math.min(0.1, (ms - last) / 1000);
+    last = ms;
+    remain += dt;
+    while (remain >= MO_DT) {
+      sim.step(input, MO_DT);
+      input.attackPressed = input.dashPressed = input.throwPressed = false;
+      remain -= MO_DT;
+    }
+    const box = view.sync(sim.state, sim.tuning, dt);
+    sim.setViewBounds(box.minX, box.maxX, box.minZ, box.maxZ);
+    status.value = sim.state.weapon + ' · ' + sim.state.phase;
+    if (!view.pipeline.failed) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+start().catch((e) => {
+  status.value = String(e);
+  console.error(e);
+});

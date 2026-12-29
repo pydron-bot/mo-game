@@ -1,0 +1,93 @@
+import { createServer } from 'vite';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const { launchGpuBrowser } = await import(
+  pathToFileURL(resolve(process.argv[2], 'scripts/headless-gpu.mjs')).href
+);
+const out = process.env.ROADMAP_SHOTS;
+const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+let browser;
+try {
+  if (out) mkdirSync(out, { recursive: true });
+  await server.listen();
+  browser = await launchGpuBrowser();
+  const page = await browser.newPage({ viewport: { width: 390, height: 756 }, hasTouch: true });
+  const errors = [];
+  page.on('pageerror', (e) => {
+    console.log(e);
+    errors.push(String(e));
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error') {
+      console.error(m.text());
+      errors.push(m.text());
+    }
+  });
+  const url =
+    server.resolvedUrls.local[0] + 'src/studio/index.html' + (process.argv.includes('--webgl') ? '?webgl' : '');
+  await page.goto(url);
+  const shot = async (name) => {
+    if (out) await page.screenshot({ path: out + '/' + name + '.jpg', quality: 92 });
+  };
+  const select = async (kind) => {
+    await page.selectOption('#kind', kind);
+    await page.waitForFunction(() => !document.querySelector('main').inert);
+  };
+  await page.waitForFunction(() => document.querySelector('h1')?.textContent || document.querySelector('.error'));
+  console.log(await page.locator('[role=status]').textContent());
+  await shot('desk');
+  assert.equal(await page.locator('#kind option').count(), 6);
+  await select('mo-enemy');
+  await shot('enemy');
+  const hp = page.getByLabel('Hp', { exact: true });
+  const original = await hp.inputValue();
+  await hp.fill('0');
+  await page.tap('#save');
+  await page.waitForSelector('.error');
+  await hp.fill('97');
+  await page.tap('#save');
+  await page.waitForFunction(() => document.querySelector('[role=status]').textContent.includes('Saved'));
+  await page.tap('#undo');
+  await page.waitForFunction(
+    (v) =>
+      Array.from(document.querySelectorAll('label')).some(
+        (l) => l.textContent === 'Hp' && l.querySelector('input')?.value === v,
+      ),
+    original,
+  );
+  await page.tap('#redo');
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('label')).some(
+      (l) => l.textContent === 'Hp' && l.querySelector('input')?.value === '97',
+    ),
+  );
+  console.log('history ok');
+  const done = page.waitForEvent('download');
+  await page.tap('#export');
+  const archive = await done;
+  await page.setInputFiles('#file', await archive.path());
+  await page.waitForFunction(() => !document.querySelector('main').inert);
+  await select('mo-words');
+  await page.locator('summary').filter({ hasText: /Lines/ }).first().click();
+  await page.locator('details[open] details summary').first().click();
+  await page.getByLabel('Word needed').first().scrollIntoViewIfNeeded({ timeout: 4500 });
+  await shot('words');
+  await page.setViewportSize({ width: 1150, height: 750 });
+  await select('mo-weapon');
+  await shot('weapon');
+  await page.tap('#play');
+  await page.waitForURL('**/play.html*');
+  await page.waitForFunction(() => document.querySelector('output').value.includes('playing'), null, {
+    timeout: 65000,
+  });
+  await page.tap('#hit');
+  await page.tap('#dash');
+  await shot('play');
+  assert.deepEqual(errors, []);
+  console.log('All six kinds, save, undo, redo, export, import, words and Play');
+} finally {
+  await browser?.close();
+  await server.close();
+}

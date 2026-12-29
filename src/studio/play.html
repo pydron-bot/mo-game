@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Mơ · Play here</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./studio.css" />
+    <style>
+      body {
+        overflow: hidden;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        touch-action: none;
+      }
+      canvas {
+        display: block;
+      }
+      header,
+      footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        padding: 12px max(12px, env(safe-area-inset-left));
+        background: #101a2088;
+      }
+      header {
+        top: 0;
+      }
+      footer {
+        bottom: max(0px, env(safe-area-inset-bottom));
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        align-items: center;
+      }
+      a {
+        color: var(--green);
+        padding: 10px;
+      }
+      button {
+        touch-action: manipulation;
+      }
+      #note {
+        max-width: 60ch;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage" aria-label="Drag to move"></div>
+    <header><a href="./index.html">← Studio</a><strong></strong><output>Loading…</output></header>
+    <footer><span id="note"></span><button id="dash">Dash</button><button id="hit">Attack</button></footer>
+    <script type="module" src="./play.ts"></script>
+  </body>
+</html>
