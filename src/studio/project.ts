@@ -107,6 +107,27 @@ export async function gameData(
   if (!words || data.levels.length === 0) throw Error('A game needs words and a level');
   const bundle = { ...data, words };
   check(validateMoBundle(bundle));
+  const enemies = new Set(bundle.enemies.map((e) => e.id));
+  for (const level of bundle.levels) {
+    for (const wave of level.waves)
+      for (const name of wave) {
+        if (!enemies.has(name)) throw Error(level.label + ' references unknown enemy ' + name);
+      }
+    if (Math.abs(level.startX) > level.halfW || Math.abs(level.startZ) > level.halfH)
+      throw Error(level.label + ' starts outside the room');
+  }
+  const lines = new Set<string>();
+  for (const line of words.lines) {
+    if (!line.id || lines.has(line.id)) throw Error('Missing or duplicate dialogue ID');
+    lines.add(line.id);
+    if (!line.vi.trim() || line.parts.some((p) => !p.vi.trim() || !p.en.trim()))
+      throw Error('Complete the Vietnamese and English for each part');
+  }
+  for (const word of words.learnWords) {
+    if (!word.vi.trim() || !word.en.trim()) throw Error('Complete the new word and its translation');
+    if (word.contour.some((pair) => pair.length !== 2 || pair.some((t) => !Number.isFinite(t) || t < 0 || t > 1)))
+      throw Error('Tone points need two coordinates between 0 and 1');
+  }
   return bundle;
 }
 export async function saveDoc(project: GameProject, id: string, value: unknown) {

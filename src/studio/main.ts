@@ -4,7 +4,8 @@ import {
   ProjectStore,
   type GameProject,
 } from 'fresnel-engine/experimental';
-import { MO_DOC_KINDS } from '../schema';
+import { choices, collection } from './collections';
+import { MO_DOC_KINDS, type MoProjectBundle } from '../schema';
 import { moKinds, archive, saveDoc, importGame, putGame, gameData } from './project';
 
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector)!;
@@ -14,6 +15,7 @@ const status = $('[role=status]'),
   form = $<HTMLFormElement>('form'),
   kind = $<HTMLSelectElement>('#kind'),
   doc = $<HTMLSelectElement>('#doc');
+let bundle: MoProjectBundle;
 let project: GameProject,
   id = '',
   dirty = false,
@@ -45,8 +47,70 @@ function label(key: string) {
     .replaceAll('_', ' ')
     .replace(/^./, (c) => c.toUpperCase());
 }
+function changed() {
+  dirty = true;
+  note('Unsaved edits');
+}
+function action(title: string, handler: () => void, disabled = false) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.disabled = disabled;
+  b.textContent = title;
+  b.onclick = handler;
+  return b;
+}
 function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
   const items = Object.entries(source);
+  const list = Array.isArray(source) ? source : undefined;
+  const group = list && collection(path, bundle);
+  const redraw = (index: number) => {
+    changed();
+    const summary = parent.previousElementSibling;
+    if (summary) summary.textContent = summary.textContent!.split(' · ')[0] + ' · ' + list!.length;
+    parent.replaceChildren();
+    draw(parent, source, path);
+    const item = parent.querySelector<HTMLElement>(':scope > [data-index="' + index + '"]');
+    if (item instanceof HTMLDetailsElement) item.open = true;
+    item?.scrollIntoView({ block: 'nearest' });
+  };
+  if (group && list)
+    parent.append(
+      action(
+        'Add ' + group.label,
+        () => {
+          list.push(group.create());
+          redraw(list.length - 1);
+        },
+        list.length >= (group.max ?? Infinity),
+      ),
+    );
+  function row(item: HTMLElement, key: string) {
+    parent.append(item);
+    if (!group || !list) return;
+    const index = Number(key);
+    item.dataset.index = key;
+    const buttons = document.createElement('nav');
+    buttons.className = 'row-actions';
+    buttons.append(
+      action(
+        'Move up',
+        () => {
+          [list[index - 1], list[index]] = [list[index], list[index - 1]];
+          redraw(index - 1);
+        },
+        !index,
+      ),
+      action(
+        'Remove ' + group.label,
+        () => {
+          list.splice(index, 1);
+          redraw(Math.max(0, index - 1));
+        },
+        list.length <= (group.min ?? 0),
+      ),
+    );
+    parent.append(buttons);
+  }
   if (path.match(/\/parts\/\d+$/)) {
     if (!Object.hasOwn(source, 'learnWord')) items.push(['learnWord', '']);
     const keys = ['vi', 'en', 'learnWord'];
@@ -64,7 +128,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
         title + (Array.isArray(v) ? ' · ' + v.length : hint ? ' · ' + String(hint).slice(0, 66) : '');
       grid.className = 'grid';
       details.append(summary, grid);
-      parent.append(details);
+      row(details, key);
       const render = () => {
         if (!grid.childElementCount) draw(grid, child, path + '/' + key);
       };
@@ -81,6 +145,19 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
     const field = document.createElement('label');
     field.textContent =
       key === 'learnWord' ? 'Word needed' : key === 'vi' ? 'Vietnamese' : key === 'en' ? 'English' : title;
+    const pick = choices(path, key, bundle);
+    if (pick) {
+      const select = document.createElement('select');
+      for (const choice of pick) select.add(new Option(choice.label, choice.id));
+      select.value = String(v);
+      select.onchange = () => {
+        source[key] = select.value;
+        changed();
+      };
+      field.append(select);
+      row(field, key);
+      continue;
+    }
     if (key === 'learnWord') {
       const select = document.createElement('select');
       select.add(new Option('Always visible', ''));
@@ -120,7 +197,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
       note('Unsaved edits');
     };
     field.append(input);
-    parent.append(field);
+    row(field, key);
   }
 }
 function known(kind: string) {
@@ -173,11 +250,12 @@ async function save() {
   if (!dirty) return;
   if (!form.reportValidity()) throw Error('Complete all required values.');
   await saveDoc(project, id, value);
+  bundle = await gameData(project);
   dirty = false;
   note('Saved on this device');
 }
 async function open(p: GameProject) {
-  await gameData(p);
+  bundle = await gameData(p);
   const list = await store.list();
   project = p;
   picker.replaceChildren();
@@ -228,6 +306,7 @@ for (const which of ['undo', 'redo'] as const)
         return;
       }
       await project[which]();
+      bundle = await gameData(project);
       await display(id);
     });
 $('#export').onclick = () =>

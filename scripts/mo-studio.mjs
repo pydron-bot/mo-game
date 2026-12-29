@@ -39,6 +39,22 @@ try {
   console.log(await page.locator('[role=status]').textContent());
   await shot('desk');
   assert.equal(await page.locator('#kind option').count(), 6);
+  const waves = page
+    .locator('summary')
+    .filter({ hasText: /^Waves/ })
+    .first();
+  await waves.click();
+  await page.getByRole('button', { name: 'Add wave', exact: true }).tap();
+  await page.getByRole('button', { name: 'Add enemy', exact: true }).last().tap();
+  const added = page.locator('details[open] details[open] select').last();
+  await added.selectOption('perfect_score');
+  await page.tap('#save');
+  await page.waitForFunction(() => document.querySelector('[role=status]').textContent.includes('Saved'));
+  await page.reload();
+  await waves.click();
+  await page.locator('details[open] details summary').last().click();
+  assert.equal(await added.inputValue(), 'perfect_score');
+  await shot('waves');
   await select('mo-enemy');
   await shot('enemy');
   const hp = page.getByLabel('Hp', { exact: true });
