@@ -63,3 +63,9 @@ The dining room is at the front right, with the red wall on the outside. Keep th
 ![Cutaway of the family table](home-family.jpg)
 
 The winter list belongs on the closet beside the family table. The pantry is in the kitchen. The study brings both into view to show the light. The ten boxes and calendar dial need separate controls. The breakfast side takes the test, bowl and crayons, the work side keeps the papers, screens and pink pen cup. The folded-paper tree is small enough for the stool.
+
+## Laundry room
+
+![Cutaway of the laundry room](home-laundry.jpg)
+
+The back hallway serves the coat closet and laundry. Keep the floor cushion beside the washer for listening to its steady hum. Place the scooter beside the closed garage door, clear of its swing. Its ribbons, the snail on the bag, the coats and individual boots are separate pieces. The back door only opens in the dream.
