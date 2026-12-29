@@ -76,3 +76,30 @@ ROADMAP_SHOTS=/tmp/fit-phone node scripts/mo-fit.mjs "$ENGINE" --webgl --phone
 ```
 
 Use an engine checkout with both changes listed above and its browser dependencies installed. The fitting script records all fourteen pairs and difference images. No physical device timings have been taken.
+
+## Tap it back
+
+[Both hands](fit/bowl.jpg) · [Glance](fit/look.jpg) · [Blink](fit/blink.jpg) · [Lift](fit/lift.jpg) · [Contact](fit/tap.jpg)
+
+Start the dev server with `npm run dev` and open `/src/people/gesture.html`. **Hands** switches the camera. Drag **Beat** to stop on a frame or **Play** to loop four beats at 96 bpm. The page starts paused with reduced motion. The warm background is only a color swatch.
+
+```ts
+import { createChild } from './child/model';
+import { Group } from 'three/webgpu';
+
+const actor = createChild('hoodie', true);
+const bowl = new Group();
+bowl.position.set(0, 0.8, 0.275); // metres from the actor's origin, +Z forward
+actor.detail({ horizontal: -0.6, vertical: -0.4, liftBrow: 0.3, grip: 0.9, beat: 1 });
+actor.holdBowl(bowl);
+actor.motion.step(1 / 60);
+```
+
+Set the head and body pose first. Give the two arms one target, with the origin at the centre of the grip and a radius of 101 mm. Keep both parents at unit scale. Sample the song clock in beats. The right index lifts at 0.78 and touches the stripe on the next whole beat. The arm solver clamps unreachable positions. The other digits have a fixed curl for this prop. Different bowls need a new grip check. Call `actor.dispose()` when the scene closes.
+
+```sh
+ROADMAP_SHOTS=/tmp/bowl node scripts/mo-gesture.mjs "$ENGINE"
+ROADMAP_SHOTS=/tmp/bowl-phone node scripts/mo-gesture.mjs "$ENGINE" --webgl --phone
+```
+
+The proof uses the close model on both paths. The test samples the skinned finger pad for 151 frames against the bowl profile. At the first downbeat the nearest sampled vertex is 0.24 mm from the side, rising to 21.23 mm at frame 29. A separate test turns and translates the stage and checks both palm targets. The scene stands alone while the live actor awaits integration.
