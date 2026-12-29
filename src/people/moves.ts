@@ -65,9 +65,9 @@ const base = {
   yaw: 0,
   brim: 0,
 };
-type Pose = typeof base;
+export type Pose = typeof base;
 type Frame = Partial<Pose>;
-function blend(a: Pose, b: Pose, v: number): Pose {
+export function blend(a: Pose, b: Pose, v: number): Pose {
   const p = { ...a };
   for (const key of Object.keys(p) as (keyof Pose)[]) {
     if (key === 'a' || key === 'b' || key === 'r' || key === 'l') {
@@ -237,7 +237,7 @@ const tucked: Pose = {
   twist: 5,
   tilt: 3,
 };
-function action(m: Move, t: number): Pose {
+export function action(m: Move, t: number): Pose {
   const v = sin(t * tau);
   switch (m) {
     case 'left':
