@@ -72,6 +72,7 @@ export function rollCall() {
     const r = 0.59 + side * 0.135 + 0.075 * Math.cos(18 * Math.PI * t);
     return [-0.47 - r * Math.sin(a), 1.32 - r * Math.cos(a), 0.02 + t * 0.14 + 0.115 * top];
   };
+  g.hinge = 1; // Folded arm
   for (let i = 0; i < 18; i++) {
     const a = i / 18,
       b = (i + 1) / 18;
@@ -80,6 +81,7 @@ export function rollCall() {
       g.face(i % 2 ? shadow : sheet, arm(a, s, -1), arm(b, s, -1), arm(b, s, 1), arm(a, s, 1));
     }
   }
+  g.hinge = 2; // Hand and pencil
   g.box(shadow, [-0.49, 1.93, 0.167], 0.39, 0.26, 0.29, 0.052);
   for (let j = 0; j < 4; j++) g.box(sheet, [-0.61 + j * 0.086, 1.91, 0.31], 0.081, 0.195, 0.13, 0.026);
   g.box(0xb51f1c, [-0.198, 1.938, 0.245], 0.99, 0.056, 0.061);
