@@ -12,6 +12,14 @@ The [current camera](https://github.com/pydron-bot/mo-game/blob/e84d87b/docs/hou
 
 Open `hall-review.html` locally and adjust the opacity. Both layers use the same 4:3 frame. In the 960 × 720 overlay the left corner at the mirrors is about seven pixels left of the measured wall, the mat is within four pixels and the first step is about eight pixels lower. Build from [house.json](https://github.com/pydron-bot/mo-game/blob/e84d87b/docs/house.json). Keep the turn to the left, the closed basement door and the passage to the dining room clear.
 
+## Living room · measured revision
+
+[Painting](home-living.jpg) · [Reference](living-blockout.jpg) · [Local opacity slider](living-review.html)
+
+![Living room and the half-opacity overlay](living-review.jpg)
+
+Use the sectional under the bay window, two lamps behind it and the high back of the snack truck as landmarks. The octopus hangs over the seat and the two tanks share a shelf. This is one open space with the family table and kitchen. Keep the camera cut at the TV clear of collision geometry. The footstool and TV align closely after the second pass. The chaise and truck finish about 14 and 21 pixels short of their template edges. Use the measured footprints for play.
+
 ## Earlier studies
 
-The [earlier furniture and light studies](https://github.com/pydron-bot/mo-game/blob/0ffe762d/docs/art/house.md) predate the measured layout. Only the entrance hall above is submitted for layout review. Keep the old images out of the build until replaced.
+The [earlier furniture and light studies](https://github.com/pydron-bot/mo-game/blob/0ffe762d/docs/art/house.md) predate the measured layout. Only the rooms above are submitted for layout review. Keep the old images out of the build until replaced.
