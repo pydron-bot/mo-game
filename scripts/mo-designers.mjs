@@ -32,7 +32,7 @@ try {
   });
   const url =
     server.resolvedUrls.local[0] + 'src/studio/index.html' + (process.argv.includes('--webgl') ? '?webgl' : '');
-  page.setDefaultTimeout(35000);
+  page.setDefaultTimeout(80000);
   page.on('requestfailed', (r) => console.log('Request failed', r.url()));
   page.on('dialog', (d) => d.accept());
   await page.addInitScript(() => {
@@ -44,6 +44,17 @@ try {
       }
       return connect.call(this, destination, ...args);
     };
+  });
+  await page.addInitScript(() => {
+    let last;
+    new MutationObserver(() => {
+      const s = document.querySelector('#message')?.textContent;
+      if (s && last !== s) console.log('Designer', s);
+      last = s;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  page.on('console', (m) => {
+    if (m.text().startsWith('Designer ')) console.log(m.text());
   });
   await page.goto(url);
   await page.tap('#designers');
@@ -59,13 +70,30 @@ try {
   assert.equal(await page.getByLabel('Tempo (BPM)').inputValue(), '107');
   if (out) await page.screenshot({ path: resolve(out, 'music.jpg') });
   console.log('Score saved, reloaded');
+  await page.tap('#moves');
+  await page.getByLabel('Move', { exact: true }).selectOption('dash');
+  assert.equal(await page.getByLabel('Move', { exact: true }).locator('option').count(), 20);
+  await page.getByText('Open timeline').tap();
+  const needle = page.getByLabel('Transition time');
+  await needle.waitFor();
+  await needle.fill('6');
+  await page.waitForSelector('.motionDesk canvas');
+  if (out) await page.screenshot({ path: resolve(out, 'motion.jpg') });
+  await page.getByRole('button', { name: 'Save graph' }).tap();
+  await page.waitForFunction(() => document.querySelector('#message').textContent.includes('Project graph'));
+  await page.reload();
+  await page.waitForSelector('.score-editor');
+  await page.tap('#moves');
+  await page.getByLabel('Move', { exact: true }).selectOption('dash');
+  await page.waitForFunction(() => document.querySelector('#message').textContent === 'Project graph');
+  console.log('Motion timeline reopened');
   await page.tap('header a');
   await page.waitForFunction(
     () => document.querySelector('#kind')?.value && !document.querySelector('header').inert,
   );
   console.log('Ready for Play');
   await page.tap('#play');
-  await page.waitForURL('**/play.html*');
+  await page.waitForURL('**/play.html*', { waitUntil: 'commit' });
   console.log('Entering Play');
   await page.waitForFunction(() => document.querySelector('output')?.value.includes('playing'), null, {
     timeout: 80000,

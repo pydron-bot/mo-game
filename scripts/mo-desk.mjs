@@ -12,7 +12,10 @@ export function designerServer(checkout, port = 5173) {
   return createServer({
     configFile: false,
     define: { 'import.meta.env.MO_DESIGNERS': 'true' },
-    resolve: { alias: { '@desk': studio, '@editor': editor }, dedupe: ['three', 'fresnel-engine'] },
+    resolve: {
+      alias: { '@desk': studio, '@editor': editor, './studio-kinds': resolve('src/studio/addons.js') },
+      dedupe: ['three', 'fresnel-engine'],
+    },
     server: {
       host: '127.0.0.1',
       port,
