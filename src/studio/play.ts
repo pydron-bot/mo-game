@@ -7,7 +7,8 @@ import { MO_DT } from '../rules/sim';
 import { EMPTY_INPUT } from '../rules/types';
 import { MO_DOC_KINDS } from '../schema';
 import { moKinds, gameData } from './project';
-import { previewGame } from './preview';
+import { listen, projectTrack } from './music';
+import { previewGame, previewLevel } from './preview';
 
 const status = document.querySelector('output')!;
 async function start() {
@@ -49,6 +50,8 @@ async function start() {
     'phone',
   );
   view.setTitleMode(false);
+  const score = await projectTrack(project, previewLevel(data, entry.kind, doc.id).musicId);
+  if (score) listen(document.querySelector('footer')!, score);
   const input = { ...EMPTY_INPUT };
   let pointer = -1,
     x = 0,

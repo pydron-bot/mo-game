@@ -4,6 +4,16 @@ import { buildRoomFlowField } from '../rules/pieces';
 import type { MoProjectBundle } from '../schema';
 import { MO_DOC_KINDS } from '../schema';
 
+export function previewLevel(data: MoProjectBundle, kind: string, id: string) {
+  const piece = data.pieces.find((d) => kind === MO_DOC_KINDS.piece && d.id === id);
+  const enemy = data.enemies.find((d) => kind === MO_DOC_KINDS.enemy && d.id === id);
+  const room =
+    kind === MO_DOC_KINDS.level
+      ? id
+      : (piece?.rooms[0] ?? (enemy?.id === 'mirror_girl' ? 'mirror_stage' : 'water_puppet_stage'));
+  return data.levels.find((d) => d.id === room) ?? data.levels[0];
+}
+
 export function previewGame(data: MoProjectBundle, kind: string, id: string) {
   const tuning: Partial<MoTuning> = {};
   for (const d of data.enemies) {
@@ -66,11 +76,7 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
   }
   const piece = data.pieces.find((d) => kind === MO_DOC_KINDS.piece && d.id === id);
   const enemy = data.enemies.find((d) => kind === MO_DOC_KINDS.enemy && d.id === id);
-  const room =
-    kind === MO_DOC_KINDS.level
-      ? id
-      : (piece?.rooms[0] ?? (enemy?.id === 'mirror_girl' ? 'mirror_stage' : 'water_puppet_stage'));
-  const level = data.levels.find((d) => d.id === room) ?? data.levels[0];
+  const level = previewLevel(data, kind, id);
   const weapon = data.weapons.find((w) => kind === MO_DOC_KINDS.weapon && w.id === id);
   if (weapon) {
     tuning.chorusDurationSec = weapon.chorus.durationSec;

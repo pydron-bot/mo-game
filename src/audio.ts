@@ -19,7 +19,7 @@ import {
   type MusicDef,
 } from 'fresnel-engine';
 
-const MO_NIGHT_MOOD: MusicDef = {
+export const MO_NIGHT_MOOD: MusicDef = {
   id: 'mo-pond-night',
   name: 'Moonlit Pond',
   use: 'night',
