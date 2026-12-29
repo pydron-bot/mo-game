@@ -1,6 +1,6 @@
 # The house three days before Christmas
 
-[Room brief and both floor plans](https://github.com/pydron-bot/mo-game/blob/fd99781/docs/house.md) · [Toys](toys.md) · [Prompts](house-credits.md)
+[Room brief and both floor plans](https://github.com/pydron-bot/mo-game/blob/e84d87b/docs/house.md) · [Toys](toys.md) · [Prompts](house-credits.md)
 
 ## Entrance hall · measured revision
 
@@ -8,9 +8,9 @@
 
 ![Hall and the half-opacity overlay](hall-review.jpg)
 
-The source is the [game camera at fd99781](https://github.com/pydron-bot/mo-game/blob/fd99781/docs/house/hall.jpg). The brown block to the left of the mat remains in that source and in the overlay. Omit it when building. The silver tree is beside the stairs. The red and white tree on the upper landing is beyond this crop. Preserve the turn left, closed basement door, right passage to the dining room and space beside the stairs. Add the small white heating grille when building. It is missing in this painting.
+The [current camera](https://github.com/pydron-bot/mo-game/blob/e84d87b/docs/house/hall.jpg) no longer shows the brown box. White walls, small pale stone tiles, a large landscape and five gold clover mirrors in one group. Scalloped garlands hang from gold balls. The silver tree belongs beside the stairs. The red and white tree on the landing is above this crop. The clock belongs in the back hallway by the bathroom door.
 
-Open `hall-review.html` locally from this directory. Both layers use the full 4:3 frame without manual offsets. At the reference size of 960 × 720, the near left outer corner is approximately (301, 477) in the painting and (308, 477) in the blockout. The mat begins at (412, 570) in both. The first step starts about seven pixels lower in the painting. Keep dimensions from [house.json](https://github.com/pydron-bot/mo-game/blob/fd99781/docs/house.json) when modeling.
+Open `hall-review.html` locally and adjust the opacity. Both layers use the same 4:3 frame. In the 960 × 720 overlay the left corner at the mirrors is about seven pixels left of the measured wall, the mat is within four pixels and the first step is about eight pixels lower. Build from [house.json](https://github.com/pydron-bot/mo-game/blob/e84d87b/docs/house.json). Keep the turn to the left, the closed basement door and the passage to the dining room clear.
 
 ## Earlier studies
 
