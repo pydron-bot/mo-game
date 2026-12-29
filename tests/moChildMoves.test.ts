@@ -111,3 +111,26 @@ it('plays all tracks in succession with moving cloth and no invalid transforms',
     actor.dispose();
   }
 });
+
+it('keeps both ends of the bamboo above the floor throughout the standing moves', () => {
+  const actor = createChild('dream');
+  actor.group.position.set(2, 1, 6);
+  actor.group.rotation.y = -2.1;
+  const { pose } = performer(actor);
+  try {
+    for (const move of actions) {
+      let lowest = Infinity;
+      for (let i = 0; i <= 30; i++) {
+        pose(move, (durations[move] * i) / 30);
+        if (actor.bones.staff.scale.y < 0.01) continue;
+        for (const y of [-actor.shaft!.butt, actor.shaft!.tip]) {
+          const point = actor.group.worldToLocal(actor.bones.staff.localToWorld(new T.Vector3(0, y, 0)));
+          lowest = Math.min(lowest, point.y);
+        }
+      }
+      expect.soft(lowest, move).toBeGreaterThan(0.0179);
+    }
+  } finally {
+    actor.dispose();
+  }
+});

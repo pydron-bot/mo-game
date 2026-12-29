@@ -70,6 +70,7 @@ export function props(rig: HumanoidRig, close: boolean) {
     );
   }
   const geo = g.geometry();
+  geo.userData.shaft = { butt: (right.y - 3) / 1000, tip: (1299 - right.y) / 1000 };
   // A seam-free disc with its upper edge next to the hand. The rest of
   // the combined draw samples white from the unpainted lower corner.
   const uv = geo.attributes.uv;

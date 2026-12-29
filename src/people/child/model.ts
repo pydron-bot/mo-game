@@ -95,6 +95,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     stand,
     motion,
     stats,
+    shaft: gear?.geometry.userData.shaft as { butt: number; tip: number } | undefined,
     paintHat(texture: T.Texture) {
       if (gear) {
         gear.material.map = texture;

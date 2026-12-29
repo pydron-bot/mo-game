@@ -20,7 +20,6 @@ const planted = new Set<Action>([
   'fore',
   'sweep',
   'offer',
-  'laugh',
   'pocket',
 ]);
 /** Independent of the arena's heading. The caller still owns steering, translation and the music clock. */
@@ -124,7 +123,23 @@ export function performer(actor: Actor) {
     }
     aim(stick, p.pitch * 0.88 + lag.pitch * 0.12, p.turn + p.yaw, 0);
     aim(hat, 0, p.turn + lag.twist, lag.brim);
+    stick.position.copy(actor.rig.gripR.position);
     stick.scale.setScalar(p.stick);
+    if (actor.shaft && p.stick > 0) {
+      // Feed the bamboo through the grip if its lower end would cross
+      // the floor. Keep the shaft on the same line through the palm.
+      const y = group.worldToLocal(stick.getWorldPosition(anchor)).y;
+      stick.getWorldQuaternion(current);
+      const vertical = axis
+        .set(0, 1, 0)
+        .applyQuaternion(current)
+        .dot(pole.set(0, 1, 0).applyQuaternion(base));
+      const length = vertical >= 0 ? actor.shaft.butt : actor.shaft.tip;
+      if (Math.abs(vertical) > 0.001) {
+        const feed = Math.max(0, length * p.stick - (y - 0.018) / Math.abs(vertical));
+        stick.position.add(axis.set(0, Math.sign(vertical) * feed, 0).applyQuaternion(stick.quaternion));
+      }
+    }
     hat.scale.setScalar(p.hat);
     hat.position.copy(actor.rig.gripL.position);
     // The airborne hat stays in the same draw as the staff. Its origin
