@@ -13,24 +13,34 @@ function strand(g: Pattern, bone: Binding, points: Point[], width: number[], ton
   const path = new CatmullRomCurve3(points.map((p) => new Vector3(...p)));
   const n = Math.ceil((points.length - 1) * (g.close ? 3 : 2) * detail);
   const line = path.getPoints(n);
-  g.surface(
-    g.close ? 9 : 6,
-    n,
-    bone,
-    tone,
-    (u, v, i, j) => {
-      const t = v * (width.length - 1),
-        k = Math.min(width.length - 2, Math.floor(t));
-      const r = width[k] + (width[k + 1] - width[k]) * (t - k);
-      const start = line[Math.max(0, j - 1)],
-        end = line[Math.min(j + 1, n)];
-      const a = Math.atan2(end.x - start.x, start.y - end.y);
-      const w = Math.cos(u * Math.PI * 2) * r;
-      const { x, y, z } = line[j];
-      return [x + Math.cos(a) * w, y + Math.sin(a) * w, z + Math.sin(u * Math.PI * 2) * r * d];
-    },
-    true,
-  );
+  const around = g.close ? 8 : 6;
+  // Sample the ink and the lock from one guide. A tiny outward offset
+  // keeps the lines attached as the tips follow the head.
+  function at(turn: number, j: number, pad = 0): Point {
+    const t = (j / n) * (width.length - 1),
+      k = Math.min(width.length - 2, Math.floor(t));
+    const f = t - k;
+    const r = width[k] + (width[k + 1] - width[k]) * (k === width.length - 2 ? 1 - Math.sqrt(1 - f * f) : f) + pad;
+    const start = line[Math.max(0, j - 1)],
+      end = line[Math.min(j + 1, n)];
+    const a = Math.atan2(end.x - start.x, start.y - end.y);
+    const w = Math.cos(turn) * r;
+    const { x, y, z } = line[j];
+    return [x + Math.cos(a) * w, y + Math.sin(a) * w, z + Math.sin(turn) * r * d];
+  }
+  g.surface(around, n, bone, tone, (u, _v, _i, j) => at(u * Math.PI * 2, j), true);
+  if (g.close && (tone === warm || tone === dark) && points.length >= 5) {
+    const sign = Math.sign(points[0][0]) || 1;
+    for (const [a, color] of [
+      [Math.PI / 2, 0x301914],
+      [sign === 1 ? 0 : Math.PI, 0x351c18],
+    ]) {
+      g.surface(1, n - 2, bone, color, (u, v, _i, j) => {
+        const w = Math.min(0.28, 1.65 / Math.max(1, width[Math.round(v * (width.length - 1))]));
+        return at(a + (u - 0.5) * 2 * w * (0.35 + Math.sin(Math.PI * v)), j + 1, 0.7);
+      });
+    }
+  }
 }
 
 function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: number) {
@@ -84,7 +94,7 @@ export function hair(g: Pattern, braid: boolean) {
     [-23, 1203, 116],
     [-56, 1170, 110],
     [-92, 1143, 83],
-    [-111, 1091, 24],
+    [-111, 1090, 31],
   ];
   strand(g, 'head', sweep, [11, 23, 27, 22, 20, 1], warm, 0.68);
   strand(
@@ -134,15 +144,18 @@ export function hair(g: Pattern, braid: boolean) {
     g,
     'lock',
     [
-      [109, 1171, 60],
+      [107, 1171, 60],
       [120, 1131, 55],
       [144, 1092, 55],
-      [139, 1065, 65],
-      [115, 1033, 81],
-      [127, 1014, 91],
+      [141, 1064, 65],
+      [123, 1038, 81],
+      [127, 1017, 91],
       [140, 1029, 93],
     ],
-    [11, 11, 8, 7, 6, 4, 0.3],
+    [11, 10, 8, 7, 6, 4, 0.35],
+    warm,
+    0.95,
+    1.75,
   );
   if (g.close) {
     for (const line of [
@@ -287,7 +300,7 @@ export function hair(g: Pattern, braid: boolean) {
         [13, 26, 26, 26, 31, 24, 14, 0.2],
         dark,
         1,
-        0.81,
+        1.14,
       );
       for (let j = 0; j < 2; j++) {
         const d = j * 25;
@@ -302,7 +315,7 @@ export function hair(g: Pattern, braid: boolean) {
           [s * (133 + d), 801 + dy + d, 78 - d],
           [s * (113 + d), 792 + dy + d, 77 - d],
         ];
-        strand(g, moving, path, [9, 20, 25, 20, 23, 20, 17, 8, 0.2], j ? dark : warm, 0.88, 0.78);
+        strand(g, moving, path, [9, 20, 25, 20, 23, 20, 17, 8, 0.2], j ? dark : warm, 0.88, 0.95);
         if (g.close)
           g.stroke(
             moving,
