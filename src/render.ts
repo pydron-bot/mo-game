@@ -169,6 +169,8 @@ export class MoRenderer {
   private street: LanternStreetEnv;
   private classroom: ClassroomEnv;
   private river: MotorbikeRiverEnv;
+  private hemiLight: THREE.HemisphereLight;
+  private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
   private houseMode = false;
@@ -210,6 +212,8 @@ export class MoRenderer {
     key.position.set(10, 18, 12);
     const rim = new THREE.DirectionalLight(lacquerMode ? 0xbedaff : 0xffe0aa, lacquerMode ? 1.28 : 0.9);
     rim.position.set(-12, 9, -12);
+    this.hemiLight = hemi;
+    this.keyLight = key;
     this.rimLight = rim;
     this.scene.add(hemi, key, rim);
 
@@ -717,8 +721,11 @@ export class MoRenderer {
     showTmp(this.cornerSprayR);
     for (const rr of this.rippleRings) showTmp(rr);
 
-    // Phase 1: warm ALL dream rooms under the EXACT 3-light dream rig (`houseView` hidden!)
-    this.houseView.setVisible(false);
+    // Single 3-light prewarm covering ALL dream rooms + both floors of the house!
+    // Because `houseView` reuses `MoRenderer`'s 3 lights, zero 3↔5 light shader variants exist.
+    this.houseView.setVisible(true);
+    this.houseView.firstGroup.visible = true;
+    this.houseView.upperGroup.visible = true;
     this.street.setVisible(true);
     this.street.sync(0, [
       { id: 1, kind: 'marbles', x: -2, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
@@ -747,16 +754,11 @@ export class MoRenderer {
       this.lacquer.setPondVisible(true);
     }
 
-    // Phase 2: warm BOTH floors of the house separately under its EXACT 5-light houseMode rig!
+    this.houseView.upperGroup.visible = false;
+    this.houseView.setVisible(false);
     this.street.setVisible(false);
     this.classroom.setVisible(false);
     this.river.setVisible(false);
-    this.setHouseMode(true);
-    this.houseView.firstGroup.visible = true;
-    this.houseView.upperGroup.visible = true;
-    this.pipeline.render(1 / 60);
-    this.houseView.upperGroup.visible = false;
-    this.setHouseMode(false);
 
     for (const [o, v] of restoredVis) o.visible = v;
     for (const [im, c] of origCounts) im.count = c;
@@ -803,10 +805,27 @@ export class MoRenderer {
       this.chorusRing.visible = false;
       this.shadowSlashMesh.visible = false;
       this.scene.background = new THREE.Color(0xcbd8e3);
+      // Warm daylight house rig reusing the same 3 scene lights (zero extra shader variants!).
+      this.hemiLight.color.setHex(0xf6ede0);
+      this.hemiLight.groundColor.setHex(0x5c4f44);
+      this.hemiLight.intensity = 1.45;
+      this.keyLight.color.setHex(0xfff1dc);
+      this.keyLight.intensity = 1.75;
+      this.keyLight.position.set(1.5, 11, 14);
+      this.rimLight.color.setHex(0xe8eef8);
+      this.rimLight.intensity = 0.55;
     } else {
       for (const [obj, vis] of this.savedVis) obj.visible = vis;
       this.savedVis.clear();
       this.scene.background = new THREE.Color(this.lacquerMode ? 0x0a0605 : 0x1f2226);
+      this.hemiLight.color.setHex(this.lacquerMode ? 0xfcf2dc : 0xf3f4f6);
+      this.hemiLight.groundColor.setHex(this.lacquerMode ? 0x52463c : 0x3b3f46);
+      this.hemiLight.intensity = this.lacquerMode ? 1.68 : 1.5;
+      this.keyLight.color.setHex(this.lacquerMode ? 0xfff0cc : 0xffffff);
+      this.keyLight.intensity = this.lacquerMode ? 1.92 : 1.35;
+      this.keyLight.position.set(10, 18, 12);
+      this.rimLight.color.setHex(this.lacquerMode ? 0xbedaff : 0xffe0aa);
+      this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
     }
     if (this.edgeLayer) this.edgeLayer.style.display = active ? 'none' : '';
   }

@@ -318,11 +318,7 @@ export class HouseView {
     this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
     this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x1a202c, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false });
 
-    const key = new THREE.DirectionalLight(0xfff1dc, 1.45);
-    key.position.set(1.5, 11, 14);
-    const hemi = new THREE.HemisphereLight(0xf6ede0, 0x5c4f44, 1.25);
-    this.group.add(key, hemi);
-
+    // Lights are owned and retuned by `MoRenderer` (reusing the 3 scene lights avoids 3↔5 light shader recompiles).
     this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
     this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
     this.upperGroup.visible = false;
