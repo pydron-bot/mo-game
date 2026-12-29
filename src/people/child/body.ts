@@ -1,0 +1,271 @@
+import { Pattern, fade, type Binding, type Section } from './pattern';
+import { skin, ink } from './face';
+
+export const pink = 0xe93f81,
+  cream = 0xffe6b8;
+export const torso: Binding = ([, y]) =>
+  y > 746 ? ['spine', 'chest', fade(y, 746, 841)] : ['hips', 'spine', fade(y, 625, 730)];
+export function side(s: number) {
+  const upper = s > 0 ? 'upperArmL' : 'upperArmR',
+    lower = s > 0 ? 'lowerArmL' : 'lowerArmR',
+    hand = s > 0 ? 'handL' : 'handR';
+  const thigh = s > 0 ? 'thighL' : 'thighR',
+    calf = s > 0 ? 'shinL' : 'shinR',
+    foot = s > 0 ? 'footL' : 'footR';
+  const leg: Binding = ([, y]) =>
+    y > 445
+      ? [thigh, 'hips', fade(y, 540, 628)]
+      : y < 160
+        ? [foot, calf, fade(y, 36, 99)]
+        : [calf, thigh, fade(y, 259, 367)];
+  const arm: Binding = ([, y]) =>
+    y > 808
+      ? [upper, 'chest', fade(y, 874, 965) * 0.38]
+      : y < 656
+        ? [hand, lower, fade(y, 526, 579)]
+        : [lower, upper, fade(y, 663, 771)];
+  return { upper, lower, leg, arm, foot, hand } as const;
+}
+export function hands(g: Pattern, dream: boolean) {
+  for (const s of [-1, 1]) {
+    const { arm, hand } = side(s),
+      x = 149 * s;
+    g.outline = true;
+    const fist = dream && s < 0;
+    g.loft(arm, skin, [
+      [684, 29, 32, x],
+      [603, 23, 26, x],
+      [546, 21, 24, x],
+      [519, fist ? 37 : 27, 34, x, 5],
+      [491, fist ? 32 : 21, 28, x, 7],
+      [fist ? 474 : 481, 4, 6, x, 9],
+    ]);
+    g.outline = false;
+    for (let i = 0; i < 4; i++) {
+      const z = -14 + i * 14;
+      g.stroke(
+        fist ? 'fingers' : hand,
+        skin,
+        [
+          [x + s * 14, 503, z],
+          [x + s * (fist ? 7 : 13), 481, z + 4],
+          [x + s * (fist ? -18 : 5), fist ? 491 : 461 + 4 * Math.abs(i - 2), z + 7],
+        ],
+        10,
+        7,
+        5,
+      );
+    }
+    g.stroke(
+      hand,
+      skin,
+      [
+        [x, 527, 21],
+        [x - s * 16, 510, 36],
+        [x - s * 25, fist ? 495 : 482, 39],
+      ],
+      15,
+      9,
+      6,
+    );
+  }
+}
+export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans' | 'sleep') {
+  const slim = fit === 'tights',
+    sleep = fit === 'sleep',
+    denim = fit === 'jeans';
+  const r = slim ? 46 : 65;
+  g.outline = true;
+  // Both legs run under a continuous waistband, including the hidden back.
+  g.loft(
+    torso,
+    color,
+    [
+      [688, 96, 72],
+      [645, 117, 88],
+      [586, 132, 92],
+      [533, 112, 83],
+      [495, 55, 64],
+      [491, 1, 1],
+    ],
+    16,
+  );
+  for (const s of [-1, 1]) {
+    const { leg } = side(s),
+      x = s * 72;
+    const end = slim || sleep ? 44 : denim ? 103 : 77;
+    const rings: Section[] = [
+      [635, 45, 65, x * 0.79],
+      [583, 69, 88, x * 0.9],
+      [505, 70, 89, x],
+      [405, r + 5, r + 18, x],
+      [359, r + 2, r + 16, x, 1],
+      [314, r, r + 14, x, 3],
+      [274, r, r + 14, x],
+      [199, r + 1, r + 14, x, -4],
+      [end + 32, slim ? 33 : r, r + 13, x],
+      [end, slim ? 29 : sleep ? 44 : r, slim ? 34 : r + 12, x],
+      [end, 2, 2, x],
+    ];
+    g.loft(leg, color, rings, 14);
+    g.outline = false;
+    if (denim)
+      g.loft(
+        leg,
+        0x91a3ae,
+        [
+          [130, 65, 79, x],
+          [128, 70, 83, x],
+          [89, 70, 83, x],
+          [87, 63, 76, x],
+        ],
+        14,
+      );
+    if (!slim)
+      g.stroke(
+        leg,
+        denim ? 0x253753 : 0x1d1748,
+        [
+          [x + s * 69, 531, 15],
+          [x + s * 65, 324, 13],
+          [x + s * 65, end + 4, 11],
+        ],
+        1.6,
+      );
+    g.outline = true;
+  }
+}
+function feet(g: Pattern) {
+  for (const s of [-1, 1]) {
+    const { leg, foot } = side(s),
+      x = 72 * s;
+    g.outline = true;
+    g.loft(
+      leg,
+      skin,
+      [
+        [126, 33, 40, x],
+        [60, 34, 39, x],
+        [42, 41, 70, x, 22],
+        [26, 46, 93, x, 43],
+        [6, 45, 91, x, 43],
+        [2, 28, 69, x, 42],
+      ],
+      12,
+    );
+    g.outline = false;
+    for (let k = 0; k < 5; k++) {
+      const w = 13 - k * 1.3,
+        u = x + (k - 2) * 18 * s,
+        z = 136 - 2 * k * k;
+      g.loft(
+        foot,
+        skin,
+        [
+          [w * 2, 2, 8, u, z],
+          [w * 1.47, w, 17, u, z],
+          [5, w, 17, u, z],
+          [2, 5, 11, u, z],
+        ],
+        6,
+      );
+    }
+  }
+}
+export function tunic(g: Pattern) {
+  legs(g, 0x302e69, 'silk');
+  feet(g);
+  hands(g, true);
+  g.outline = true;
+  g.loft(
+    torso,
+    pink,
+    [
+      [967, 49, 46],
+      [944, 77, 59],
+      [921, 115, 68],
+      [879, 119, 79],
+      [811, 103, 83],
+      [740, 99, 81],
+      [683, 109, 84],
+      [644, 121, 95],
+      [607, 131, 99],
+      [600, 126, 89],
+    ],
+    18,
+  );
+  g.outline = false;
+  for (const s of [-1, 1]) {
+    const x = s * 145;
+    g.outline = true;
+    g.loft(
+      side(s).arm,
+      pink,
+      [
+        [929, 4, 9, s * 109],
+        [904, 45, 54, s * 116],
+        [868, 52, 61, s * 121],
+        [795, 44, 53, s * 134],
+        [750, 42, 48, s * 139],
+        [713, 44, 49, s * 141],
+        [671, 47, 54, x],
+        [620, 51, 58, x],
+        [619, 4, 7, x],
+      ],
+      12,
+    );
+    g.outline = false;
+    g.loft(side(s).arm, 0xb42757, [
+      [633, 52, 59, x],
+      [628, 52, 59, x],
+    ]);
+  }
+  g.loft(
+    'chest',
+    pink,
+    [
+      [995, 45, 43],
+      [987, 54, 52],
+      [951, 59, 55],
+      [944, 71, 59],
+    ],
+    14,
+  );
+  g.stroke(
+    'chest',
+    ink,
+    [
+      [46, 968, 32],
+      [14, 944, 62],
+      [-45, 914, 67],
+      [-77, 882, 63],
+      [-92, 837, 43],
+    ],
+    2.6,
+  );
+  for (const [x, y, z] of [
+    [-28, 932, 65],
+    [-59, 902, 66],
+    [-82, 866, 58],
+  ]) {
+    g.stroke(
+      'chest',
+      ink,
+      [
+        [x - 13, y + 7, z - 5],
+        [x + 13, y - 7, z + 8],
+      ],
+      3.4,
+    );
+    g.loft(
+      'chest',
+      0xffc264,
+      [
+        [y + 6, 2, 2, x, z + 3],
+        [y, 6, 6, x, z + 4],
+        [y - 6, 1, 1, x, z + 3],
+      ],
+      6,
+    );
+  }
+}
