@@ -1,7 +1,11 @@
 # Changes
 
-## Next
+## 0.4.0 · 2026-12-29
 
+- **Level 5, The Mirror:** the child everyone compares Ella with steps out of a tall mirror. Her gold flakes away as the dance goes on, and at the end she holds out her hand. All five levels of the demo can now be played.
+- **The Motorbike River** has wet reflections, three kinds of motorbike, and fourteen narrow tube houses, each different.
+- The house shows no fight buttons, its furniture faces the way it does in the plan, and the camera swings round for the fridge and the television.
+- Everything the game draws is prepared before it starts, so a new level no longer builds shaders while playing.
 - The house file says which way every piece of furniture faces, and the room pictures show it. The stuffed friend on the sofa is a rainbow dumpling.
 
 ## 0.3.1 · 2026-12-29

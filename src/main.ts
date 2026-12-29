@@ -852,7 +852,7 @@ function syncHUD() {
     bossLabel.textContent = s.bossEndingTimer > 0
       ? "You're beautiful."
       : boss.state === 'offer_hand'
-        ? 'Walk closer or press E — take her hand'
+        ? touchForced ? 'Walk closer — take her hand' : 'Walk closer or press E — take her hand'
         : boss.phase === 2
           ? `Con Nhà Người Ta · New moves ${s.bossScorePlayer}/${sim.tuning.mirrorPhase2PointsTarget}`
           : 'Con Nhà Người Ta';
