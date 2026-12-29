@@ -275,7 +275,7 @@ The family is Vietnamese Catholic. That is part of the home, the year and the co
 
 | Outfit | What it is |
 | --- | --- |
-| **Hoodie** | Warm red, or pink if she prefers, with her own drawing of the plush buffalo on the front. Straight blue jeans turned up once, red canvas sneakers with white toes. For the scooter, with the blue helmet with a flower and a star |
+| **Hoodie** | Pink, or warm red if she prefers, with her own drawing of a **unicorn** on the front: a white head with a big friendly eye, a golden horn, a pink and blue mane. Straight blue jeans turned up once, red canvas sneakers with white toes. For the scooter, with the blue helmet with a flower and a star |
 | **Green dress** | Soft sage green, long sleeves, high waist. Red leggings, red buckle shoes |
 | **Plaid Christmas dress** | Red and black checks with a ruffled hem and a white collar, dark tights, red glitter shoes. Party glasses with paper stars on them, which she refuses to take off |
 | **Santa dress** | Red with white fur trim and a round white collar, black belt, two black buttons, red tights, black boots. For Christmas Eve |
