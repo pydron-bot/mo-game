@@ -9,14 +9,16 @@ describe('Level 5 · The Mirror (Con Nhà Người Ta)', () => {
     const glow = new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
     const env = new MirrorStageEnv(solid, glow);
-    expect(env.flakesIM.count).toBe(72);
-    env.sync(0.1, 1, false);
+    expect(env.flakesIM.count).toBe(100);
+    env.spawnHitFlakes(0, -2, 12);
+    env.sync(0.1, 1, false, 1.2);
     const meshes = new Set<THREE.Material>();
     env.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) meshes.add(m.material as THREE.Material);
     });
-    expect(meshes.size).toBe(2);
+    // solidMat, glowMat + soft Ella mirror reflection CanvasTexture material
+    expect(meshes.size).toBe(3);
     expect(meshes.has(solid)).toBe(true);
     expect(meshes.has(glow)).toBe(true);
 

@@ -79,6 +79,8 @@ function buildGeo(batch: GeoBatch): THREE.BufferGeometry {
 }
 
 const FLAKE_COUNT = 72;
+const HIT_FLAKE_COUNT = 28;
+const TOTAL_FLAKES = FLAKE_COUNT + HIT_FLAKE_COUNT;
 
 interface FlakeSlot {
   x: number;
@@ -89,6 +91,78 @@ interface FlakeSlot {
   phase: number;
   rotSpeed: number;
   scale: number;
+}
+
+interface HitFlakeSlot {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  rot: number;
+  scale: number;
+}
+
+/** Creates a soft misty reflection of Ella standing inside the grand arched mirror (zero live RT!). */
+function createEllaReflectionTexture(): THREE.Texture {
+  if (typeof document === 'undefined') {
+    const dt = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+    dt.needsUpdate = true;
+    return dt;
+  }
+  const c = document.createElement('canvas');
+  c.width = 192;
+  c.height = 320;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, c.width, c.height);
+  // Soft vertical glass mist fade
+  ctx.save();
+  ctx.globalAlpha = 0.42;
+  // Hair & soft waving locks
+  ctx.fillStyle = '#4c3a36';
+  ctx.beginPath(); ctx.ellipse(96, 86, 38, 44, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(66, 128, 16, 46, 0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(126, 128, 16, 46, -0.25, 0, Math.PI * 2); ctx.fill();
+  // Face
+  ctx.fillStyle = '#f2d8c4';
+  ctx.beginPath(); ctx.ellipse(96, 96, 26, 28, 0, 0, Math.PI * 2); ctx.fill();
+  // Tiny pink hair bow
+  ctx.fillStyle = '#f278a4';
+  ctx.beginPath(); ctx.ellipse(116, 68, 11, 6, -0.35, 0, Math.PI * 2); ctx.fill();
+  // Pink áo dài silhouette & three cream hem ripples
+  ctx.fillStyle = '#eb7aa4';
+  ctx.beginPath();
+    ctx.moveTo(74, 124); ctx.lineTo(118, 124); ctx.lineTo(132, 232); ctx.lineTo(60, 232);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,244,224,0.85)';
+  ctx.lineWidth = 3.5;
+  for (let i = 0; i < 3; i++) {
+    const ry = 200 + i * 9;
+    ctx.beginPath(); ctx.moveTo(72, ry); ctx.quadraticCurveTo(96, ry - 4, 120, ry); ctx.stroke();
+  }
+  // Navy-blue trousers
+  ctx.fillStyle = '#3c527a';
+  ctx.fillRect(72, 232, 20, 62);
+  ctx.fillRect(100, 232, 20, 62);
+  // Subtle bamboo staff gleam
+  ctx.strokeStyle = '#d8b468';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(138, 60); ctx.lineTo(136, 296); ctx.stroke();
+  // Soft radial fade out at bottom edges
+  ctx.globalCompositeOperation = 'destination-in';
+  const fade = ctx.createLinearGradient(0, 20, 0, 310);
+  fade.addColorStop(0, 'rgba(0,0,0,0.95)');
+  fade.addColorStop(0.75, 'rgba(0,0,0,0.65)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export interface MirrorGirlRig {
@@ -107,7 +181,11 @@ export class MirrorStageEnv {
   readonly flakesIM: THREE.InstancedMesh;
   private readonly crackGroupP2: THREE.Mesh;
   private readonly crackGroupP3: THREE.Mesh;
+  private readonly ellaReflMesh: THREE.Mesh;
+  private readonly ellaReflTex: THREE.Texture;
   private readonly flakes: FlakeSlot[] = [];
+  private readonly hitFlakes: HitFlakeSlot[] = [];
+  private hitCursor = 0;
   private elapsed = 0;
 
   constructor(solidMat: THREE.MeshLambertNodeMaterial, glowMat: THREE.MeshBasicNodeMaterial) {
@@ -255,6 +333,43 @@ export class MirrorStageEnv {
       }
     }
 
+    // ---- 3b. Low stage props to weave around during the dance battle (all y <= 0.62 m for clear sightlines!) ----
+    // Two low lotus lantern plinths with warm golden floating candles
+    for (const [lx, lz] of [[-5.6, -2.1], [5.6, -2.1]] as const) {
+      const base = new THREE.CylinderGeometry(0.68, 0.82, 0.24, 10);
+      _m.makeTranslation(lx, 0.12, lz);
+      pushGeo(sb, base, '#5e2a22', _m);
+      const rim = new THREE.CylinderGeometry(0.72, 0.72, 0.06, 10);
+      _m.makeTranslation(lx, 0.25, lz);
+      pushGeo(gb, rim, '#e5c268', _m);
+      const cup = new THREE.CylinderGeometry(0.24, 0.18, 0.16, 8);
+      _m.makeTranslation(lx, 0.34, lz);
+      pushGeo(gb, cup, '#f4e8c8', _m);
+      const flame = new THREE.OctahedronGeometry(0.10, 0);
+      _m.makeTranslation(lx, 0.50, lz);
+      pushGeo(gb, flame, '#ffdf78', _m);
+    }
+    // Two low carved cinnabar-and-gold lacquer benches flanking the south-west & south-east floor
+    for (const [bx, bz, ry] of [[-6.4, 2.8, 0.38], [6.4, 2.8, -0.38]] as const) {
+      pushBox(sb, bx, 0.26, bz, 2.0, 0.12, 0.68, '#582620', ry);
+      pushBox(gb, bx, 0.33, bz, 1.94, 0.04, 0.60, '#d8b45c', ry);
+      for (const leg of [-0.72, 0.72]) {
+        const dx = Math.cos(ry) * leg;
+        const dz = -Math.sin(ry) * leg;
+        pushBox(sb, bx + dx, 0.11, bz + dz, 0.18, 0.22, 0.58, '#461e1a', ry);
+      }
+    }
+    // Four low flat eggshell stepping stones around the dance ring
+    for (const [sx, sz] of [[-3.4, 2.6], [3.4, 2.6], [-3.8, -4.4], [3.8, -4.4]] as const) {
+      const stone = new THREE.CylinderGeometry(0.48, 0.52, 0.09, 12);
+      _m.makeTranslation(sx, 0.045, sz);
+      pushGeo(sb, stone, '#cdc4b0', _m);
+      const inlay = new THREE.RingGeometry(0.28, 0.36, 16);
+      _q.setFromEuler(_euler.set(-Math.PI / 2, 0, 0));
+      _m.compose(_p.set(sx, 0.094, sz), _q, _s);
+      pushGeo(gb, inlay, '#e6c26a', _m);
+    }
+
     const solidMesh = new THREE.Mesh(buildGeo(sb), solidMat);
     solidMesh.name = 'mirror-stage-solid';
     const glowMesh = new THREE.Mesh(buildGeo(gb), glowMat);
@@ -283,14 +398,27 @@ export class MirrorStageEnv {
     this.crackGroupP3.visible = false;
     this.group.add(this.crackGroupP3);
 
-    // ---- 5. 72 drifting gold-leaf shards (`InstancedMesh`, ONE draw!) ----
+    // ---- 5. Soft misty reflection of Ella standing inside the grand arched mirror (`CanvasTexture`) ----
+    this.ellaReflTex = createEllaReflectionTexture();
+    const reflMat = new THREE.MeshBasicNodeMaterial({
+      map: this.ellaReflTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    this.ellaReflMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 3.92), reflMat);
+    this.ellaReflMesh.name = 'mirror-ella-reflection';
+    this.ellaReflMesh.position.set(0, 2.95, -8.78);
+    this.group.add(this.ellaReflMesh);
+
+    // ---- 6. 72 drifting gold-leaf shards + 28 hit-burst flakes (`InstancedMesh`, ONE draw!) ----
     const flakeGeo = new THREE.PlaneGeometry(0.18, 0.14);
     const flakeCountAttr = flakeGeo.getAttribute('position').count;
     const fCols = new Float32Array(flakeCountAttr * 3);
     _c.set('#f2ce6e');
     for (let i = 0; i < flakeCountAttr; i++) { fCols[i * 3] = _c.r; fCols[i * 3 + 1] = _c.g; fCols[i * 3 + 2] = _c.b; }
     flakeGeo.setAttribute('color', new THREE.BufferAttribute(fCols, 3));
-    this.flakesIM = new THREE.InstancedMesh(flakeGeo, glowMat, FLAKE_COUNT);
+    this.flakesIM = new THREE.InstancedMesh(flakeGeo, glowMat, TOTAL_FLAKES);
     this.flakesIM.name = 'mirror-gold-flakes';
     this.flakesIM.frustumCulled = false;
     for (let i = 0; i < FLAKE_COUNT; i++) {
@@ -305,18 +433,44 @@ export class MirrorStageEnv {
         scale: 0.72 + (i % 4) * 0.26,
       });
     }
+    for (let i = 0; i < HIT_FLAKE_COUNT; i++) {
+      this.hitFlakes.push({ x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, rot: 0, scale: 0 });
+    }
     this.group.add(this.flakesIM);
     this.sync(0, 1, false);
+  }
+
+  /** Burst shimmering gold-leaf flakes outward whenever Mirror Girl takes a hit! */
+  spawnHitFlakes(x: number, z: number, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const slot = this.hitFlakes[this.hitCursor];
+      this.hitCursor = (this.hitCursor + 1) % HIT_FLAKE_COUNT;
+      const a = (i / Math.max(1, count)) * Math.PI * 2 + this.elapsed * 3.1;
+      const spd = 1.6 + (i % 4) * 0.85;
+      slot.x = x + Math.cos(a) * 0.18;
+      slot.y = 0.72 + (i % 5) * 0.16;
+      slot.z = z + Math.sin(a) * 0.18;
+      slot.vx = Math.cos(a) * spd;
+      slot.vy = 1.8 + (i % 3) * 0.9;
+      slot.vz = Math.sin(a) * spd;
+      slot.maxLife = 0.85 + (i % 3) * 0.22;
+      slot.life = slot.maxLife;
+      slot.rot = a;
+      slot.scale = 1.05 + (i % 3) * 0.25;
+    }
   }
 
   setVisible(v: boolean) {
     this.group.visible = v;
   }
 
-  sync(dt: number, phase: number, calm: boolean) {
+  sync(dt: number, phase: number, calm: boolean, ellaX = 0) {
     this.elapsed += dt;
     this.crackGroupP2.visible = phase >= 2;
     this.crackGroupP3.visible = phase >= 3;
+    // Softly mirror Ella horizontally across the standing mirror glass with gentle breath sway.
+    this.ellaReflMesh.position.x = THREE.MathUtils.clamp(ellaX * 0.38, -1.9, 1.9);
+    this.ellaReflMesh.position.y = 2.95 + Math.sin(this.elapsed * 1.4) * 0.04;
     const speedMul = calm ? 0.35 : phase === 3 ? 1.8 : phase === 2 ? 1.35 : 1.0;
     for (let i = 0; i < FLAKE_COUNT; i++) {
       const f = this.flakes[i];
@@ -327,11 +481,30 @@ export class MirrorStageEnv {
       _m.compose(_p.set(sx, f.y, f.z), _q, _s.setScalar(f.scale));
       this.flakesIM.setMatrixAt(i, _m);
     }
+    for (let i = 0; i < HIT_FLAKE_COUNT; i++) {
+      const h = this.hitFlakes[i];
+      if (h.life <= 0) {
+        _m.compose(_p.set(0, -100, 0), _q.identity(), _s.setScalar(0.001));
+        this.flakesIM.setMatrixAt(FLAKE_COUNT + i, _m);
+        continue;
+      }
+      h.life -= dt;
+      h.x += h.vx * dt;
+      h.y = Math.max(0.06, h.y + h.vy * dt);
+      h.z += h.vz * dt;
+      h.vy -= 4.8 * dt;
+      const sc = Math.max(0.001, (h.life / h.maxLife) * h.scale);
+      _q.setFromEuler(_euler.set(this.elapsed * 5 + h.rot, this.elapsed * 3.5, h.rot));
+      _m.compose(_p.set(h.x, h.y, h.z), _q, _s.setScalar(sc));
+      this.flakesIM.setMatrixAt(FLAKE_COUNT + i, _m);
+    }
     _s.set(1, 1, 1);
     this.flakesIM.instanceMatrix.needsUpdate = true;
   }
 
   dispose() {
+    this.ellaReflTex.dispose();
+    (this.ellaReflMesh.material as THREE.Material).dispose();
     this.group.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();

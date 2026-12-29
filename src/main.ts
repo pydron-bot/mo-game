@@ -1061,6 +1061,8 @@ requestAnimationFrame(frame);
     const boss = sim.state.enemies.find((e) => e.kind === 'mirror_girl');
     if (!boss) return;
     boss.phase = phase;
+    boss.hp = phase === 1 ? boss.maxHp : phase === 2 ? Math.round(boss.maxHp * 0.42) : 1;
+    boss.hitFlash = phase === 2 ? 0.15 : 0;
     boss.x = 0;
     boss.z = phase === 3 ? -0.4 : -2.2;
     boss.facingX = 0;
@@ -1072,6 +1074,11 @@ requestAnimationFrame(frame);
       sim.state.pz = 1.45;
       sim.state.facingX = 0.45;
       sim.state.facingZ = -0.89;
+    } else if (phase === 2) {
+      sim.state.px = -1.1;
+      sim.state.pz = 2.6;
+      sim.state.facingX = 0.35;
+      sim.state.facingZ = -0.94;
     }
     syncHUD();
   },
