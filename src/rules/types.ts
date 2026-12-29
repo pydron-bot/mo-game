@@ -164,6 +164,8 @@ export interface EnemyState {
   phase: 1 | 2 | 3; // Mirror Girl phases
   moveIndex: number;
   vulnerableTimer: number; // double damage after a well-timed player dodge!
+  noticed?: boolean; // revealed by Để ý — stays marked for the rest of the room
+  weakCooldown?: number; // seconds before next 3x weak-spot opening on surviving elites/boss
   shadowDelay?: number;
   // Paps · Fore! golf-ball launch arc
   arcTimer?: number;
@@ -324,6 +326,7 @@ export interface MoState {
   noticeReadyHitTimer: number; // grace after stepping out so next hit along a line is strong
   noticeWeakTargetId: number;
   noticeLeaderId: number;
+  noticedKinds: EnemyKind[]; // kinds Ella has noticed in this room (persist until next room!)
 
   // Boss Phase 2 ("Everyone's" — variety score vs copying)
   bossScorePlayer: number;

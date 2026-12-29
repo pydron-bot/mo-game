@@ -362,18 +362,19 @@ export interface AssembledRoom {
   message: string;
 }
 
-/** Build a coarse `0.5 m` engine `FlowFieldGrid` rasterizing all solid room obstacles. */
+/** Build a coarse `2.0 m` engine `FlowFieldGrid` rasterizing all solid room obstacles. */
 export function buildRoomFlowField(halfW: number, halfH: number, obstacles: readonly RectObstacle[]): FlowFieldGrid {
   const grid = new FlowFieldGrid({
     minX: -halfW,
     minZ: -halfH,
     maxX: halfW,
     maxZ: halfH,
-    cellSize: 0.5,
+    cellSize: 2.0,
   });
   for (const o of obstacles) {
     if (!isSolid(o)) continue;
-    grid.addBoxObstacle(o.x - o.hw, o.z - o.hh, o.x + o.hw, o.z + o.hh, 0.5);
+    // Margin 0 keeps FlowFieldGrid as a fast single-pass sweep (solid sliding is handled by resolveObstacles).
+    grid.addBoxObstacle(o.x - o.hw, o.z - o.hh, o.x + o.hw, o.z + o.hh, 0);
   }
   return grid;
 }

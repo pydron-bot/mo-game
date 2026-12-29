@@ -248,7 +248,7 @@ export const DEFAULT_MO_TUNING: MoTuning = {
   noticeMaxSec: 2.0,
   noticeSlowScale: 0.5,
   noticeRechargeSec: 6.0,
-  noticeHitMult: 2.0,
+  noticeHitMult: 3.0,
   chorusDurationSec: 4.0,
   chorusBeats: 8,
 

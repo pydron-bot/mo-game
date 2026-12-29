@@ -12,32 +12,48 @@ function makeRng(seed: number) {
   };
 }
 
-/** Smooth velvety black lacquer sky with a warm umber breath. */
+/** Velvety black-umber lacquer sky with gold-leaf & eggshell flecks, thinned around the moon. */
 export function createSkyTexture(): T.CanvasTexture {
-  const w = 512;
-  const h = 256;
+  const w = 1024;
+  const h = 512;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
   const rnd = makeRng(20551);
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0.0, '#090605');
-  grad.addColorStop(0.55, '#110a07');
-  grad.addColorStop(0.88, '#1a100a');
-  grad.addColorStop(1.0, '#120b07');
+  grad.addColorStop(0.0, '#0c0806');
+  grad.addColorStop(0.55, '#160d08');
+  grad.addColorStop(0.88, '#24160c');
+  grad.addColorStop(1.0, '#180f08');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 36; i++) {
     const cx = rnd() * w;
     const cy = rnd() * h;
-    const r = 45 + rnd() * 90;
-    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
-    g.addColorStop(0, rnd() > 0.5 ? 'rgba(46,25,14,0.14)' : 'rgba(6,3,2,0.18)');
+    const r = 70 + rnd() * 160;
+    const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
+    g.addColorStop(0, rnd() > 0.45 ? 'rgba(66,36,18,0.16)' : 'rgba(6,3,2,0.18)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Fine crushed eggshell & beaten gold-leaf lacquer dust (thinned cleanly around the moon halo).
+  const moonX = w * 0.56;
+  const moonY = h * 0.42;
+  for (let i = 0; i < 950; i++) {
+    const fx = rnd() * w;
+    const fy = rnd() * h * 0.88;
+    const md = Math.hypot(fx - moonX, fy - moonY);
+    if (md < 105 && rnd() < 0.88) continue;
+    const isGold = rnd() > 0.44;
+    const a = (0.08 + rnd() * 0.16) * Math.min(1, md / 95);
+    ctx.fillStyle = isGold ? `rgba(218,176,84,${a.toFixed(3)})` : `rgba(232,222,194,${(a * 0.85).toFixed(3)})`;
+    const sz = 0.9 + rnd() * 1.3;
+    ctx.beginPath();
+    ctx.arc(fx, fy, sz * 0.65, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new T.CanvasTexture(canvas);
@@ -405,10 +421,17 @@ export function createPavilionBambooTexture(): T.CanvasTexture {
   ctx.fillStyle = 'rgba(28,22,12,0.55)';
   for (const cx of [38, 128, 218]) ctx.fillRect(cx - 1.5, 0, 3, s);
   const topShadow = ctx.createLinearGradient(0, 0, 0, s * 0.35);
-  topShadow.addColorStop(0, 'rgba(10,7,4,0.52)');
+  topShadow.addColorStop(0, 'rgba(10,7,4,0.48)');
   topShadow.addColorStop(1, 'rgba(10,7,4,0)');
   ctx.fillStyle = topShadow;
   ctx.fillRect(0, 0, s, s * 0.35);
+  // Warm amber lantern glow leaking softly from inside the puppet house through the slats!
+  const inner = ctx.createRadialGradient(s * 0.5, s * 0.62, s * 0.06, s * 0.5, s * 0.58, s * 0.58);
+  inner.addColorStop(0.0, 'rgba(255,204,106,0.52)');
+  inner.addColorStop(0.55, 'rgba(232,148,58,0.24)');
+  inner.addColorStop(1.0, 'rgba(200,110,32,0)');
+  ctx.fillStyle = inner;
+  ctx.fillRect(0, 0, s, s);
   const tex = new T.CanvasTexture(canvas);
   tex.colorSpace = T.SRGBColorSpace;
   return tex;

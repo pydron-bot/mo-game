@@ -116,13 +116,39 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const fireCoords: Array<[number, number]> = [
     [-12.5, -5.0], [-9.2, 6.2], [11.8, -7.8], [9.6, 6.8],
   ];
+  const floatLanterns: Array<[number, number]> = [
+    [-8.6, -4.8], [2.4, -7.6], [6.2, -1.8],
+  ];
   let fireGlow: N = float(0);
   for (const [fx, fz] of fireCoords) {
     const fd: N = wp.xz.sub(vec2(fx, fz)).mul(vec2(2.8, 0.85)).length();
     fireGlow = fireGlow.add(smoothstep(1.15, 0.0, fd).mul(0.30));
   }
+  // Delicate concentric golden ripples & soft glow around the 3 floating paper lanterns (matches stage-a.jpg!)
+  for (const [lx, lz] of floatLanterns) {
+    const ld: N = wp.xz.sub(vec2(lx, lz)).length();
+    const lGlow: N = smoothstep(1.85, 0.0, ld).mul(0.36);
+    const lRing: N = smoothstep(0.055, 0.0, abs(ld.sub(0.55).sub(sin(uTime.mul(0.75)).mul(0.05)))).mul(0.28)
+      .add(smoothstep(0.045, 0.0, abs(ld.sub(1.05).sub(cos(uTime.mul(0.65)).mul(0.07)))).mul(0.16));
+    fireGlow = fireGlow.add(lGlow).add(lRing);
+  }
+  // Warm interior light from the puppet house spilling through its bamboo blinds cleanly right below the bays!
+  const pavGlowX: N = smoothstep(3.6, 0.5, abs(wp.x.add(3.4)));
+  const pavGlowZ: N = smoothstep(0.72, 0.99, q.y).mul(smoothstep(1.0, 0.86, q.y));
+  const pavRip: N = sin(wp.z.mul(14.0).add(uTime.mul(1.15)).add(sin(wp.x.mul(1.9)).mul(1.2))).mul(0.5).add(0.5);
+  const pavWarmLight: N = pavGlowX.mul(pavGlowZ).mul(pavRip.mul(0.45).add(0.55)).mul(0.28);
 
-  const lacquerBase: N = jade.add(moonStrokes).add(color(0xdfb04f).mul(fireGlow));
+  // Thin drifting moonlit mist veil near the far shore (lifts flat brown/green depth!).
+  const mistBand: N = smoothstep(0.58, 0.97, q.y);
+  const mistWisp: N = sin(wp.x.mul(0.24).add(uTime.mul(0.16))).mul(cos(wp.z.mul(0.32).sub(uTime.mul(0.10)))).mul(0.5).add(0.5);
+  const mistColor: N = color(0x4c5a52);
+  const mistAmt: N = mistBand.mul(mistWisp.mul(0.5).add(0.5)).mul(0.26);
+
+  const lacquerBase: N = mix(
+    jade.add(moonStrokes).add(color(0xdfb04f).mul(fireGlow)).add(color(0xea9842).mul(pavWarmLight)),
+    mistColor,
+    mistAmt,
+  );
   waterMat.colorNode = mix(
     color(0x0c0806),
     mix(goldSample.mul(0.72), lacquerBase, revealColor),
@@ -347,6 +373,10 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const flameIM = new T.InstancedMesh(flameGeo, flameMat, fireCoords.length);
   pondGroup.add(flameIM);
 
+  // 3 floating round paper lanterns on the pond surface (reuses flameMat — 0 extra materials!).
+  const lanternIM = new T.InstancedMesh(new T.SphereGeometry(0.18, 12, 10), flameMat, floatLanterns.length);
+  pondGroup.add(lanternIM);
+
   // ---- Pre-allocated frustum-culled room piece prop pools (ZERO runtime allocations/compiles!) ----
   const pieceBlockGeo = new T.BoxGeometry(1, 1, 1);
   const pieceBlocks = Array.from({ length: MAX_PIECE_BLOCKS }, () => {
@@ -553,6 +583,16 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     });
     flameIM.instanceMatrix.needsUpdate = true;
     flameIM.computeBoundingSphere();
+
+    floatLanterns.forEach(([lx, lz], i) => {
+      tmpM.position.set(lx * (isWide ? 1 : 0.62), 0.14, lz * (isWide ? 1 : 0.65));
+      tmpM.rotation.set(0, 0, 0);
+      tmpM.scale.set(1.0, 0.85, 1.0);
+      tmpM.updateMatrix();
+      lanternIM.setMatrixAt(i, tmpM.matrix);
+    });
+    lanternIM.instanceMatrix.needsUpdate = true;
+    lanternIM.computeBoundingSphere();
   }
 
   setRoomSize(initialHalfW, initialHalfH);

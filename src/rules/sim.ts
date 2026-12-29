@@ -4,7 +4,7 @@
  */
 import { FlowFieldGrid } from 'fresnel-engine';
 import { DEFAULT_WORDS } from '../schema/defaults';
-import { MO_ON_BEAT_BONUS, beatAlignedDuration, comboCountLabel, sampleBeat } from './beat';
+import { MO_ON_BEAT_BONUS, beatAlignedDuration, comboCountLabel } from './beat';
 import { MO_GIFTS, hasWaveHatSynergy } from './gifts';
 import { buildRoomFlowField } from './pieces';
 import { SeededRng } from './rng';
@@ -28,9 +28,10 @@ export const MO_DT = 1 / 60;
 const NAME_STAGES = [...DEFAULT_WORDS.rollCallNameStages];
 
 const norm = (x: number, z: number): [number, number, number] => {
-  const l = Math.hypot(x, z);
+  const l = Math.sqrt(x * x + z * z);
   return l > 1e-6 ? [x / l, z / l, l] : [0, 0, 0];
 };
+const dist2D = (dx: number, dz: number) => Math.sqrt(dx * dx + dz * dz);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export class MoSim {
@@ -40,6 +41,7 @@ export class MoSim {
   flowField: FlowFieldGrid;
   private lastPlayerCellX = -9999;
   private lastPlayerCellZ = -9999;
+  private lastFlowFieldTick = -9999;
   private externalViewBounds = false;
   flowFieldRebuilds = 0;
 
@@ -47,7 +49,7 @@ export class MoSim {
     this.rng = new SeededRng(seed);
     this.tuning = { ...DEFAULT_MO_TUNING, ...tuning };
     const order = generateRoomOrder(this.rng);
-    this.flowField = new FlowFieldGrid({ minX: -22, minZ: -14, maxX: 22, maxZ: 14, cellSize: 0.5 });
+    this.flowField = new FlowFieldGrid({ minX: -22, minZ: -14, maxX: 22, maxZ: 14, cellSize: 2.0 });
     this.state = {
       seed,
       tick: 0,
@@ -131,6 +133,7 @@ export class MoSim {
       noticeReadyHitTimer: 0,
       noticeWeakTargetId: -1,
       noticeLeaderId: -1,
+      noticedKinds: [],
 
       bossScorePlayer: 0,
       bossScoreMirror: 0,
@@ -200,6 +203,7 @@ export class MoSim {
     this.flowField = buildRoomFlowField(layout.halfW, layout.halfH, layout.obstacles);
     this.lastPlayerCellX = -9999;
     this.lastPlayerCellZ = -9999;
+    this.lastFlowFieldTick = -9999;
     s.enemies = [];
     s.pendingWaves = [];
     s.waveBreathTimer = 0;
@@ -216,7 +220,7 @@ export class MoSim {
     if (!this.externalViewBounds) {
       s.viewBounds = { minX: s.px - 10.5, maxX: s.px + 10.5, minZ: s.pz - 6.8, maxZ: s.pz + 6.8 };
     }
-    this.updateFlowFieldIfPlayerMoved();
+    this.updateFlowFieldIfPlayerMoved(true);
     s.roomCleared = false;
     s.roomClearTime = 0;
     s.songTime = 0;
@@ -234,6 +238,7 @@ export class MoSim {
     s.noticeReadyHitTimer = 0;
     s.noticeWeakTargetId = -1;
     s.noticeLeaderId = -1;
+    s.noticedKinds = [];
     s.shellReady = this.hasGift('shell');
     s.beautifulUsedRoom = false;
     s.whisperScatterTimer = 0;
@@ -318,14 +323,17 @@ export class MoSim {
     s.pendingWaves = waves.slice(1);
   }
 
-  /** Recompute the coarse `0.5 m` flow field ONLY when Mơ enters a different grid cell. */
-  private updateFlowFieldIfPlayerMoved() {
-    // Recompute coarse flow field only when Mơ moves at least 1.0 m (keeps enemy steering crisp & ~4x faster in headless tests).
-    const c = this.flowField.worldToCell(this.state.px, this.state.pz);
-    if (Math.abs(c.cx - this.lastPlayerCellX) < 2 && Math.abs(c.cz - this.lastPlayerCellZ) < 2) return;
+  /** Recompute the coarse `2.0 m` flow field only when needed (solid obstacles + active enemies + player moved). */
+  private updateFlowFieldIfPlayerMoved(force = false) {
+    const s = this.state;
+    if (!force && (s.obstacles.length === 0 || s.enemies.length === 0)) return;
+    if (!force && s.tick - this.lastFlowFieldTick < 24) return;
+    const c = this.flowField.worldToCell(s.px, s.pz);
+    if (!force && Math.abs(c.cx - this.lastPlayerCellX) < 1 && Math.abs(c.cz - this.lastPlayerCellZ) < 1) return;
     this.lastPlayerCellX = c.cx;
     this.lastPlayerCellZ = c.cz;
-    this.flowField.computeField(this.state.px, this.state.pz);
+    this.lastFlowFieldTick = s.tick;
+    this.flowField.computeField(s.px, s.pz);
     this.flowFieldRebuilds++;
   }
 
@@ -343,7 +351,7 @@ export class MoSim {
     const s = this.state;
     const hw = s.roomHalfW;
     const hh = s.roomHalfH;
-    this.updateFlowFieldIfPlayerMoved();
+    this.updateFlowFieldIfPlayerMoved(true);
     for (let i = 0; i < kinds.length && s.enemies.length < 10; i++) {
       let rx = s.px;
       let rz = s.pz - 8.5;
@@ -410,6 +418,8 @@ export class MoSim {
       phase: 1,
       moveIndex: 0,
       vulnerableTimer: 0,
+      noticed: this.state.noticedKinds.includes(kind),
+      weakCooldown: 0,
     };
   }
 
@@ -480,15 +490,26 @@ export class MoSim {
   }
 
   step(rawInput: Partial<InputState>, dt = MO_DT) {
-    const input: InputState = { ...EMPTY_INPUT, ...rawInput };
+    const moveXIn = rawInput.moveX ?? 0;
+    const moveZIn = rawInput.moveZ ?? 0;
+    const aimXIn = rawInput.aimX ?? 0;
+    const aimZIn = rawInput.aimZ ?? 0;
+    const attackPressed = rawInput.attackPressed ?? false;
+    const attackHeld = rawInput.attackHeld ?? false;
+    const throwPressed = rawInput.throwPressed ?? false;
+    const dashPressed = rawInput.dashPressed ?? false;
+    const giftPressed = rawInput.giftPressed ?? false;
+    const interactPressed = rawInput.interactPressed ?? false;
+    const switchWeaponPressed = rawInput.switchWeaponPressed ?? false;
+    const chooseIndex = rawInput.chooseIndex ?? -1;
     const s = this.state;
     const t = this.tuning;
     s.tick++;
     s.time += dt;
-    s.events = [];
+    if (s.events.length > 0) s.events.length = 0;
 
     if (s.phase === 'gift_choice' || s.phase === 'door_choice') {
-      if (input.chooseIndex >= 0) this.choose(input.chooseIndex);
+      if (chooseIndex >= 0) this.choose(chooseIndex);
       return;
     }
     if (s.phase !== 'playing') return;
@@ -503,17 +524,17 @@ export class MoSim {
     }
 
     // Buffer buttons during hitstop so no press is ever dropped!
-    if (input.attackPressed) s.bufferedAttack = t.inputBufferSec;
-    if (input.dashPressed) s.bufferedDash = t.inputBufferSec;
-    if (input.throwPressed) s.bufferedThrow = t.inputBufferSec;
-    s.bufferedAttack = Math.max(0, s.bufferedAttack - dt);
-    s.bufferedDash = Math.max(0, s.bufferedDash - dt);
-    s.bufferedThrow = Math.max(0, s.bufferedThrow - dt);
+    if (attackPressed) s.bufferedAttack = t.inputBufferSec;
+    if (dashPressed) s.bufferedDash = t.inputBufferSec;
+    if (throwPressed) s.bufferedThrow = t.inputBufferSec;
+    s.bufferedAttack = s.bufferedAttack > dt ? s.bufferedAttack - dt : 0;
+    s.bufferedDash = s.bufferedDash > dt ? s.bufferedDash - dt : 0;
+    s.bufferedThrow = s.bufferedThrow > dt ? s.bufferedThrow - dt : 0;
 
     // Hitstop pauses actor/enemy motion briefly on hit impact (50–80 ms), while dash-cancel remains instant next tick!
     if (s.hitstopTimer > 0) {
       s.hitstopTimer = Math.max(0, s.hitstopTimer - dt);
-      if (input.dashPressed && s.dashCooldown <= 0) {
+      if (dashPressed && s.dashCooldown <= 0) {
         s.hitstopTimer = 0;
       } else {
         return;
@@ -521,21 +542,23 @@ export class MoSim {
     }
 
     // Weapon swap (draws the new weapon out of gold light with pink/blue glow!)
-    if (input.switchWeaponPressed) {
+    if (switchWeaponPressed) {
       s.weapon = s.weapon === 'staff' ? 'hat' : 'staff';
       s.weaponDrawTimer = 0.28;
       this.emit('weapon_draw', s.px, s.pz, s.weapon === 'hat', 0);
     }
 
     // ---- Beat clock & Ella's *Để ý* ("to notice") quiet slow-down ----
-    const [mx, mz, ml] = norm(input.moveX, input.moveZ);
+    const ml = Math.sqrt(moveXIn * moveXIn + moveZIn * moveZIn);
+    const mx = ml > 1e-6 ? moveXIn / ml : 0;
+    const mz = ml > 1e-6 ? moveZIn / ml : 0;
     const isMovingOrActing =
       ml > 0.08 ||
       s.dashTimer > 0 ||
-      input.dashPressed ||
-      input.attackPressed ||
-      input.throwPressed ||
-      input.giftPressed ||
+      dashPressed ||
+      attackPressed ||
+      throwPressed ||
+      giftPressed ||
       s.chorusTimer > 0;
     const isFighting = s.enemies.length > 0 && !s.roomCleared;
 
@@ -579,17 +602,21 @@ export class MoSim {
     const focusRamp = !s.noticeActive && s.stillTimer >= 0.12 && s.noticeCharge >= 0.45 ? 0.72 : 1.0;
     const worldDt = s.noticeActive ? dt * t.noticeSlowScale : dt * focusRamp;
     s.songTime += worldDt;
-    const beatSample = sampleBeat(s.songTime);
-    s.beatIndex = beatSample.index;
-    s.beatPulse = beatSample.pulse;
-    s.fingersOnly = beatSample.fingersOnly;
-    s.onBeat = beatSample.onBeat;
+    const safeSong = s.songTime > 0 ? s.songTime : 0;
+    const rawBeat = safeSong * (108 / 60);
+    const bIdx = rawBeat | 0;
+    const bPhase = rawBeat - bIdx;
+    const bDist = (bPhase < 0.5 ? bPhase : 1 - bPhase) * (60 / 108);
+    s.beatIndex = bIdx;
+    s.beatPulse = Math.exp(-bPhase * 5.2);
+    s.fingersOnly = bIdx < 4;
+    s.onBeat = bDist <= 0.135;
 
     // Aim direction (uses stick/mouse aim or gentle auto-aim toward closest living enemy).
-    const [axIn, azIn, alIn] = norm(input.aimX, input.aimZ);
+    const alIn = Math.sqrt(aimXIn * aimXIn + aimZIn * aimZIn);
     if (alIn > 0.1) {
-      s.facingX = axIn;
-      s.facingZ = azIn;
+      s.facingX = aimXIn / alIn;
+      s.facingZ = aimZIn / alIn;
     } else if (ml > 0.1) {
       const target = this.nearestEnemy(s.px, s.pz, 9.5);
       if (target) {
@@ -699,7 +726,7 @@ export class MoSim {
     s.px = clamp(s.px + s.pvx * dt, -s.roomHalfW + t.playerRadius, s.roomHalfW - t.playerRadius);
     s.pz = clamp(s.pz + s.pvz * dt, -s.roomHalfH + t.playerRadius, s.roomHalfH - t.playerRadius);
     this.resolveObstacles(s, 'player');
-    this.updateFlowFieldIfPlayerMoved();
+    this.updateFlowFieldIfPlayerMoved(false);
 
     // Small off-path pickups (health / memory note)
     for (const pk of s.pickups) {
@@ -713,10 +740,13 @@ export class MoSim {
     }
 
     // ---- Mirror Girl Phase 3: offer a hand (no hit — hold a quiet 2 s beat, then wake!) ----
-    const mirror = s.enemies.find((e) => e.kind === 'mirror_girl' && e.state === 'offer_hand');
+    let mirror: EnemyState | undefined;
+    for (let i = 0; i < s.enemies.length; i++) {
+      if (s.enemies[i].kind === 'mirror_girl' && s.enemies[i].state === 'offer_hand') { mirror = s.enemies[i]; break; }
+    }
     if (mirror) {
       const md = Math.hypot(mirror.x - s.px, mirror.z - s.pz);
-      if (md < 1.4 || (md < 2.2 && (input.interactPressed || input.attackPressed))) {
+      if (md < 1.4 || (md < 2.2 && (interactPressed || attackPressed))) {
         s.bossEndingTimer = t.bossEndingBeatSec;
         s.roomMessage = "You're beautiful.";
         this.emit('catch', mirror.x, mirror.z, true, 1);
@@ -725,12 +755,12 @@ export class MoSim {
     }
 
     // ---- Charged attack (hold Attack) & primary attack (next-frame response!) ----
-    if (input.attackHeld && s.dashTimer <= 0 && !mirror) {
+    if (attackHeld && s.dashTimer <= 0 && !mirror) {
       s.chargeTime += dt;
-    } else if (!input.attackHeld && s.chargeTime >= t.chargeTimeSec && s.dashTimer <= 0 && !mirror) {
+    } else if (!attackHeld && s.chargeTime >= t.chargeTimeSec && s.dashTimer <= 0 && !mirror) {
       this.performChargedAttack();
       s.chargeTime = 0;
-    } else if (!input.attackHeld) {
+    } else if (!attackHeld) {
       s.chargeTime = 0;
     }
 
@@ -749,7 +779,7 @@ export class MoSim {
     }
 
     // ---- Gift active burst / 4-second playable weapon chorus (Job 209) ----
-    if (input.giftPressed && s.giftMeter >= t.giftMeterMax && !mirror && s.chorusTimer <= 0) {
+    if (giftPressed && s.giftMeter >= t.giftMeterMax && !mirror && s.chorusTimer <= 0) {
       s.giftMeter = 0;
       s.chorusTimer = t.chorusDurationSec;
       s.chorusDuration = t.chorusDurationSec;
@@ -776,20 +806,22 @@ export class MoSim {
     }
 
     // ---- Update projectiles, decoys, crayon lines, hazard lanes, enemies ----
-    s.crayonLines = s.crayonLines.filter((c) => {
-      c.life -= worldDt;
-      return c.life > 0;
-    });
+    if (s.crayonLines.length > 0) {
+      s.crayonLines = s.crayonLines.filter((c) => {
+        c.life -= worldDt;
+        return c.life > 0;
+      });
+    }
     this.updateProjectiles(worldDt);
     this.updateDecoys(worldDt);
     this.updateHazardLanes(worldDt);
     this.updateEnemies(worldDt);
     this.pruneDeadEnemies();
 
-    if (s.lastPlayerMove && s.phase === 'playing') {
+    if (s.lastPlayerMove && s.phase === 'playing' && s.enemies.length === 1 && s.tick % 900 === 0) {
       // Keep Mirror Girl Phase 2 exciting: summon occasional whisper echoes when field clears!
-      const boss = s.enemies.find((e) => e.kind === 'mirror_girl' && e.phase === 2);
-      if (boss && s.enemies.length === 1 && s.tick % 900 === 0) {
+      const b0 = s.enemies[0];
+      if (b0.kind === 'mirror_girl' && b0.phase === 2) {
         this.spawnWave(['whisper', 'whisper', 'whisper', 'whisper', 'whisper']);
       }
     }
@@ -797,7 +829,7 @@ export class MoSim {
     if (!s.roomCleared && s.enemies.length === 0) {
       if (s.pendingWaves.length > 0) {
         if (s.waveBreathTimer <= 0) {
-          s.waveBreathTimer = s.difficulty === 'brave' ? 2.8 : t.waveBreathSec;
+          s.waveBreathTimer = s.difficulty === 'brave' ? 2.0 : t.waveBreathSec;
           return;
         }
         s.waveBreathTimer = Math.max(0, s.waveBreathTimer - dt);
@@ -876,11 +908,20 @@ export class MoSim {
     let bestScore = Infinity;
     for (const e of s.enemies) {
       if (e.state === 'offer_hand') continue;
-      const d = Math.hypot(e.x - s.px, e.z - s.pz);
+      const d = dist2D(e.x - s.px, e.z - s.pz);
       const score = e.state === 'windup' ? d * 0.45 : d;
       if (score < bestScore) {
         bestScore = score;
         weak = e;
+      }
+    }
+    // Mark every visible enemy's kind in this room so what Ella notices once stays marked until the next room!
+    for (const e of s.enemies) {
+      if (e.state === 'offer_hand') continue;
+      if (dist2D(e.x - s.px, e.z - s.pz) <= 14.5) {
+        e.noticed = true;
+        e.weakCooldown = 0;
+        if (!s.noticedKinds.includes(e.kind)) s.noticedKinds.push(e.kind);
       }
     }
     s.noticeLeaderId = leader ? leader.id : -1;
@@ -1160,6 +1201,7 @@ export class MoSim {
   }
 
   private updateDecoys(dt: number) {
+    if (this.state.decoys.length === 0) return;
     this.state.decoys = this.state.decoys.filter((d) => {
       d.life -= dt;
       return d.life > 0;
@@ -1183,11 +1225,15 @@ export class MoSim {
     if (e.state === 'offer_hand') return;
     const s = this.state;
     const vulnMult = e.vulnerableTimer > 0 ? 2.0 : 1.0; // Double damage on dodge openings!
-    // Để ý bonus: hitting along a gold notice line deals strong damage, interrupts wind-up, slows & grants brief step-in safety!
+    // Để ý bonus: hitting a noticed weak spot (persists for the room!) deals ~3x damage,
+    // interrupts wind-ups, pushes nearby attackers back to open a gap, and grants step-out safety!
     let noticeMult = 1.0;
-    if (this.noticeSwingActive || ((s.noticeActive || s.noticeReadyHitTimer > 0) && (e.id === s.noticeWeakTargetId || e.id === s.noticeLeaderId || e.telegraph))) {
+    const isFreshNoticedWeak = Boolean(e.noticed && (e.weakCooldown ?? 0) <= 0);
+    const isNoticeSwing = this.noticeSwingActive || ((s.noticeActive || s.noticeReadyHitTimer > 0) && (e.id === s.noticeWeakTargetId || e.id === s.noticeLeaderId || Boolean(e.telegraph)));
+    if (isFreshNoticedWeak || isNoticeSwing) {
       noticeMult = this.tuning.noticeHitMult;
-      if (!this.noticeSwingActive) {
+      e.weakCooldown = 2.4;
+      if (isNoticeSwing && !this.noticeSwingActive) {
         s.noticeReadyHitTimer = 0;
         s.noticeWeakTargetId = -1;
         s.noticeLeaderId = -1;
@@ -1195,10 +1241,27 @@ export class MoSim {
       if (e.telegraph) {
         e.telegraph = undefined;
         e.state = 'recover';
-        e.stateTimer = 0.7;
+        e.stateTimer = 1.25;
       }
-      e.slowTimer = Math.max(e.slowTimer, 1.0);
-      s.hurtInvuln = Math.max(s.hurtInvuln, 0.25);
+      e.slowTimer = Math.max(e.slowTimer, 1.5);
+      // Open a clear gap in the fight around Ella when she reads a weak point!
+      for (const other of s.enemies) {
+        if (other.id === e.id || other.state === 'offer_hand') continue;
+        const od = dist2D(other.x - s.px, other.z - s.pz);
+        if (od <= 3.3) {
+          other.slowTimer = Math.max(other.slowTimer, 1.25);
+          if (other.telegraph && (other.kind === 'whisper' || od <= 2.7)) {
+            other.telegraph = undefined;
+            other.state = 'recover';
+            other.stateTimer = Math.max(other.stateTimer, 0.9);
+          }
+          const ox = (other.x - s.px) / (od || 1);
+          const oz = (other.z - s.pz) / (od || 1);
+          other.vx += ox * 4.5;
+          other.vz += oz * 4.5;
+        }
+      }
+      s.hurtInvuln = Math.max(s.hurtInvuln, 0.45);
     }
     const finalDmg = dmg * vulnMult * noticeMult;
     e.hp -= finalDmg;
@@ -1312,7 +1375,8 @@ export class MoSim {
     const s = this.state;
     const t = this.tuning;
     const decoy = s.decoys[0];
-    let activeAttackers = s.enemies.reduce((acc, e) => acc + (e.state === 'windup' ? 1 : 0), 0);
+    let activeAttackers = 0;
+    for (let i = 0; i < s.enemies.length; i++) if (s.enemies[i].state === 'windup') activeAttackers++;
 
     for (let idx = 0; idx < s.enemies.length; idx++) {
       const e = s.enemies[idx];
@@ -1320,6 +1384,7 @@ export class MoSim {
       e.slowTimer = Math.max(0, e.slowTimer - dt);
       e.vulnerableTimer = Math.max(0, e.vulnerableTimer - dt);
       e.cooldown = Math.max(0, e.cooldown - dt);
+      if (e.weakCooldown && e.weakCooldown > 0) e.weakCooldown = Math.max(0, e.weakCooldown - dt);
       if (e.state === 'offer_hand') {
         e.vx *= Math.exp(-10 * dt);
         e.vz *= Math.exp(-10 * dt);
@@ -1333,7 +1398,7 @@ export class MoSim {
         e.z = clamp(e.z + e.vz * dt, -s.roomHalfH + e.radius + 0.15, s.roomHalfH - e.radius - 0.15);
         for (const other of s.enemies) {
           if (other.id === e.id || (e.arcHitIds && e.arcHitIds.includes(other.id))) continue;
-          if (Math.hypot(other.x - e.x, other.z - e.z) <= e.radius + other.radius + 0.35) {
+          if (dist2D(other.x - e.x, other.z - e.z) <= e.radius + other.radius + 0.35) {
             e.arcHitIds = e.arcHitIds ?? [];
             e.arcHitIds.push(other.id);
             const [kx, kz] = norm(e.vx, e.vz);
@@ -1351,7 +1416,7 @@ export class MoSim {
       const tz = decoy ? decoy.z : s.pz;
       const dx = tx - e.x;
       const dz = tz - e.z;
-      const dist = Math.hypot(dx, dz) || 1;
+      const dist = dist2D(dx, dz) || 1;
       const ux = dx / dist;
       const uz = dz / dist;
 
@@ -1361,7 +1426,7 @@ export class MoSim {
           if (other.id === e.id || other.slowTimer <= 0) continue;
           const ox = other.x - e.x;
           const oz = other.z - e.z;
-          const od = Math.hypot(ox, oz) || 1;
+          const od = dist2D(ox, oz) || 1;
           if (od < 5.5 && od > 0.8) {
             e.vx += (ox / od) * t.undertowPull * dt;
             e.vz += (oz / od) * t.undertowPull * dt;
@@ -1381,7 +1446,7 @@ export class MoSim {
           e.telegraph = undefined;
           e.state = 'recover';
           const brave = s.difficulty === 'brave';
-          e.stateTimer = isHeavy ? (brave ? 1.15 : t.enemyRecoverHeavySec) : (brave ? 0.88 : t.enemyRecoverLightSec);
+          e.stateTimer = isHeavy ? (brave ? 0.88 : t.enemyRecoverHeavySec) : (brave ? 0.65 : t.enemyRecoverLightSec);
         }
       } else if (e.state === 'recover') {
         e.stateTimer -= dt;
@@ -1404,7 +1469,7 @@ export class MoSim {
         let moveZ = uz;
         if (!decoy && dist > 2.1) {
           const ff = this.flowField.sample(e.x, e.z);
-          if (Math.hypot(ff.x, ff.z) > 0.1) {
+          if (dist2D(ff.x, ff.z) > 0.1) {
             moveX = ff.x;
             moveZ = ff.z;
           }
@@ -1438,7 +1503,7 @@ export class MoSim {
           const cz = cl.z1 + sz * u;
           const cdx = e.x - cx;
           const cdz = e.z - cz;
-          const cd = Math.hypot(cdx, cdz);
+          const cd = dist2D(cdx, cdz);
           if (cd < e.radius + t.crayonHalfWidth + 0.5) {
             const [lx, lz] = norm(sx, sz);
             const [nx, nz] = cd > 1e-4 ? [cdx / cd, cdz / cd] : [-lz, lx];
@@ -1483,7 +1548,7 @@ export class MoSim {
         const b = s.enemies[j];
         const dx = b.x - a.x;
         const dz = b.z - a.z;
-        const d = Math.hypot(dx, dz) || 1e-4;
+        const d = dist2D(dx, dz) || 1e-4;
         const minD = a.radius + b.radius + 0.22;
         if (d < minD) {
           const push = (minD - d) * 0.5;
@@ -1503,7 +1568,7 @@ export class MoSim {
 
   private startEnemyTelegraph(e: EnemyState, tx: number, tz: number, ux: number, uz: number) {
     const t = this.tuning;
-    const cdMul = this.state.difficulty === 'brave' ? 0.82 : 1.0;
+    const cdMul = this.state.difficulty === 'brave' ? 0.65 : 1.0;
     e.state = 'windup';
     if (e.kind === 'roll_call') {
       e.cooldown = t.rollCallCooldown * cdMul;
@@ -1601,7 +1666,7 @@ export class MoSim {
     const t = this.tuning;
     const dx = s.px - tg.x;
     const dz = s.pz - tg.z;
-    const dist = Math.hypot(dx, dz);
+    const dist = dist2D(dx, dz);
     let hit = false;
 
     if (tg.kind === 'circle') {
@@ -1683,22 +1748,29 @@ export class MoSim {
 
   private pruneDeadEnemies() {
     const s = this.state;
-    const hadRollCall = s.enemies.some((e) => e.kind === 'roll_call');
-    const alive: EnemyState[] = [];
-    for (const e of s.enemies) {
-      if (e.hp <= 0) {
-        s.totalKills++;
-        s.hitstopTimer = Math.max(s.hitstopTimer, this.tuning.hitstopKillSec);
-        this.emit('enemy_kill', e.x, e.z, true, 0);
-      } else {
-        alive.push(e);
+    if (s.enemies.length > 0) {
+      const alive: EnemyState[] = [];
+      let hadRollCall = false;
+      let anyDead = false;
+      for (const e of s.enemies) {
+        if (e.kind === 'roll_call') hadRollCall = true;
+        if (e.hp <= 0) {
+          anyDead = true;
+          s.totalKills++;
+          s.hitstopTimer = Math.max(s.hitstopTimer, this.tuning.hitstopKillSec);
+          this.emit('enemy_kill', e.x, e.z, true, 0);
+        } else {
+          alive.push(e);
+        }
       }
-    }
-    s.enemies = alive;
-    // Beating the last Roll Call in the room restores every lost accent and letter!
-    if (hadRollCall && !alive.some((e) => e.kind === 'roll_call') && s.nameStage > 0) {
-      s.nameStage = 0;
-      this.emit('catch', s.px, s.pz, true, 0);
+      if (anyDead) {
+        s.enemies = alive;
+        // Beating the last Roll Call in the room restores every lost accent and letter!
+        if (hadRollCall && !alive.some((e) => e.kind === 'roll_call') && s.nameStage > 0) {
+          s.nameStage = 0;
+          this.emit('catch', s.px, s.pz, true, 0);
+        }
+      }
     }
   }
 
@@ -1707,7 +1779,7 @@ export class MoSim {
     let bestD = maxDist;
     for (const e of this.state.enemies) {
       if (e.state === 'offer_hand') continue;
-      const d = Math.hypot(e.x - x, e.z - z);
+      const d = dist2D(e.x - x, e.z - z);
       if (d < bestD) {
         bestD = d;
         best = e;

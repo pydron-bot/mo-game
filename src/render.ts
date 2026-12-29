@@ -114,6 +114,10 @@ export class MoRenderer {
   private rippleRings: THREE.Mesh[] = [];
   private rippleAges = [0, 0.55, 1.1];
   private enemyReflIM: THREE.InstancedMesh;
+  private enemyRippleIM: THREE.InstancedMesh;
+  private weakMarkIM: THREE.InstancedMesh;
+  /** Reserved attachment hook for the Studio agent's upcoming long dark brown braid with ribbon. */
+  readonly braidAnchor = new THREE.Group();
   private cornerSprayL: THREE.Mesh | null = null;
   private cornerSprayR: THREE.Mesh | null = null;
   private drawArc: THREE.Mesh;
@@ -188,11 +192,11 @@ export class MoRenderer {
     this.scene.background = new THREE.Color(lacquerMode ? 0x0a0605 : 0x1f2226);
     this.scene.fog = new THREE.Fog(lacquerMode ? 0x0a0605 : 0x1f2226, lacquerMode ? 42 : 34, lacquerMode ? 88 : 68);
 
-    // Warm moonlit balance so lacquer water, Mơ, and folded-paper school enemies read clearly on phones!
-    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xf8ecd2 : 0xf3f4f6, lacquerMode ? 0x3b2d20 : 0x3b3f46, lacquerMode ? 1.55 : 1.45);
-    const key = new THREE.DirectionalLight(lacquerMode ? 0xffe8ba : 0xffffff, lacquerMode ? 1.65 : 1.2);
+    // Warm moonlit key + cool silver-blue rim edge light so Ella and enemies lift cleanly off the dark pond!
+    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xf8ecd2 : 0xf3f4f6, lacquerMode ? 0x3b2d20 : 0x3b3f46, lacquerMode ? 1.48 : 1.45);
+    const key = new THREE.DirectionalLight(lacquerMode ? 0xffe8ba : 0xffffff, lacquerMode ? 1.62 : 1.2);
     key.position.set(10, 18, 12);
-    const rim = new THREE.DirectionalLight(0xffe0aa, 0.85);
+    const rim = new THREE.DirectionalLight(lacquerMode ? 0xa8caff : 0xffe0aa, lacquerMode ? 1.15 : 0.85);
     rim.position.set(-12, 9, -12);
     this.scene.add(hemi, key, rim);
 
@@ -211,8 +215,8 @@ export class MoRenderer {
       telegraphDanger: new THREE.MeshBasicNodeMaterial({ color: 0xc93322, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false }),
       obstacle: new THREE.MeshStandardNodeMaterial({ color: lacquerMode ? 0x453a30 : 0x565b63, roughness: lacquerMode ? 0.56 : 0.85 }),
       hazard: new THREE.MeshBasicNodeMaterial({ color: 0xd94826, transparent: true, opacity: 0.88 }),
-      hpBg: new THREE.MeshBasicNodeMaterial({ color: 0x14100d }),
-      hpFill: new THREE.MeshBasicNodeMaterial({ color: lacquerMode ? 0xf2ead8 : 0xe5e7eb }),
+      hpBg: new THREE.MeshBasicNodeMaterial({ color: 0x1b110d }),
+      hpFill: new THREE.MeshBasicNodeMaterial({ color: 0xc2d0c8, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
     };
     fx(this.mats.mirror as THREE.MeshStandardNodeMaterial).add(silhouetteRimFeature(0xffdfa0, 0.72).feature);
 
@@ -262,7 +266,7 @@ export class MoRenderer {
         let nm = seenMat.get(src);
         if (!nm) {
           nm = toNodeMaterial<THREE.NodeMaterial>(src);
-          fx(nm).add(silhouetteRimFeature(0xffcae0, 0.68).feature);
+          fx(nm).add(silhouetteRimFeature(0xdbeeff, 0.78).feature);
           seenMat.set(src, nm);
         }
         mesh.material = nm;
@@ -311,11 +315,23 @@ export class MoRenderer {
       this.rippleRings.push(rr);
     }
 
-    // Soft enemy pond reflections in 1 InstancedMesh draw (reuses telegraphFill — 0 extra materials!).
-    this.enemyReflIM = new THREE.InstancedMesh(new THREE.CircleGeometry(0.55, 14), this.mats.telegraphFill, MAX_ENEMIES);
+    // Tight soft contact shadows + delicate ripple rings directly underneath enemies (0 extra materials!).
+    this.enemyReflIM = new THREE.InstancedMesh(new THREE.CircleGeometry(0.45, 16), this.mats.telegraphFill, MAX_ENEMIES);
     this.enemyReflIM.count = 0;
     this.enemyReflIM.frustumCulled = false;
     this.scene.add(this.enemyReflIM);
+    this.enemyRippleIM = new THREE.InstancedMesh(new THREE.RingGeometry(0.48, 0.525, 24), this.mats.hpFill, MAX_ENEMIES);
+    this.enemyRippleIM.count = 0;
+    this.enemyRippleIM.frustumCulled = false;
+    this.scene.add(this.enemyRippleIM);
+    // Persistent room-wide weak-spot diamond markers for noticed enemies (reuses telegraphGold — 0 extra materials!).
+    this.weakMarkIM = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.14, 0), this.mats.telegraphGold, MAX_ENEMIES);
+    this.weakMarkIM.count = 0;
+    this.weakMarkIM.frustumCulled = false;
+    this.scene.add(this.weakMarkIM);
+    this.braidAnchor.name = 'ella-braid-anchor';
+    this.braidAnchor.position.set(0, 1.04, -0.09);
+    this.playerGroup.add(this.braidAnchor);
 
     // Subtle foliage leaf sprays dipping over the upper corners on the pond room (like the sheet!).
     if (lacquerMode && this.lacquer) {
@@ -409,7 +425,7 @@ export class MoRenderer {
       // Pooled Roll Call (shared single node material!)
       const rcProto = rollCall();
       const rcMat = toNodeMaterial<THREE.MeshStandardNodeMaterial>(rcProto.material as THREE.Material);
-      fx(rcMat).add(silhouetteRimFeature(0xffd284, 0.34).feature);
+      fx(rcMat).add(silhouetteRimFeature(0xaed0ff, 0.58).feature);
       for (let i = 0; i < MAX_ROLL_CALLS; i++) {
         const m = new THREE.Mesh(rcProto.geometry, rcMat);
         m.visible = false;
@@ -420,7 +436,7 @@ export class MoRenderer {
       // Pooled Perfect Score (shared single node material!)
       const psProto = perfectScore();
       const psMat = toNodeMaterial<THREE.MeshStandardNodeMaterial>(psProto.material as THREE.Material);
-      fx(psMat).add(silhouetteRimFeature(0xffcf7a, 0.38).feature);
+      fx(psMat).add(silhouetteRimFeature(0xaed0ff, 0.58).feature);
       for (let i = 0; i < MAX_SCORES; i++) {
         const m = new THREE.Mesh(psProto.geometry, psMat);
         m.visible = false;
@@ -443,15 +459,15 @@ export class MoRenderer {
     this.mirrorRig.visible = false;
     this.scene.add(this.mirrorRig);
 
-    // Aux HP bars & telegraph floor indicators
-    const hpBgGeo = new THREE.PlaneGeometry(1.08, 0.14);
-    const hpFillGeo = new THREE.PlaneGeometry(1.0, 0.09);
+    // Razor-thin lacquer HP bar strokes (shown ONLY after the first hit on any enemy!).
+    const hpBgGeo = new THREE.PlaneGeometry(0.92, 0.062);
+    const hpFillGeo = new THREE.PlaneGeometry(0.86, 0.036);
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const hpRoot = new THREE.Group();
       hpRoot.visible = false;
       const hpBarBg = new THREE.Mesh(hpBgGeo, this.mats.hpBg);
       hpBarBg.rotation.x = -0.62;
-      const hpBarFill = new THREE.Mesh(hpFillGeo, this.mats.hpFill);
+      const hpBarFill = new THREE.Mesh(hpFillGeo, this.mats.telegraphDanger);
       hpBarFill.position.set(0, 0, 0.012);
       hpBarFill.rotation.x = -0.62;
       hpRoot.add(hpBarBg, hpBarFill);
@@ -1081,8 +1097,8 @@ export class MoRenderer {
         aux.hpRoot.position.set(e.x, 2.45 + arcY, e.z);
       }
 
-      // Thin crisp HP bar billboard (hidden on full-HP Whispers so swarms read cleanly!).
-      aux.hpRoot.visible = e.state !== 'offer_hand' && (e.kind !== 'whisper' || e.hp < e.maxHp);
+      // Thin crisp lacquer HP stroke (hidden until first hit on ALL enemies!).
+      aux.hpRoot.visible = e.state !== 'offer_hand' && e.hp < e.maxHp;
       aux.hpRoot.quaternion.copy(this.camera.quaternion);
       aux.hpBarBg.rotation.x = 0;
       aux.hpBarFill.rotation.x = 0;
@@ -1142,23 +1158,46 @@ export class MoRenderer {
       this.whisperFlock.mesh.visible = wCount > 0;
       this.whisperFlock.mesh.instanceMatrix.needsUpdate = true;
     }
-    // Soft pond reflections beneath every active enemy (1 InstancedMesh draw!).
+    // Tight contact shadow + subtle expanding ripple ring right beneath every enemy's body + persistent weak-spot diamonds!
     let reflCount = 0;
-    if (isPondRoom) {
-      for (const e of state.enemies) {
-        if (reflCount >= MAX_ENEMIES) break;
-        const sc = e.kind === 'perfect_score' ? 1.35 : e.kind === 'roll_call' ? 0.95 : e.kind === 'mirror_girl' ? 0.85 : 0.62;
-        this.tmpPos.set(e.x, 0.008, e.z + sc * 0.25);
+    let weakCount = 0;
+    for (const e of state.enemies) {
+      if (isPondRoom && reflCount < MAX_ENEMIES) {
+        const sc = e.kind === 'perfect_score' ? 1.25 : e.kind === 'roll_call' ? 0.92 : e.kind === 'mirror_girl' ? 0.85 : 0.48;
         this.tmpEuler.set(-Math.PI / 2, 0, 0);
         this.tmpQ.setFromEuler(this.tmpEuler);
-        this.tmpScale.set(sc * 0.78, sc * 0.95, 1);
+        // Tight contact directly below the paper body (no drifting gray oval off to the front!)
+        this.tmpPos.set(e.x, 0.011, e.z);
+        this.tmpScale.set(sc * 0.62, sc * 0.54, 1);
         this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
-        this.enemyReflIM.setMatrixAt(reflCount++, this.tmpMat4);
+        this.enemyReflIM.setMatrixAt(reflCount, this.tmpMat4);
+
+        const rPulse = ((this.elapsedSec * 0.7 + e.id * 0.37) % 1);
+        this.tmpPos.set(e.x, 0.015, e.z);
+        this.tmpScale.setScalar(sc * (0.78 + rPulse * 0.38));
+        this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
+        this.enemyRippleIM.setMatrixAt(reflCount, this.tmpMat4);
+        reflCount++;
+      }
+      if (e.noticed && (e.weakCooldown ?? 0) <= 0 && e.state !== 'offer_hand' && e.id !== state.noticeWeakTargetId && weakCount < MAX_ENEMIES) {
+        const wy = e.kind === 'mirror_girl' ? 2.15 : e.kind === 'perfect_score' ? 1.92 : e.kind === 'roll_call' ? 1.76 : 1.18;
+        this.tmpPos.set(e.x, wy + Math.sin(this.elapsedSec * 5.0 + e.id) * 0.07, e.z);
+        this.tmpEuler.set(0, this.elapsedSec * 3.0 + e.id, 0);
+        this.tmpQ.setFromEuler(this.tmpEuler);
+        this.tmpScale.setScalar(1.0);
+        this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
+        this.weakMarkIM.setMatrixAt(weakCount++, this.tmpMat4);
       }
     }
     this.enemyReflIM.count = reflCount;
     this.enemyReflIM.visible = reflCount > 0;
     this.enemyReflIM.instanceMatrix.needsUpdate = true;
+    this.enemyRippleIM.count = reflCount;
+    this.enemyRippleIM.visible = reflCount > 0;
+    this.enemyRippleIM.instanceMatrix.needsUpdate = true;
+    this.weakMarkIM.count = weakCount;
+    this.weakMarkIM.visible = weakCount > 0;
+    this.weakMarkIM.instanceMatrix.needsUpdate = true;
     for (let i = rcCount; i < MAX_ROLL_CALLS; i++) this.rollCallPool[i].visible = false;
     for (let i = psCount; i < MAX_SCORES; i++) this.scorePool[i].visible = false;
     if (!hasMirror) this.mirrorRig.visible = false;
