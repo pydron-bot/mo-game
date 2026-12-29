@@ -8,8 +8,10 @@ const bell = (x: number) => Math.exp(-x * x);
 // The front and profile are two continuous curves in the same coordinate
 // system as the paper pattern. Evaluate them again for ink on the surface.
 function width(y: number) {
-  const t = (y - 1112) / 135;
-  return Math.sqrt(Math.max(0, 1 - t * t)) * (98 + 13 * bell((y - 1037) / 44));
+  const t = (y - 1112) / (y < 1112 ? 127 : 135);
+  return (
+    Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), y < 1112 ? 2.08 : 2)), 0.5) * (98 + 13 * bell((y - 1037) / 44))
+  );
 }
 function center(y: number) {
   return 9 + 40 * (1 - fade(y, 977, 1084)) + 19 * (1 - fade(y, 1000, 1085));
@@ -18,22 +20,22 @@ function center(y: number) {
 // under the lower lip, over the nose and up to the forehead. Keep these
 // landmarks in both meshes so the profile survives the phone reduction.
 const section = [
-  [977, 68],
-  [980, 88],
-  [986, 103],
-  [995, 111],
-  [1005, 113],
-  [1013, 111],
-  [1021, 117],
-  [1027, 115],
-  [1032, 119],
-  [1038, 115],
-  [1046, 115],
-  [1051, 117],
-  [1056, 127],
-  [1063, 134],
-  [1068, 134],
-  [1075, 127],
+  [985, 68],
+  [987, 93],
+  [992, 108],
+  [997, 117],
+  [1005, 122],
+  [1013, 123],
+  [1021, 127],
+  [1027, 128],
+  [1032, 131],
+  [1038, 129],
+  [1046, 131],
+  [1051, 131],
+  [1056, 135],
+  [1063, 142],
+  [1068, 142],
+  [1075, 132],
   [1084, 121],
   [1094, 119],
   [1106, 121],
@@ -49,7 +51,7 @@ const section = [
   [1247, 9],
 ];
 function profile(y: number) {
-  y = Math.min(1247, Math.max(977, y));
+  y = Math.min(1247, Math.max(985, y));
   const j = Math.max(
     1,
     section.findIndex(([h]) => h >= y),
@@ -74,12 +76,13 @@ function relief(x: number, y: number) {
     projection(y) * bell(x / (y < 1047 ? 23 : 13)) + 4 * bell((Math.abs(x) - 62) / 30) * bell((y - 1051) / 26)
   );
 }
+const round = (t: number) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 1.7)), 0.56);
 function depth(y: number) {
   return profile(y) - center(y) - projection(y);
 }
 function cheek(x: number, y: number, offset = 2): Point {
   const t = Math.min(1, Math.abs(x) / Math.max(width(y), 0.001));
-  return [x, y, center(y) + depth(y) * Math.sqrt(1 - t * t) + relief(x, y) + offset];
+  return [x, y, center(y) + depth(y) * round(t) + relief(x, y) + offset];
 }
 
 export function face(close: boolean, expression: Expression) {
@@ -94,6 +97,7 @@ export function face(close: boolean, expression: Expression) {
   if (close) {
     for (let i = heights.length - 1; i > 0; i -= 2) heights.splice(i, 0, (heights[i - 1] + heights[i]) / 2);
   }
+  g.ink = 'skull';
   g.surface(
     close ? 42 : 24,
     heights.length - 1,
@@ -105,10 +109,18 @@ export function face(close: boolean, expression: Expression) {
       const y = heights[j];
       const x = width(y) * Math.sin(angle);
       const c = Math.cos(angle);
-      return [x, y, center(y) + depth(y) * c + (c > 0 ? relief(x, y) : 0)];
+      // Opening the jaw lengthens the lower face a little. The cheeks
+      // stay put, so the eye and brow meshes still meet the surface.
+      const jaw = grin ? 12 * (1 - fade(y, 985, 1018)) : 0;
+      return [
+        x,
+        y - jaw,
+        center(y) + depth(y) * (c > 0 ? round(Math.sin(angle)) : c) + (c > 0 ? relief(x, y) : 0),
+      ];
     },
     true,
   );
+  g.ink = undefined;
   const skull = g.vertexCount;
   g.loft(
     'neck',
@@ -127,6 +139,7 @@ export function face(close: boolean, expression: Expression) {
     // A rolled helix surrounding a recessed, warmer bowl. The back
     // tucks into the temple even when the head is turned in profile.
     const ear = g.vertexCount;
+    g.ink = 'ear';
     const rings = [
       [0, 103],
       [0.35, 104],
@@ -148,36 +161,39 @@ export function face(close: boolean, expression: Expression) {
           a = 2 * Math.PI * u;
         const dy = r * Math.cos(a);
         const dz = r * Math.sin(a) * (23 + 3 * dy);
-        return [s * (x - 4 * dy - 0.46 * dz - 4), 1066 + 27 * dy, 26 + 0.89 * dz - 5 * dy + 0.46 * (x - 103)];
+        return [s * (x - 6 - 2 * dy - 0.46 * dz), 1067 + 30 * dy, 8 + 0.8 * dz - 5 * dy + 0.46 * (x - 103)];
       },
       true,
     );
+    g.ink = undefined;
     bowls.push({ ear, cols });
     g.stroke(
       'head',
       0xa05132,
       [
-        [s * 109, 1055, 34],
-        [s * 105, 1062, 29],
-        [s * 107, 1070, 22],
-        [s * 113, 1077, 26],
-        [s * 109, 1073, 34],
+        [s * 112, 1055, 16],
+        [s * 108, 1062, 11],
+        [s * 110, 1072, 4],
+        [s * 116, 1082, 8],
+        [s * 112, 1078, 16],
       ],
       1.4,
       0.5,
     );
     // A clipped iris spans the aperture. The lid cuts the top and just
     // touches the bottom. Its two reflections share the glance joint.
+    const eyeRadius = still || grin ? 20 : 23;
     const eye = (a: number, v: number, h: number): Point => {
-      const x = s * (55 + 24 * a);
+      const x = s * (55 + eyeRadius * a);
       const k = Math.sqrt(Math.max(0, 1 - a * a));
-      const y = 1088 + (set ? 6 : 2) * a + (joy ? 12 * (1 - a * a) : k * (v * (set ? 27 : 33) - 14));
+      const y =
+        1088 + (still ? 3 : 0) + (set ? 6 : 2) * a + (joy ? 12 * (1 - a * a) : k * (v * (set ? 27 : 33) - 14));
       return cheek(x, y, h);
     };
     const gaze = s > 0 ? 'gazeL' : 'gazeR';
     if (!joy) {
       g.surface(n, 3, 'eyes', 0xfff5de, (u, v) => eye(2 * u - 1, v, 3.2));
-      const dx = -0.06 + (still || grin ? 0.32 * s : 0);
+      const dx = -0.06 + (still || grin ? 0.24 * s : 0);
       for (const [w, low, high, color, h] of [
         [0.625, 0.008, 1, 0x42241a, 5.3],
         [0.49, 0.09, 1, 0x201412, 6.4],
@@ -199,7 +215,7 @@ export function face(close: boolean, expression: Expression) {
           0xfff9e6,
           (u, v) =>
             eye(
-              dx + (s * (du + r * v * Math.cos(u * 2 * Math.PI))) / 25,
+              dx + (s * (du + r * v * Math.cos(u * 2 * Math.PI))) / eyeRadius,
               dv + (r * v * Math.sin(u * 2 * Math.PI)) / 35,
               7.7,
             ),
@@ -209,23 +225,29 @@ export function face(close: boolean, expression: Expression) {
     }
     const lid = Array.from({ length: 11 }, (_, i) => eye(-Math.cos((i * Math.PI) / 10), 1, 7));
     g.stroke('eyes', 0x2b1210, lid, 1.55, 2.95);
-    g.stroke('eyes', 0x2b1210, [lid[9], cheek(s * 80, 1092, 5), cheek(s * 83, 1094, 4)], 3, 0.2);
+    g.stroke(
+      'eyes',
+      0x2b1210,
+      [lid[9], cheek(s * (56 + eyeRadius), 1092, 5), cheek(s * (59 + eyeRadius), 1094, 4)],
+      3,
+      0.2,
+    );
     g.surface(n, 1, 'brows', ink, (u, v) => {
-      const y = set ? 1118 + u * 24 : 1121 + 8 * Math.sin(Math.PI * u) - s * (still ? 6 : 0.8) - u * 3;
-      return cheek(s * (24 + 55 * u), y + (v - 0.5) * (1 + 9 * Math.sin(Math.PI * u)), 4);
+      const y = set
+        ? 1118 + u * 24
+        : (still || grin ? 1130 : 1121) + 8 * Math.sin(Math.PI * u) - s * (still ? 6 : 0.8) - u * 3;
+      return cheek(s * (24 + 55 * u), y + (v - 0.5) * (3 + 11 * Math.sin(Math.PI * u)), 4);
     });
     if (close)
       for (const [x, y, r] of [
-        [19, 1061, 1.55],
-        [35, 1068, 1.55],
-        [49, 1058, 1.9],
-        [56, 1066, 1.55],
-        [67, 1061, 1.6],
-        [75, 1069, 1.2],
+        [24, 1061, 2.2],
+        [42, 1066, 2.1],
+        [53, 1056, 2.5],
+        [69, 1063, 2.2],
       ]) {
         g.surface(
           7,
-          1,
+          2,
           'head',
           0xc77752,
           (u, v) =>
@@ -233,20 +255,20 @@ export function face(close: boolean, expression: Expression) {
           true,
         );
       }
-    g.stroke('head', 0x92452c, [cheek(6 * s, 1056), cheek(9 * s, 1057), cheek(11 * s, 1058)], 1.4, 0.35);
+    g.stroke('head', 0x92452c, [cheek(6 * s, 1056), cheek(9 * s, 1057), cheek(11 * s, 1058)], 0.9, 0.25);
   }
   const mouth = (u: number, v: number, z: number) => {
     const a = u * 2 - 1;
     const y = grin
-      ? 1041 + 5 * a + 4 * a * a
+      ? 1034 + 4 * a + 7 * a * a
       : set
         ? 1028 - 4 * a * a
         : still
           ? 1032 + 3 * a - 2 * a * a
           : 1027 + 7 * a * a + 1.5 * a;
-    const height = grin ? (joy ? 36 : 30) : set ? 1 : still ? 4 : 1.2;
+    const height = grin ? (joy ? 43 : 41) : set ? 1 : still ? 4 : 1.2;
     return cheek(
-      a * (grin ? 46 : set ? 27 : still ? 9 : 34),
+      a * (grin ? 48 : set ? 27 : still ? 9 : 34),
       y - height * v * (1 - a * a),
       grin ? z : z * (0.2 + 0.8 * Math.abs(a)),
     );
@@ -256,21 +278,22 @@ export function face(close: boolean, expression: Expression) {
     'mouth',
     ink,
     [0, 0.18, 0.34, 0.5, 0.68, 0.84, 1].map((u) => mouth(u, 0, 4)),
-    1.7,
-    1.75,
+    grin ? 1.7 : 1.15,
+    grin ? 1.75 : 1.1,
   );
   if (grin) {
-    for (const [a, b] of [
-      [0.1, 0.3],
-      [0.47, 0.63],
-      [0.64, 0.85],
+    for (const [a, b, length] of [
+      [0.08, 0.24, 0.33],
+      [0.24, 0.41, 0.39],
+      [0.51, 0.7, 0.36],
+      [0.7, 0.88, 0.32],
     ]) {
       g.surface(5, 2, 'mouth', 0xfff0cf, (u, v) =>
-        mouth(mix(a, b, u), 0.04 + v * 0.33 * (0.83 + 0.17 * Math.sin(u * Math.PI)), 5),
+        mouth(mix(a, b, u), 0.04 + v * length * (0.8 + 0.2 * Math.sin(u * Math.PI)), 5),
       );
     }
-    g.surface(n, 2, 'mouth', 0xda704e, (u, v) =>
-      mouth(0.18 + 0.64 * u, 0.95 - 0.32 * v * Math.sin(Math.PI * u), 6),
+    g.surface(n, 2, 'mouth', 0xf37985, (u, v) =>
+      mouth(0.16 + 0.68 * u, 0.96 - 0.45 * v * Math.sin(Math.PI * u), 6),
     );
   }
   if (close) {

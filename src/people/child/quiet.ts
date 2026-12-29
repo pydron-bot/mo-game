@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { solveTwoBone, setWorldQuat } from 'fresnel-engine/characters';
 import type { createChild } from './model';
+import { upwardGlance } from './gestures';
 import { Paper } from '../paper';
 
 export const moments = {
@@ -11,6 +12,8 @@ export const moments = {
   align: 1.57,
   inspect: 1.73,
   headphones: 2.15,
+  look: 1.38,
+  talk: 2.4,
 };
 export type Moment = keyof typeof moments;
 type Actor = ReturnType<typeof createChild>;
@@ -106,20 +109,34 @@ export function closeActions(actor: Actor) {
     const rest = move === 'headphones' ? ease(t, 0.65, 0.92) : 0;
     const nod = move === 'tapBack' ? sin(8 * PI * t) * 0.055 : 0;
     const listen = move === 'listen';
+    const talk = move === 'talk';
+    const upward = move === 'look' || talk;
+    const syllable = talk ? (ease(t, 0.12, 0.22) - ease(t, 0.68, 0.86)) * Math.sin(11 * PI * t) ** 2 : 0;
+    const glance = upward
+      ? upwardGlance(
+          0.62 + 0.38 * guess - 0.23 * syllable - 0.18 * sigh,
+          (talk ? -0.78 : 0.84) * (1 - 0.23 * sigh),
+        )
+      : undefined;
     b.head.rotation.set(
       listen ? 0.15 * sigh : draw ? (air ? 0.16 : 0.49) : nod + lean * 0.25,
       listen ? 0.25 * guess - 0.62 * sigh : 0,
       listen ? 0.17 * guess : lean * 0.17,
     );
+    if (glance) {
+      b.neck.rotation.set(0, 0, 0);
+      b.head.rotation.set(glance.pitch, glance.yaw, glance.lean, 'YXZ');
+    }
     b.spine.rotation.x = seated ? (29 * 0.46 * PI) / 180 : lean * 0.41;
     if (listen || music.visible) {
       b.chest.position.y = 0.137 + (listen ? 0.012 * guess - 0.009 * sigh : 0.009 * fit - 0.022 * rest);
     }
     actor.detail({
-      horizontal: listen ? guess - sigh : 0,
-      vertical: seated ? -0.65 : 0,
+      horizontal: glance?.horizontal ?? (listen ? guess - sigh : 0),
+      vertical: glance?.vertical ?? (seated ? -0.65 : 0),
+      openMouth: syllable,
       blink: listen ? Math.max(0, 1 - Math.abs(t - 0.65) * 20) : 0,
-      liftBrow: listen ? guess - 0.42 * sigh : lean,
+      liftBrow: upward ? 0.64 + 0.35 * guess : listen ? guess - 0.42 * sigh : lean,
       grip: draw ? 0.84 : 0.26,
       beat: move === 'tapBack' ? time * 2 : undefined,
     });

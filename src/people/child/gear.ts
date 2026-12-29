@@ -9,7 +9,9 @@ export function props(rig: HumanoidRig, close: boolean) {
     left = mm(rig.gripL);
   const dark = 0x47261b;
   const shaft = (y: number, r: number): [number, number, number, number, number] => [y, r, r, right.x, right.z];
+  g.ink = 'gear';
   g.loft('handR', 0xe2a448, [shaft(1299, 1), shaft(1298, 12), shaft(4, 12), shaft(3, 1)], 10);
+  g.ink = undefined;
   for (let i = 0; i < 8; i++) {
     const h = 40 + 163 * i;
     g.loft('handR', dark, [shaft(h + 11, 12), shaft(h + 7, 15), shaft(h + 3, 14)], close ? 8 : 5);
@@ -34,7 +36,9 @@ export function props(rig: HumanoidRig, close: boolean) {
   };
   const sides = close ? 42 : 18;
   const crown = g.vertexCount;
+  g.ink = 'gear';
   g.surface(sides, 1, 'handL', 0xf6c978, (u, v) => brim(u, v), true);
+  g.ink = undefined;
   for (const r of [0.25, 0.46, 0.68, 0.86, 1]) {
     g.surface(
       sides,
@@ -70,6 +74,7 @@ export function props(rig: HumanoidRig, close: boolean) {
     );
   }
   const geo = g.geometry();
+  geo.userData.shaft = { butt: (right.y - 3) / 1000, tip: (1299 - right.y) / 1000 };
   // A seam-free disc with its upper edge next to the hand. The rest of
   // the combined draw samples white from the unpainted lower corner.
   const uv = geo.attributes.uv;
