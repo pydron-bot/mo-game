@@ -1,9 +1,20 @@
 import * as T from 'three/webgpu';
 import { createChild } from './child/model';
 import { performer } from './child/perform';
-import { durations as seconds, type Action as Move, accentAt } from './child/score';
+import { durations, type Action, accentAt } from './child/score';
 import { setStylizedOutlineSize } from 'fresnel-engine/stylized';
 import { daylight, type Move as Original } from './moves';
+import { opponent, roles, schoolSeconds, type Act, type Role } from './opponent';
+
+type Move = Action | `${Role}-${Act}`;
+const school = new Map<Move, { role: Role; act: Act }>();
+const seconds = { ...durations } as Record<Move, number>;
+for (const role of roles)
+  for (const act of Object.keys(schoolSeconds) as Act[]) {
+    const name: Move = `${role}-${act}`;
+    school.set(name, { role, act });
+    seconds[name] = schoolSeconds[act];
+  }
 const dayScene = (move: Move) => daylight(move as Original);
 const $ = (id: string) => document.getElementById(id)!;
 const select = document.querySelector('select')!,
@@ -27,6 +38,8 @@ function make(day: boolean) {
 }
 const girl = make(false),
   kitchen = make(true);
+const cast = roles.map((role) => ({ role, ...opponent(role) }));
+scene.add(...cast.map((c) => c.mesh));
 const shade = new T.Mesh(
   new T.CircleGeometry(1, 48),
   new T.MeshBasicMaterial({ color: 0x190f1a, transparent: true, opacity: 0.23 }),
@@ -45,17 +58,26 @@ let view: View = 'game',
   playing = !inspect && !matchMedia('(prefers-reduced-motion: reduce)').matches,
   t = 0,
   rate = 1;
-for (const name of moves) select.add(new Option(name[0].toUpperCase() + name.slice(1), name));
+for (const name of moves) {
+  const label = name.replace(/([A-Z])/g, ' $1').replace('-', ' · ');
+  select.add(new Option(label[0].toUpperCase() + label.slice(1), name));
+}
 function draw(move: Move, phase: number, side: View, dt = 0) {
   const day = dayScene(move);
   ground.setHex(day ? 0xf5dcbd : 0x534556);
   kitchen.group.visible = day;
-  girl.group.visible = !day;
+  const enemy = school.get(move);
+  girl.group.visible = !day && !enemy;
+  for (const c of cast) {
+    c.mesh.visible = enemy?.role === c.role;
+    if (enemy && c.mesh.visible) c.pose(enemy.act, phase * seconds[move]);
+  }
   const model = day ? kitchen : girl;
-  model.pose(move, phase * seconds[move], dt);
+  if (!enemy) model.pose(move as Action, phase * seconds[move], dt);
   setStylizedOutlineSize(canvas.height, 1.25);
   shade.scale.set(move === 'beaten' ? 0.85 : 0.45, 0.33, 1);
-  shade.position.set(model.rig.root.position.x, 0, model.rig.root.position.z);
+  if (enemy) shade.position.set(0, 0, 0);
+  else shade.position.set(model.rig.root.position.x, 0, model.rig.root.position.z);
   bench.visible = ['chapel', 'table', 'laugh', 'wake'].includes(move);
   const aspect = camera.aspect;
   if (side === 'game') {
@@ -75,6 +97,10 @@ function draw(move: Move, phase: number, side: View, dt = 0) {
     camera.lookAt(0, tall ? 0.76 : 0.61, 0);
     camera.zoom = (tall ? 2.02 : move === 'beaten' ? 1.98 : 2.3) * Math.min(1, aspect * 0.62);
   }
+  if (enemy) {
+    camera.zoom *= enemy.role === 'rollCall' ? 0.59 : 0.74;
+    if (side !== 'game') camera.lookAt(0, enemy.role === 'rollCall' ? 1.03 : 0.82, 0.12);
+  }
   if (!inspect) camera.zoom *= innerHeight < 460 ? 0.78 : innerWidth < 540 ? 1.28 : 0.86;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
@@ -91,7 +117,7 @@ function refresh(dt = 0) {
     ' / ' +
     seconds[m].toFixed(3) +
     ' s' +
-    (accentAt(m, seconds[m] * t) ? ' · ' + accentAt(m, seconds[m] * t)!.kind : '');
+    (accentAt(m as Action, seconds[m] * t) ? ' · ' + accentAt(m as Action, seconds[m] * t)!.kind : '');
   $('play').textContent = playing ? 'Pause' : 'Play';
   for (const name of ['front', 'side', 'game']) $(name).setAttribute('aria-pressed', String(view === name));
 }
@@ -102,7 +128,15 @@ function resize() {
   dirty = true;
 }
 resize();
-for (const move of ['ready', 'chapel', 'pocket', 'table'] as const)
+for (const move of [
+  'ready',
+  'chapel',
+  'pocket',
+  'table',
+  'rollCall-idle',
+  'perfectScore-idle',
+  'whispers-idle',
+] as const)
   for (const side of ['side', 'game'] as const) draw(move, 0, side);
 if (inspect) {
   const backend = renderer.backend as unknown as {

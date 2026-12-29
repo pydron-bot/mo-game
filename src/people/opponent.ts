@@ -68,20 +68,20 @@ export function opponent(role: Role) {
           row = Math.floor(i / 2),
           a = row * 2.4;
         const whisper = idle * ease(side * sin(4 * PI * t + a), 0.1, 0.86);
-        const x = side * (0.34 + 0.42 * gather - 0.126 * whisper + 0.19 * recoil + end * 0.51);
+        const x = side * (0.38 + 0.36 * gather - 0.126 * whisper + 0.19 * recoil + end * (0.36 + 0.19 * cos(a)));
         v.set(
           x,
-          0.32 + row * 0.255 + 0.047 * sin(4 * PI * t + a) + recoil * 0.24 - miss * 0.19,
-          cos(a) * 0.21 + strike * 0.91 - 0.17 * gather,
+          (0.32 + row * 0.255 + 0.047 * sin(4 * PI * t + a)) * (1 - 0.86 * end) + recoil * 0.24 - miss * 0.19,
+          (2 - row) * (0.18 + 0.17 * end) + side * 0.066 + strike * 0.66 - 0.17 * gather,
         );
         q.setFromEuler(
           e.set(
             -0.5 * gather + recoil + miss * 0.63,
             -side * (0.38 + whisper * 0.82) + end * PI,
-            side * (0.32 * whisper + end * 2),
+            side * (0.32 * whisper + end * 2.6),
           ),
         );
-        size.setScalar(0.65 * (1 + 0.29 * gather) * (1 - 0.99 * end));
+        size.setScalar(0.65 * (1 + 0.29 * gather) * (1 - 0.51 * end));
         flock.mesh.setMatrixAt(i, mat.compose(v, q, size));
       }
       flock.mesh.instanceMatrix.needsUpdate = true;
@@ -95,7 +95,7 @@ export function opponent(role: Role) {
       mesh.rotation.y = 0.16 * idle * pulse + 0.18 * miss * sin(6 * PI * t);
       mesh.rotation.z = 0.06 * gather + 0.09 * miss + 0.13 * recoil;
       mesh.position.y = 0.14 * gather + 0.08 * recoil;
-      mesh.scale.y = 1 - 0.22 * miss - 0.94 * end;
+      mesh.scale.y = 1 - 0.22 * miss - 0.83 * end;
       mesh.scale.x = 1 + 0.18 * end;
     } else {
       const bounce = idle * (0.5 - 0.5 * cos(4 * PI * t)) ** 3;
