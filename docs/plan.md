@@ -4,7 +4,7 @@
 
 *Working title. **Mơ** is Vietnamese for "to dream". Without its accent it is only "Mo", which is what the first enemy tries to make of it.*
 
-An action rogue-lite. **Ella**, a Vietnamese-American girl, grows up by day and fights by night. Every fight is a dream, and every enemy is a trouble she carries. When she loses, she wakes up.
+An action rogue-lite. **Ella**, a Vietnamese-American girl, grows up by day and fights by night. At the start, and in the whole demo, she is eight. Whoever plays learns some Vietnamese with her. Every fight is a dream, and every enemy is a trouble she carries. When she loses, she wakes up.
 
 **Status:** in work. The fight is playable in one finished room. The first goal is one playable night, about ten minutes long, on phones and computers.
 
@@ -15,7 +15,7 @@ An action rogue-lite. **Ella**, a Vietnamese-American girl, grows up by day and 
 3. **She is not a victim.** She is quick, stubborn and funny. Troubles get smaller because she grows, and some never go away; she learns to carry them.
 4. **Vietnamese, not "Asian".** Every motif has a name and a source. Nothing from China, Japan or Korea stands in for it, no bamboo lettering, no gongs for a joke.
 5. **Warm, with heavy moments.** Two jokes for each blow. No heavy scene runs straight into a fight.
-6. **Fit for a teenager to play.** No sexual content, no slurs written out, no blood. Troubles that need care are shown by what they do to her, not acted out.
+6. **Fit for an eight-year-old to play, and worth it for the parent beside her.** No sexual content, no slurs, no blood, nothing that keeps a child awake. Troubles are made of paper: they fold, crumple and flutter off. Short lines, simple words, large letters. Troubles that need care are shown by what they do to her, not acted out.
 7. **Read by people who have lived it.** Vietnamese-American women read the text before anyone calls it finished. Until then every line is a draft, and Vietnamese text is checked by a fluent reader.
 
 ## Day and night
@@ -110,12 +110,30 @@ They love each other and cannot talk. Ella is often frustrated by it: with the w
 - **At night** Grandma's voice can be heard from far away in every dream, never understood, always on Ella's side. The words she has learned by day become clear in it. In the tales she can go into what she cannot yet be told.
 - **One word more each morning.** At the end of the demo she understands one whole sentence for the first time. She does not become fluent. She answers with one word of her own, a little wrong, and Grandma understands it perfectly.
 
+## Learning Vietnamese
+
+Whoever plays learns with Ella, for the same reason: to understand Grandma. **There are no lessons.** Words are found, heard, used and needed. Nobody becomes fluent in fifteen minutes. The demo's aim is honest: about 30 words, the six tones, and one whole sentence.
+
+1. **Found at home.** Touching the lamp says *đèn*, the pot, the rain, the frog likewise. The word is heard, written with its accent, and goes into her notebook with her own drawing beside it.
+2. **Needed at night.** The same word is power in the dream: *đèn* lights a street, *nước* calls water, *mở* opens a gate, *trâu* calls the buffalo. A door may show three pictures and say one word. A wrong guess costs nothing and is answered with a hint.
+3. **The tones are drawn.** Vietnamese has six, and a word's meaning hangs on them: level (*ngang*), falling (*huyền*), rising (*sắc*), dipping (*hỏi*), broken (*ngã*), short and heavy (*nặng*). Each is a stroke of Ella's gold line and a bend of the *đàn bầu*, the one-stringed instrument that glides like a voice. Drawing it with a finger or the stick puts an accent back that the Roll Call has taken.
+4. **Counted in the fight.** *Một, hai, ba*: every third hit, every chorus is counted in.
+5. **They come back.** A word returns the next day somewhere else, then after a longer pause. The game notices which ones are hard.
+6. **It ends in talking.** Grandma's gaps fill with what was learned. The one sentence at the end of the demo is *Bà thương con*, "Grandma loves you". Ella answers *Con thương bà*, with one tone wrong.
+7. **It goes on outside.** The notebook is a small picture dictionary that also opens from the title. Each morning has one line to try on somebody at the table.
+
+- **Her two colors are the first words:** *hồng*, pink, and *xanh*, which is blue and green at once. Ella finds that outrageous, then wonderful.
+- **It has to be heard.** Tones cannot be learned by reading, and a computer voice teaches them wrong. The words are to be spoken by a real person, best by one voice that belongs to Grandma. That is the owner's to decide. Until then the *đàn bầu* plays each word's melody. Story lines stay text only.
+- **Which Vietnamese?** North, center and south differ in sounds and in words. We follow the family's own and say so in the game.
+- **Settings:** help with Vietnamese *more, normal, off*; and the whole game in Vietnamese, for those who grew up with it.
+- Every word, accent and sentence is checked by a fluent speaker before it goes online. All the Vietnamese in this plan is a draft.
+
 ## Three ages
 
 | Age | Troubles (each one becomes an enemy, a room or a boss) |
 | --- | --- |
-| **Child** | A teacher who cannot say her name · the lunch the others stare at · explaining one half of the family to the other · being the only one |
-| **Teenager** (the prototype) | Being compared · two languages, two halves, and never enough of either · the perfect grade · "where are you *really* from?" · the mirror |
+| **Child, 8** (the demo) | A teacher who cannot say her name · giggling that stops when she comes in · the spelling test · a cousin who can do everything · the lunch the others stare at · not understanding Grandma |
+| **Teenager** | Two languages, two halves, and never enough of either · the perfect grade · "where are you *really* from?" · the mirror |
 | **Adult** | Being talked over at work · being taken for a type · caring for parents · the silence about the war and leaving · the grandfather she only knows from a photograph |
 
 Same girl, same home, other furniture. The last boss of the whole game is **the Silence**, a dark sea of everything the family never told. It cannot be beaten by force: she has to stop, listen, and remember what she was told on many different days.
@@ -221,11 +239,11 @@ The family is Vietnamese Catholic. That is part of the home, the year and the co
 
 *Sơn mài*, Vietnamese lacquer painting: deep black with warm brown under it, vermilion, gold and silver leaf, crushed eggshell for white, and polish over all of it.
 
-- Black is the ground. Light is gold. Red means her or danger, never both at once: hers is warm vermilion, danger carries a gold edge.
+- Black is the ground. Light is gold. **Pink and blue are Ella's,** her favorite colors, deep and warm as lacquer: whatever is hers, helps her or was drawn by her carries them. **Vermilion with a gold edge is danger.** So nobody has to guess, and shape and sound say the same again.
 - Skin and clothes in few flat tones with fine dark lines; leaf and eggshell only in places that catch the light as the view moves.
 - Rooms arrive as if rubbed out of the lacquer: gold first, then color. An enemy that is beaten flakes into eggshell and leaf.
 - The day looks different: soft daylight, ordinary colors, a little messy. The first lacquer of the night creeps in from the edge of her blanket.
-- Clothes: at night a short fighting *áo dài* over trousers and bare feet; by day a mustard hoodie. High ponytail, three cream ripples near the hem (study B).
+- Clothes: at night a short pink *áo dài* over blue trousers, bare feet, a leaf hat a little too large; by day a pink hoodie with a blue stripe. High ponytail, three cream ripples near the hem (from study B, redrawn at eight).
 
 **Learned from, not copied:** Hades and *K-Pop Demon Hunters*. No heavy black comic shadows, no Greek ornament, no portrait style of theirs. We learn from their rhythm, not their pictures.
 
@@ -265,8 +283,8 @@ See [the demo](demo.md#who-builds-what).
 
 ## Decided
 
-The girl is called **Ella** for now and is study **B** (ponytail). The water stage is study **A**, the pond under the moon, for the whole fight. The family is Catholic, her mother Vietnamese and her father American. Gifts come from the tales and from both sides of the family.
+The girl is called **Ella** for now and is **eight** in the demo. Her drawing is study **B** (ponytail), redrawn younger, in pink and blue. The water stage is study **A**, the pond under the moon, for the whole fight. The family is Catholic, her mother Vietnamese and her father American. Gifts come from the tales and from both sides of the family.
 
 ## Open
 
-Whether Ella also has a Vietnamese name (the Roll Call takes accents and letters from a name, and *Ella* has no accents and is easy to say), how old she is in the demo, where in Vietnam the family is from (it decides words, food and music), and the final title (*Mơ* until then).
+Whether Ella also has a Vietnamese name (the Roll Call takes accents and letters from a name, and *Ella* has no accents and is easy to say), who speaks the Vietnamese words, where in Vietnam the family is from (it decides words, food and music), and the final title (*Mơ* until then).

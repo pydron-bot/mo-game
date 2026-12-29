@@ -9,7 +9,7 @@ A complete small game, about fifteen minutes of dream plus a house to explore: t
 | | What happens |
 | --- | --- |
 | **Title** | Her room at night, rain on the window, the leaf hat on the bedpost. Lacquer creeps over the wall and writes **Mơ**. *Dream · Go on · Settings.* The girl is alive in the picture: she breathes, turns over, tugs at the blanket |
-| **Story, about a minute** | Kitchen, evening, three days before Christmas. A test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says something long that Ella does not understand, then the one word she does, *beautiful*. Ella says "okay", and hates that it is all she has. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
+| **Story, about a minute** | Kitchen, evening, three days before Christmas. A spelling test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says something long that Ella does not understand, then the one word she does, *beautiful*. Ella says "okay", and hates that it is all she has. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
 | **The house** | She can be walked through it before bed: kitchen, living room, her room, hall and backyard, at least 25 things to look at or touch, her hat to paint, one toy to take along. Going to bed starts the dream. [More](plan.md#the-house) |
 | **Learning, inside level 1** | One thing at a time, by doing: move, dash, hit, hold for the strong hit, throw the hat and catch it, gift. Last and most important: **stand still and notice**. Each appears when it is first useful, shows the real button of the phone, keyboard or gamepad in her hands, and goes when it is done. Can be left out and seen again from Settings |
 | **Five levels** | Below. After each one a gift is chosen: three offered, one taken |
@@ -31,7 +31,7 @@ Always in this order in the demo. The rooms are put together anew each night, 40
 
 ## Settings
 
-Sound: music, effects, all. Picture: automatic, or phone, medium, high, ultra. Shaking and flashes: full, less, none. *Calm:* one switch for softer sound, no flashes and fewer sparks. Text: normal, large. Controls: size and side of the buttons, vibration, help with aiming, keys and gamepad to choose. *Sleep well:* less damage after every loss. Learning again. Everything can be reached with thumb, keys and gamepad, from the title and from pause.
+Sound: music, effects, all. Picture: automatic, or phone, medium, high, ultra. Shaking and flashes: full, less, none. Help with Vietnamese: more, normal, off. *Calm:* one switch for softer sound, no flashes and fewer sparks. Text: normal, large. Controls: size and side of the buttons, vibration, help with aiming, keys and gamepad to choose. *Sleep well:* less damage after every loss. Learning again. Everything can be reached with thumb, keys and gamepad, from the title and from pause.
 
 ## Movement is the most important thing
 
@@ -48,7 +48,7 @@ Sound: music, effects, all. Picture: automatic, or phone, medium, high, ultra. S
 
 ## Picture
 
-The lacquer look of [the pond sheet](art/stage-a.jpg), the girl as close to [her sheet](art/girl-b.jpg) as 3D allows. The same picture everywhere, richer on stronger machines:
+The lacquer look of [the pond sheet](art/stage-a.jpg), Ella as close to her sheet as 3D allows ([study B](art/girl-b.jpg), being redrawn at eight years old, in pink and blue). The same picture everywhere, richer on stronger machines:
 
 | | Phone | Medium and high | Ultra |
 | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ The lacquer look of [the pond sheet](art/stage-a.jpg), the girl as close to [her
 | **Effect, material, song, sound** | In the designers Studio has already |
 | **House** | The rooms, where things stand, what each says on which day and after which dream, who is where |
 | **Scene** | Pictures of the story, words, pauses, camera |
-| **Words** | Every line in one place, with its Vietnamese and a note for the reader |
+| **Words** | Every line in one place, with its Vietnamese and a note for the reader. The words to learn: picture, tones, sound, where they are found and where they are needed |
 
 **Play here** starts the game from the open document: this level, this wave, this enemy alone, this move in a loop.
 
@@ -87,7 +87,7 @@ The rules of the fight stay code, with tests. Their numbers are data.
 | --- | --- | --- | --- |
 | **1 · A strong first level** | The game on the engine's parts · the larger pond · the girl and enemies moving in the fight · fighting to the beat | The girl like her sheet · her moves, fluid · moves of the three enemies | Review, playing, putting together |
 | **2 · Start and end** | Title, settings, pause, learning, levels in order, saving | The kitchen and her room, moving pictures for the story | Story and all words |
-| **3 · The house** | Walking, folding walls, touching things, days that remember, notebook, two small games (golf, karaoke) | The five rooms and their things, sitting, picking up, cooking, waking | Every thing and every line |
+| **3 · The house** | Walking, folding walls, touching things, days that remember, notebook, two small games (golf, karaoke) | The five rooms and their things, sitting, picking up, cooking, waking | Every thing, every line, the words to learn |
 | **4 · Levels 2, 3 and 4** | The three places from pieces, lights, rain, traffic | Their models: lanterns, gates, desks, motorbikes and riders | Balance |
 | **5 · Level 5 and the ending** | The golden stage, leaf flaking, the dance battle | The mirror girl and her dance | Ending |
 | **6 · Everything in Studio** | The game reads documents (from step 1 on, not at the end) | The new documents and *Play here* in Studio | The project folder |
@@ -102,4 +102,5 @@ After each step there is a version to play online. The first one is step 1.
 - Someone who only wants the story finds a reason to look round the house on the second day.
 - Every document above can be changed in Studio, played there and saved, and the game shows the change.
 - The films pass the movement list, and nothing on screen is a gray shape.
+- A child who knew no Vietnamese can say ten of the words the next day, and what *Bà thương con* means.
 - Vietnamese-American readers, Catholics among them, have read every line.

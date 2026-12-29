@@ -1,6 +1,6 @@
 # Mơ
 
-A rogue-lite in a dream. Ella, a Vietnamese-American girl, grows up by day and fights by night, and every enemy is a trouble she carries. Built on [Fresnel Engine](https://github.com/pydron-bot/fresnel-engine).
+A rogue-lite in a dream. Ella, a Vietnamese-American girl, grows up by day and fights by night, and every enemy is a trouble she carries. Whoever plays learns some Vietnamese with her. Built on [Fresnel Engine](https://github.com/pydron-bot/fresnel-engine).
 
 **In work.** One room can be played from start to finish. Next is [the demo](docs/demo.md): title, story, five levels, ending. The [whole plan](docs/plan.md) and the [drawings](docs/art/README.md) are here too.
 

@@ -14,6 +14,8 @@ The small cream arc repeats the curve of her grin. I invented this mark for the 
 
 ## B · The ripples · chosen
 
+The owner has since decided that Ella is eight in the demo. She is being redrawn younger, in pink and blue.
+
 ![High ponytail, mustard hoodie and three water marks](girl-b.jpg)
 
 See her in 3D: `npm run dev`, then `/src/people/index.html`, and her moves at `/src/people/moves.html`.
