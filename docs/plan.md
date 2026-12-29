@@ -80,8 +80,20 @@ Between dreams she is at home, and the player walks her through it: the view fro
 
 Both sides are home. Neither is the "normal" one, and no side is the joke. Nobody living in this family dies in the story. How they look is the owner's to decide.
 
-- **Grandma's Vietnamese** is written as she says it. At first some words in the text stay blank, because the girl does not know them. Each morning after a night she understands one more. The one word she has always understood is *beautiful*.
+- **Ella does not speak Vietnamese,** and Grandma hardly any English. See below.
 - **Grandpa** is known only from a photograph and from what Mom remembers with a child's eyes. The dream is the one place where the two can meet. He is a figure at the edge of a room, never speaks, is never a trick and never a danger. Each thing Mom tells by day makes him a little clearer at night.
+
+### Ella and Grandma
+
+They love each other and cannot talk. Ella is often frustrated by it: with the words, with herself, now and then with Grandma. This runs through the whole game.
+
+- **The player is as lost as she is.** Grandma speaks in real, complete Vietnamese. Below it stands only what Ella understands: at first a gap, and one word, *beautiful*. Who reads Vietnamese understands Grandma from the first line, and knows more than Ella does.
+- **It may hurt.** She guesses wrong. She nods and is ashamed of it. Mom translates a long story as "she says eat something". Once she snaps, and the door closes too loudly. Later a cut-up fruit stands outside it. Nobody explains it.
+- **Nobody is to blame.** Not Ella for not having learned, not Mom for not having taught her, not Grandma. Grandma is frustrated too, and practises an English sentence when she thinks nobody hears.
+- **They have other languages.** Hands, food, folding laundry, a song hummed together, sitting still. Here Ella notices more than anybody: which pot means a good day, what the tapping of the spoon says.
+- **The way in is hers.** Vietnamese words change their meaning with their melody. Ella hears that melody exactly, long before she knows a word, and taps it with her fingers. She learns it as a pattern and a song, not from a list.
+- **At night** Grandma's voice can be heard from far away in every dream, never understood, always on Ella's side. The words she has learned by day become clear in it. In the tales she can go into what she cannot yet be told.
+- **One word more each morning.** At the end of the demo she understands one whole sentence for the first time. She does not become fluent. She answers with one word of her own, a little wrong, and Grandma understands it perfectly.
 
 ## Three ages
 
