@@ -57,6 +57,17 @@ The lacquer look of [the pond sheet](art/stage-a.jpg), Ella as close to her shee
 | Leaf, eggshell, rain, sparks | fewer | full | full, with glow and HDR |
 | Limits per picture | 120 draws, 180,000 triangles | 250 draws, 600,000 | 400 draws, 1.5 million |
 
+### Ella up close
+
+| | Triangles of her own, with clothes, hair, hat and staff | Clothes |
+| --- | --- | --- |
+| **Close** (house, story, title, ending, choruses where the view comes near) | up to 30,000 | Real moving cloth: tunic panels, hood, sleeves, trouser legs, blanket. Threads, seams and stitching |
+| **Fight** | 12,000–15,000 | Real moving cloth for the tunic's two panels, ribbon and hair, with fewer points. The weave fades out before it can flicker |
+
+The ink outline comes on top. The detail goes where the eye goes: face, hands and feet, hair, hems and folds. From one to the other without a visible jump. The mirror girl has the same.
+
+Clothes and fabric are the engine's own (`ClothSim`, worn garments, the fabric material), the same for Ella, her family and later games. Fabric is painted, not photographed: cotton of the hoodie, silk of the *áo dài*, knitted cuffs must be told apart and still belong to the lacquer picture. Cloth keeps to the beat and to the body: it never goes through her, never flutters by itself, and calms down with her.
+
 **60 frames per second at every level,** with twenty enemies and a chorus going off. The picture gives way before the speed does. Nothing is compiled during play. First tap to title within 4 s on a fast connection.
 
 ## Everything from the engine, everything editable in Studio
