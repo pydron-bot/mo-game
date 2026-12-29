@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     offlineApp({
       id: 'mo-game',
-      version: '0.1.0',
+      version: '0.2.0',
       manifest: './public/manifest.webmanifest',
     }),
   ],
