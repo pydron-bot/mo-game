@@ -53,7 +53,7 @@ Each of these is seen in the house by day and does something in the dream at nig
 | --- | --- | --- |
 | **Drawing** (this is what she knows everything about) | Notebook, pencils in their order, drawings on every door, coloring with Paps | **She draws her weapons.** The gold line in the air is her own hand. The player can paint her hat with a finger, a few colors, and fights with that very hat |
 | **Toys** | A shelf where each one has its place and its story | One comes along each night, grown large and alive: a plush water buffalo that charges, a tin frog drummer that keeps the beat, a wooden duck on wheels that finds hidden things |
-| **Her scooter** | In the hall, scratched, with ribbons on the handles. A short lap round the backyard | **Level 4 is ridden on it:** weaving through the river of motorbikes, jumping, striking in passing |
+| **Her scooter** | In the laundry room by the garage door, scratched, with ribbons on the handles. A short lap round the backyard | **Level 4 is ridden on it:** weaving through the river of motorbikes, jumping, striking in passing |
 | **Christmas** | The demo plays on the last three days before it. The house fills with lights, a nativity scene and baking. Every day a little more | **Level 2 is her favorite night of the year,** and she is at her happiest there |
 | **Funny Christmas films** | She knows them by heart and says the lines along (ours, invented) | Level 2 has **homemade traps**: marbles, a string of lights to trip over, a bucket of paint on a gate, a sled let go. She sets them before the wave comes. Slapstick, nobody is hurt, Whispers end up blue |
 | **Cartoons** | *The Geckos*, a small family that lives behind a kitchen clock. Twenty seconds at a time on the television. **Grandma watches with her,** and both laugh at the same moment, in no language at all | The Geckos sit on the walls of the laughing pavilion |
@@ -66,11 +66,15 @@ Between dreams she is at home, and the player walks her through it: the view fro
 
 | Room | To look at, open, touch (examples) |
 | --- | --- |
-| **Kitchen** | The pot on the stove, the test on the table, the fridge door full of pictures, the radio, Grandma's jars |
+| **Kitchen** | The pot on the stove, the test on the table, the fridge door full of pictures, the radio, the jars Grandma brought in her suitcase |
 | **Living room** | The home altar, photo albums, a karaoke machine, Dad's notebook of Vietnamese words with the tones wrong, Paps' coloring book |
 | **Her room** | The mirror with the La Vang card, the school bag, a box under the bed, the window, the bed itself |
-| **Hall and stairs** | Height marks on a door frame, shoes in a row, coats, a suitcase nobody talks about |
-| **Backyard** | Grandma's herbs, Paps' putter and a coffee cup in the grass, laundry, the moon |
+| **Guest room, Grandma's for these days** | Her radio, her sewing box, the chair at the window. A thin wall to Ella's bed: the two knock rhythms to each other in the evening |
+| **Parents' room** | The drawer with Mom's photographs, one more each day |
+| **Hall and stairs** | Height marks on a door frame, a big clock, Grandma's suitcase |
+| **Bathroom** | A steamed mirror to draw the tone marks on |
+| **Laundry room** | Coats and boots to choose, shoes to pair, a washing machine whose hum is the quietest place in the house |
+| **Backyard** | Mom's herbs, grown from Grandma's seeds, Paps' putter and a coffee cup in the grass, the moon |
 
 - **Things tell, they do not lecture.** One or two lines, or only a small act: she straightens the picture, hums with the radio, steals a piece of fruit.
 - **The house answers the night.** What she met in the dream has a cause here. After the Roll Call the class photo is on the table. After the Perfect Score she can turn the test over and find what is written on the back. What she has understood changes how the enemy behaves the next night: a hint, a weaker moment, another line. Never just a bigger number.
@@ -88,10 +92,10 @@ Between dreams she is at home, and the player walks her through it: the view fro
 | --- | --- |
 | **Mom** | Vietnamese. Kitchen, worry, jokes under her breath |
 | **Dad** | American. Tries every word of Vietnamese, gets the tones wrong |
-| **Bà ngoại** | Mom's mother. Alive. Speaks mostly Vietnamese, tells the old tales at bedtime, and always calls her granddaughter beautiful |
+| **Bà ngoại** | Mom's mother. Alive. Lives far away and is here for Christmas. Speaks mostly Vietnamese, tells the old tales at bedtime, and always calls her granddaughter beautiful |
 | **Ông ngoại** | Mom's father. Died when Mom was still a child, so she never knew him. His photograph stands on the home altar, and the family prays for him |
-| **Nana** | Dad's mother. Alive. Cooks spaghetti for her |
-| **Paps** | Dad's father. Alive. Plays golf, plays and colors with her |
+| **Nana** | Dad's mother. Alive. Lives close by. Cooks spaghetti for her |
+| **Paps** | Dad's father. Alive. Lives close by. Plays golf, plays and colors with her |
 
 Both sides are home. Neither is the "normal" one, and no side is the joke. Nobody living in this family dies in the story. How they look is the owner's to decide.
 
@@ -103,9 +107,11 @@ Both sides are home. Neither is the "normal" one, and no side is the joke. Nobod
 They love each other and cannot talk. Ella is often frustrated by it: with the words, with herself, now and then with Grandma. This runs through the whole game.
 
 - **The player is as lost as she is.** Grandma speaks in real, complete Vietnamese. Below it stands only what Ella understands: at first a gap, and one word, *beautiful*. Who reads Vietnamese understands Grandma from the first line, and knows more than Ella does.
+- **There is little time.** Grandma has come for Christmas and will travel home again. Every day of the demo is one of the few they have, and Ella counts them.
+- **After the visit there is the telephone:** a small picture, a bad connection, somebody else handing it round, and two people who smile and do not know what to say. That is for the later game, and Ella will have words by then.
 - **It may hurt.** She guesses wrong. She nods and is ashamed of it. Mom translates a long story as "she says eat something". Once she snaps, and the door closes too loudly. Later a cut-up fruit stands outside it. Nobody explains it.
 - **Nobody is to blame.** Not Ella for not having learned, not Mom for not having taught her, not Grandma. Grandma is frustrated too, and practises an English sentence when she thinks nobody hears.
-- **They have other languages.** Hands, food, folding laundry, a song hummed together, sitting still. Here Ella notices more than anybody: which pot means a good day, what the tapping of the spoon says.
+- **They have other languages.** Hands, food, folding laundry, a song hummed together, sitting still, [knocking on the wall](house.md) between their beds. Here Ella notices more than anybody: which pot means a good day, what the tapping of the spoon says.
 - **The way in is hers.** Vietnamese words change their meaning with their melody. Ella hears that melody exactly, long before she knows a word, and taps it with her fingers. She learns it as a pattern and a song, not from a list.
 - **At night** Grandma's voice can be heard from far away in every dream, never understood, always on Ella's side. The words she has learned by day become clear in it. In the tales she can go into what she cannot yet be told.
 - **One word more each morning.** At the end of the demo she understands one whole sentence for the first time. She does not become fluent. She answers with one word of her own, a little wrong, and Grandma understands it perfectly.
