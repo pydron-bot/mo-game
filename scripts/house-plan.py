@@ -22,7 +22,7 @@ R1 = [
  ('bathroom', 'Bathroom', '', 'tile', [(390,810),(660,810),(660,914),(390,914)], (540,868)),
  ('hall', 'Hall', '', 'tile', [(952,835),(1085,835),(1085,1180),(1238,1180),(1238,1400),(952,1400)], (1050,1270)),
  ('dining', 'Dining room', '', 'carpet', [(1238,783),(1724,783),(1724,1402),(1238,1402)], (1370,1270)),
- ('garage', 'Garage', 'at night: the way to level 4', 'concrete', [(127,928),(675,928),(675,810),(704,810),(938,1045),(938,1728),(127,1728)], (520,1330)),
+ ('garage', 'Garage', 'at night: the way to level 4', 'concrete', [(127,928),(822,928),(938,1045),(938,1728),(127,1728)], (520,1330)),
 ]
 R2 = [
  ('parents', "Parents' room", '', 'carpet', [(215,45),(763,45),(763,556),(215,556)], (490,400)),
@@ -45,7 +45,7 @@ W1 = [
  (118,122,176,122,[]),(176,122,253,43,[('window',.15,.9)]),(253,43,652,43,[('window',270,635)]),(652,43,728,122,[('window',.1,.85)]),
  (728,122,1732,122,[('glassdoor',905,1150),('window',1350,1475)]),(118,122,118,1735,[]),(1732,122,1732,1410,[]),
  (1230,1410,1732,1410,[('window',1355,1605)]),(945,1408,1230,1408,[('sidelight',975,1017),('door',1027,1150),('sidelight',1160,1196)]),
- (118,1735,945,1735,[('garagedoor',208,858)]),(945,1040,945,1735,[]),(708,803,945,1040,[]),(118,921,668,921,[('door',250,358)]),
+ (118,1735,945,1735,[('garagedoor',208,858)]),(945,1040,945,1735,[]),(708,803,945,1040,[]),(118,921,826,921,[('door',250,358)]),
  (118,666,945,666,[('open',575,898)]),(376,666,376,921,[('door',690,785)]),(376,803,708,803,[('door',475,565)]),(668,803,668,921,[]),
  (945,586,945,825,[('door',705,808)]),(945,586,1097,586,[('door',973,1068)]),(1097,586,1097,683,[]),(945,683,1230,683,[]),(945,825,1092,825,[]),
  (1230,683,1230,1410,[('rail',975,1190),('open',1190,1355)]),(1230,775,1732,775,[('open',1250,1372)]),
@@ -131,6 +131,7 @@ def svg(key, f, R, Ws, T, X, name, depth, yard):
     H = oy + depth*k + 24; WW = 2*ox + W*k
     if yard:
         s.append(f'<rect x="{ox}" y="14" width="{W*k:.0f}" height="{oy}" fill="#cfdfc0"/>'); s += [f'<circle cx="{ox+22+i*42}" cy="{30+(i*7)%9}" r="{20+(i*5)%6}" fill="#6f8f6a"/>' for i in range(20)]; s.append(f'<rect x="{ox+4.95*k:.0f}" y="{oy-46}" width="90" height="30" fill="#a9814f" stroke="{D}"/>'); t.append(f'<text x="{ox+4.95*k+45:.0f}" y="{oy-27}" font-size="11" text-anchor="middle">herbs</text><text x="{WW*.8:.0f}" y="110" font-size="20" font-weight="700" text-anchor="middle">Backyard</text>')
+        z = [P(F1(*q)) for q in ((668, 803), (708, 803), (826, 921), (668, 921))]; s.append('<path d="M' + 'L'.join(f'{q[0]:.0f} {q[1]:.0f}' for q in z) + 'Z" fill="#b5aa9c"/>')  # closed off, no room
         a = P((8.46, 9.86)); b = P((12.26, 14.6)); g = P((0, 12.3)); s.append(f'<rect x="{g[0]:.0f}" y="{a[1]:.0f}" width="{W*k:.0f}" height="{b[1]-a[1]:.0f}" fill="#cfdfc0"/><rect x="{g[0]+30:.0f}" y="{g[1]:.0f}" width="{5.3*k:.0f}" height="{b[1]-g[1]:.0f}" fill="#dcd9d2"/><rect x="{P((6.35,0))[0]:.0f}" y="{a[1]:.0f}" width="{2.1*k:.0f}" height="{1.5*k:.0f}" fill="#e6e3dc"/><path d="M{P((6.35,0))[0]:.0f} {a[1]+1.5*k:.0f}h{2.1*k:.0f}V{a[1]+1.2*k:.0f}" stroke="#fff" stroke-width="3"/>'); c = P((10.4, 12.9)); s.append(f'<circle cx="{c[0]:.0f}" cy="{c[1]:.0f}" r="52" fill="#6b5645" stroke="#f2efe8" stroke-width="7"/><circle cx="{c[0]:.0f}" cy="{c[1]:.0f}" r="12" fill="#8a6a4c"/>'); t.append(f'<text x="{c[0]:.0f}" y="{c[1]+34:.0f}" font-size="11" text-anchor="middle" fill="#fff">tree</text><text x="{P((7.4,0))[0]:.0f}" y="{a[1]+45:.0f}" font-size="11" text-anchor="middle">porch</text><text x="{c[0]-60:.0f}" y="{b[1]-22:.0f}" font-size="20" font-weight="700" text-anchor="middle">Front yard</text><text x="{P((3.1,0))[0]:.0f}" y="{b[1]-22:.0f}" font-size="13" text-anchor="middle">driveway</text>')
     for r in fl['rooms']:
         c = TINT.get(r['id'], FC[r['floor']]); s.append('<polygon points="'+' '.join('%.1f,%.1f' % P(p) for p in r['outline'])+f'" fill="{c}"/>')
