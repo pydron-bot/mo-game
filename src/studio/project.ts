@@ -1,3 +1,5 @@
+import { OPENING_STORY_BEATS, type StoryBeatDef } from '../shell/story';
+import { sceneDocument, storyKind, checkScenes } from './scenes';
 import {
   ProjectKinds,
   ProjectStore,
@@ -53,6 +55,7 @@ export const moKinds = new ProjectKinds().with(
   kind(MO_DOC_KINDS.weapon, 'Weapon', validateWeaponDoc),
   kind(MO_DOC_KINDS.gift, 'Gift', validateGiftDoc),
   kind(MO_DOC_KINDS.words, 'Words', validateWordsDoc),
+  sceneDocument,
 );
 const lists = {
   [MO_DOC_KINDS.level]: 'levels',
@@ -76,6 +79,9 @@ export async function putGame(project: GameProject, bundle = createDefaultMoBund
       }
     }
     await d.add(MO_DOC_KINDS.words, 'Words', bundle.words);
+    for (const [index, beat] of OPENING_STORY_BEATS.entries()) {
+      await d.add(storyKind, String(index + 1) + ' · ' + beat.kind, beat);
+    }
     if (first) d.set({ entry: projectRef(MO_DOC_KINDS.level, first) });
   });
 }
@@ -89,7 +95,12 @@ export async function gameData(
   const data: Omit<MoProjectBundle, 'words'> = { levels: [], pieces: [], weapons: [], gifts: [], enemies: [] };
   let words: MoProjectBundle['words'] | undefined;
   const seen = new Set<string>();
+  const scenes: StoryBeatDef[] = [];
   for (const [id, entry] of Object.entries(project.manifest.documents)) {
+    if (entry.kind === storyKind) {
+      scenes.push(change?.id === id ? (change.value as StoryBeatDef) : await project.read<StoryBeatDef>(id));
+      continue;
+    }
     if (!Object.hasOwn(lists, entry.kind) && entry.kind !== MO_DOC_KINDS.words) continue;
     const doc = change?.id === id ? change.value : await project.read(id);
     moKinds.documents.get(entry.kind)!.check(doc);
@@ -105,6 +116,7 @@ export async function gameData(
     }
   }
   if (!words || data.levels.length === 0) throw Error('A game needs words and a level');
+  checkScenes(scenes, words);
   const bundle = { ...data, words };
   check(validateMoBundle(bundle));
   const enemies = new Set(bundle.enemies.map((e) => e.id));
@@ -132,7 +144,8 @@ export async function gameData(
 }
 export async function saveDoc(project: GameProject, id: string, value: unknown) {
   const entry = project.manifest.documents[id];
-  if (!entry || !Object.values<string>(MO_DOC_KINDS).includes(entry.kind)) throw Error('Select a game document');
+  if (!entry || !(entry.kind === storyKind || Object.values<string>(MO_DOC_KINDS).includes(entry.kind)))
+    throw Error('Select a game document');
   await gameData(project, { id, value });
   return project.commit('Edit ' + entry.name, (d) => d.write(id, value));
 }

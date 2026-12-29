@@ -244,3 +244,37 @@ button:disabled {
 [data-index] {
   grid-column: 1 / -1;
 }
+
+#stage.story {
+  inset: 4.5rem 0 0;
+  overflow: auto;
+  touch-action: pan-y;
+  background: radial-gradient(ellipse at bottom left, #392631, transparent 70%), #101a20;
+}
+.story article {
+  max-width: 38rem;
+  margin: clamp(1rem, 10vh, 7rem) auto;
+  background: #1b282e;
+  border-radius: 1.25rem;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid var(--rule);
+}
+.story h2 {
+  color: #ffce8b;
+}
+.story p {
+  font-size: 1.15rem;
+  line-height: 1.55;
+}
+#pulse {
+  display: block;
+  accent-color: #ffce8b;
+  margin-top: 1.5rem;
+  width: 100%;
+}
+#next {
+  display: block;
+  margin-top: 1.5rem;
+  color: #142827;
+  background: var(--green);
+}

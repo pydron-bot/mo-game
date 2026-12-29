@@ -1,3 +1,5 @@
+import { OPENING_STORY_BEATS } from '../shell/story';
+import { storyKind } from './scenes';
 import {
   MemoryProjectBackend,
   IndexedProjectBackend,
@@ -111,6 +113,10 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
     );
     parent.append(buttons);
   }
+  if (!path && kind.value === storyKind) {
+    for (const key of ['lineId', 'rhythm', 'ellaReply'])
+      if (!Object.hasOwn(source, key)) items.push([key, key === 'rhythm' ? false : '']);
+  }
   if (path.match(/\/parts\/\d+$/)) {
     if (!Object.hasOwn(source, 'learnWord')) items.push(['learnWord', '']);
     const keys = ['vi', 'en', 'learnWord'];
@@ -145,7 +151,12 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
     const field = document.createElement('label');
     field.textContent =
       key === 'learnWord' ? 'Word needed' : key === 'vi' ? 'Vietnamese' : key === 'en' ? 'English' : title;
-    const pick = choices(path, key, bundle);
+    const pick =
+      kind.value === storyKind && key === 'lineId'
+        ? [{ id: '', label: 'No dialogue' }, ...bundle.words.lines.map((l) => ({ id: l.id, label: l.vi }))]
+        : kind.value === storyKind && key === 'kind'
+          ? ['table', 'phone', 'memory', 'bed'].map((id) => ({ id, label: label(id) }))
+          : choices(path, key, bundle);
     if (pick) {
       const select = document.createElement('select');
       for (const choice of pick) select.add(new Option(choice.label, choice.id));
@@ -201,7 +212,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
   }
 }
 function known(kind: string) {
-  return Object.values<string>(MO_DOC_KINDS).includes(kind);
+  return kind === storyKind || Object.values<string>(MO_DOC_KINDS).includes(kind);
 }
 function choose(next: string) {
   if (dirty && !confirm('Discard unsaved edits?')) {
@@ -211,7 +222,7 @@ function choose(next: string) {
   void run(() => display(next));
 }
 function entries() {
-  const keys = Object.values<string>(MO_DOC_KINDS);
+  const keys = [...Object.values<string>(MO_DOC_KINDS), storyKind];
   return Object.entries(project.manifest.documents)
     .filter(([, d]) => known(d.kind))
     .sort(([, a], [, b]) => keys.indexOf(a.kind) - keys.indexOf(b.kind) || a.name.localeCompare(b.name));
@@ -222,6 +233,7 @@ function fillLists() {
   doc.replaceChildren();
   $('#library').replaceChildren();
   for (const k of new Set(entries().map(([, e]) => e.kind))) kind.add(new Option(moKinds.label(k), k));
+  $('#opening').hidden = entries().some(([, d]) => d.kind === storyKind);
   kind.value = current.kind;
   for (const [key, d] of entries()) {
     if (d.kind !== current.kind) continue;
@@ -267,6 +279,18 @@ async function open(p: GameProject) {
   const prev = sessionStorage.getItem(last + '/' + p.manifest.id);
   await display(entries().find(([id]) => id === prev)?.[0] ?? entries()[0][0]);
 }
+$('#opening').onclick = () =>
+  run(async () => {
+    await save();
+    const scenes = OPENING_STORY_BEATS.map((beat) => ({ ...beat }));
+    for (const beat of scenes) {
+      if (beat.lineId && !bundle.words.lines.some((l) => l.id === beat.lineId)) delete beat.lineId;
+    }
+    await project.commit('Add opening scenes', async (d) => {
+      for (const [i, beat] of scenes.entries()) await d.add(storyKind, String(i + 1) + ' · ' + beat.kind, beat);
+    });
+    await display(entries().find(([, m]) => m.kind === storyKind)![0]);
+  });
 picker.onchange = () => {
   const next = picker.value;
   picker.value = project.manifest.id;
@@ -307,7 +331,7 @@ for (const which of ['undo', 'redo'] as const)
       }
       await project[which]();
       bundle = await gameData(project);
-      await display(id);
+      await display(project.manifest.documents[id] ? id : entries()[0][0]);
     });
 $('#export').onclick = () =>
   run(async () => {

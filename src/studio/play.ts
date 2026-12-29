@@ -1,3 +1,6 @@
+import { storyKind } from './scenes';
+import { playStory } from './story-play';
+import type { StoryBeatDef } from '../shell/story';
 import { IndexedProjectBackend, ProjectStore } from 'fresnel-engine/experimental';
 import { MoRenderer } from '../render';
 import { MO_DT } from '../rules/sim';
@@ -16,9 +19,22 @@ async function start() {
   const entry = project.manifest.documents[id];
   const data = await gameData(project);
   const doc = await project.read<{ id: string }>(id);
-  const sim = previewGame(data, entry.kind, doc.id);
+
   const title = document.querySelector('strong')!;
   title.textContent = entry.name;
+  if (entry.kind === storyKind) {
+    const beats = Object.entries(project.manifest.documents)
+      .filter(([, m]) => m.kind === storyKind)
+      .sort(([, a], [, b]) => a.name.localeCompare(b.name));
+    const story = await Promise.all(beats.map(([key]) => project.read<StoryBeatDef>(key)));
+    playStory(
+      story,
+      beats.findIndex(([key]) => key === id),
+      data.words,
+    );
+    return;
+  }
+  const sim = previewGame(data, entry.kind, doc.id);
   const words = data.words.lines[0];
   document.querySelector('#note')!.textContent =
     entry.kind === MO_DOC_KINDS.words && words

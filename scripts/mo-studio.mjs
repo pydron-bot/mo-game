@@ -38,7 +38,7 @@ try {
   await page.waitForFunction(() => document.querySelector('h1')?.textContent || document.querySelector('.error'));
   console.log(await page.locator('[role=status]').textContent());
   await shot('desk');
-  assert.equal(await page.locator('#kind option').count(), 6);
+  assert.equal(await page.locator('#kind option').count(), 7);
   const waves = page
     .locator('summary')
     .filter({ hasText: /^Waves/ })
@@ -122,8 +122,23 @@ try {
   await page.waitForURL('**/index.html*');
   await page.waitForFunction(() => document.querySelector('#kind').value === 'mo-weapon');
   assert.equal(await project.inputValue(), copy);
+  await page.setViewportSize({ width: 390, height: 756 });
+  await select('mo-scene');
+  await page.locator('#doc').selectOption({ index: 2 });
+  await page.waitForFunction(() => !document.querySelector('main').inert);
+  await page.getByLabel('Caption', { exact: true }).fill('Listen first');
+  await page.tap('#play');
+  await page.waitForSelector('#spoon');
+  assert.equal(await page.locator('#stage h1').textContent(), 'Listen first');
+  for (let i = 0; i < 3; i++) await page.tap('#spoon');
+  assert.match(await page.locator('#translation').textContent(), /_____/);
+  await page.tap('#help');
+  assert.doesNotMatch(await page.locator('#translation').textContent(), /_____/);
+  await shot('memory');
+  await page.tap('#next');
+  await page.waitForFunction(() => document.querySelector('#stage h1')?.textContent === 'Bedtime.');
   assert.deepEqual(errors, []);
-  console.log('All six kinds, save, undo, redo, export, import, words and Play');
+  console.log('Seven kinds, save, undo, redo, export, import, words and Play');
 } finally {
   await browser?.close();
   await server.close();
