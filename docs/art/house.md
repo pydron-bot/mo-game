@@ -9,3 +9,15 @@ These cutaways show objects, color and light. Use the floor plans for measuremen
 ![Cutaway of the kitchen](home-kitchen.jpg)
 
 Leave a full lane beside the island past the gingerbread bear. Lift the lid to release steam. The fridge has two independent sets of magnets, letters and accent marks. The sheet suggests placement only. Use the approved words and separate pieces in play. Keep the small green radio, rice cooker and the cooking pots from the [counter study](kitchen.jpg). The slim white tree sits at the family table end.
+
+## Hall
+
+![Cutaway of the hall](home-hall.jpg)
+
+Give the snowy tree a place off the path at the stair turn. Keep the basement door shut. Leave three fast steps past it. Separate the hands of the clock and the pendulum from the case. One of the small mirrors will show a delayed reflection. Grandma's suitcase waits beside the mat. The folded-away side opens to the dining room.
+
+## Landing
+
+![Cutaway of the landing](home-landing.jpg)
+
+The reading corner sits above the hall. From the cushion a child can see through the uprights. Keep a space beside the open book for the plate of fruit. The book tree and reading light mark the end of the corridor. The stairs must arrive behind the rail with no gap at the turn. Use the door positions on the upstairs plan.
