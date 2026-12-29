@@ -8,7 +8,7 @@ For the live rig, use an engine build with the cloth and two-tone material expor
 - **18 enemy moves** cover warning, strike, miss, hit, end and idle for three opponents. Each uses one mesh during all six moves.
 - **Six scooter moves** take distance in metres for wheel rotation. The two front tyres steer together on a 24 cm axle. The deck leans independently. In Brake the right heel rises and presses the hinged rear pad while the left shoe stays on the deck. **Nine quiet actions** include listening, tapping the tune back, looking up, speaking and drawing. In **Look** and **Talk** she looks up at an adult. Her pupils rise, the tilt stays within 0.18 to 0.27 radians and the head tips back by at most 0.2 radians. **Notice** and **Laugh** use the same limits. Talk is a silent gesture without lip sync.
 
-The live book uses the new head throughout. The offline review includes 17 updated character pairs covering upward glances, scooter moves, starts, stops and turns. Remaining character clips show the earlier model.
+The live book uses the new head throughout. The offline review includes 25 updated character pairs covering upward glances, scooter moves, starts, stops and turns, attacks and catches. Remaining character clips show the earlier model.
 
 ## Drive a pose
 
