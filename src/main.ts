@@ -1001,6 +1001,7 @@ requestAnimationFrame(frame);
   sim: () => sim,
   stats: () => ({
     ...renderer.stats(),
+    ella: renderer.ellaStats(),
     frameMs: emaMs.v,
     frames,
     mode: shellMode,

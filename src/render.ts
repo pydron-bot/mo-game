@@ -18,8 +18,7 @@ import {
   type GamePipelineOptions,
 } from 'fresnel-engine';
 import { fx, silhouetteRimFeature, toNodeMaterial } from 'fresnel-engine/webgpu';
-import { createPoseBlender, type PoseBlender } from './people/blend';
-import { createMoGirl } from './people/model';
+import { createEllaActor, type EllaActorHandle } from './people/childAdapter';
 import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
@@ -82,7 +81,7 @@ const MAX_PARTICLES = 64;
 const MAX_PICKUPS = 4;
 const MAX_NOTICE_LINES = 8;
 /** Scale raw ~1.59 m rig down to 8-year-old Ella's target height (~1.28 m). */
-const ELLA_SCALE = 1.28 / 1.59;
+const ELLA_SCALE = 1.0;
 
 export class MoRenderer {
   readonly pipeline: GamePipeline;
@@ -111,8 +110,9 @@ export class MoRenderer {
   private playerStaffPivot = new THREE.Group();
   private playerStaff: THREE.Mesh;
   private playerHat: THREE.Mesh;
-  private moGirl: ReturnType<typeof createMoGirl> | null = null;
-  private poseBlender: PoseBlender | null = null;
+  private ellaDream: EllaActorHandle | null = null;
+  private ellaHome: EllaActorHandle | null = null;
+  private useCloseHome = false;
   private runPhase = 0;
   private idlePhase = 0;
   private beatRing: THREE.Mesh;
@@ -269,27 +269,20 @@ export class MoRenderer {
       this.scene.add(this.lacquer.group);
       this.materialCount += this.lacquer.materialCount; // +15 = 32
 
-      this.moGirl = createMoGirl(false);
-      this.moGirl.dress(true);
-      this.moGirl.group.scale.setScalar(ELLA_SCALE);
-      this.poseBlender = createPoseBlender(this.moGirl, 'ready');
-      // Upgrade her classic MeshStandardMaterials via Fresnel's toNodeMaterial + silhouetteRimFeature
-      // so she gets a crisp pink-gold rim edge matching her palette!
-      const seenMat = new Map<THREE.Material, THREE.NodeMaterial>();
-      this.moGirl.group.traverse((obj) => {
-        const mesh = obj as THREE.Mesh;
-        if (!mesh.isMesh || !mesh.material) return;
-        const src = mesh.material as THREE.Material;
-        let nm = seenMat.get(src);
-        if (!nm) {
-          nm = toNodeMaterial<THREE.NodeMaterial>(src);
-          fx(nm).add(silhouetteRimFeature(0xffffff, 1.08).feature);
-          seenMat.set(src, nm);
-        }
-        mesh.material = nm;
-      });
-      this.playerGroup.add(this.moGirl.group);
-      this.materialCount += seenMat.size; // +2 = 35
+      this.ellaDream = createEllaActor('dream', false);
+      this.ellaDream.group.scale.setScalar(ELLA_SCALE);
+      this.ellaDream.setViewportHeight(Math.max(1, innerHeight));
+      this.ellaDream.applyMove('ready', 0, 0);
+      this.playerGroup.add(this.ellaDream.group);
+
+      this.useCloseHome = !(innerHeight < 500 || matchMedia('(pointer: coarse)').matches);
+      this.ellaHome = createEllaActor('hoodie', this.useCloseHome);
+      this.ellaHome.group.scale.setScalar(ELLA_SCALE);
+      this.ellaHome.group.visible = false;
+      this.ellaHome.applyMove('ready', 0, 0);
+      this.playerGroup.add(this.ellaHome.group);
+
+      this.materialCount += this.ellaDream.materialCount;
     }
 
     // Player capsule fallback (`?look=gray`) + gameplay indicator rings
@@ -423,7 +416,7 @@ export class MoRenderer {
     this.weakDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.telegraphGold);
     this.weakDiamond.visible = false;
     this.scene.add(this.weakDiamond);
-    if (this.moGirl) {
+    if (this.ellaDream) {
       this.playerBody.visible = false;
       this.playerNose.visible = false;
       this.playerStaffPivot.visible = false;
@@ -691,6 +684,8 @@ export class MoRenderer {
     showTmp(this.rollCallPool[0]);
     showTmp(this.scorePool[0]);
     showTmp(this.mirrorGirl.group);
+    showTmp(this.ellaDream?.group);
+    showTmp(this.ellaHome?.group);
     showTmp(this.fireHazardRigs[0]);
     showTmp(this.drawArc);
     showTmp(this.drawFill);
@@ -787,6 +782,8 @@ export class MoRenderer {
     if (this.houseMode === active) return;
     this.houseMode = active;
     this.houseView.setVisible(active);
+    if (this.ellaDream) this.ellaDream.group.visible = !active;
+    if (this.ellaHome) this.ellaHome.group.visible = active;
     if (active) {
       this.savedVis.clear();
       for (const obj of this.dreamOnlyObjects) {
@@ -845,10 +842,11 @@ export class MoRenderer {
     this.elapsedSec += dt;
     this.playerGroup.position.set(x, y, z);
     this.playerGroup.rotation.y = Math.atan2(facingX, facingZ);
-    if (this.moGirl && this.poseBlender) {
-      this.idlePhase = (this.idlePhase + dt * (moving ? 1.5 : 0.45)) % 1;
-      this.poseBlender.apply(moving ? 'walk' : 'ready', this.idlePhase, dt, false);
-      this.moGirl.group.scale.setScalar(ELLA_SCALE);
+    if (this.ellaHome) {
+      this.idlePhase = (this.idlePhase + dt * (moving ? 1.15 : 0.45)) % 1;
+      this.ellaHome.group.rotation.z = 0;
+      this.ellaHome.group.scale.setScalar(ELLA_SCALE);
+      this.ellaHome.applyMove(moving ? 'walk' : 'ready', this.idlePhase, dt);
     }
     const focus = getHouseCameraFocus(focusItemId);
     const camX = focus && focus.floor === floor ? focus.camX : x;
@@ -876,6 +874,7 @@ export class MoRenderer {
   }
 
   resize(w: number, h: number) {
+    this.ellaDream?.setViewportHeight(h);
     this.pipeline.resize(w, h);
   }
 
@@ -1023,55 +1022,60 @@ export class MoRenderer {
     const scLean = isRiver && state.scooter?.active ? state.scooter.lean : 0;
     this.playerGroup.position.set(state.px, scJumpY + (isRiver && state.scooter?.active ? 0.12 : 0), state.pz);
     this.playerGroup.rotation.set(0, Math.atan2(state.facingX, state.facingZ), 0);
-    if (this.moGirl) this.moGirl.group.rotation.z = scLean * 0.24;
+    if (this.ellaDream) this.ellaDream.group.rotation.z = 0;
     const speed = Math.hypot(state.pvx, state.pvz);
     const isDashing = state.dashTimer > 0;
-    if (this.moGirl && this.poseBlender) {
-      let moveName: Move = 'ready';
-      let moveFrac = 0;
-      const offerNear = state.enemies.some((e) => e.kind === 'mirror_girl' && e.state === 'offer_hand');
-      if (state.phase === 'woke_lost') {
-        moveName = 'beaten';
-        moveFrac = 0.88;
-      } else if (offerNear || state.bossEndingTimer > 0) {
-        moveName = 'offer';
-        moveFrac = state.bossEndingTimer > 0 ? Math.min(1, 1 - state.bossEndingTimer / Math.max(0.1, tuning.bossEndingBeatSec)) : 0.45;
-      } else if (state.playerFlash > 0 && !this.calmMode) {
-        moveName = 'hit';
-        moveFrac = 1 - Math.min(1, state.playerFlash / 0.18);
-      } else if (isDashing) {
-        moveName = 'dash';
-        moveFrac = 1 - Math.min(1, state.dashTimer / Math.max(0.05, tuning.dashDuration));
-      } else if (state.lastCatchTimer > 0) {
-        moveName = 'catch';
-        moveFrac = 1 - Math.min(1, state.lastCatchTimer / 0.34);
-      } else if (state.chargeTime > 0.08) {
-        moveName = 'charge';
-        moveFrac = Math.min(1, state.chargeTime / Math.max(0.1, tuning.chargeTimeSec));
-      } else if (state.chorusTimer > 0) {
-        moveName = state.chorusWeapon === 'hat' ? 'throw' : 'spin';
-        moveFrac = ((state.chorusDuration - state.chorusTimer) * 2.0) % 1;
-      } else if (state.attackTimer > 0) {
-        if (state.hatOut && state.weapon === 'hat') {
-          moveName = 'throw';
-          moveFrac = 1 - Math.min(1, state.attackTimer / 0.25);
-        } else {
-          const swingIdx = (state.comboStep + 2) % 3;
-          moveName = swingIdx === 0 ? 'left' : swingIdx === 1 ? 'right' : 'spin';
-          const dur = tuning.staffSwingDuration * (swingIdx === 2 ? 1.25 : 1.0);
-          moveFrac = 1 - Math.min(1, state.attackTimer / Math.max(0.05, dur));
-        }
-      } else if (speed > 0.35) {
-        this.runPhase = (this.runPhase + dt * (speed / 3.4)) % 1;
-        moveName = 'run';
-        moveFrac = this.runPhase;
+    if (this.ellaDream) {
+      if (isRiver && state.scooter?.active) {
+        this.ellaDream.group.scale.setScalar(ELLA_SCALE);
+        this.ellaDream.applyScooter(scLean, speed, scJumpY, dt);
       } else {
-        this.idlePhase = (this.idlePhase + dt * (state.noticeActive ? 0.24 : 0.48)) % 1;
-        moveName = 'ready';
-        moveFrac = this.idlePhase;
+        let moveName: Move = 'ready';
+        let moveFrac = 0;
+        const offerNear = state.enemies.some((e) => e.kind === 'mirror_girl' && e.state === 'offer_hand');
+        if (state.phase === 'woke_lost') {
+          moveName = 'beaten';
+          moveFrac = 0.88;
+        } else if (offerNear || state.bossEndingTimer > 0) {
+          moveName = 'offer';
+          moveFrac = state.bossEndingTimer > 0 ? Math.min(1, 1 - state.bossEndingTimer / Math.max(0.1, tuning.bossEndingBeatSec)) : 0.45;
+        } else if (state.playerFlash > 0 && !this.calmMode) {
+          moveName = 'hit';
+          moveFrac = 1 - Math.min(1, state.playerFlash / 0.18);
+        } else if (isDashing) {
+          moveName = 'dash';
+          moveFrac = 1 - Math.min(1, state.dashTimer / Math.max(0.05, tuning.dashDuration));
+        } else if (state.lastCatchTimer > 0) {
+          moveName = 'catch';
+          moveFrac = 1 - Math.min(1, state.lastCatchTimer / 0.34);
+        } else if (state.chargeTime > 0.08) {
+          moveName = 'charge';
+          moveFrac = Math.min(1, state.chargeTime / Math.max(0.1, tuning.chargeTimeSec));
+        } else if (state.chorusTimer > 0) {
+          moveName = state.chorusWeapon === 'hat' ? 'throw' : 'spin';
+          moveFrac = ((state.chorusDuration - state.chorusTimer) * 2.0) % 1;
+        } else if (state.attackTimer > 0) {
+          if (state.hatOut && state.weapon === 'hat') {
+            moveName = 'throw';
+            moveFrac = 1 - Math.min(1, state.attackTimer / 0.25);
+          } else {
+            const swingIdx = (state.comboStep + 2) % 3;
+            moveName = swingIdx === 0 ? 'left' : swingIdx === 1 ? 'right' : 'spin';
+            const dur = tuning.staffSwingDuration * (swingIdx === 2 ? 1.25 : 1.0);
+            moveFrac = 1 - Math.min(1, state.attackTimer / Math.max(0.05, dur));
+          }
+        } else if (speed > 0.35) {
+          this.runPhase = (this.runPhase + dt * (speed / 3.4)) % 1;
+          moveName = 'run';
+          moveFrac = this.runPhase;
+        } else {
+          this.idlePhase = (this.idlePhase + dt * (state.noticeActive ? 0.24 : 0.48)) % 1;
+          moveName = 'ready';
+          moveFrac = this.idlePhase;
+        }
+        this.ellaDream.group.scale.setScalar(ELLA_SCALE);
+        this.ellaDream.applyMove(moveName, moveFrac, dt, this.elapsedSec * 2);
       }
-      this.poseBlender.apply(moveName, moveFrac, dt, state.hatOut);
-      this.moGirl.group.scale.setScalar(ELLA_SCALE);
 
       // Swing ribbon slash (pink for hat/combo finisher, blue for staff).
       this.shadowSlashMesh.visible = state.attackTimer > 0 && !this.calmMode;
@@ -1520,9 +1524,17 @@ export class MoRenderer {
     this.classroom.triggerFoldWave(x, z, strength);
   }
 
+  ellaStats() {
+    return {
+      dream: this.ellaDream ? { tris: this.ellaDream.triangles, inkTris: this.ellaDream.outlineTriangles, draws: this.ellaDream.draws, mats: this.ellaDream.materialCount } : null,
+      home: this.ellaHome ? { close: this.useCloseHome, tris: this.ellaHome.triangles, inkTris: this.ellaHome.outlineTriangles, draws: this.ellaHome.draws, mats: this.ellaHome.materialCount } : null,
+    };
+  }
+
   dispose(): void {
     this.edgeLayer?.remove();
-    this.moGirl?.dispose();
+    this.ellaDream?.dispose();
+    this.ellaHome?.dispose();
     this.lacquer?.dispose();
     this.street.dispose();
     this.classroom.dispose();

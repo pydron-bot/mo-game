@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Mơ: a rogue-lite in a dream, built on Fresnel Engine.",
-  "engineCommit": "95ac8802b0156afb6dff73c0212c19950a515c31",
+  "engineCommit": "6b3b8806d05e50d1bda9ec180dd28618e2597d62",
   "scripts": {
     "engine": "node scripts/engine.mjs",
     "dev": "vite",
