@@ -1,9 +1,9 @@
 import * as T from 'three/webgpu';
-import type { Pattern } from './pattern';
+import { hoodieDrawing, type Pattern } from './pattern';
 
 // Small original drawings on the chest. Paint once in rest space so that
 // the print bends with the sweater and needs no second mesh or decal pass.
-export function print(g: Pattern, start: number, design: 'cat' | 'buffalo') {
+export function print(g: Pattern, start: number, design: 'cat' | typeof hoodieDrawing) {
   const end = g.vertexCount;
   for (let i = start; i < end; i++) {
     const x = g.points[3 * i],
@@ -60,23 +60,34 @@ export function paint(g: T.BufferGeometry, mark: ReturnType<typeof print>) {
     dab(-43, -47, 4, 2, dark);
     for (let i = -1; i <= 1; i++) trace((t) => [-43 + 13 * i, -15 - 10 * t], 2, 0xbb632b);
   } else {
-    const taupe = 0x96796b;
-    for (const s of [-1, 1]) {
-      const horn = (t: number) => [s * (41 + 48 * t - 16 * t * t), 27 + 50 * t * t];
-      trace(horn, 14, dark);
-      trace(horn, 10, 0xffe1a2);
-      dab(60 * s, -1, 21, 12, dark);
-      dab(60 * s, -1, 17, 8, taupe);
+    // Rounded marker strokes, left-facing with a deliberately uneven gold horn.
+    const white = 0xfff5e8;
+    const stroke = (f: (t: number) => number[], w: number, col: number) => {
+      trace(f, w + 4, dark);
+      trace(f, w, col);
+    };
+    stroke((t) => [8 + 57 * t, 36 - 74 * t + 17 * Math.sin(t * 5)], 14, 0x6dc7e6);
+    stroke((t) => [9 + 59 * t, 39 - 53 * t + 16 * Math.sin(t * 4.4)], 10, 0xfe86a8);
+    stroke((t) => [12 + 18 * Math.sin(t * 2.4), 15 - 62 * t], 25, white);
+    for (let i = 0; i < 60; i++) {
+      const x = -64 + 0.78 * i + Math.sin(i * 0.1),
+        y = 84 - i;
+      dab(x, y, 3 + 0.21 * i, 4, dark);
     }
-    dab(0, -5, 59, 57, dark);
-    dab(0, -5, 55, 53, taupe);
-    dab(0, -32, 50, 28, dark);
-    dab(0, -32, 47, 25, 0xc19784);
-    for (const s of [-1, 1]) {
-      dab(s * 24, 5, 6, 7, dark);
-      dab(s * 13, -27, 3, 3, dark);
-    }
-    trace((t) => [32 * t - 16, -38 - 5 * Math.sin(t * Math.PI)], 2, dark);
+    for (let i = 0; i < 55; i++) dab(-62 + 0.78 * i, 81 - i, 1 + 0.18 * i, 1.6, gold);
+    dab(11, 44, 14, 24, dark);
+    dab(11, 44, 10, 19, white);
+    dab(11, 44, 4, 10, 0xff9daf);
+    trace((t) => [-5 - 48 * t, 16 - 34 * t + 3 * Math.sin(t * 6)], 28, dark);
+    dab(-6, 16, 36, 35, dark);
+    dab(-6, 16, 32, 31, white);
+    trace((t) => [-5 - 48 * t, 16 - 34 * t + 3 * Math.sin(t * 6)], 24, white);
+    dab(-57, -23, 23, 22, dark);
+    dab(-57, -23, 19, 18, 0xff9fae);
+    dab(-66, -22, 3, 3, dark);
+    dab(-19, 13, 11, 12, dark);
+    dab(-21, 17, 4, 4, white);
+    trace((t) => [-50 + 12 * t, -32 + 3 * t * t], 1.7, dark);
   }
   // White texels retain the base cloth color. The print carries its own dye.
   const colors = g.attributes.color;

@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { joints, type Joint as Bone } from './skeleton';
 
 // Model-space measurements in millimetres. X points to the character's left.
+export const hoodieDrawing = 'unicorn';
 export type Point = [x: number, y: number, z: number];
 export type Section = [y: number, halfWidth: number, depth: number, x?: number, z?: number];
 export type Binding = Bone | ((p: Point) => [Bone, Bone, number]);

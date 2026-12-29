@@ -94,8 +94,8 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
             widthTop: 0.36,
             widthBottom: 0.451,
             length: 0.303,
-            offset: [0, 0.082, 0.073 * s],
-            outBias: 0.046 * s,
+            offset: [0, 0.082, 0.08 * s],
+            outBias: 0.058 * s,
             damping: 0.071,
             stiffness: 0.85,
           },
@@ -113,8 +113,8 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
     widthTop: 0.048,
     widthBottom: 0.032,
     length: 0.404,
-    offset: [0, 0.078, -0.117],
-    outBias: -0.044,
+    offset: [0, 0.078, outfit === 'dream' ? -0.095 : -0.117],
+    outBias: outfit === 'dream' ? -0.017 : -0.044,
     damping: 0.06,
     stiffness: 0.8,
   });
@@ -154,7 +154,7 @@ export function fabric(group: T.Group, { bones: b, rig }: ChildRig, close: boole
         const u = ((i % cols) / (cols - 1)) * 2 - 1,
           v = Math.floor(i / cols) / (rows - 1);
         const dx = 0.033 * u * (1 - u * u);
-        const dz = spec.id === 'hood' ? 0 : -(0.046 + 0.044 * v) * u ** 6;
+        const dz = spec.id === 'hood' ? 0 : -(0.057 + 0.049 * v) * u ** 6;
         vertex.setXYZ(
           i,
           pos[i * 3] + dx * across.x + dz * outward.x,

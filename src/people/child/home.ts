@@ -1,4 +1,4 @@
-import { Pattern } from './pattern';
+import { Pattern, hoodieDrawing } from './pattern';
 import { hands, legs, side, torso } from './body';
 import { print } from './prints';
 
@@ -232,7 +232,7 @@ export function hoodie(g: Pattern) {
     ],
     24,
   );
-  const mark = print(g, start, 'buffalo');
+  const mark = print(g, start, hoodieDrawing);
   g.outline = false;
   g.loft(
     'hips',

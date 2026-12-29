@@ -58,9 +58,9 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     b.upperArmL.rotation.z = dream ? 0.046 : 0.045;
     b.upperArmR.rotation.z = dream ? -0.124 : -0.045;
     b.upperArmR.rotation.y = dream ? -0.242 : 0;
-    b.upperArmR.rotation.x = dream ? 0.029 : 0;
-    b.lowerArmR.rotation.x = dream ? -2.107 : -0.022;
-    b.lowerArmL.rotation.x = dream ? 0.175 : -0.022;
+    b.upperArmR.rotation.x = dream ? 0.076 : 0;
+    b.lowerArmR.rotation.x = dream ? -2.164 : -0.022;
+    b.lowerArmL.rotation.x = dream ? 0.15 : -0.022;
     b.lowerArmL.rotation.z = dream ? 0.128 : 0;
     if (outfit === 'green' || outfit === 'plaid' || outfit === 'santa') {
       b.upperArmL.rotation.z = 0.166;

@@ -39,7 +39,7 @@ function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: 
     const v = (a: number, b: number, c: number): Point => [
       x + s * scale * a,
       y + b * scale,
-      z + (c + (bone === 'head' ? 0.59 * s * a : 0)) * scale,
+      z + (c + (bone === 'head' ? 0.42 * s * a : 0)) * scale,
     ];
     strand(g, bone, [v(5, 1, 0), v(17, 2, 2), v(28, 4, 1), v(31, 4, 0)], [7, 15, 17, 2], pink, 0.5);
     g.stroke(bone, 0xcd345a, [v(5, 0, 6), v(17, 2, 10)], 2, 0.1);
@@ -133,6 +133,24 @@ export function hair(g: Pattern, braid: boolean) {
     ],
     [14, 11, 6, 0.2],
   );
+  // Fine lines from the crown to the gathering at the nape.
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 26;
+    g.stroke(
+      'head',
+      0x291817,
+      [
+        [x * 0.23 + 11, 1276, -30],
+        [x * 0.69, 1243, -Math.sqrt(9400 - x * x * 0.48)],
+        [x, 1146, -Math.sqrt(19800 - x * x * 1.08)],
+        [x * 0.96, 1084, -Math.sqrt(16900 - x * x)],
+        [x * 0.4, 1032, -95],
+      ],
+      1.9,
+      0.7,
+      3,
+    );
+  }
   if (braid) {
     for (let j = 0; j < 3; j++) {
       const path: Point[] = [],
@@ -143,7 +161,7 @@ export function hair(g: Pattern, braid: boolean) {
         path.push([
           (27 - 13 * v) * Math.cos(a),
           1063 - 338 * v,
-          -102 - 35 * Math.sin(v * 2.15) + (20 - 8 * v) * Math.sin(a * 2),
+          -99 - 22 * Math.sin(v * 2.15) + (20 - 8 * v) * Math.sin(a * 2),
         ]);
         width.push(32 - 19 * v);
       }
@@ -153,26 +171,26 @@ export function hair(g: Pattern, braid: boolean) {
       g,
       'tip',
       [
-        [0, 734, -144],
-        [0, 694, -132],
-        [7, 652, -119],
+        [0, 734, -126],
+        [0, 694, -114],
+        [7, 624, -101],
       ],
-      [11, 22, 0.3],
+      [14, 25, 0.3],
     );
     for (const s of [-1, 1])
       g.stroke(
         'tip',
         0xe75883,
         [
-          [s * 9, 725, -155],
-          [s * 21, 687, -164],
-          [s * 29, 646 + s * 7, -150],
+          [s * 9, 725, -137],
+          [s * 21, 687, -144],
+          [s * 29, 646 + s * 7, -132],
         ],
         9,
         6,
         5,
       );
-    bow(g, 'tip', 0, 726, -151, 1.66);
+    bow(g, 'tip', 0, 726, -134, 1.66);
   } else {
     // Overlapping waves. Drop a short layer over the outer shoulder on each side.
     for (let i = -4; i <= 4; i++) {
@@ -214,7 +232,7 @@ export function hair(g: Pattern, braid: boolean) {
         [13, 23, 27, 25, 27, 14, 0.2],
         dark,
       );
-    bow(g, 'head', -86, 1178, 142, 1.07);
+    bow(g, 'head', -89, 1178, 132, 1.07);
   }
   g.outline = true;
 }

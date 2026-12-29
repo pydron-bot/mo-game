@@ -27,9 +27,9 @@ export function props(rig: HumanoidRig, close: boolean) {
   const brim = (u: number, t: number): Point => {
     const a = u * 2 * Math.PI;
     return [
-      left.x + 32 + 123 * (1 - t) + t * (87 * Math.sin(a) - 31 * Math.cos(a)),
-      left.y - 118 + 154 * t * Math.cos(a) + 19 * (1 - t),
-      left.z - 24 + 102 * (1 - t) + t * (-158 * Math.sin(a) + 21 * Math.cos(a)),
+      left.x + 37 + 128 * (1 - t) + t * (87 * Math.sin(a) - 31 * Math.cos(a)),
+      left.y - 104 + 154 * t * Math.cos(a) + 19 * (1 - t),
+      left.z - 24 + 102 * (1 - t) + t * (-151 * Math.sin(a) + 21 * Math.cos(a)),
     ];
   };
   const sides = close ? 42 : 18;
@@ -56,7 +56,7 @@ export function props(rig: HumanoidRig, close: boolean) {
     g.stroke('handL', i % 4 ? 0x85401a : dark, [p, q], 1.3, 1.8, 3);
   }
   for (const s of [-1, 1]) {
-    const [x, y, z] = brim(0.527 + s * 0.046, 0.99);
+    const [x, y, z] = brim(0.492 + s * 0.039, 0.99);
     g.loft(
       'handL',
       s > 0 ? 0x354779 : 0x28325c,
@@ -64,7 +64,7 @@ export function props(rig: HumanoidRig, close: boolean) {
         [y + 51, 13, 5, x, z],
         [y + 3, 13, 5, x + s * 6, z],
         [y - 87, 12, 4, x + s * 8, z + 7],
-        [y - 116 - s * 19, 15, 4, x + s * 12, z + 10],
+        [y - 108 - s * 19, 15, 4, x + s * 12, z + 10],
       ],
       5,
     );

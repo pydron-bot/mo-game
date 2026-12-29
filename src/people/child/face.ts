@@ -34,6 +34,23 @@ export function face(g: Pattern, expression: Expression) {
   const n = g.close ? 16 : 10;
   g.outline = true;
   g.loft('head', skin, profile, 24);
+  g.outline = false;
+  g.stroke(
+    'head',
+    ink,
+    [
+      [-109, 1075, 67],
+      [-85, 1034, 65],
+      [-51, 1012, 79],
+      [0, 1000, 78],
+      [51, 1012, 79],
+      [85, 1034, 65],
+      [109, 1075, 67],
+    ],
+    1.95,
+    1.5,
+  );
+  g.outline = true;
   g.loft(
     'neck',
     skin,
