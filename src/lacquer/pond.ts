@@ -399,7 +399,9 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     return m;
   });
 
+  let curHalfH = initialHalfH;
   function setRoomSize(hw: number, hh: number) {
+    curHalfH = hh;
     arrival.setRadius(Math.hypot(hw, hh) + 2.5);
     otherFloor.scale.set(hw * 2 + 1.2, hh * 2 + 1.2, 1);
     pond.scale.set(hw * 2 + 1.0, hh * 2 + 1.0, 1);
@@ -588,9 +590,12 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
         m.position.set(p.x, 0.72, p.z);
         m.scale.set(p.w * 0.9, p.h * 1.15, 1);
       } else if (p.kind === 'tree_bank' && ti < MAX_PIECE_TREES && pondVisible) {
-        const g = pieceTrees[ti++];
-        g.visible = true;
-        g.position.set(p.x, 0, p.z);
+        // Keep tall painted trees strictly along the north far bank so they never block Ella from the south camera.
+        if (p.z <= -curHalfH + 2.5) {
+          const g = pieceTrees[ti++];
+          g.visible = true;
+          g.position.set(p.x, 0, Math.min(p.z, -curHalfH - 0.6));
+        }
       } else if (p.kind === 'shore_fire' && fi < MAX_PIECE_FIRES) {
         const m = pieceFires[fi++];
         m.visible = true;

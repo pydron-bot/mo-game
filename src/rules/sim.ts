@@ -797,7 +797,7 @@ export class MoSim {
     if (!s.roomCleared && s.enemies.length === 0) {
       if (s.pendingWaves.length > 0) {
         if (s.waveBreathTimer <= 0) {
-          s.waveBreathTimer = t.waveBreathSec;
+          s.waveBreathTimer = s.difficulty === 'brave' ? 2.8 : t.waveBreathSec;
           return;
         }
         s.waveBreathTimer = Math.max(0, s.waveBreathTimer - dt);
@@ -811,7 +811,7 @@ export class MoSim {
       }
       s.roomCleared = true;
       s.roomClearTime = s.time;
-      s.hp = Math.min(s.maxHp, s.hp + (s.difficulty === 'normal' ? 28 : 16)); // gentle breather between rooms
+      s.hp = Math.min(s.maxHp, s.hp + 28); // gentle breather between rooms (same in Normal and Brave)
       if (this.hasGift('banyanLeaf')) {
         s.hp = Math.min(s.maxHp, s.hp + t.banyanHeal * this.giftMult('banyanLeaf'));
       }
@@ -1207,8 +1207,8 @@ export class MoSim {
     e.vx += kx * knock * poise;
     e.vz += kz * knock * poise;
     s.totalDamageDealt += finalDmg;
-    const meterGain = s.difficulty === 'brave' ? 4 : this.tuning.giftGainPerHit;
-    s.giftMeter = Math.min(this.tuning.giftMeterMax, s.giftMeter + meterGain * (s.chorusTimer > 0 ? 0 : 1));
+    // Same gift meter gain & damage per hit in Normal and Brave — Brave raises difficulty via enemy timing & pacing.
+    s.giftMeter = Math.min(this.tuning.giftMeterMax, s.giftMeter + this.tuning.giftGainPerHit * (s.chorusTimer > 0 ? 0 : 1));
     this.emit('enemy_hit', e.x, e.z, heavy || vulnMult > 1 || noticeMult > 1, finalDmg);
 
     // Perfect Score stands back up once with 2 HP!
@@ -1273,8 +1273,8 @@ export class MoSim {
       }
     }
     const cut = s.sleepWell ? Math.min(t.sleepWellMaxCut, s.losses * t.sleepWellPerLoss) : 0;
-    // 'normal' (default for an 8-year-old): gentler damage (0.42x room 1, 0.54x rooms 2-5); 'brave' = exact 206 c!
-    const diffMul = s.difficulty === 'brave' ? 1.0 : s.roomStep === 0 ? 0.42 : 0.54;
+    // Same gentle damage per hit for both difficulties (0.42x room 1, 0.54x rooms 2-5); Brave tunes enemy timing & pacing.
+    const diffMul = s.roomStep === 0 ? 0.42 : 0.54;
     const dmg = Math.max(1, rawDmg * diffMul * (1 - cut));
     s.hp = Math.max(0, s.hp - dmg);
     s.totalDamageTaken += dmg;
@@ -1380,7 +1380,8 @@ export class MoSim {
           this.resolveEnemyAttack(e, e.telegraph);
           e.telegraph = undefined;
           e.state = 'recover';
-          e.stateTimer = isHeavy ? t.enemyRecoverHeavySec : t.enemyRecoverLightSec;
+          const brave = s.difficulty === 'brave';
+          e.stateTimer = isHeavy ? (brave ? 1.15 : t.enemyRecoverHeavySec) : (brave ? 0.88 : t.enemyRecoverLightSec);
         }
       } else if (e.state === 'recover') {
         e.stateTimer -= dt;
@@ -1502,9 +1503,10 @@ export class MoSim {
 
   private startEnemyTelegraph(e: EnemyState, tx: number, tz: number, ux: number, uz: number) {
     const t = this.tuning;
+    const cdMul = this.state.difficulty === 'brave' ? 0.82 : 1.0;
     e.state = 'windup';
     if (e.kind === 'roll_call') {
-      e.cooldown = t.rollCallCooldown;
+      e.cooldown = t.rollCallCooldown * cdMul;
       const firstLong = !this.state.rollCallWarnedOnce;
       this.state.rollCallWarnedOnce = true;
       e.telegraph = {
@@ -1522,7 +1524,7 @@ export class MoSim {
         sourceId: e.id,
       };
     } else if (e.kind === 'whisper') {
-      e.cooldown = t.whisperCooldown;
+      e.cooldown = t.whisperCooldown * cdMul;
       e.telegraph = {
         kind: 'line',
         x: e.x,
@@ -1538,7 +1540,7 @@ export class MoSim {
         sourceId: e.id,
       };
     } else if (e.kind === 'perfect_score') {
-      e.cooldown = t.perfectCooldown;
+      e.cooldown = t.perfectCooldown * cdMul;
       // Snap smash target to a crisp grid cell near the player (cross-grid seal stamp!).
       const gx = Math.round(tx / 2) * 2;
       const gz = Math.round(tz / 2) * 2;
@@ -1560,7 +1562,7 @@ export class MoSim {
       // Mirror Girl rotates between fast light sweep, hat throw & heavy slam.
       const useHeavy = e.moveIndex % 3 === 2;
       e.moveIndex++;
-      e.cooldown = e.phase === 2 ? 0.78 : 0.92;
+      e.cooldown = (e.phase === 2 ? 0.78 : 0.92) * cdMul;
       this.recordBossMove('mirror', useHeavy ? 'charge' : e.moveIndex % 2 === 0 ? 'throw' : 'swing');
       e.telegraph = useHeavy
         ? {

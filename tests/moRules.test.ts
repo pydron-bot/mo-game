@@ -492,7 +492,7 @@ describe('Mơ pure-TS rules (Job 206 b)', () => {
     nSim.state.enemies = [];
     nSim.state.pendingWaves = [];
     nSim.step({});
-    expect(nSim.state.hp).toBe(60 + 16 + 12);
+    expect(nSim.state.hp).toBe(60 + 28 + 12);
     expect(nSim.state.spaghettiSlowNext).toBe(3);
 
     // Paps · Fore!: charged swing launches light Whisper in high arc & hurts another enemy it hits!

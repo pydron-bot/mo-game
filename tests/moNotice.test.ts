@@ -177,7 +177,7 @@ describe('Beat, Chorus & Để ý ("to notice")', () => {
     for (const seed of seeds) {
       const a = new MoSim(seed);
       const botA = makeRunnerBot(seed, false);
-      for (let t = 0; t < 60 * 600 && a.state.phase !== 'woke_won' && a.state.phase !== 'woke_lost'; t++) {
+      for (let t = 0; t < 60 * 900 && a.state.phase !== 'woke_won' && a.state.phase !== 'woke_lost'; t++) {
         a.step(botA(a), MO_DT);
       }
       dmgNoNotice += a.state.totalDamageTaken;
@@ -187,7 +187,7 @@ describe('Beat, Chorus & Để ý ("to notice")', () => {
 
       const b = new MoSim(seed);
       const botB = makeRunnerBot(seed, true);
-      for (let t = 0; t < 60 * 600 && b.state.phase !== 'woke_won' && b.state.phase !== 'woke_lost'; t++) {
+      for (let t = 0; t < 60 * 900 && b.state.phase !== 'woke_won' && b.state.phase !== 'woke_lost'; t++) {
         b.step(botB(b), MO_DT);
       }
       dmgWithNotice += b.state.totalDamageTaken;
