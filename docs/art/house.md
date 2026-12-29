@@ -36,6 +36,14 @@ The stove stays on the right and the sink is below the window. The red hat and t
 
 The short end faces the glass door. Read the dark shapes at the far end as two monitors back to back, with the laptop to one side. The outlines overlap and look like an extra screen here. Place the two office chairs and screens from the measured plan. The table and near edge of the room sit about ten pixels left of the guide. The shelf and tanks on the cut side need a reverse view.
 
+## Child’s room · measured revision
+
+[Painting](home-bedroom.jpg) · [Reference](bedroom-blockout.jpg) · [Local opacity slider](bedroom-review.html)
+
+![Child’s room and the half-opacity overlay](bedroom-review.jpg)
+
+This second pass clears the slanted doorway, brings the notebook desk down and leaves a visible path past the ribbons. The gold wall and headboard are close. The blanket projects about 30 pixels beyond the foot of the bed and the forward edge of the floor is about 32 pixels low on a 960 × 720 frame. Keep the measured positions in house.json for the furniture, board and threshold.
+
 ## Earlier studies
 
 The [earlier furniture and light studies](https://github.com/pydron-bot/mo-game/blob/0ffe762d/docs/art/house.md) predate the measured layout. Only the rooms above are submitted for layout review. Keep the old images out of the build until replaced.
