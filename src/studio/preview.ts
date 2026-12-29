@@ -71,6 +71,52 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
       ? id
       : (piece?.rooms[0] ?? (enemy?.id === 'mirror_girl' ? 'mirror_stage' : 'water_puppet_stage'));
   const level = data.levels.find((d) => d.id === room) ?? data.levels[0];
+  const weapon = data.weapons.find((w) => kind === MO_DOC_KINDS.weapon && w.id === id);
+  if (weapon) {
+    tuning.chorusDurationSec = weapon.chorus.durationSec;
+    tuning.chorusBeats = weapon.chorus.beats;
+  }
+  const gift = data.gifts.find((g) => kind === MO_DOC_KINDS.gift && g.id === id);
+  if (gift) {
+    const { params } = gift;
+    const apply = (map: Partial<Record<keyof MoTuning, string>>) => {
+      for (const [key, param] of Object.entries(map)) {
+        if (Object.hasOwn(params, param) && Number.isFinite(params[param]))
+          Object.assign(tuning, { [key]: params[param] });
+      }
+    };
+    switch (gift.id) {
+      case 'banyanLeaf':
+        apply({ banyanHeal: 'heal' });
+        break;
+      case 'warDrum':
+        apply({ warDrumWindowSec: 'windowSec', warDrumBonus: 'bonus', warDrumHits: 'hits' });
+        break;
+      case 'risingWater':
+        apply({ waveDamage: 'damage', waveSpeed: 'speed', wavePush: 'push' });
+        break;
+      case 'undertow':
+        apply({ undertowPull: 'pull' });
+        break;
+      case 'beautiful':
+        apply({ beautifulHpThreshold: 'hpThreshold', beautifulScatterSec: 'scatterSec' });
+        break;
+      case 'spaghettiNight':
+        apply({ spaghettiHeal: 'heal', spaghettiSlowCount: 'slowCount', spaghettiSlowSec: 'slowSec' });
+        break;
+      case 'fore':
+        apply({
+          foreLaunchDist: 'dist',
+          foreArcDurSec: 'arcDurSec',
+          foreArcHeight: 'arcHeight',
+          foreImpactDamage: 'impactDamage',
+        });
+        break;
+      case 'colorWithMe':
+        apply({ crayonLifeSec: 'lifeSec', crayonHalfWidth: 'halfWidth' });
+        break;
+    }
+  }
   const sim = new MoSim(71, tuning, { roomOrder: [level.id], fixedOrder: true });
   const s = sim.state;
   s.roomHalfW = level.halfW;
@@ -81,7 +127,10 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
     s.obstacles = structuredClone(piece.obstacles);
     s.props = structuredClone(piece.props);
     s.pieceIds = [piece.id];
-    s.pickups = [];
+    const drop = piece.pickup;
+    s.pickups = drop
+      ? [{ id: s.nextEntityId++, kind: drop.kind, x: drop.dx, z: drop.dz, note: drop.note, collected: false }]
+      : [];
     s.pz = Math.min(4.6, level.halfH - 1);
   }
   sim.flowField = buildRoomFlowField(s.roomHalfW, s.roomHalfH, s.obstacles);
@@ -106,13 +155,11 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
     });
     s.pendingWaves = enemy ? [] : structuredClone(level.waves.slice(1));
   }
-  const weapon = data.weapons.find((w) => kind === MO_DOC_KINDS.weapon && w.id === id);
   if (weapon) s.weapon = weapon.id;
-  const gift = data.gifts.find((g) => kind === MO_DOC_KINDS.gift && g.id === id);
   if (gift) {
     s.gifts.push(gift.id);
     s.giftLevels[gift.id] = 1;
-    if (gift.id === 'banyanLeaf' && Number.isFinite(gift.params.heal)) sim.tuning.banyanHeal = gift.params.heal;
+    if (gift.id === 'shell') s.shellReady = true;
   }
   return sim;
 }
