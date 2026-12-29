@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Mơ · Motion review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #251b27;
+      color: #fff1d5;
+      font: 16px/1.5 system-ui;
+    }
+    main {
+      margin: auto;
+      max-width: 1240px;
+      padding: clamp(12px, 3vw, 34px);
+    }
+    h1 {
+      font: italic 2.3rem Georgia;
+      margin: 0.2em 0 0.45em;
+    }
+    h1 span {
+      color: #edb863;
+    }
+    header,
+    nav,
+    section,
+    label {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header,
+    section {
+      justify-content: space-between;
+    }
+    article {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 425px), 1fr));
+      margin: 18px 0;
+    }
+    figure {
+      margin: 0;
+    }
+    video {
+      width: 100%;
+      display: block;
+      aspect-ratio: 1.6;
+      background: #534556;
+      border-radius: 9px;
+    }
+    figcaption,
+    output {
+      font-variant-numeric: tabular-nums;
+      color: #dbc7c9;
+    }
+    figcaption {
+      padding: 4px 0;
+    }
+    button,
+    select {
+      background: #453045;
+      color: inherit;
+      font: inherit;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 22px;
+      border: 1px solid #816478;
+    }
+    button[aria-pressed='true'],
+    #play {
+      background: #f8c478;
+      color: #2f1b23;
+      border-color: #f8c478;
+    }
+    button {
+      cursor: pointer;
+    }
+    input {
+      accent-color: #f8c478;
+      flex: 1;
+      min-width: 6rem;
+      min-height: 44px;
+    }
+    label {
+      flex: 1;
+    }
+    small {
+      color: #eeb578;
+      text-transform: uppercase;
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+    }
+    #message {
+      color: #ffccac;
+    }
+    @media (max-width: 600px) {
+      main {
+        padding: 10px 14px;
+      }
+      h1 {
+        font-size: 1.6rem;
+      }
+      article {
+        margin: 8px 0;
+        gap: 4px;
+      }
+      button {
+        padding: 0 10px;
+      }
+      header {
+        gap: 2px;
+      }
+    }
+  </style>
+  <main>
+    <small>Paper kite · 60 frames per second</small>
+    <header>
+      <h1><span>Mơ</span> · Movement book</h1>
+      <select aria-label="Action"></select>
+    </header>
+    <nav aria-label="Playback">
+      <button id="play">Play</button>
+      <button id="slow" aria-pressed="false">¼ speed</button>
+      <button id="back" aria-label="Previous frame">−1</button>
+      <button id="next" aria-label="Next frame">+1</button>
+    </nav>
+    <article>
+      <figure>
+        <video muted playsinline preload="auto" aria-label="Game view"></video>
+        <figcaption>Game view</figcaption>
+      </figure>
+      <figure>
+        <video muted playsinline preload="auto" aria-label="Side view"></video>
+        <figcaption>Side view</figcaption>
+      </figure>
+    </article>
+    <section>
+      <label>Frame <input type="range" min="0" max="0" value="0" /></label>
+      <output>0</output>
+    </section>
+    <p role="status" id="message"></p>
+  </main>
+  <script>
+    const groups = [
+      ['In motion', 'ready,notice,run,start,stop,pivot,dash,walk'],
+      ['Fight', 'left,right,spin,charge,sweep,fore,throw,catch,staffChorus,hatChorus'],
+      ['Reactions', 'hit,hitBack,hitLeft,hitRight,beaten'],
+      ['Story', 'offer,chapel,pocket,table,laugh,wake'],
+      ['At home', 'listen,tapBack,sketch,trace,align,inspect,headphones'],
+      ['Scooter', 'push,coast,lean,jump,pass,brake'],
+      ['Whispers', 'whispers-idle,whispers-warning,whispers-strike,whispers-miss,whispers-hit,whispers-end'],
+      ['Roll Call', 'rollCall-idle,rollCall-warning,rollCall-strike,rollCall-miss,rollCall-hit,rollCall-end'],
+      [
+        'Perfect Score',
+        'perfectScore-idle,perfectScore-warning,perfectScore-strike,perfectScore-miss,perfectScore-hit,perfectScore-end',
+      ],
+    ];
+    const $ = (s) => document.querySelector(s);
+    const select = $('select'),
+      clips = Array.from(document.querySelectorAll('video'));
+    const range = $('input'),
+      play = $('#play'),
+      slow = $('#slow');
+    for (const [name, list] of groups) {
+      const group = document.createElement('optgroup');
+      group.label = name;
+      for (const key of list.split(',')) {
+        const title = key
+          .split('-')
+          .pop()
+          .replace(/([A-Z])/g, ' $1');
+        group.append(new Option(title[0].toUpperCase() + title.slice(1), key));
+      }
+      select.append(group);
+    }
+    let rate = 1,
+      frame = 0,
+      playing = false,
+      count = 1,
+      raf = 0;
+    function pause() {
+      playing = false;
+      for (const v of clips) v.pause();
+      cancelAnimationFrame(raf);
+      play.textContent = 'Play';
+    }
+    function paint(f) {
+      frame = Math.max(0, Math.min(count - 1, f));
+      range.value = String(frame);
+      $('output').textContent = frame + 1 + ' / ' + count;
+      for (const clip of clips) {
+        // Aim just past a frame boundary to allow for millisecond timestamps.
+        clip.currentTime = (frame + 0.15) / 60;
+      }
+    }
+    function step(now) {
+      if (!playing) return;
+      const t = clips[0].currentTime;
+      if (Math.abs(t - clips[1].currentTime) > 0.045) clips[1].currentTime = t;
+      frame = Math.min(count - 1, Math.floor(t * 60));
+      range.value = String(frame);
+      $('output').textContent = frame + 1 + ' / ' + count;
+      raf = requestAnimationFrame(step);
+    }
+    function run() {
+      playing = true;
+      play.textContent = 'Pause';
+      for (const v of clips) {
+        v.playbackRate = rate;
+        v.loop = true;
+        v.play().catch((e) => {
+          if (e.name !== 'AbortError') {
+            pause();
+            $('#message').textContent = 'Playback unavailable. Use the frame slider.';
+          }
+        });
+      }
+      raf = requestAnimationFrame(step);
+    }
+    function setReady(on) {
+      for (const button of document.querySelectorAll('button,input')) button.disabled = !on;
+    }
+    function load() {
+      pause();
+      setReady(false);
+      $('#message').textContent = '';
+      for (const [i, clip] of clips.entries()) {
+        clip.src = 'moves/' + select.value + '-' + (i ? 'side' : 'game') + '.webm';
+      }
+    }
+    for (const clip of clips) {
+      clip.onloadedmetadata = () => {
+        if (clips.some((v) => !v.readyState)) return;
+        count = Math.round(Math.min(...clips.map((v) => v.duration)) * 60);
+        range.max = String(count - 1);
+        setReady(true);
+        paint(0);
+      };
+      clip.onerror = () => {
+        pause();
+        setReady(false);
+        $('#message').textContent =
+          'Cannot play this WebM file. Open the review page beside the moves folder in a browser with VP8 playback.';
+      };
+    }
+    select.onchange = load;
+    play.onclick = () => (playing ? pause() : run());
+    slow.onclick = () => {
+      const go = playing;
+      pause();
+      rate = rate === 1 ? 0.25 : 1;
+      slow.setAttribute('aria-pressed', String(rate === 0.25));
+      if (go) run();
+    };
+    range.oninput = () => {
+      pause();
+      paint(Number(range.value));
+    };
+    $('#back').onclick = () => {
+      pause();
+      paint(frame - 1);
+    };
+    $('#next').onclick = () => {
+      pause();
+      paint(frame + 1);
+    };
+    document.onvisibilitychange = () => {
+      if (document.hidden) pause();
+    };
+    load();
+  </script>
+</html>

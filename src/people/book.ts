@@ -112,6 +112,10 @@ function draw(move: Move, phase: number, side: View, dt = 0) {
     camera.lookAt(0, tall ? 0.76 : 0.61, 0);
     camera.zoom = (tall ? 2.02 : move === 'beaten' ? 1.98 : 2.3) * Math.min(1, aspect * 0.62);
   }
+  if (move === 'hatChorus' || move === 'throw' || move === 'catch') {
+    camera.zoom *= side === 'game' ? 0.76 : 0.75;
+    if (side === 'side') camera.lookAt(0, 0.74, 0.27);
+  }
   if (move in rides) {
     camera.zoom *= move === 'jump' ? 0.705 : 0.84;
     if (side !== 'game') camera.lookAt(0, 0.818, 0);
