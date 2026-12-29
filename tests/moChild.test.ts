@@ -105,12 +105,12 @@ it('lands the right index finger on a beat and resets every facial channel', () 
   try {
     const y = b.brows.position.y;
     girl.detail({ grip: 1, beat: 1.78, horizontal: 1, vertical: 0.45, blink: 1, liftBrow: 1, openMouth: 0.86 });
-    expect(b.indexR.rotation.z).toBeCloseTo(0.06, 5);
+    expect(b.indexR.rotation.z).toBeCloseTo(-0.14, 5);
     expect(b.gazeR.rotation.y).toBeGreaterThan(0);
     expect(b.eyes.scale.y).toBeLessThan(0.1);
     expect(b.brows.position.y).toBeGreaterThan(y);
     girl.detail({ grip: 1, beat: 2 });
-    expect(b.indexR.rotation.z).toBeCloseTo(0.68, 5);
+    expect(b.indexR.rotation.z).toBeCloseTo(0.48, 5);
     girl.stand();
     expect(b.brows.position.y).toBe(y);
     expect(b.eyes.scale.y).toBe(1);
@@ -119,5 +119,41 @@ it('lands the right index finger on a beat and resets every facial channel', () 
     expect(b.gazeL.rotation.y).toBe(0);
   } finally {
     girl.dispose();
+  }
+});
+
+it('brings the visible finger pad to the rim once per beat without entering the soup', () => {
+  const child = createChild('hoodie', true),
+    bowl = new T.Group();
+  try {
+    const { body, bones } = child;
+    const id = body.skeleton.bones.indexOf(bones.indexR);
+    const attr = body.geometry.attributes.skinIndex;
+    const pad = Array.from({ length: attr.count }, (_, i) => i).filter(
+      (i) => attr.getX(i) === id && body.geometry.attributes.position.getY(i) < 0.48,
+    );
+    expect(pad.length).toBeGreaterThan(0);
+    for (let k = 0; k <= 150; k++) {
+      const beat = k / 37.5;
+      const pulse = Math.sin(beat * Math.PI * 0.5);
+      bowl.position.set(0.013 * pulse, 0.793 + 0.01 * Math.cos(beat * Math.PI * 0.5), 0.275 + 0.009 * pulse);
+      bowl.rotation.y = pulse * 0.042;
+      child.detail({ grip: 0.9, beat });
+      child.holdBowl(bowl);
+      child.motion.step(1 / 60);
+      child.group.updateMatrixWorld(true);
+      const gap = Math.min(
+        ...pad.map((i) => {
+          const p = bowl.worldToLocal(body.localToWorld(body.getVertexPosition(i, new T.Vector3())));
+          return Math.hypot(p.x, p.z) - (0.106 + (p.y - 0.023) * 0.2);
+        }),
+      );
+      if (k === 0 || k === 29) console.log({ beat, gap });
+      expect(gap).toBeGreaterThan(-0.001);
+      if (k % 75 === 0) expect(gap).toBeLessThan(0.001);
+      if (k % 75 === 29) expect(gap).toBeGreaterThan(0.012);
+    }
+  } finally {
+    child.dispose();
   }
 });

@@ -45,7 +45,7 @@ export function gestures({ bones: b }: ChildRig) {
       const side = s < 0 ? 'R' : 'L';
       const curl = -s * unit(grip);
       b[`thumb${side}`].rotation.y = -0.31 * curl;
-      b[`index${side}`].rotation.z = curl * 0.68 - (s < 0 ? 0.62 * tap : 0);
+      b[`index${side}`].rotation.z = curl * 0.48 - (s < 0 ? 0.62 * tap : 0);
       b[`middle${side}`].rotation.z = curl * 0.79;
       b[`ring${side}`].rotation.z = curl * 0.83;
       b[`pinky${side}`].rotation.z = curl * 0.91;
