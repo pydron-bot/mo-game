@@ -69,12 +69,12 @@ Between dreams she is at home, and the player walks her through it: the view fro
 | **Kitchen** | The pot on the stove, the test on the table, the fridge door full of pictures, the radio, the jars Grandma brought in her suitcase |
 | **Living room** | The home altar, photo albums, a karaoke machine, Dad's notebook of Vietnamese words with the tones wrong, Paps' coloring book |
 | **Her room** | The mirror with the La Vang card, the school bag, a box under the bed, the window, the bed itself |
-| **Guest room, Grandma's for these days** | Her radio, her sewing box, the chair at the window. A thin wall to Ella's bed: the two knock rhythms to each other in the evening |
+| **Guest room, Grandma's for these days** | Her radio, her sewing box, the chair at the window. A thin wall to Ella's room: the two knock rhythms to each other in the evening |
 | **Parents' room** | The drawer with Mom's photographs, one more each day |
-| **Hall and stairs** | Height marks on a door frame, a big clock, Grandma's suitcase |
+| **Hall and stairs** | Height marks on a door frame, the gold-framed mirrors, the clock in the back hallway, Grandma's suitcase |
 | **Hall bathroom** | A steamed mirror to draw the tone marks on |
 | **Parents' bathroom and closet** | Dad's paper notes with the words he is learning; Mom's silk *áo dài* at the very back |
-| **Spare room** | The wrapping table: a present for somebody, opened on Christmas morning |
+| **Front bedroom** | The wrapping table: a present for somebody, opened on Christmas morning |
 | **Laundry room** | Coats and boots to choose, shoes to pair, a washing machine whose hum is the quietest place in the house |
 | **Backyard** | Mom's herbs, grown from Grandma's seeds, Paps' putter and a coffee cup in the grass, the moon |
 
