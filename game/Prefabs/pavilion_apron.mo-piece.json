@@ -1,0 +1,29 @@
+{
+  "id": "pavilion_apron",
+  "label": "Pavilion Apron",
+  "obstacles": [
+    {
+      "hh": 0.65,
+      "hw": 2.4,
+      "kind": "block",
+      "x": 0,
+      "z": -0.3
+    }
+  ],
+  "props": [
+    {
+      "h": 1.5,
+      "kind": "pavilion_apron",
+      "w": 5,
+      "x": 0,
+      "z": -0.3
+    }
+  ],
+  "rooms": [
+    "water_puppet_stage"
+  ],
+  "slots": [
+    "north_center"
+  ],
+  "version": 1
+}

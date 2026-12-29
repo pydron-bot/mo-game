@@ -1,0 +1,25 @@
+{
+  "fight": false,
+  "halfH": 7.5,
+  "halfW": 11,
+  "id": "laughing_pavilion",
+  "introLine": "Chú Tễu grins: \"Take a breath before the mirror.\"",
+  "label": "Laughing Pavilion",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 0,
+  "pieceCountMin": 0,
+  "pieceIds": [],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Calm · Chú Tễu trades",
+  "version": 1,
+  "waves": [],
+  "weather": "clear"
+}

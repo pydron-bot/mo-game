@@ -2,7 +2,11 @@
  * Pure TypeScript deterministic fixed-step combat & night simulator for Mơ (Job 206).
  * ZERO Three.js, DOM, or `Math.random()` imports — runs identically in Vitest, Node, WebGPU & WebGL 2.
  */
+import { FlowFieldGrid } from 'fresnel-engine';
+import { DEFAULT_WORDS } from '../schema/defaults';
+import { MO_ON_BEAT_BONUS, beatAlignedDuration, comboCountLabel, sampleBeat } from './beat';
 import { MO_GIFTS, hasWaveHatSynergy } from './gifts';
+import { buildRoomFlowField } from './pieces';
 import { SeededRng } from './rng';
 import { ALL_NIGHT_ROOMS, ROOM_DEFS, buildRoomLayout, generateRoomOrder } from './rooms';
 import { DEFAULT_MO_TUNING, type MoTuning } from './tuning';
@@ -21,7 +25,7 @@ import {
 } from './types';
 
 export const MO_DT = 1 / 60;
-const NAME_STAGES = ['Mơ', 'Mo', 'M', '…'];
+const NAME_STAGES = [...DEFAULT_WORDS.rollCallNameStages];
 
 const norm = (x: number, z: number): [number, number, number] => {
   const l = Math.hypot(x, z);
@@ -33,11 +37,17 @@ export class MoSim {
   readonly state: MoState;
   readonly rng: SeededRng;
   tuning: MoTuning;
+  flowField: FlowFieldGrid;
+  private lastPlayerCellX = -9999;
+  private lastPlayerCellZ = -9999;
+  private externalViewBounds = false;
+  flowFieldRebuilds = 0;
 
   constructor(seed: number, tuning: Partial<MoTuning> = {}, prior?: { losses?: number; wins?: number; sleepWell?: boolean }) {
     this.rng = new SeededRng(seed);
     this.tuning = { ...DEFAULT_MO_TUNING, ...tuning };
     const order = generateRoomOrder(this.rng);
+    this.flowField = new FlowFieldGrid({ minX: -22, minZ: -14, maxX: 22, maxZ: 14, cellSize: 0.5 });
     this.state = {
       seed,
       tick: 0,
@@ -100,11 +110,38 @@ export class MoSim {
       bufferedThrow: 0,
       playerFlash: 0,
 
+      songTime: 0,
+      beatIndex: 0,
+      beatPulse: 1,
+      fingersOnly: true,
+      onBeat: true,
+      chorusTimer: 0,
+      chorusDuration: this.tuning.chorusDurationSec,
+      chorusWeapon: 'staff',
+      chorusBeatsFired: 0,
+      weaponDrawTimer: 0.35,
+      lastComboLabel: '',
+      lastCatchTimer: 0,
+
+      stillTimer: 0,
+      noticeActive: false,
+      noticeTimer: 0,
+      noticeCharge: 1.0,
+      noticeReadyHitTimer: 0,
+      noticeWeakTargetId: -1,
+      noticeLeaderId: -1,
+
       bossScorePlayer: 0,
       bossScoreMirror: 0,
       lastPlayerMove: '',
       lastMirrorMove: '',
 
+      roomHalfW: this.tuning.roomHalfW,
+      roomHalfH: this.tuning.roomHalfH,
+      pieceIds: [],
+      props: [],
+      pickups: [],
+      viewBounds: { minX: -11, maxX: 11, minZ: -7.5, maxZ: 7.5 },
       obstacles: [],
       lanes: [],
       enemies: [],
@@ -151,9 +188,17 @@ export class MoSim {
     const s = this.state;
     s.currentRoom = kind;
     const layout = buildRoomLayout(kind, this.rng);
+    s.roomHalfW = layout.halfW;
+    s.roomHalfH = layout.halfH;
+    s.pieceIds = layout.pieceIds;
+    s.props = layout.props;
+    s.pickups = layout.pickups;
     s.obstacles = layout.obstacles;
     s.lanes = layout.lanes;
     s.roomMessage = layout.message;
+    this.flowField = buildRoomFlowField(layout.halfW, layout.halfH, layout.obstacles);
+    this.lastPlayerCellX = -9999;
+    this.lastPlayerCellZ = -9999;
     s.enemies = [];
     s.pendingWaves = [];
     s.waveBreathTimer = 0;
@@ -162,13 +207,32 @@ export class MoSim {
     s.decoys = [];
     s.hatOut = false;
     s.px = 0;
-    s.pz = 4.6;
+    s.pz = kind === 'mirror_stage' ? 4.4 : 2.8;
     s.pvx = 0;
     s.pvz = 0;
     s.facingX = 0;
     s.facingZ = -1;
+    if (!this.externalViewBounds) {
+      s.viewBounds = { minX: s.px - 10.5, maxX: s.px + 10.5, minZ: s.pz - 6.8, maxZ: s.pz + 6.8 };
+    }
+    this.updateFlowFieldIfPlayerMoved();
     s.roomCleared = false;
     s.roomClearTime = 0;
+    s.songTime = 0;
+    s.beatIndex = 0;
+    s.beatPulse = 1;
+    s.fingersOnly = true;
+    s.onBeat = true;
+    s.chorusTimer = 0;
+    s.chorusBeatsFired = 0;
+    s.weaponDrawTimer = 0.35;
+    s.stillTimer = 0;
+    s.noticeActive = false;
+    s.noticeTimer = 0;
+    s.noticeCharge = 1.0;
+    s.noticeReadyHitTimer = 0;
+    s.noticeWeakTargetId = -1;
+    s.noticeLeaderId = -1;
     s.shellReady = this.hasGift('shell');
     s.beautifulUsedRoom = false;
     s.whisperScatterTimer = 0;
@@ -253,13 +317,59 @@ export class MoSim {
     s.pendingWaves = waves.slice(1);
   }
 
+  /** Recompute the coarse `0.5 m` flow field ONLY when Mơ enters a different grid cell. */
+  private updateFlowFieldIfPlayerMoved() {
+    // Recompute coarse flow field only when Mơ moves at least 1.0 m (keeps enemy steering crisp & ~4x faster in headless tests).
+    const c = this.flowField.worldToCell(this.state.px, this.state.pz);
+    if (Math.abs(c.cx - this.lastPlayerCellX) < 2 && Math.abs(c.cz - this.lastPlayerCellZ) < 2) return;
+    this.lastPlayerCellX = c.cx;
+    this.lastPlayerCellZ = c.cz;
+    this.flowField.computeField(this.state.px, this.state.pz);
+    this.flowFieldRebuilds++;
+  }
+
+  /** Set the visible ground rectangle from the active camera (ensures nobody strikes from off-screen). */
+  setViewBounds(minX: number, maxX: number, minZ: number, maxZ: number) {
+    this.externalViewBounds = true;
+    const vb = this.state.viewBounds;
+    vb.minX = minX;
+    vb.maxX = maxX;
+    vb.minZ = minZ;
+    vb.maxZ = maxZ;
+  }
+
   private spawnWave(kinds: EnemyKind[]) {
     const s = this.state;
-    const t = this.tuning;
+    const hw = s.roomHalfW;
+    const hh = s.roomHalfH;
+    this.updateFlowFieldIfPlayerMoved();
     for (let i = 0; i < kinds.length && s.enemies.length < 10; i++) {
-      const a = (i / Math.max(1, kinds.length)) * Math.PI * 2 + this.rng.range(-0.2, 0.2);
-      const rx = clamp(Math.cos(a) * 5.6 + this.rng.range(-1.0, 1.0), -t.roomHalfW + 1.8, t.roomHalfW - 1.8);
-      const rz = clamp(-2.6 + Math.sin(a) * 2.2 + this.rng.range(-0.6, 0.6), -t.roomHalfH + 1.8, 0.2);
+      let rx = s.px;
+      let rz = s.pz - 8.5;
+      let placed = false;
+      // Spawn waves 7–11 m from Mơ on valid reachable non-blocked cells inside the room!
+      const baseAngle = (i / Math.max(1, kinds.length)) * Math.PI * 2 + this.rng.range(-0.25, 0.25);
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const a = baseAngle + attempt * 0.43;
+        const d = this.rng.range(7.0, 11.0);
+        const cx = clamp(s.px + Math.cos(a) * d, -hw + 1.8, hw - 1.8);
+        const cz = clamp(s.pz + Math.sin(a) * d, -hh + 1.8, hh - 1.8);
+        const actualDist = Math.hypot(cx - s.px, cz - s.pz);
+        if (actualDist < 6.8 && attempt < 18) continue;
+        if (this.flowField.isBlocked(cx, cz) || !this.flowField.isReachable(cx, cz)) continue;
+        const tooCloseObs = s.obstacles.some(
+          (o) => (o.kind === 'block' || o.kind === 'desk' || o.kind === 'fire') && Math.abs(cx - o.x) < o.hw + 0.9 && Math.abs(cz - o.z) < o.hh + 0.9,
+        );
+        if (tooCloseObs) continue;
+        rx = cx;
+        rz = cz;
+        placed = true;
+        break;
+      }
+      if (!placed) {
+        rx = clamp(s.px + Math.cos(baseAngle) * 7.2, -hw + 2.0, hw - 2.0);
+        rz = clamp(s.pz + Math.sin(baseAngle) * 7.2, -hh + 2.0, hh - 2.0);
+      }
       const e = this.spawnEnemy(kinds[i], rx, rz);
       this.resolveObstacles(e, 'enemy');
       s.enemies.push(e);
@@ -409,13 +519,72 @@ export class MoSim {
       }
     }
 
-    // Weapon swap
+    // Weapon swap (draws the new weapon out of gold light with pink/blue glow!)
     if (input.switchWeaponPressed) {
       s.weapon = s.weapon === 'staff' ? 'hat' : 'staff';
+      s.weaponDrawTimer = 0.28;
+      this.emit('weapon_draw', s.px, s.pz, s.weapon === 'hat', 0);
     }
 
-    // Aim direction (uses stick/mouse aim or gentle auto-aim toward closest living enemy).
+    // ---- Beat clock & Ella's *Để ý* ("to notice") quiet slow-down ----
     const [mx, mz, ml] = norm(input.moveX, input.moveZ);
+    const isMovingOrActing =
+      ml > 0.08 ||
+      s.dashTimer > 0 ||
+      input.dashPressed ||
+      input.attackPressed ||
+      input.throwPressed ||
+      input.giftPressed ||
+      s.chorusTimer > 0;
+    const isFighting = s.enemies.length > 0 && !s.roomCleared;
+
+    if (s.noticeActive) {
+      if (isMovingOrActing || s.noticeTimer <= 0 || !isFighting) {
+        s.noticeActive = false;
+        s.noticeReadyHitTimer = s.noticeWeakTargetId >= 0 ? 1.1 : 0;
+        if (s.noticeReadyHitTimer > 0 && isMovingOrActing) {
+          s.hurtInvuln = Math.max(s.hurtInvuln, 0.35);
+        }
+        this.emit('notice_end', s.px, s.pz, false, 0);
+      } else {
+        s.noticeTimer = Math.max(0, s.noticeTimer - dt);
+        s.noticeCharge = Math.max(0, s.noticeTimer / Math.max(0.1, t.noticeMaxSec));
+      }
+    } else {
+      s.noticeReadyHitTimer = Math.max(0, s.noticeReadyHitTimer - dt);
+      if (isFighting && s.attackTimer <= 0 && s.dashTimer <= 0 && !isMovingOrActing) {
+        s.stillTimer += dt;
+        if (s.stillTimer >= t.noticeStillSec && s.noticeCharge >= 0.45) {
+          s.noticeActive = true;
+          s.noticeTimer = s.noticeCharge * t.noticeMaxSec;
+          this.refreshNoticeTargets();
+          this.emit('notice_start', s.px, s.pz, true, s.noticeWeakTargetId);
+        }
+      } else {
+        s.stillTimer = 0;
+        if (isFighting) {
+          s.noticeCharge = Math.min(1.0, s.noticeCharge + dt / Math.max(0.5, t.noticeRechargeSec));
+        }
+      }
+    }
+    if (s.noticeActive) {
+      this.refreshNoticeTargets();
+    } else if (s.noticeReadyHitTimer <= 0) {
+      s.noticeWeakTargetId = -1;
+      s.noticeLeaderId = -1;
+    }
+
+    // Dream world slows smoothly as Ella focuses (0.72x ramp -> 0.5x full Để ý); Ella's next move stays 1.0x full speed!
+    const focusRamp = !s.noticeActive && s.stillTimer >= 0.12 && s.noticeCharge >= 0.45 ? 0.72 : 1.0;
+    const worldDt = s.noticeActive ? dt * t.noticeSlowScale : dt * focusRamp;
+    s.songTime += worldDt;
+    const beatSample = sampleBeat(s.songTime);
+    s.beatIndex = beatSample.index;
+    s.beatPulse = beatSample.pulse;
+    s.fingersOnly = beatSample.fingersOnly;
+    s.onBeat = beatSample.onBeat;
+
+    // Aim direction (uses stick/mouse aim or gentle auto-aim toward closest living enemy).
     const [axIn, azIn, alIn] = norm(input.aimX, input.aimZ);
     if (alIn > 0.1) {
       s.facingX = axIn;
@@ -454,7 +623,12 @@ export class MoSim {
     s.comboResetTimer = Math.max(0, s.comboResetTimer - dt);
     s.hatCooldown = Math.max(0, s.hatCooldown - dt);
     s.playerFlash = Math.max(0, s.playerFlash - dt);
-    if (s.comboResetTimer <= 0) s.comboStep = 0;
+    s.weaponDrawTimer = Math.max(0, s.weaponDrawTimer - dt);
+    s.lastCatchTimer = Math.max(0, s.lastCatchTimer - dt);
+    if (s.comboResetTimer <= 0) {
+      s.comboStep = 0;
+      s.lastComboLabel = '';
+    }
     if (s.warDrumTimer > 0) {
       s.warDrumTimer = Math.max(0, s.warDrumTimer - dt);
       if (s.warDrumTimer === 0) s.warDrumLeft = 0;
@@ -489,10 +663,10 @@ export class MoSim {
       if (this.hasGift('colorWithMe')) {
         const len = 3.8;
         s.crayonLines.push({
-          x1: clamp(s.px - s.dashDirX * 0.3, -t.roomHalfW + 0.5, t.roomHalfW - 0.5),
-          z1: clamp(s.pz - s.dashDirZ * 0.3, -t.roomHalfH + 0.5, t.roomHalfH - 0.5),
-          x2: clamp(s.px + s.dashDirX * len, -t.roomHalfW + 0.5, t.roomHalfW - 0.5),
-          z2: clamp(s.pz + s.dashDirZ * len, -t.roomHalfH + 0.5, t.roomHalfH - 0.5),
+          x1: clamp(s.px - s.dashDirX * 0.3, -s.roomHalfW + 0.5, s.roomHalfW - 0.5),
+          z1: clamp(s.pz - s.dashDirZ * 0.3, -s.roomHalfH + 0.5, s.roomHalfH - 0.5),
+          x2: clamp(s.px + s.dashDirX * len, -s.roomHalfW + 0.5, s.roomHalfW - 0.5),
+          z2: clamp(s.pz + s.dashDirZ * len, -s.roomHalfH + 0.5, s.roomHalfH - 0.5),
           colorIndex: s.crayonColorIdx,
           life: t.crayonLifeSec,
         });
@@ -521,9 +695,21 @@ export class MoSim {
       s.pvx = mx * t.playerSpeed * slow;
       s.pvz = mz * t.playerSpeed * slow;
     }
-    s.px = clamp(s.px + s.pvx * dt, -t.roomHalfW + t.playerRadius, t.roomHalfW - t.playerRadius);
-    s.pz = clamp(s.pz + s.pvz * dt, -t.roomHalfH + t.playerRadius, t.roomHalfH - t.playerRadius);
+    s.px = clamp(s.px + s.pvx * dt, -s.roomHalfW + t.playerRadius, s.roomHalfW - t.playerRadius);
+    s.pz = clamp(s.pz + s.pvz * dt, -s.roomHalfH + t.playerRadius, s.roomHalfH - t.playerRadius);
     this.resolveObstacles(s, 'player');
+    this.updateFlowFieldIfPlayerMoved();
+
+    // Small off-path pickups (health / memory note)
+    for (const pk of s.pickups) {
+      if (pk.collected) continue;
+      if (Math.hypot(pk.x - s.px, pk.z - s.pz) <= 1.25) {
+        pk.collected = true;
+        if (pk.kind === 'health') s.hp = Math.min(s.maxHp, s.hp + 10);
+        s.roomMessage = pk.note;
+        this.emit('catch', pk.x, pk.z, false, 1);
+      }
+    }
 
     // ---- Mirror Girl Phase 3: offer a hand (no hit — hold a quiet 2 s beat, then wake!) ----
     const mirror = s.enemies.find((e) => e.kind === 'mirror_girl' && e.state === 'offer_hand');
@@ -561,32 +747,42 @@ export class MoSim {
       this.performThrow();
     }
 
-    // ---- Gift active burst ----
-    if (input.giftPressed && s.giftMeter >= t.giftMeterMax && !mirror) {
+    // ---- Gift active burst / 4-second playable weapon chorus (Job 209) ----
+    if (input.giftPressed && s.giftMeter >= t.giftMeterMax && !mirror && s.chorusTimer <= 0) {
       s.giftMeter = 0;
+      s.chorusTimer = t.chorusDurationSec;
+      s.chorusDuration = t.chorusDurationSec;
+      s.chorusWeapon = s.weapon;
+      s.chorusBeatsFired = 0;
+      s.weaponDrawTimer = 0.3;
       this.emit('gift', s.px, s.pz, true, t.giftBurstDamage);
       s.shakeMag = Math.max(s.shakeMag, t.shakeHeavy);
       s.hitstopTimer = Math.max(s.hitstopTimer, t.hitstopHeavySec);
-      for (const e of s.enemies) {
-        const dx = e.x - s.px;
-        const dz = e.z - s.pz;
-        const d = Math.hypot(dx, dz);
-        if (d <= t.giftBurstRadius + e.radius) {
-          this.damageEnemy(e, t.giftBurstDamage * this.dmgMult(), dx / (d || 1), dz / (d || 1), t.staffKnockback * 1.4, true);
-          e.slowTimer = Math.max(e.slowTimer, 2.2);
-        }
+      this.fireChorusBeat(0, false);
+      s.chorusBeatsFired = 1;
+    }
+
+    if (s.chorusTimer > 0 && !mirror) {
+      s.chorusTimer = Math.max(0, s.chorusTimer - dt);
+      const elapsed = s.chorusDuration - s.chorusTimer;
+      const beatLen = s.chorusDuration / Math.max(1, t.chorusBeats);
+      const dueBeat = Math.min(t.chorusBeats - 1, Math.floor(elapsed / beatLen));
+      if (dueBeat >= s.chorusBeatsFired) {
+        const finale = dueBeat === t.chorusBeats - 1;
+        this.fireChorusBeat(dueBeat, finale);
+        s.chorusBeatsFired = dueBeat + 1;
       }
     }
 
     // ---- Update projectiles, decoys, crayon lines, hazard lanes, enemies ----
     s.crayonLines = s.crayonLines.filter((c) => {
-      c.life -= dt;
+      c.life -= worldDt;
       return c.life > 0;
     });
-    this.updateProjectiles(dt);
-    this.updateDecoys(dt);
-    this.updateHazardLanes(dt);
-    this.updateEnemies(dt);
+    this.updateProjectiles(worldDt);
+    this.updateDecoys(worldDt);
+    this.updateHazardLanes(worldDt);
+    this.updateEnemies(worldDt);
     this.pruneDeadEnemies();
 
     if (s.lastPlayerMove && s.phase === 'playing') {
@@ -633,6 +829,7 @@ export class MoSim {
   }
 
   private lastBossPointTime = -10;
+  private noticeSwingActive = false;
   private recordBossMove(who: 'player' | 'mirror', move: string) {
     const s = this.state;
     const boss = s.enemies.find((e) => e.kind === 'mirror_girl');
@@ -658,17 +855,82 @@ export class MoSim {
     }
   }
 
+  private refreshNoticeTargets() {
+    const s = this.state;
+    if (!s.enemies.length) {
+      s.noticeWeakTargetId = -1;
+      s.noticeLeaderId = -1;
+      return;
+    }
+    // Leader: highest-HP non-minion enemy (or closest enemy if only Whispers remain)
+    let leader: EnemyState | null = null;
+    for (const e of s.enemies) {
+      if (e.state === 'offer_hand') continue;
+      if (!leader || (e.kind !== 'whisper' && leader.kind === 'whisper') || (e.kind === leader.kind && e.hp > leader.hp)) {
+        leader = e;
+      }
+    }
+    // Weak spot: nearest attacking enemy first (rewards noticing!), else leader
+    let weak: EnemyState | null = null;
+    let bestScore = Infinity;
+    for (const e of s.enemies) {
+      if (e.state === 'offer_hand') continue;
+      const d = Math.hypot(e.x - s.px, e.z - s.pz);
+      const score = e.state === 'windup' ? d * 0.45 : d;
+      if (score < bestScore) {
+        bestScore = score;
+        weak = e;
+      }
+    }
+    s.noticeLeaderId = leader ? leader.id : -1;
+    s.noticeWeakTargetId = weak ? weak.id : -1;
+  }
+
+  private fireChorusBeat(beatIdx: number, finale: boolean) {
+    const s = this.state;
+    const t = this.tuning;
+    const isHat = s.chorusWeapon === 'hat';
+    const radius = finale ? t.giftBurstRadius * 1.15 : isHat ? 4.4 : 3.9;
+    const dmg = (finale ? t.giftBurstDamage * 1.1 : isHat ? 14 : 16) * this.dmgMult();
+    s.lastComboLabel = comboCountLabel(beatIdx % 3);
+    s.attackTimer = 0.2;
+    this.emit('chorus_beat', s.px, s.pz, finale, beatIdx);
+    if (isHat) {
+      const a = (beatIdx / Math.max(1, t.chorusBeats)) * Math.PI * 2;
+      const dx = Math.cos(a);
+      const dz = Math.sin(a);
+      this.spawnProjectile('player', 'hat', s.px + dx * 0.5, s.pz + dz * 0.5, dx, dz, t.hatSpeed * 0.9, dmg * 0.65, 0.75, t.hatRadius, true, 0.45);
+    }
+    for (const e of s.enemies) {
+      const dx = e.x - s.px;
+      const dz = e.z - s.pz;
+      const d = Math.hypot(dx, dz);
+      if (d <= radius + e.radius) {
+        this.damageEnemy(e, dmg, dx / (d || 1), dz / (d || 1), finale ? t.staffKnockback * 1.8 : t.staffKnockback * 0.65, finale);
+        e.slowTimer = Math.max(e.slowTimer, finale ? 2.4 : 0.8);
+      }
+    }
+    if (finale) {
+      s.shakeMag = Math.max(s.shakeMag, t.shakeHeavy);
+      s.hitstopTimer = Math.max(s.hitstopTimer, t.hitstopHeavySec);
+    }
+  }
+
   private performStaffSwing() {
     const s = this.state;
     const t = this.tuning;
     const step = s.comboStep;
     const isSweep = step === 2;
     s.comboStep = (step + 1) % 3;
+    s.lastComboLabel = comboCountLabel(step);
     s.comboResetTimer = t.staffComboWindow;
     s.attackTimer = t.staffSwingDuration * (isSweep ? 1.25 : 1.0);
     s.attackCooldown = t.staffSwingDuration * (isSweep ? 1.35 : 0.92);
+    if (s.weapon === 'hat') s.weaponDrawTimer = 0.24;
     const range = isSweep ? t.staffSweepRange : t.staffRange;
-    const dmg = (step === 0 ? t.staffDamage1 : step === 1 ? t.staffDamage2 : t.staffSweepDamage) * this.dmgMult();
+    const onBeatMult = s.onBeat ? MO_ON_BEAT_BONUS : 1.0;
+    const dmg = (step === 0 ? t.staffDamage1 : step === 1 ? t.staffDamage2 : t.staffSweepDamage) * this.dmgMult() * onBeatMult;
+    if (s.onBeat) this.emit('beat_hit', s.px, s.pz, isSweep, step);
     const arc = isSweep ? Math.PI * 1.45 : t.staffArcRad;
     this.recordBossMove('player', isSweep ? 'sweep' : 'swing');
 
@@ -679,6 +941,7 @@ export class MoSim {
     }
 
     let hitAny = false;
+    this.noticeSwingActive = s.noticeActive || s.noticeReadyHitTimer > 0;
     for (const e of s.enemies) {
       const dx = e.x - s.px;
       const dz = e.z - s.pz;
@@ -690,6 +953,12 @@ export class MoSim {
         hitAny = true;
       }
     }
+    if (hitAny && this.noticeSwingActive) {
+      s.noticeReadyHitTimer = 0;
+      s.noticeWeakTargetId = -1;
+      s.noticeLeaderId = -1;
+    }
+    this.noticeSwingActive = false;
     // Check awnings (4 AM market!).
     for (const o of s.obstacles) {
       if (o.kind !== 'awning' || o.fallen) continue;
@@ -755,7 +1024,9 @@ export class MoSim {
     s.hatOut = true;
     const empowered = s.hatEmpowered;
     s.hatEmpowered = false;
-    const mult = (empowered ? t.hatCatchMult : 1.0) * this.dmgMult();
+    const onBeatMult = s.onBeat ? MO_ON_BEAT_BONUS : 1.0;
+    const mult = (empowered ? t.hatCatchMult : 1.0) * this.dmgMult() * onBeatMult;
+    if (s.onBeat) this.emit('beat_hit', s.px, s.pz, empowered, 0);
     this.recordBossMove('player', 'throw');
     this.emit('throw', s.px, s.pz, empowered, 0);
 
@@ -842,6 +1113,7 @@ export class MoSim {
           if (dist < t.playerRadius + p.radius * 0.85) {
             if (p.catchable) {
               s.hatEmpowered = true;
+              s.lastCatchTimer = 0.34;
               this.emit('catch', s.px, s.pz, true, 1);
             }
             continue;
@@ -898,8 +1170,8 @@ export class MoSim {
     const t = this.tuning;
     for (const lane of s.lanes) {
       lane.x += lane.speed * dt;
-      if (lane.speed > 0 && lane.x > t.roomHalfW + 3) lane.x = -t.roomHalfW - 3;
-      if (lane.speed < 0 && lane.x < -t.roomHalfW - 3) lane.x = t.roomHalfW + 3;
+      if (lane.speed > 0 && lane.x > s.roomHalfW + 3) lane.x = -s.roomHalfW - 3;
+      if (lane.speed < 0 && lane.x < -s.roomHalfW - 3) lane.x = s.roomHalfW + 3;
       if (Math.abs(s.px - lane.x) < lane.halfLen + t.playerRadius && Math.abs(s.pz - lane.z) < lane.halfWidth + t.playerRadius) {
         this.damagePlayer(6, 'motorbike', lane.x, lane.z);
       }
@@ -910,7 +1182,24 @@ export class MoSim {
     if (e.state === 'offer_hand') return;
     const s = this.state;
     const vulnMult = e.vulnerableTimer > 0 ? 2.0 : 1.0; // Double damage on dodge openings!
-    const finalDmg = dmg * vulnMult;
+    // Để ý bonus: hitting along a gold notice line deals strong damage, interrupts wind-up, slows & grants brief step-in safety!
+    let noticeMult = 1.0;
+    if (this.noticeSwingActive || ((s.noticeActive || s.noticeReadyHitTimer > 0) && (e.id === s.noticeWeakTargetId || e.id === s.noticeLeaderId || e.telegraph))) {
+      noticeMult = this.tuning.noticeHitMult;
+      if (!this.noticeSwingActive) {
+        s.noticeReadyHitTimer = 0;
+        s.noticeWeakTargetId = -1;
+        s.noticeLeaderId = -1;
+      }
+      if (e.telegraph) {
+        e.telegraph = undefined;
+        e.state = 'recover';
+        e.stateTimer = 0.7;
+      }
+      e.slowTimer = Math.max(e.slowTimer, 1.0);
+      s.hurtInvuln = Math.max(s.hurtInvuln, 0.25);
+    }
+    const finalDmg = dmg * vulnMult * noticeMult;
     e.hp -= finalDmg;
     e.hitFlash = 0.12;
     const poise = e.state === 'windup' && (e.kind === 'perfect_score' || e.kind === 'mirror_girl' || e.kind === 'roll_call') ? 0.25 : 1.0;
@@ -918,7 +1207,7 @@ export class MoSim {
     e.vz += kz * knock * poise;
     s.totalDamageDealt += finalDmg;
     s.giftMeter = Math.min(this.tuning.giftMeterMax, s.giftMeter + this.tuning.giftGainPerHit);
-    this.emit('enemy_hit', e.x, e.z, heavy || vulnMult > 1, finalDmg);
+    this.emit('enemy_hit', e.x, e.z, heavy || vulnMult > 1 || noticeMult > 1, finalDmg);
 
     // Perfect Score stands back up once with 2 HP!
     if (e.kind === 'perfect_score' && e.hp <= 0 && !e.revived) {
@@ -1036,8 +1325,8 @@ export class MoSim {
       // Paps · Fore! airborne golf-ball arc — sails over obstacles & bowls into other enemies!
       if (e.arcTimer && e.arcTimer > 0) {
         e.arcTimer = Math.max(0, e.arcTimer - dt);
-        e.x = clamp(e.x + e.vx * dt, -t.roomHalfW + e.radius + 0.15, t.roomHalfW - e.radius - 0.15);
-        e.z = clamp(e.z + e.vz * dt, -t.roomHalfH + e.radius + 0.15, t.roomHalfH - e.radius - 0.15);
+        e.x = clamp(e.x + e.vx * dt, -s.roomHalfW + e.radius + 0.15, s.roomHalfW - e.radius - 0.15);
+        e.z = clamp(e.z + e.vz * dt, -s.roomHalfH + e.radius + 0.15, s.roomHalfH - e.radius - 0.15);
         for (const other of s.enemies) {
           if (other.id === e.id || (e.arcHitIds && e.arcHitIds.includes(other.id))) continue;
           if (Math.hypot(other.x - e.x, other.z - e.z) <= e.radius + other.radius + 0.35) {
@@ -1105,8 +1394,16 @@ export class MoSim {
 
         // Attack slot discipline: at most 2 attack at once; others circle patiently inside view!
         const hasSlot = activeAttackers < t.maxSimultaneousAttackers;
+        // Follow engine FlowFieldGrid (0.5 m coarse grid, rebuilt only when Mơ changes cell!) when not targeting a decoy!
         let moveX = ux;
         let moveZ = uz;
+        if (!decoy && dist > 2.1) {
+          const ff = this.flowField.sample(e.x, e.z);
+          if (Math.hypot(ff.x, ff.z) > 0.1) {
+            moveX = ff.x;
+            moveZ = ff.z;
+          }
+        }
         if (!hasSlot && dist < 4.9) {
           const orbitSign = (e.id & 1) === 0 ? 1 : -1;
           moveX = -uz * orbitSign * 0.85 + (dist < 3.6 ? -ux * 0.45 : ux * 0.25);
@@ -1116,7 +1413,7 @@ export class MoSim {
           // Bà ngoại · Beautiful scatters Whispers for 4 s; otherwise they chase fleeing players & scatter when charged!
           const pDot = s.pvx * ux + s.pvz * uz;
           const playerMovingAway = pDot > 1.5;
-          const nearWall = Math.abs(e.x) > t.roomHalfW - 2.0 || Math.abs(e.z) > t.roomHalfH - 2.0;
+          const nearWall = Math.abs(e.x) > s.roomHalfW - 2.0 || Math.abs(e.z) > s.roomHalfH - 2.0;
           const playerChargingIn = pDot < -1.5 && dist < 3.6 && !nearWall;
           if (s.whisperScatterTimer > 0 || playerChargingIn) {
             moveX = -ux;
@@ -1145,32 +1442,19 @@ export class MoSim {
             moveZ = nz * 1.1 + lz * endSign * 1.35;
           }
         }
-        // Tight look-ahead obstacle avoidance (only when actually approaching a desk/block!).
-        for (const o of s.obstacles) {
-          if (o.kind !== 'block' && o.kind !== 'desk') continue;
-          const odx = e.x + moveX * 0.65 - o.x;
-          const odz = e.z + moveZ * 0.65 - o.z;
-          if (Math.abs(odx) < o.hw + e.radius + 0.16 && Math.abs(odz) < o.hh + e.radius + 0.16) {
-            const sideBias = (Math.floor(s.time / 1.8) + e.id) % 2 === 0 ? 1 : -1;
-            const dRight = (o.x + o.hw) - e.x;
-            const dLeft = e.x - (o.x - o.hw);
-            const horizDir = Math.abs(e.x - o.x) < 0.6 ? sideBias : dRight < dLeft ? 1 : -1;
-            const vertDir = Math.abs(e.z - o.z) < 0.45 ? sideBias : e.z >= o.z ? 1 : -1;
-            if (Math.abs(e.x - o.x) <= o.hw + e.radius) {
-              moveX = horizDir * 1.4;
-              moveZ = 0.25 * uz;
-            } else {
-              moveZ = vertDir * 1.4;
-              moveX = 0.25 * ux;
-            }
-          }
-        }
 
         e.vx += (moveX * speed * slowMul - e.vx) * Math.min(1, 8 * dt);
         e.vz += (moveZ * speed * slowMul - e.vz) * Math.min(1, 8 * dt);
 
-        // No enemy strikes in first 2.2s of a room (or 1.0s of a wave) or from outside the picture!
-        const inPicture = Math.abs(e.x) <= t.roomHalfW - 0.9 && Math.abs(e.z) <= t.roomHalfH - 0.9;
+        // No enemy strikes in first 2.2s of a room (or 1.0s of a wave) OR from outside the picture!
+        const vb = this.externalViewBounds
+          ? s.viewBounds
+          : { minX: s.px - 11, maxX: s.px + 11, minZ: s.pz - 7.5, maxZ: s.pz + 7.5 };
+        const inPicture =
+          e.x >= vb.minX && e.x <= vb.maxX &&
+          e.z >= vb.minZ && e.z <= vb.maxZ &&
+          Math.abs(e.x) <= s.roomHalfW - 0.9 &&
+          Math.abs(e.z) <= s.roomHalfH - 0.9;
         const attackRange =
           e.kind === 'roll_call' ? t.rollCallRange
             : e.kind === 'whisper' ? 2.45
@@ -1182,8 +1466,8 @@ export class MoSim {
         }
       }
 
-      e.x = clamp(e.x + e.vx * dt, -t.roomHalfW + e.radius + 0.15, t.roomHalfW - e.radius - 0.15);
-      e.z = clamp(e.z + e.vz * dt, -t.roomHalfH + e.radius + 0.15, t.roomHalfH - e.radius - 0.15);
+      e.x = clamp(e.x + e.vx * dt, -s.roomHalfW + e.radius + 0.15, s.roomHalfW - e.radius - 0.15);
+      e.z = clamp(e.z + e.vz * dt, -s.roomHalfH + e.radius + 0.15, s.roomHalfH - e.radius - 0.15);
       this.resolveObstacles(e, 'enemy');
     }
 
@@ -1206,8 +1490,8 @@ export class MoSim {
       }
     }
     for (const e of s.enemies) {
-      e.x = clamp(e.x, -t.roomHalfW + e.radius + 0.15, t.roomHalfW - e.radius - 0.15);
-      e.z = clamp(e.z, -t.roomHalfH + e.radius + 0.15, t.roomHalfH - e.radius - 0.15);
+      e.x = clamp(e.x, -s.roomHalfW + e.radius + 0.15, s.roomHalfW - e.radius - 0.15);
+      e.z = clamp(e.z, -s.roomHalfH + e.radius + 0.15, s.roomHalfH - e.radius - 0.15);
       this.resolveObstacles(e, 'enemy');
     }
   }
@@ -1230,7 +1514,7 @@ export class MoSim {
         arcRad: 2.05,
         heavy: true,
         elapsed: 0,
-        duration: Math.max(0.8, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec),
+        duration: beatAlignedDuration(Math.max(0.8, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec), this.state.songTime, true),
         sourceId: e.id,
       };
     } else if (e.kind === 'whisper') {
@@ -1246,7 +1530,7 @@ export class MoSim {
         arcRad: 0,
         heavy: false,
         elapsed: 0,
-        duration: Math.max(0.45, t.whisperTelegraphSec),
+        duration: beatAlignedDuration(Math.max(0.45, t.whisperTelegraphSec), this.state.songTime, false),
         sourceId: e.id,
       };
     } else if (e.kind === 'perfect_score') {
@@ -1265,7 +1549,7 @@ export class MoSim {
         arcRad: 0,
         heavy: true,
         elapsed: 0,
-        duration: Math.max(0.8, t.perfectTelegraphSec),
+        duration: beatAlignedDuration(Math.max(0.8, t.perfectTelegraphSec), this.state.songTime, true),
         sourceId: e.id,
       };
     } else {

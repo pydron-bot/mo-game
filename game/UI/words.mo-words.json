@@ -1,0 +1,427 @@
+{
+  "heroAge": 8,
+  "heroHeightMeters": 1.28,
+  "heroName": "Ella",
+  "learnWords": [
+    {
+      "contour": [
+        [
+          0,
+          0.65
+        ],
+        [
+          1,
+          0.25
+        ]
+      ],
+      "draft": true,
+      "en": "pink",
+      "foundAt": "her_room",
+      "id": "hong",
+      "neededAt": "hat_paint",
+      "pictureHint": "Ella’s hoodie &áo dài ribbon",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "huyen",
+      "vi": "hồng"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.55
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "draft": true,
+      "en": "blue / green",
+      "foundAt": "her_room",
+      "id": "xanh",
+      "neededAt": "hat_paint",
+      "pictureHint": "Blue trousers & pond leaves",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "ngang",
+      "vi": "xanh"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.65
+        ],
+        [
+          1,
+          0.25
+        ]
+      ],
+      "draft": true,
+      "en": "lamp / light",
+      "foundAt": "living_room",
+      "id": "den",
+      "neededAt": "lantern_street",
+      "pictureHint": "Warm bedside lamp & star lantern",
+      "returnDays": [
+        1,
+        2
+      ],
+      "tone": "huyen",
+      "vi": "đèn"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.45
+        ],
+        [
+          1,
+          0.92
+        ]
+      ],
+      "draft": true,
+      "en": "water",
+      "foundAt": "kitchen",
+      "id": "nuoc",
+      "neededAt": "water_puppet_stage",
+      "pictureHint": "Ripple on the moon pond",
+      "returnDays": [
+        1,
+        2
+      ],
+      "tone": "sac",
+      "vi": "nước"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.55
+        ],
+        [
+          0.55,
+          0.18
+        ],
+        [
+          1,
+          0.48
+        ]
+      ],
+      "draft": true,
+      "en": "open",
+      "foundAt": "hall",
+      "id": "mo",
+      "neededAt": "word_door",
+      "pictureHint": "Door opening to warm light",
+      "returnDays": [
+        2,
+        3
+      ],
+      "tone": "hoi",
+      "vi": "mở"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.55
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "draft": true,
+      "en": "water buffalo",
+      "foundAt": "her_room",
+      "id": "trau",
+      "neededAt": "water_puppet_stage",
+      "pictureHint": "Plush water buffalo toy",
+      "returnDays": [
+        2,
+        3
+      ],
+      "tone": "ngang",
+      "vi": "trâu"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.42
+        ],
+        [
+          0.65,
+          0.12
+        ]
+      ],
+      "draft": true,
+      "en": "one",
+      "foundAt": "fight_count",
+      "id": "mot",
+      "neededAt": "water_puppet_stage",
+      "pictureHint": "One finger tap",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "nang",
+      "vi": "một"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.55
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "draft": true,
+      "en": "two",
+      "foundAt": "fight_count",
+      "id": "hai",
+      "neededAt": "water_puppet_stage",
+      "pictureHint": "Two finger taps",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "ngang",
+      "vi": "hai"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.55
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "draft": true,
+      "en": "three",
+      "foundAt": "fight_count",
+      "id": "ba",
+      "neededAt": "water_puppet_stage",
+      "pictureHint": "Three! Strong sweep",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "ngang",
+      "vi": "ba"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.4
+        ],
+        [
+          0.6,
+          0.1
+        ]
+      ],
+      "draft": true,
+      "en": "beautiful",
+      "foundAt": "kitchen",
+      "id": "dep",
+      "neededAt": "mirror_stage",
+      "pictureHint": "Grandma’s smiling hands",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "nang",
+      "vi": "đẹp"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.65
+        ],
+        [
+          1,
+          0.25
+        ]
+      ],
+      "draft": true,
+      "en": "grandma",
+      "foundAt": "kitchen",
+      "id": "ba_grandma",
+      "neededAt": "ending",
+      "pictureHint": "Grandma by the pot",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "huyen",
+      "vi": "bà"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.55
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "draft": true,
+      "en": "love / cherish",
+      "foundAt": "kitchen",
+      "id": "thuong",
+      "neededAt": "ending",
+      "pictureHint": "Cut fruit by the door",
+      "returnDays": [
+        2,
+        3
+      ],
+      "tone": "ngang",
+      "vi": "thương"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.55
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "draft": true,
+      "en": "child / you (warm)",
+      "foundAt": "kitchen",
+      "id": "con",
+      "neededAt": "ending",
+      "pictureHint": "Small girl in pink & blue",
+      "returnDays": [
+        1,
+        2,
+        3
+      ],
+      "tone": "ngang",
+      "vi": "con"
+    }
+  ],
+  "lines": [
+    {
+      "draft": true,
+      "id": "grandma_beautiful",
+      "noteForReader": "DRAFT — needs fluent Vietnamese-American reader check.",
+      "parts": [
+        {
+          "en": "you",
+          "learnWord": "con",
+          "vi": "Con"
+        },
+        {
+          "en": "beautiful",
+          "learnWord": "dep",
+          "vi": "đẹp"
+        },
+        {
+          "en": "so very",
+          "vi": "lắm."
+        }
+      ],
+      "speaker": "grandma",
+      "vi": "Con đẹp lắm."
+    },
+    {
+      "draft": true,
+      "id": "grandma_loves_ella",
+      "noteForReader": "DRAFT — the final demo sentence Ella understands whole.",
+      "parts": [
+        {
+          "en": "Grandma",
+          "learnWord": "ba_grandma",
+          "vi": "Bà"
+        },
+        {
+          "en": "loves",
+          "learnWord": "thuong",
+          "vi": "thương"
+        },
+        {
+          "en": "you",
+          "learnWord": "con",
+          "vi": "con."
+        }
+      ],
+      "speaker": "grandma",
+      "vi": "Bà thương con."
+    },
+    {
+      "draft": true,
+      "id": "ella_answer",
+      "noteForReader": "DRAFT — Ella says it with one tone gently wrong in performance.",
+      "parts": [
+        {
+          "en": "I",
+          "learnWord": "con",
+          "vi": "Con"
+        },
+        {
+          "en": "love",
+          "learnWord": "thuong",
+          "vi": "thương"
+        },
+        {
+          "en": "Grandma",
+          "learnWord": "ba_grandma",
+          "vi": "bà."
+        }
+      ],
+      "speaker": "ella",
+      "vi": "Con thương bà."
+    }
+  ],
+  "rollCallNameStages": [
+    "Mơ",
+    "Mo",
+    "M",
+    "…"
+  ],
+  "ui": {
+    "calmLabel": "Calm (soft sound, no flashes)",
+    "dash": "DASH",
+    "gift": "GIFT",
+    "giftReady": "Chorus ready!",
+    "hat": "HAT",
+    "hatLabel": "Hat · Nón lá",
+    "hatReady": "Hat ready!",
+    "hit": "HIT",
+    "shellReady": "Shell",
+    "staffLabel": "Staff · Tre",
+    "wokeLostBody": "You wake up in bed. Rain on the window, rice cooker clicking in the kitchen.",
+    "wokeLostTitle": "Waking up",
+    "wokeWonBody": "She takes your hand. Morning light comes through the curtains.",
+    "wokeWonTitle": "Morning"
+  },
+  "version": 1
+}

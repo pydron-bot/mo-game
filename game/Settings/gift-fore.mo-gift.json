@@ -1,0 +1,13 @@
+{
+  "from": "Paps",
+  "id": "fore",
+  "name": "Fore!",
+  "params": {
+    "arcDurSec": 0.52,
+    "arcHeight": 2.5,
+    "dist": 3.6,
+    "impactDamage": 22
+  },
+  "short": "Charged swing launches light enemies, hurting what they hit.",
+  "version": 1
+}

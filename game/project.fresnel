@@ -1,0 +1,352 @@
+{
+  "assets": {},
+  "builds": {
+    "phone": {
+      "offline": true,
+      "quality": "phone",
+      "target": "web"
+    }
+  },
+  "dependencies": {},
+  "documents": {
+    "d-2sa994mgkyxznjrr": {
+      "hash": "6c6f16f0979836834ab5fa239b880d478f0385c216d1d730b4ad4474ac78898f",
+      "kind": "mo-gift",
+      "name": "Tall Tale",
+      "path": "Settings/gift-tallTale.mo-gift.json"
+    },
+    "d-37hgm3ugrviqg3dw": {
+      "hash": "7ae33360176768ff24cb206c356a0ddc2878fa62b46743a579310def95b8f4aa",
+      "kind": "mo-level",
+      "name": "The Chapel",
+      "path": "Worlds/chapel.mo-level.json"
+    },
+    "d-392mmqatui5hpdxh": {
+      "hash": "687ae5a391a863504b5a5885b82638f545ea9204375b9c38e4097ff1e7326284",
+      "kind": "mo-piece",
+      "name": "Calm Shore Fire",
+      "path": "Prefabs/shore_lantern_islet.mo-piece.json"
+    },
+    "d-3su56bptbzbyxw7u": {
+      "hash": "2d1bb52337a228bd65b7678cbf7a459fc916e43345b12c4efb1e66a4f6600381",
+      "kind": "mo-level",
+      "name": "Christmas Eve Street",
+      "path": "Worlds/lantern_street.mo-level.json"
+    },
+    "d-496atn7hdyk9ihvk": {
+      "hash": "e72cf2d420fe4f20d5be367ad594295864836fd70bb6c7b0f8d1ce6756f15519",
+      "kind": "mo-piece",
+      "name": "Small Tree Bank",
+      "path": "Prefabs/tree_bank.mo-piece.json"
+    },
+    "d-5marce6s5efxcet5": {
+      "hash": "ca3dc00ed594a11e2cc35784e6cd9fca10959eaa70839a5fe02331959e525db8",
+      "kind": "mo-piece",
+      "name": "Pavilion Apron",
+      "path": "Prefabs/pavilion_apron.mo-piece.json"
+    },
+    "d-67vc89hkjjpty6ym": {
+      "hash": "19a07081b9e4d8b89e03f96bf5b6474b1b741f9fa714820ab95b943919a42a01",
+      "kind": "mo-gift",
+      "name": "Banyan Leaf",
+      "path": "Settings/gift-banyanLeaf.mo-gift.json"
+    },
+    "d-6y4wvd6hiwigtsfj": {
+      "hash": "70cf5bc636dffdd79add34bf4d400bad1d9ff1d5d2335b3db1e0311569a367c6",
+      "kind": "mo-piece",
+      "name": "Quiet Lily Cove",
+      "path": "Prefabs/lotus_cove.mo-piece.json"
+    },
+    "d-83jnxy9b7hp8fz8u": {
+      "hash": "c5159e4ca8002a0ac8eef9a82305a60b56096fc8ac6b3dc66e71d398a58246e6",
+      "kind": "mo-gift",
+      "name": "Undertow",
+      "path": "Settings/gift-undertow.mo-gift.json"
+    },
+    "d-8ufmp9xrniccsz4n": {
+      "hash": "ffe931ad9c8692ce87529b96e3845acd04e021924b21483b87f0eee964a72ca7",
+      "kind": "mo-enemy",
+      "name": "The Perfect Score",
+      "path": "Characters/perfect_score.mo-enemy.json"
+    },
+    "d-97b5knpsux75dys2": {
+      "hash": "1d40da09bb4b9ff6782d72cef6138caf324fb3aec4db6898ad270a6e2677def1",
+      "kind": "mo-gift",
+      "name": "Beautiful",
+      "path": "Settings/gift-beautiful.mo-gift.json"
+    },
+    "d-amxp6rdciq6fg6y3": {
+      "hash": "4aa20dfdb2599aaf256a16f1109cc9cb6063ec795486fe5e4c74d02751b3f6d5",
+      "kind": "mo-piece",
+      "name": "Steam Bank",
+      "path": "Prefabs/kitchen_steam_bank.mo-piece.json"
+    },
+    "d-ar2zivg9e3tr54f4": {
+      "hash": "1237b346716ff99fdfa0a38b0ae1462136b37a2f43c862e8388e6f5819569bb6",
+      "kind": "mo-piece",
+      "name": "Chopping Block",
+      "path": "Prefabs/kitchen_chopping_block.mo-piece.json"
+    },
+    "d-ar5kvq68y9874qsz": {
+      "hash": "9c1b2f9f251c3da0d49b6b73707cdc16b56b9b65d3cbf56e6f904abb67dc32cb",
+      "kind": "mo-gift",
+      "name": "Someone Beside Me",
+      "path": "Settings/gift-someoneBesideMe.mo-gift.json"
+    },
+    "d-b6avitwf3ua3qq5t": {
+      "hash": "77740d5205cd01141ec53b1bff271466575cf926761846de0517f3b99157cd31",
+      "kind": "mo-piece",
+      "name": "Chalkboard Podium",
+      "path": "Prefabs/classroom_podium.mo-piece.json"
+    },
+    "d-bk74unihar9y7zbb": {
+      "hash": "136290eaa1db95ab71b843a0af94adaa9a01ed83351cf84f54c0460723951bd6",
+      "kind": "mo-gift",
+      "name": "Fore!",
+      "path": "Settings/gift-fore.mo-gift.json"
+    },
+    "d-bufd4auejq4jfmbu": {
+      "hash": "ad8b3504ba2fc47e9929a7b77d3b128d6126d66bf9ab08395ba5cfdfc80b2c36",
+      "kind": "mo-piece",
+      "name": "Courtyard Wall",
+      "path": "Prefabs/street_yard_wall.mo-piece.json"
+    },
+    "d-cn2n3axcctmz5sdv": {
+      "hash": "d4a9e098454120d6b5950d04d4bfef49a953a1ba68f80b2e6a092aaf2380a243",
+      "kind": "mo-piece",
+      "name": "Window Desk Row",
+      "path": "Prefabs/classroom_window_row.mo-piece.json"
+    },
+    "d-d4bitvsuwi5y7yt8": {
+      "hash": "bd38901d4dc06419dd693a2fee2c70efac97f4930f365cf1c0154e553a399ae0",
+      "kind": "mo-gift",
+      "name": "Color With Me",
+      "path": "Settings/gift-colorWithMe.mo-gift.json"
+    },
+    "d-d5jcuc3fgm5dripm": {
+      "hash": "6bcbb153b7093608269c340f7e41e7ceb1b29549c897b8f63e46abcd00f075b7",
+      "kind": "mo-gift",
+      "name": "Turtle's Claw",
+      "path": "Settings/gift-turtleClaw.mo-gift.json"
+    },
+    "d-d79x522ctj6wxrhu": {
+      "hash": "1d5e421418ad050eb1e75b3b7f5d90e1e82e0c1827246ec7aedef8673d8cd85a",
+      "kind": "mo-piece",
+      "name": "Crate Stack",
+      "path": "Prefabs/market_crate_stack.mo-piece.json"
+    },
+    "d-dqnjz7df78iffuek": {
+      "hash": "8dec2f93097282f37197dfdd4f667594a197898e7b2830756b017370baaf0165",
+      "kind": "mo-piece",
+      "name": "Reed Bank",
+      "path": "Prefabs/reed_bank.mo-piece.json"
+    },
+    "d-dr6zj5gh4y5eg7su": {
+      "hash": "f3b243ddf4e56e6c68813ccd89a36f078198b1bb1cd7091be0e83edab9c9c9b5",
+      "kind": "mo-level",
+      "name": "4 AM Market",
+      "path": "Worlds/morning_market.mo-level.json"
+    },
+    "d-ebujxkvjhe8x4jj7": {
+      "hash": "4347d16ed1f7dcb026a01ddad5576a4def98f43486389f67788a4d3ac9557b67",
+      "kind": "mo-piece",
+      "name": "Stepping Stones",
+      "path": "Prefabs/stepping_stones.mo-piece.json"
+    },
+    "d-f5htqgqdt6j3gjbp": {
+      "hash": "3bbf52deafa91b1d0a3933c329e560d718b40d2ac4e09b458c81560838a4dba6",
+      "kind": "mo-level",
+      "name": "Giant Kitchen",
+      "path": "Worlds/giant_kitchen.mo-level.json"
+    },
+    "d-ffadgvgtyra2csv5": {
+      "hash": "6e3c2a54eae49a0d6cc295a348cc4e5e8297945bb5157ad974e1d331aa34feb8",
+      "kind": "mo-gift",
+      "name": "I Know That Name",
+      "path": "Settings/gift-knowThatName.mo-gift.json"
+    },
+    "d-gesg87wuzmnppx4h": {
+      "hash": "f8f38d733a45389c7b2ef5a26e739cd899bf1e81ae29cdeaefdda49be6beb738",
+      "kind": "mo-level",
+      "name": "Laughing Pavilion",
+      "path": "Worlds/laughing_pavilion.mo-level.json"
+    },
+    "d-gqf7qsasqv5vx34v": {
+      "hash": "b4c1bc005a99cc716b756003eeac3db61e70ab155ecefca446bef7a974f52787",
+      "kind": "mo-gift",
+      "name": "Shell",
+      "path": "Settings/gift-shell.mo-gift.json"
+    },
+    "d-h4sy386c3r2wjzby": {
+      "hash": "c51a97939b3016e9322d163809382cca6367a481787aa6fb12039cf58b4b8925",
+      "kind": "mo-piece",
+      "name": "Paper Star Gate",
+      "path": "Prefabs/street_gate_pair.mo-piece.json"
+    },
+    "d-hbdyci7sbt5esuzy": {
+      "hash": "5bb30457ff135f9043ea42f0d07f86d97d861f124f63dda1106066c6ead835ab",
+      "kind": "mo-enemy",
+      "name": "Whisper",
+      "path": "Characters/whisper.mo-enemy.json"
+    },
+    "d-i3yu585g3qsy9fut": {
+      "hash": "469a29db139e6a1c2e2bed25e320948cc2ab5e0ac5c0563ff160533b569f210d",
+      "kind": "mo-level",
+      "name": "Moon Pond",
+      "path": "Worlds/water_puppet_stage.mo-level.json"
+    },
+    "d-ir8ct3h3r7nuy95e": {
+      "hash": "f773908ea567e393db29a6e6d4384bc81d114dcd4e562a1e7e666a04cdd2afa4",
+      "kind": "mo-piece",
+      "name": "Crossing Median",
+      "path": "Prefabs/river_median_pair.mo-piece.json"
+    },
+    "d-jkvxndec4nwp2nfc": {
+      "hash": "823ce3e709f0088faee9bc4bc786cd594e6c2a9cc7a09c6f111ef7d5df787e08",
+      "kind": "mo-piece",
+      "name": "Desk Row Pair",
+      "path": "Prefabs/classroom_desk_pair.mo-piece.json"
+    },
+    "d-k6av2usszru3a2tf": {
+      "hash": "aaa1b23f610e90801a4c4e7a656495fe11b5cacbb8e8a86ed9ca358361bc6038",
+      "kind": "mo-piece",
+      "name": "Quiet Star Alcove",
+      "path": "Prefabs/street_lantern_alcove.mo-piece.json"
+    },
+    "d-k7c2jgjyqtfz8snd": {
+      "hash": "0fed8ae98a4253225071957faa6d69ef10b1654866d64e5ee23885fac325a842",
+      "kind": "mo-gift",
+      "name": "War Drum",
+      "path": "Settings/gift-warDrum.mo-gift.json"
+    },
+    "d-kemz6sn58qvre573": {
+      "hash": "2a396dfa49ab18bbbecdf158968f97ac78febd0491659ec7957e89408dfc5d89",
+      "kind": "mo-weapon",
+      "name": "Leaf Hat",
+      "path": "Prefabs/weapon-hat.mo-weapon.json"
+    },
+    "d-kfg8232yezue8ndi": {
+      "hash": "58309d05bfd254e0c08d8fff660e9b6bf51e2eadf3902b5951a7fef9b9cd7e0f",
+      "kind": "mo-words",
+      "name": "Words & Learning",
+      "path": "UI/words.mo-words.json"
+    },
+    "d-m6tu34kwmp25qtrp": {
+      "hash": "fae7314cec7be04dadd648fe3f56de10d7a7f1847eb9509c264e3c5687dabdc9",
+      "kind": "mo-gift",
+      "name": "Rising Water",
+      "path": "Settings/gift-risingWater.mo-gift.json"
+    },
+    "d-mjdksysd5xy2h7ge": {
+      "hash": "01ed0b9a37469bd7129fb8374670c1410856d314dca0fd4d6266b3d57d0a2075",
+      "kind": "mo-piece",
+      "name": "Tea Stall Corner",
+      "path": "Prefabs/market_tea_corner.mo-piece.json"
+    },
+    "d-mk7iiwcwm26n4zdy": {
+      "hash": "43466eae600548eb08193b4d7cc0c9914373077bad996427d4d43dee18d81874",
+      "kind": "mo-piece",
+      "name": "Sunken Wall",
+      "path": "Prefabs/sunken_wall.mo-piece.json"
+    },
+    "d-mrnx5hnxf73ye82c": {
+      "hash": "8eedc79cbdd4fd6704f149fd2f86c4569e2bdc91fb30a226a7674b2e3737ac6c",
+      "kind": "mo-piece",
+      "name": "Water Fire Pair",
+      "path": "Prefabs/water_fire_pair.mo-piece.json"
+    },
+    "d-pwizgakw27a8bzgt": {
+      "hash": "4329256726ee4066b0dc5e219738c7be5799f24ea5500593fa78b1e481e82bfd",
+      "kind": "mo-enemy",
+      "name": "The Roll Call",
+      "path": "Characters/roll_call.mo-enemy.json"
+    },
+    "d-r5hsvshtd3sjcfd6": {
+      "hash": "22368f1d4f0122d000ea5e1da50ddea99c50892a29c76ca4f58f62f12c464773",
+      "kind": "mo-piece",
+      "name": "Timber Jetty",
+      "path": "Prefabs/timber_jetty.mo-piece.json"
+    },
+    "d-rhag8ukbi7qyn93h": {
+      "hash": "259104723eb49dcfa25fadbd5256e74666c306f8986038a95c877ca6eaaf2822",
+      "kind": "mo-piece",
+      "name": "Awning Stall",
+      "path": "Prefabs/market_awning_stall.mo-piece.json"
+    },
+    "d-sn8v6armu5rqpa33": {
+      "hash": "45c86b24671a1f904e1bfd34bbe2facaac2427e0428caf1614f442bf8a40f63b",
+      "kind": "mo-enemy",
+      "name": "Mirror Girl",
+      "path": "Characters/mirror_girl.mo-enemy.json"
+    },
+    "d-u59b532sih6cqqkm": {
+      "hash": "bcd353f8a3469b8bc50da04c8d220229b06761bacae9404bcd494a0f8caff7fa",
+      "kind": "mo-weapon",
+      "name": "Bamboo Staff",
+      "path": "Prefabs/weapon-staff.mo-weapon.json"
+    },
+    "d-uqw6ab7eq4izv93i": {
+      "hash": "486ccee93676d6f1e5fee2e704b26d33d6683ad14f79a6ada963e7a6e54ff7ce",
+      "kind": "mo-level",
+      "name": "Endless Classroom",
+      "path": "Worlds/classroom.mo-level.json"
+    },
+    "d-uujwhhmmpwt42ugc": {
+      "hash": "1aa98d4451ec5f6274d9e6cd195cbfbb4e23dc261e13f23764a19ae05e4f9498",
+      "kind": "mo-gift",
+      "name": "Spaghetti Night",
+      "path": "Settings/gift-spaghettiNight.mo-gift.json"
+    },
+    "d-v2ndtbwqs46kigb6": {
+      "hash": "05310f30190644cd84abbf82d3730f7dc46acd6722fa87779ba8a1678d768d91",
+      "kind": "mo-piece",
+      "name": "Sidewalk Post",
+      "path": "Prefabs/river_sidewalk_stall.mo-piece.json"
+    },
+    "d-vnhxzjqfj5t8ef4m": {
+      "hash": "c6705cf73bdb5aa7e7937680183fdade50d24874b9dfb813799ef078ca4ed871",
+      "kind": "mo-level",
+      "name": "Motorbike River",
+      "path": "Worlds/motorbike_river.mo-level.json"
+    },
+    "d-vq888maw8uwj8djr": {
+      "hash": "db38082150fb3f652996b147bb1b9d671aacec0dbaca80515cd0df740e3b4c63",
+      "kind": "mo-piece",
+      "name": "Quiet Curb",
+      "path": "Prefabs/river_quiet_curb.mo-piece.json"
+    },
+    "d-wfa8qnb56saqpaen": {
+      "hash": "1730bf9dfe155cace3ec4f35f95244f065e3bcd6079c242d1086df3447fc187e",
+      "kind": "mo-gift",
+      "name": "Two as One",
+      "path": "Settings/gift-twoAsOne.mo-gift.json"
+    },
+    "d-wm2bdku742pkrkzs": {
+      "hash": "e6b40d756db9a4f118ac0c89423dcd27f183bd312e1cef4ae1a389fe3e67f7e4",
+      "kind": "mo-level",
+      "name": "The Golden Stage",
+      "path": "Worlds/mirror_stage.mo-level.json"
+    },
+    "d-wmnaz8k6zbgktvnb": {
+      "hash": "78ec5bdcdd8eec3dbd0cced0765d0d5c0ddc5233ec15b92138cdc810ef2e20dc",
+      "kind": "mo-piece",
+      "name": "Spice Shelf Corner",
+      "path": "Prefabs/kitchen_spice_corner.mo-piece.json"
+    },
+    "d-xsz2gvxefthekqe5": {
+      "hash": "f5510c3b815a02afc28a5e2df4ad924aed61c74447f20cd43d4e07dcd3c8ea0c",
+      "kind": "mo-piece",
+      "name": "Broken Bridge",
+      "path": "Prefabs/broken_bridge.mo-piece.json"
+    }
+  },
+  "engine": {
+    "min": "9.0.0-rc.59",
+    "saved": "9.0.0-rc.105"
+  },
+  "entry": "ref:mo-level:d-i3yu585g3qsy9fut",
+  "format": "fresnel-manifest-v1",
+  "id": "p-73y2f96t24fnbzah",
+  "missing": {},
+  "name": "Mơ"
+}

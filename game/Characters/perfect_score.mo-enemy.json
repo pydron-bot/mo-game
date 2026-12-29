@@ -1,0 +1,16 @@
+{
+  "aiStyle": "grid_stamp",
+  "attackRange": 4.8,
+  "cooldownSec": 2.25,
+  "damage": 15,
+  "heavy": true,
+  "hp": 155,
+  "id": "perfect_score",
+  "label": "The Perfect Score",
+  "modelRef": "src/people/score.ts",
+  "radius": 0.72,
+  "reviveHp": 2,
+  "speed": 2.2,
+  "telegraphSec": 0.96,
+  "version": 1
+}

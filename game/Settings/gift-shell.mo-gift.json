@@ -1,0 +1,8 @@
+{
+  "from": "Kim Quy",
+  "id": "shell",
+  "name": "Shell",
+  "params": {},
+  "short": "Block the first hit in each room.",
+  "version": 1
+}

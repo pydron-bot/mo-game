@@ -1,7 +1,15 @@
 import { defineConfig } from 'vitest/config';
+import { offlineApp } from 'fresnel-engine/vite';
 
 export default defineConfig({
   base: './',
+  plugins: [
+    offlineApp({
+      id: 'mo-game',
+      version: '0.1.0',
+      manifest: './public/manifest.webmanifest',
+    }),
+  ],
   // One three.js for the game and the engine, or materials of one are strangers to the other.
   resolve: { dedupe: ['three', '@dimforge/rapier3d-deterministic-compat'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },

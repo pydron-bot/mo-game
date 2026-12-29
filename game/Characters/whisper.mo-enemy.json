@@ -1,0 +1,16 @@
+{
+  "aiStyle": "swarm_scatter",
+  "attackRange": 2.45,
+  "cooldownSec": 1.85,
+  "damage": 7,
+  "heavy": false,
+  "hp": 38,
+  "id": "whisper",
+  "label": "Whisper",
+  "modelRef": "src/people/whisper.ts",
+  "radius": 0.38,
+  "reviveHp": 0,
+  "speed": 3.3,
+  "telegraphSec": 0.58,
+  "version": 1
+}

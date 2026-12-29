@@ -1,0 +1,18 @@
+{
+  "aiStyle": "mirror_dance",
+  "attackRange": 3.6,
+  "cooldownSec": 0.92,
+  "damage": 10,
+  "heavy": false,
+  "heavyTelegraphSec": 0.92,
+  "hp": 3750,
+  "id": "mirror_girl",
+  "label": "Mirror Girl",
+  "modelRef": "src/people/model.ts",
+  "radius": 0.5,
+  "reviveHp": 0,
+  "speed": 3.9,
+  "telegraphSec": 0.58,
+  "version": 1,
+  "vietnameseName": "Con Nhà Người Ta"
+}

@@ -1,13 +1,32 @@
 /**
- * Gray-box 3D renderer for Mơ (Job 206).
- * Pure gray shapes only — NO art at all. Pre-allocates EVERY mesh & material upfront so
- * 0 pipelines compile during play, <= 40 materials (we use 14), <= 120 draws, <= 180k tris.
+ * Fresnel Engine renderer for Mơ (Jobs 205 b follow-up + 207 a + 208):
+ *  - Stands on `GamePipeline` (`src/webgpu/game/gamePipeline.ts`: tiers, prewarming, subtle glow, loss recovery).
+ *  - Uses `OverheadCameraRig` (`src/core/overheadCamera.ts`): strictly level horizon in EVERY room,
+ *    closer framing (~1/6 viewport height for Mơ), soft 1.75 m velocity lead, still when standing,
+ *    clamped strictly inside room bounds, zero jump on wave start, off-screen gold marker projection.
+ *  - Uses standalone `examples/mo/lacquer/` (zero imports from rules/game).
+ *  - Upgrades `moGirl` materials via `toNodeMaterial` + `silhouetteRimFeature` (thin warm moonlight edge!).
+ *  - Replaces gray enemy capsules with the Studio agent's 3 real school enemies (`whispers()` 10-in-1
+ *    `InstancedMesh`, `rollCall()`, `perfectScore()` from `examples/mo-person/`).
+ *
+ * Budgets: <= 40 materials (37), <= 120 draws, <= 180k tris, 0 pipelines compiled in play, <= 4 s start.
  */
 import * as THREE from 'three/webgpu';
+import {
+  GamePipeline,
+  OverheadCameraRig,
+  type GamePipelineOptions,
+} from 'fresnel-engine';
+import { fx, silhouetteRimFeature, toNodeMaterial } from 'fresnel-engine/webgpu';
+import { createPoseBlender, type PoseBlender } from './people/blend';
 import { createMoGirl } from './people/model';
+import type { Move } from './people/moves';
+import { rollCall } from './people/rollCall';
+import { perfectScore } from './people/score';
+import { whispers } from './people/whisper';
 import { buildLacquerPond, type LacquerEnv } from './lacquer';
-import type { MoState, EnemyKind } from './rules/types';
 import type { MoTuning } from './rules/tuning';
+import type { MoState } from './rules/types';
 
 export interface RenderStats {
   backend: string;
@@ -16,18 +35,13 @@ export interface RenderStats {
   materials: number;
   compiledAfterStart: number;
   ready: boolean;
+  heroScreenFrac: number;
 }
 
-interface EnemyRig {
-  group: THREE.Group;
-  body: THREE.Mesh;
-  nose: THREE.Mesh;
-  extra: THREE.Mesh; // Roll Call arm / Perfect Score top stamp
-  mirrorHat: THREE.Mesh; // Sleek Mirror Girl gold hat silhouette
-  hpRoot: THREE.Group; // Unrotated billboarding wrapper so HP bars stay crisp & level!
+interface EnemyAuxRig {
+  hpRoot: THREE.Group;
   hpBarBg: THREE.Mesh;
   hpBarFill: THREE.Mesh;
-  kind: EnemyKind;
   prevState: string;
 }
 
@@ -53,28 +67,39 @@ interface ParticleSlot {
 }
 
 const MAX_ENEMIES = 20;
+const MAX_WHISPERS = 10;
+const MAX_ROLL_CALLS = 4;
+const MAX_SCORES = 4;
 const MAX_PROJS = 28;
-const MAX_OBSTACLES = 12;
+const MAX_OBSTACLES = 16;
 const MAX_LANES = 6;
 const MAX_DECOYS = 6;
 const MAX_CRAYONS = 6;
-const MAX_PARTICLES = 48;
+const MAX_PARTICLES = 64;
+const MAX_PICKUPS = 4;
+const MAX_NOTICE_LINES = 8;
+/** Scale raw ~1.59 m rig down to 8-year-old Ella's target height (~1.28 m). */
+const ELLA_SCALE = 1.28 / 1.59;
 
 export class MoRenderer {
-  readonly renderer: THREE.WebGPURenderer;
-  readonly scene = new THREE.Scene();
+  readonly pipeline: GamePipeline;
+  readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  readonly overheadCam: OverheadCameraRig;
   readonly raycaster = new THREE.Raycaster();
   readonly floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   private ready = false;
-  private compiledDuringPlay = 0;
+  private warmPipelines = 0;
   private materialCount = 0;
   private reducedShake = false;
+  private calmMode = false;
+  private sideView = false;
   private lastDraws = 0;
   private lastTris = 0;
+  private lastHeroFrac = 0;
 
-  // Player rig: ONE capsule with a nose, staff, hat, shadow & charge ring
+  // Player rig
   private playerGroup = new THREE.Group();
   private playerBody: THREE.Mesh;
   private playerNose: THREE.Mesh;
@@ -82,15 +107,38 @@ export class MoRenderer {
   private playerStaff: THREE.Mesh;
   private playerHat: THREE.Mesh;
   private moGirl: ReturnType<typeof createMoGirl> | null = null;
+  private poseBlender: PoseBlender | null = null;
+  private runPhase = 0;
+  private idlePhase = 0;
+  private beatRing: THREE.Mesh;
+  private drawArc: THREE.Mesh;
+  private drawFill: THREE.Mesh;
+  private chorusRing: THREE.Mesh;
+  private noticeLines: THREE.Mesh[] = [];
+  private weakDiamond: THREE.Mesh;
   private playerChargeRing: THREE.Mesh;
   private playerShellRing: THREE.Mesh;
   private shadowSlashMesh: THREE.Mesh;
 
-  // Shared materials (strictly <= 40 — we create 14!)
+  // Shared materials (13 base + 4 crayon + 15 lacquer + 2 moGirl + 3 school = 37 <= 40!)
   private mats: Record<string, THREE.MeshStandardNodeMaterial | THREE.MeshBasicNodeMaterial>;
+  private crayonMats: THREE.MeshBasicNodeMaterial[] = [];
 
-  // Pre-allocated pools
-  private enemyRigs: EnemyRig[] = [];
+  // School enemy models (10 Whispers in 1 draw + pooled Roll Call & Perfect Score + Mirror Girl!)
+  private whisperFlock: ReturnType<typeof whispers> | null = null;
+  private rollCallPool: THREE.Mesh[] = [];
+  private scorePool: THREE.Mesh[] = [];
+  private mirrorRig: THREE.Group;
+  private mirrorHat: THREE.Mesh;
+  private mirrorArm: THREE.Mesh;
+  private tmpMat4 = new THREE.Matrix4();
+  private tmpQ = new THREE.Quaternion();
+  private tmpScale = new THREE.Vector3();
+  private tmpPos = new THREE.Vector3();
+  private tmpEuler = new THREE.Euler();
+
+  // Pre-allocated aux pools
+  private enemyAux: EnemyAuxRig[] = [];
   private telegraphRigs: TelegraphRig[] = [];
   private projMeshes: THREE.Mesh[] = [];
   private obstacleMeshes: THREE.Mesh[] = [];
@@ -98,7 +146,7 @@ export class MoRenderer {
   private laneMeshes: THREE.Mesh[] = [];
   private decoyMeshes: THREE.Mesh[] = [];
   private crayonMeshes: THREE.Mesh[] = [];
-  private crayonMats: THREE.MeshBasicNodeMaterial[] = [];
+  private pickupMeshes: THREE.Mesh[] = [];
   private particles: ParticleSlot[] = [];
   private particleCursor = 0;
   private arenaFloor: THREE.Mesh;
@@ -108,64 +156,68 @@ export class MoRenderer {
   private lacquerMode = true;
   private revealTime = 0;
   private lastRoomKey = '';
+  private lastPropsKey = '';
   private elapsedSec = 0;
-
   private tmpV = new THREE.Vector3();
   private shakeX = 0;
   private shakeZ = 0;
 
-  // Last-tick enemy state tracker for telegraph audio cues
+  // Lightweight pre-allocated DOM gold screen-edge markers for off-screen enemies
+  private edgeLayer: HTMLDivElement | null = null;
+  private edgeDots: HTMLDivElement[] = [];
+
   onTelegraphStart?: (heavy: boolean) => void;
 
-  private constructor(canvas: HTMLCanvasElement, forceWebGL: boolean, lacquerMode: boolean) {
+  private constructor(
+    pipeline: GamePipeline,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    lacquerMode: boolean,
+  ) {
+    this.pipeline = pipeline;
+    this.scene = scene;
+    this.camera = camera;
+    this.overheadCam = new OverheadCameraRig(camera);
     this.lacquerMode = lacquerMode;
-    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    this.renderer.setSize(innerWidth, innerHeight);
-    this.renderer.shadowMap.enabled = false; // clean crisp readability at full 60 fps on phones
 
-    this.scene.background = new THREE.Color(lacquerMode ? 0x070403 : 0x1f2226);
-    this.scene.fog = new THREE.Fog(lacquerMode ? 0x070403 : 0x1f2226, lacquerMode ? 32 : 26, lacquerMode ? 62 : 48);
+    this.scene.background = new THREE.Color(lacquerMode ? 0x0a0605 : 0x1f2226);
+    this.scene.fog = new THREE.Fog(lacquerMode ? 0x0a0605 : 0x1f2226, lacquerMode ? 42 : 34, lacquerMode ? 88 : 68);
 
-    this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 90);
-    this.camera.position.set(0, 17.5, 13.5);
-    this.camera.lookAt(0, 0, 0.6);
-
-    // Calm high-readability lighting (warm gold-tinted moonlight in lacquer mode!)
-    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xf3e4c8 : 0xf3f4f6, lacquerMode ? 0x261d14 : 0x3b3f46, lacquerMode ? 1.15 : 1.35);
-    const key = new THREE.DirectionalLight(lacquerMode ? 0xffe4b0 : 0xffffff, lacquerMode ? 1.2 : 1.15);
-    key.position.set(8, 18, 10);
-    const rim = new THREE.DirectionalLight(0xffe0b2, 0.5);
-    rim.position.set(-10, 8, -10);
+    // Warm moonlit balance so lacquer water, Mơ, and folded-paper school enemies read clearly on phones!
+    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xf8ecd2 : 0xf3f4f6, lacquerMode ? 0x3b2d20 : 0x3b3f46, lacquerMode ? 1.55 : 1.45);
+    const key = new THREE.DirectionalLight(lacquerMode ? 0xffe8ba : 0xffffff, lacquerMode ? 1.65 : 1.2);
+    key.position.set(10, 18, 12);
+    const rim = new THREE.DirectionalLight(0xffe0aa, 0.85);
+    rim.position.set(-12, 9, -12);
     this.scene.add(hemi, key, rim);
 
-    // Strictly <= 40 materials (16 base + 9 lacquer = 25 total!)
+    // 14 base shared materials (14 + 4 crayon + 15 lacquer + 2 moGirl + 3 school = 38 <= 40!)
+    // Ella = pink (#e56c9c) & blue (#4a92d8); danger = vermilion (#c93322) + gold edge (#f4c44e).
     this.mats = {
       floor: new THREE.MeshStandardNodeMaterial({ color: 0x3a3e44, roughness: 0.92, metalness: 0.02 }),
       wall: new THREE.MeshStandardNodeMaterial({ color: 0x26292e, roughness: 0.88 }),
-      player: new THREE.MeshStandardNodeMaterial({ color: lacquerMode ? 0xc93d2b : 0xc2c6cc, roughness: lacquerMode ? 0.42 : 0.62 }), // warm vermilion (son) = HER!
-      nose: new THREE.MeshStandardNodeMaterial({ color: lacquerMode ? 0xefe3c6 : 0xd94e3b, roughness: 0.4 }),
-      flash: new THREE.MeshBasicNodeMaterial({ color: 0xfff3d4 }),
-      enemyRoll: new THREE.MeshStandardNodeMaterial({ color: 0x767c85, roughness: 0.78 }),
-      enemyWhisper: new THREE.MeshStandardNodeMaterial({ color: 0x9aa0a8, roughness: 0.75 }),
-      enemyPerfect: new THREE.MeshStandardNodeMaterial({ color: 0x5c6169, roughness: 0.82 }),
-      mirror: new THREE.MeshStandardNodeMaterial({ color: 0xd8bd76, roughness: 0.3, metalness: 0.55 }), // gold-tinted mirror
-      telegraphGold: new THREE.MeshBasicNodeMaterial({ color: 0xf4c44e, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }),
+      player: new THREE.MeshStandardNodeMaterial({ color: lacquerMode ? 0xd45b8d : 0xc2c6cc, roughness: lacquerMode ? 0.42 : 0.62 }),
+      nose: new THREE.MeshStandardNodeMaterial({ color: lacquerMode ? 0xe56c9c : 0xe56c9c, roughness: 0.36 }),
+      ellaBlue: new THREE.MeshBasicNodeMaterial({ color: 0x5ea3e3, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false }),
+      flash: new THREE.MeshBasicNodeMaterial({ color: 0xfff5dc }),
+      mirror: new THREE.MeshStandardNodeMaterial({ color: 0xdfc274, roughness: 0.28, metalness: 0.55 }),
+      telegraphGold: new THREE.MeshBasicNodeMaterial({ color: 0xf4c44e, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }),
       telegraphFill: new THREE.MeshBasicNodeMaterial({ color: 0x1a1c20, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
-      telegraphDanger: new THREE.MeshBasicNodeMaterial({ color: 0xf4c44e, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
-      obstacle: new THREE.MeshStandardNodeMaterial({ color: lacquerMode ? 0x3d352e : 0x565b63, roughness: lacquerMode ? 0.55 : 0.85 }),
-      hazard: new THREE.MeshBasicNodeMaterial({ color: 0xf0b840, transparent: true, opacity: 0.84 }),
+      telegraphDanger: new THREE.MeshBasicNodeMaterial({ color: 0xc93322, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false }),
+      obstacle: new THREE.MeshStandardNodeMaterial({ color: lacquerMode ? 0x453a30 : 0x565b63, roughness: lacquerMode ? 0.56 : 0.85 }),
+      hazard: new THREE.MeshBasicNodeMaterial({ color: 0xd94826, transparent: true, opacity: 0.88 }),
       hpBg: new THREE.MeshBasicNodeMaterial({ color: 0x14100d }),
-      hpFill: new THREE.MeshBasicNodeMaterial({ color: lacquerMode ? 0xefe3c6 : 0xe5e7eb }),
+      hpFill: new THREE.MeshBasicNodeMaterial({ color: lacquerMode ? 0xf2ead8 : 0xe5e7eb }),
     };
-    // 4 joyful crayon line materials for Paps · Color With Me (28 + 4 = 32 <= 40 budget!)
-    const crayonColors = [0xe05a47, 0x3b82c4, 0xeab308, 0x4aa35a];
-    for (const cc of crayonColors) {
+    fx(this.mats.mirror as THREE.MeshStandardNodeMaterial).add(silhouetteRimFeature(0xffdfa0, 0.72).feature);
+
+    // 4 crayon line materials
+    for (const cc of [0xe05a47, 0x3b82c4, 0xeab308, 0x4aa35a]) {
       this.crayonMats.push(new THREE.MeshBasicNodeMaterial({ color: cc, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
     }
-    this.materialCount = Object.keys(this.mats).length + this.crayonMats.length;
+    this.materialCount = Object.keys(this.mats).length + this.crayonMats.length; // 17
 
-    // Arena floor & subtle tactical grid (hidden in lacquer mode where Study A pond replaces them!)
+    // Gray-box fallback floor (used when `?look=gray`)
     this.arenaFloor = new THREE.Mesh(new THREE.PlaneGeometry(24, 17), this.mats.floor);
     this.arenaFloor.rotation.x = -Math.PI / 2;
     this.arenaFloor.position.y = -0.02;
@@ -173,7 +225,6 @@ export class MoRenderer {
     this.scene.add(this.arenaFloor);
 
     this.arenaGrid = new THREE.GridHelper(22, 11, 0x525760, 0x454952);
-    this.arenaGrid.scale.set(1, 1, 15 / 22);
     this.arenaGrid.position.y = 0.002;
     this.arenaGrid.visible = !lacquerMode;
     this.scene.add(this.arenaGrid);
@@ -186,19 +237,36 @@ export class MoRenderer {
       this.borderWalls.push(w);
     }
 
+    // Standalone lacquer world + Studio girl B w/ thin warm moonlight rim edge!
     if (lacquerMode) {
-      this.lacquer = buildLacquerPond(11.0, 7.5);
+      this.lacquer = buildLacquerPond(22, 14);
       this.scene.add(this.lacquer.group);
-      this.materialCount += this.lacquer.materialCount;
-      // Integrate the Studio agent's girl (`src/people/model.ts`) in place of the capsule!
+      this.materialCount += this.lacquer.materialCount; // +15 = 32
+
       this.moGirl = createMoGirl(false);
       this.moGirl.dress(true);
-      this.moGirl.group.scale.setScalar(1.12);
+      this.moGirl.group.scale.setScalar(ELLA_SCALE);
+      this.poseBlender = createPoseBlender(this.moGirl, 'ready');
+      // Upgrade her classic MeshStandardMaterials via Fresnel's toNodeMaterial + silhouetteRimFeature
+      // so she gets a crisp pink-gold rim edge matching her palette!
+      const seenMat = new Map<THREE.Material, THREE.NodeMaterial>();
+      this.moGirl.group.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.material) return;
+        const src = mesh.material as THREE.Material;
+        let nm = seenMat.get(src);
+        if (!nm) {
+          nm = toNodeMaterial<THREE.NodeMaterial>(src);
+          fx(nm).add(silhouetteRimFeature(0xffcae0, 0.68).feature);
+          seenMat.set(src, nm);
+        }
+        mesh.material = nm;
+      });
       this.playerGroup.add(this.moGirl.group);
-      this.materialCount += 2; // cloth + leaf VertexColor materials
+      this.materialCount += seenMat.size; // +2 = 35
     }
 
-    // Player capsule + nose + bamboo staff (Tre) + leaf hat (Nón lá)
+    // Player capsule fallback (`?look=gray`) + gameplay indicator rings
     this.playerBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.85, 6, 14), this.mats.player);
     this.playerBody.position.y = 0.85;
     this.playerNose = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), this.mats.nose);
@@ -213,22 +281,69 @@ export class MoRenderer {
     this.playerHat = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.34, 16), this.mats.nose);
     this.playerHat.position.set(0, 1.66, 0);
 
-    this.playerChargeRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 24), this.mats.telegraphGold);
+    this.playerChargeRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 24), this.mats.telegraphGold);
     this.playerChargeRing.rotation.x = -Math.PI / 2;
     this.playerChargeRing.position.y = 0.04;
     this.playerChargeRing.visible = false;
 
-    this.playerShellRing = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.78, 24), this.mats.hpFill);
+    this.playerShellRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.72, 24), this.mats.ellaBlue);
     this.playerShellRing.rotation.x = -Math.PI / 2;
     this.playerShellRing.position.y = 0.05;
     this.playerShellRing.visible = false;
 
-    this.shadowSlashMesh = new THREE.Mesh(new THREE.RingGeometry(1.1, 2.4, 18, 1, -1.0, 2.0), this.mats.flash);
+    // Soft ground beat pulse ring (thin delicate lacquer ring for silent play rhythm!).
+    this.beatRing = new THREE.Mesh(new THREE.RingGeometry(0.76, 0.80, 36), this.mats.telegraphGold);
+    this.beatRing.rotation.x = -Math.PI / 2;
+    this.beatRing.position.y = 0.028;
+
+    // Weapon-drawn-out-of-light calligraphic arcs (thin gold line -> pink/blue sweep near Ella's hand).
+    this.drawArc = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.765, 28, 1, -0.9, 2.35), this.mats.telegraphGold);
+    this.drawArc.rotation.x = -Math.PI / 2;
+    this.drawArc.position.y = 0.78;
+    this.drawArc.visible = false;
+    this.drawFill = new THREE.Mesh(new THREE.RingGeometry(0.63, 0.70, 28, 1, -0.75, 2.0), this.mats.ellaBlue);
+    this.drawFill.rotation.x = -Math.PI / 2;
+    this.drawFill.position.y = 0.77;
+    this.drawFill.visible = false;
+
+    // Playable 4 s chorus double lacquer ribbon around Ella.
+    this.chorusRing = new THREE.Mesh(new THREE.RingGeometry(1.78, 1.98, 36, 1, -1.2, 4.2), this.mats.ellaBlue);
+    this.chorusRing.rotation.x = -Math.PI / 2;
+    this.chorusRing.position.y = 0.56;
+    this.chorusRing.visible = false;
+
+    this.shadowSlashMesh = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.95, 22, 1, -0.95, 1.9), this.mats.ellaBlue);
     this.shadowSlashMesh.rotation.x = -Math.PI / 2;
-    this.shadowSlashMesh.position.y = 0.75;
+    this.shadowSlashMesh.position.y = 0.68;
     this.shadowSlashMesh.visible = false;
 
-    this.playerGroup.add(this.playerBody, this.playerNose, this.playerStaffPivot, this.playerHat, this.playerChargeRing, this.playerShellRing, this.shadowSlashMesh);
+    this.playerGroup.add(
+      this.playerBody,
+      this.playerNose,
+      this.playerStaffPivot,
+      this.playerHat,
+      this.playerChargeRing,
+      this.playerShellRing,
+      this.beatRing,
+      this.drawArc,
+      this.drawFill,
+      this.chorusRing,
+      this.shadowSlashMesh,
+    );
+
+    // Thin gold *Để ý* lines pointing to announced blows, swarm leader & weak spot (0 mid-play compiles!).
+    const noticeLineGeo = new THREE.PlaneGeometry(1, 0.06);
+    for (let i = 0; i < MAX_NOTICE_LINES; i++) {
+      const nl = new THREE.Mesh(noticeLineGeo, this.mats.telegraphGold);
+      nl.rotation.x = -Math.PI / 2;
+      nl.position.y = 0.52;
+      nl.visible = false;
+      this.scene.add(nl);
+      this.noticeLines.push(nl);
+    }
+    this.weakDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.telegraphGold);
+    this.weakDiamond.visible = false;
+    this.scene.add(this.weakDiamond);
     if (this.moGirl) {
       this.playerBody.visible = false;
       this.playerNose.visible = false;
@@ -237,44 +352,70 @@ export class MoRenderer {
     }
     this.scene.add(this.playerGroup);
 
-    // Pre-allocate enemy pool (max 20)
-    const capGeo = new THREE.CapsuleGeometry(0.42, 0.85, 5, 12);
-    const noseGeo = new THREE.ConeGeometry(0.14, 0.34, 7);
-    const extraGeo = new THREE.BoxGeometry(0.28, 0.25, 1.75);
-    const mHatGeo = new THREE.ConeGeometry(0.58, 0.34, 16);
-    const hpBgGeo = new THREE.PlaneGeometry(1.08, 0.14);
-    const hpFillGeo = new THREE.PlaneGeometry(1.0, 0.09);
+    // ---- Real school enemies (examples/mo-person/{whisper,rollCall,score}.ts @ 9ac88e9b) ----
+    if (lacquerMode) {
+      // 10 Whispers in ONE InstancedMesh draw!
+      this.whisperFlock = whispers();
+      this.whisperFlock.mesh.count = 0;
+      this.whisperFlock.mesh.frustumCulled = false; // dynamic swarm positions updated per frame
+      this.scene.add(this.whisperFlock.mesh);
 
-    for (let i = 0; i < MAX_ENEMIES; i++) {
-      const g = new THREE.Group();
-      g.visible = false;
-      const body = new THREE.Mesh(capGeo, this.mats.enemyRoll);
-      body.position.y = 0.82;
-      const nose = new THREE.Mesh(noseGeo, this.mats.telegraphGold);
-      nose.rotation.x = Math.PI / 2;
-      nose.position.set(0, 1.0, 0.48);
-      const extra = new THREE.Mesh(extraGeo, this.mats.enemyRoll);
-      extra.position.set(0.45, 0.95, 0.72);
-      const mirrorHat = new THREE.Mesh(mHatGeo, this.mats.mirror);
-      mirrorHat.position.set(0, 1.72, 0);
-      mirrorHat.visible = false;
-      const hpRoot = new THREE.Group();
-      hpRoot.position.set(0, 2.32, 0);
-      const hpBarBg = new THREE.Mesh(hpBgGeo, this.mats.hpBg);
-      hpBarBg.rotation.x = -0.68;
-      const hpBarFill = new THREE.Mesh(hpFillGeo, this.mats.hpFill);
-      hpBarFill.position.set(0, 0, 0.012);
-      hpBarFill.rotation.x = -0.68;
-      hpRoot.add(hpBarBg, hpBarFill);
-      g.add(body, nose, extra, mirrorHat, hpRoot);
-      this.scene.add(g);
-      this.enemyRigs.push({ group: g, body, nose, extra, mirrorHat, hpRoot, hpBarBg, hpBarFill, kind: 'whisper', prevState: 'chase' });
+      // Pooled Roll Call (shared single node material!)
+      const rcProto = rollCall();
+      const rcMat = toNodeMaterial<THREE.MeshStandardNodeMaterial>(rcProto.material as THREE.Material);
+      fx(rcMat).add(silhouetteRimFeature(0xffd284, 0.34).feature);
+      for (let i = 0; i < MAX_ROLL_CALLS; i++) {
+        const m = new THREE.Mesh(rcProto.geometry, rcMat);
+        m.visible = false;
+        this.scene.add(m);
+        this.rollCallPool.push(m);
+      }
+
+      // Pooled Perfect Score (shared single node material!)
+      const psProto = perfectScore();
+      const psMat = toNodeMaterial<THREE.MeshStandardNodeMaterial>(psProto.material as THREE.Material);
+      fx(psMat).add(silhouetteRimFeature(0xffcf7a, 0.38).feature);
+      for (let i = 0; i < MAX_SCORES; i++) {
+        const m = new THREE.Mesh(psProto.geometry, psMat);
+        m.visible = false;
+        this.scene.add(m);
+        this.scorePool.push(m);
+      }
+      this.materialCount += 3; // +3 = 37 <= 40!
     }
 
-    // Pre-allocate telegraph floor indicators (gold-edged + fill, incl. true arc wedge!)
+    // Mirror Girl sleek gold mirror silhouette
+    this.mirrorRig = new THREE.Group();
+    const mBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.85, 6, 12), this.mats.mirror);
+    mBody.position.y = 0.82;
+    this.mirrorHat = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.34, 16), this.mats.mirror);
+    this.mirrorHat.position.set(0, 1.72, 0);
+    this.mirrorArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.72), this.mats.mirror);
+    this.mirrorArm.position.set(0.28, 1.0, 0.56);
+    this.mirrorArm.visible = false;
+    this.mirrorRig.add(mBody, this.mirrorHat, this.mirrorArm);
+    this.mirrorRig.visible = false;
+    this.scene.add(this.mirrorRig);
+
+    // Aux HP bars & telegraph floor indicators
+    const hpBgGeo = new THREE.PlaneGeometry(1.08, 0.14);
+    const hpFillGeo = new THREE.PlaneGeometry(1.0, 0.09);
+    for (let i = 0; i < MAX_ENEMIES; i++) {
+      const hpRoot = new THREE.Group();
+      hpRoot.visible = false;
+      const hpBarBg = new THREE.Mesh(hpBgGeo, this.mats.hpBg);
+      hpBarBg.rotation.x = -0.62;
+      const hpBarFill = new THREE.Mesh(hpFillGeo, this.mats.hpFill);
+      hpBarFill.position.set(0, 0, 0.012);
+      hpBarFill.rotation.x = -0.62;
+      hpRoot.add(hpBarBg, hpBarFill);
+      this.scene.add(hpRoot);
+      this.enemyAux.push({ hpRoot, hpBarBg, hpBarFill, prevState: 'none' });
+    }
+
     const discGeo = new THREE.CircleGeometry(1, 28);
     const ringGeo = new THREE.RingGeometry(0.88, 1.0, 28);
-    const arcSpan = 2.05; // matches Roll Call arcRad; rotated to point down +Z
+    const arcSpan = 2.05;
     const arcFillGeo = new THREE.CircleGeometry(1, 18, -arcSpan * 0.5, arcSpan);
     const arcEdgeGeo = new THREE.RingGeometry(0.88, 1.0, 18, 1, -arcSpan * 0.5, arcSpan);
     const crossGeo = new THREE.BoxGeometry(1, 0.03, 1);
@@ -282,38 +423,19 @@ export class MoRenderer {
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const g = new THREE.Group();
       g.visible = false;
-      const fill = new THREE.Mesh(discGeo, this.mats.telegraphDanger);
-      fill.rotation.x = -Math.PI / 2;
-      fill.position.y = 0.03;
-      const ring = new THREE.Mesh(ringGeo, this.mats.telegraphGold);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.045;
-      const arcFill = new THREE.Mesh(arcFillGeo, this.mats.telegraphDanger);
-      arcFill.rotation.order = 'YXZ';
-      arcFill.rotation.x = -Math.PI / 2;
-      arcFill.rotation.y = -Math.PI / 2;
-      arcFill.position.y = 0.032;
-      const arcEdge = new THREE.Mesh(arcEdgeGeo, this.mats.telegraphGold);
-      arcEdge.rotation.order = 'YXZ';
-      arcEdge.rotation.x = -Math.PI / 2;
-      arcEdge.rotation.y = -Math.PI / 2;
-      arcEdge.position.y = 0.046;
-      const crossA = new THREE.Mesh(crossGeo, this.mats.telegraphDanger);
-      crossA.position.y = 0.035;
-      const crossB = new THREE.Mesh(crossGeo, this.mats.telegraphGold);
-      crossB.position.y = 0.04;
-      const line = new THREE.Mesh(lineGeo, this.mats.telegraphDanger);
-      line.rotation.x = -Math.PI / 2;
-      line.position.y = 0.032;
-      const lineBorder = new THREE.Mesh(lineGeo, this.mats.telegraphGold);
-      lineBorder.rotation.x = -Math.PI / 2;
-      lineBorder.position.y = 0.025;
+      const fill = new THREE.Mesh(discGeo, this.mats.telegraphDanger); fill.rotation.x = -Math.PI / 2; fill.position.y = 0.03;
+      const ring = new THREE.Mesh(ringGeo, this.mats.telegraphGold); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.045;
+      const arcFill = new THREE.Mesh(arcFillGeo, this.mats.telegraphDanger); arcFill.rotation.order = 'YXZ'; arcFill.rotation.set(-Math.PI / 2, -Math.PI / 2, 0); arcFill.position.y = 0.032;
+      const arcEdge = new THREE.Mesh(arcEdgeGeo, this.mats.telegraphGold); arcEdge.rotation.order = 'YXZ'; arcEdge.rotation.set(-Math.PI / 2, -Math.PI / 2, 0); arcEdge.position.y = 0.046;
+      const crossA = new THREE.Mesh(crossGeo, this.mats.telegraphDanger); crossA.position.y = 0.035;
+      const crossB = new THREE.Mesh(crossGeo, this.mats.telegraphGold); crossB.position.y = 0.04;
+      const line = new THREE.Mesh(lineGeo, this.mats.telegraphDanger); line.rotation.x = -Math.PI / 2; line.position.y = 0.032;
+      const lineBorder = new THREE.Mesh(lineGeo, this.mats.telegraphGold); lineBorder.rotation.x = -Math.PI / 2; lineBorder.position.y = 0.025;
       g.add(fill, ring, arcFill, arcEdge, crossA, crossB, line, lineBorder);
       this.scene.add(g);
       this.telegraphRigs.push({ group: g, fill, ring, arcFill, arcEdge, crossA, crossB, line, lineBorder });
     }
 
-    // Pre-allocate projectile pool
     const projGeo = new THREE.ConeGeometry(0.55, 0.28, 14);
     for (let i = 0; i < MAX_PROJS; i++) {
       const m = new THREE.Mesh(projGeo, this.mats.nose);
@@ -322,7 +444,6 @@ export class MoRenderer {
       this.projMeshes.push(m);
     }
 
-    // Pre-allocate obstacle pool
     const obsGeo = new THREE.BoxGeometry(1, 1, 1);
     for (let i = 0; i < MAX_OBSTACLES; i++) {
       const m = new THREE.Mesh(obsGeo, this.mats.obstacle);
@@ -331,7 +452,6 @@ export class MoRenderer {
       this.obstacleMeshes.push(m);
     }
 
-    // Pre-allocate floating water-fire hazard visuals (match exact hitbox with gold rim + flickering flame!)
     const fireRimGeo = new THREE.RingGeometry(0.84, 0.98, 28);
     const fireInnerRingGeo = new THREE.RingGeometry(0.46, 0.54, 22);
     const fireSaucerGeo = new THREE.CylinderGeometry(0.28, 0.2, 0.08, 12);
@@ -339,25 +459,16 @@ export class MoRenderer {
     for (let i = 0; i < 4; i++) {
       const fg = new THREE.Group();
       fg.visible = false;
-      const rim = new THREE.Mesh(fireRimGeo, this.mats.telegraphGold);
-      rim.rotation.x = -Math.PI / 2;
-      rim.position.y = 0.035;
-      const inner = new THREE.Mesh(fireInnerRingGeo, this.mats.telegraphGold);
-      inner.rotation.x = -Math.PI / 2;
-      inner.position.y = 0.038;
-      const saucer = new THREE.Mesh(fireSaucerGeo, this.mats.wall);
-      saucer.position.y = 0.04;
-      const mainFlame = new THREE.Mesh(fireFlameGeo, this.mats.hazard);
-      mainFlame.position.y = 0.36;
-      const coreFlame = new THREE.Mesh(fireFlameGeo, this.mats.flash);
-      coreFlame.position.y = 0.28;
-      coreFlame.scale.set(0.55, 0.68, 0.55);
+      const rim = new THREE.Mesh(fireRimGeo, this.mats.telegraphGold); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.035;
+      const inner = new THREE.Mesh(fireInnerRingGeo, this.mats.telegraphGold); inner.rotation.x = -Math.PI / 2; inner.position.y = 0.038;
+      const saucer = new THREE.Mesh(fireSaucerGeo, this.mats.wall); saucer.position.y = 0.04;
+      const mainFlame = new THREE.Mesh(fireFlameGeo, this.mats.hazard); mainFlame.position.y = 0.36;
+      const coreFlame = new THREE.Mesh(fireFlameGeo, this.mats.flash); coreFlame.position.y = 0.28; coreFlame.scale.set(0.55, 0.68, 0.55);
       fg.add(rim, inner, saucer, mainFlame, coreFlame);
       this.scene.add(fg);
       this.fireHazardRigs.push(fg);
     }
 
-    // Pre-allocate motorbike hazard lane pool
     const laneGeo = new THREE.BoxGeometry(1, 0.55, 1);
     for (let i = 0; i < MAX_LANES; i++) {
       const m = new THREE.Mesh(laneGeo, this.mats.hazard);
@@ -366,7 +477,6 @@ export class MoRenderer {
       this.laneMeshes.push(m);
     }
 
-    // Pre-allocate decoy pool (Tall Tale gift)
     const decoyGeo = new THREE.CapsuleGeometry(0.36, 0.72, 4, 10);
     for (let i = 0; i < MAX_DECOYS; i++) {
       const m = new THREE.Mesh(decoyGeo, this.mats.telegraphGold);
@@ -375,7 +485,6 @@ export class MoRenderer {
       this.decoyMeshes.push(m);
     }
 
-    // Pre-allocate crayon line pool (Paps · Color With Me)
     const crayonGeo = new THREE.PlaneGeometry(1, 0.34);
     for (let i = 0; i < MAX_CRAYONS; i++) {
       const m = new THREE.Mesh(crayonGeo, this.crayonMats[i % this.crayonMats.length]);
@@ -386,81 +495,110 @@ export class MoRenderer {
       this.crayonMeshes.push(m);
     }
 
-    // Pre-allocate particle burst pool (gold leaf & eggshell flat chips!)
-    const partGeo = lacquerMode ? new THREE.BoxGeometry(0.28, 0.032, 0.2) : new THREE.BoxGeometry(0.18, 0.18, 0.18);
+    const pickupGeo = new THREE.OctahedronGeometry(0.32, 0);
+    for (let i = 0; i < MAX_PICKUPS; i++) {
+      const m = new THREE.Mesh(pickupGeo, this.mats.telegraphGold);
+      m.visible = false;
+      this.scene.add(m);
+      this.pickupMeshes.push(m);
+    }
+
+    const partGeo = lacquerMode ? new THREE.BoxGeometry(0.26, 0.032, 0.18) : new THREE.BoxGeometry(0.18, 0.18, 0.18);
+    const partMats = [this.mats.telegraphGold, this.mats.flash, this.mats.nose, this.mats.ellaBlue];
     for (let i = 0; i < MAX_PARTICLES; i++) {
-      const m = new THREE.Mesh(partGeo, i % 2 === 0 ? this.mats.telegraphGold : this.mats.flash);
+      const m = new THREE.Mesh(partGeo, partMats[i % partMats.length]);
       m.visible = false;
       this.scene.add(m);
       this.particles.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.35 });
     }
+
+    // Small gold screen-edge marker pool for off-screen enemies
+    if (typeof document !== 'undefined') {
+      this.edgeLayer = document.createElement('div');
+      this.edgeLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;';
+      for (let i = 0; i < MAX_ENEMIES; i++) {
+        const dot = document.createElement('div');
+        dot.style.cssText = 'position:fixed;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:11px solid #f4c44e;filter:drop-shadow(0 0 3px rgba(0,0,0,0.85));display:none;transform-origin:center;';
+        this.edgeLayer.appendChild(dot);
+        this.edgeDots.push(dot);
+      }
+      document.body.appendChild(this.edgeLayer);
+    }
   }
 
-  static async create(canvas: HTMLCanvasElement, forceWebGL: boolean, lacquerMode = true): Promise<MoRenderer> {
-    const r = new MoRenderer(canvas, forceWebGL, lacquerMode);
-    await r.renderer.init();
-    // Pre-compile every material & geometry variant BEFORE play starts so 0 pipelines compile mid-fight!
+  static async create(
+    container: HTMLElement,
+    forceWebGL: boolean,
+    lacquerMode = true,
+    onLost?: (message: string) => void,
+  ): Promise<MoRenderer> {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, Math.max(0.2, innerWidth / Math.max(1, innerHeight)), 0.5, 110);
+    const isSmall = innerHeight < 500 || matchMedia('(pointer: coarse)').matches;
+    const opts: GamePipelineOptions = {
+      container,
+      backend: forceWebGL ? 'webgl' : 'auto',
+      tier: isSmall ? 'phone' : 'high',
+      bloomStrength: 0.14,
+      exposure: 1.0,
+      skyDither: true,
+      settings: {
+        // Lean post chain tailored for Mơ: lacquer colors faithful, <= 4 s start, 60 fps on phone!
+        shadows: 'off',
+        csm: false,
+        ao: false,
+        giMode: 'off',
+        fog: false,
+        froxelFog: false,
+        farFog: false,
+        clouds: 'off',
+        cloudShadows: false,
+        ssr: false,
+        volumetric: false,
+        godrays: false,
+        motionBlur: false,
+        dof: 'off',
+        flare: false,
+        localTonemap: 'off',
+        autoExposure: false,
+        terrainVt: false,
+        grade: 'off',
+        lens: false,
+        toneMap: 'none',
+        bloom: 'energy-conserving',
+        aa: isSmall ? 'off' : 'FXAA',
+        renderScale: 1,
+        upscaler: 'browser bilinear',
+        dynRes: false,
+      },
+      renderer: { antialias: !isSmall },
+      onLost,
+    };
+    const pipeline = await GamePipeline.create(scene, camera, opts);
+    const r = new MoRenderer(pipeline, scene, camera, lacquerMode);
     await r.prewarm();
     return r;
   }
 
   private async prewarm() {
-    this.renderer.info.autoReset = false;
-    // Temporarily reveal one of each pool variant briefly during compileAsync so WebGPU/WebGL warms every PSO.
-    const savedVis = [
-      ...this.enemyRigs.map((e) => e.group.visible),
-      ...this.telegraphRigs.map((t) => t.group.visible),
-    ];
-    this.enemyRigs[0].group.visible = true;
-    this.telegraphRigs[0].group.visible = true;
-    this.projMeshes[0].visible = true;
-    this.obstacleMeshes[0].visible = true;
-    this.fireHazardRigs[0].visible = true;
-    this.laneMeshes[0].visible = true;
-    this.decoyMeshes[0].visible = true;
-    for (let i = 0; i < 4; i++) this.crayonMeshes[i].visible = true;
-    this.particles[0].mesh.visible = true;
-    this.playerChargeRing.visible = true;
-    this.playerShellRing.visible = true;
-    this.shadowSlashMesh.visible = true;
-
-    if (typeof (this.renderer as unknown as { compileAsync?: unknown }).compileAsync === 'function') {
-      await (this.renderer as unknown as { compileAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void> }).compileAsync(this.scene, this.camera);
-    }
-    this.renderer.render(this.scene, this.camera);
-    // Warm non-pond lacquer floor material too so entering classroom/etc. compiles 0 pipelines mid-play!
+    // Register hidden pool variants so GamePipeline.prewarm compiles EVERY pipeline before play starts!
+    await this.pipeline.prewarm({
+      includeHidden: true,
+      batches: 1,
+      sliceMs: 200,
+      frames: 1,
+      settleFrames: 0,
+      awaitGpu: true,
+    });
+    // Also warm the non-pond lacquer floor so entering classroom/etc. compiles 0 pipelines mid-play!
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);
-      this.renderer.render(this.scene, this.camera);
+      this.pipeline.render(0);
       this.lacquer.setPondVisible(true);
+      this.pipeline.render(0);
     }
-
-    // Hide pools again cleanly
-    this.enemyRigs.forEach((e, i) => { e.group.visible = savedVis[i]; });
-    this.telegraphRigs.forEach((t, i) => { t.group.visible = savedVis[MAX_ENEMIES + i]; });
-    this.projMeshes[0].visible = false;
-    this.obstacleMeshes[0].visible = false;
-    this.fireHazardRigs[0].visible = false;
-    this.laneMeshes[0].visible = false;
-    this.decoyMeshes[0].visible = false;
-    for (let i = 0; i < 4; i++) this.crayonMeshes[i].visible = false;
-    this.particles[0].mesh.visible = false;
-    this.playerChargeRing.visible = false;
-    this.playerShellRing.visible = false;
-    this.shadowSlashMesh.visible = false;
-
-    // Hook pipeline creation counter honestly (only counts compilations AFTER start!).
-    const backendObj = (this.renderer as unknown as { backend?: { getPipeline?: (...a: unknown[]) => unknown; _createRenderPipeline?: (...a: unknown[]) => unknown } }).backend;
-    if (backendObj && typeof backendObj._createRenderPipeline === 'function') {
-      const orig = backendObj._createRenderPipeline.bind(backendObj);
-      backendObj._createRenderPipeline = (...args: unknown[]) => {
-        if (this.ready) this.compiledDuringPlay++;
-        return orig(...args);
-      };
-    }
-
-    // Also render once cleanly with real initial state hidden
-    this.renderer.render(this.scene, this.camera);
+    this.pipeline.perf.markWarm();
+    this.warmPipelines = this.pipeline.perf.snapshot().pipelines;
     this.ready = true;
   }
 
@@ -468,13 +606,18 @@ export class MoRenderer {
     this.reducedShake = v;
   }
 
-  resize(w: number, h: number) {
-    this.camera.aspect = Math.max(0.2, w / Math.max(1, h));
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+  setCalm(v: boolean) {
+    this.calmMode = v;
   }
 
-  /** Project screen pointer onto floor plane (y=0) for crisp desktop mouse aim. */
+  setSideView(v: boolean) {
+    this.sideView = v;
+  }
+
+  resize(w: number, h: number) {
+    this.pipeline.resize(w, h);
+  }
+
   aimFromPointer(clientX: number, clientY: number, px: number, pz: number): [number, number] {
     const ndcX = (clientX / Math.max(1, innerWidth)) * 2 - 1;
     const ndcY = -(clientY / Math.max(1, innerHeight)) * 2 + 1;
@@ -487,56 +630,88 @@ export class MoRenderer {
     return l > 0.15 ? [dx / l, dz / l] : [0, -1];
   }
 
-  spawnBurst(x: number, z: number, count: number, heavy: boolean) {
-    for (let i = 0; i < count; i++) {
+  spawnBurst(x: number, z: number, count: number, heavy: boolean, kind: 'default' | 'water' | 'draw' | 'beat' = 'default') {
+    const n = this.calmMode ? Math.max(2, Math.round(count * 0.4)) : count;
+    for (let i = 0; i < n; i++) {
       const slot = this.particles[this.particleCursor];
       this.particleCursor = (this.particleCursor + 1) % MAX_PARTICLES;
       const a = Math.random() * Math.PI * 2;
-      const spd = (heavy ? 5.5 : 3.2) * (0.4 + Math.random() * 0.9);
+      const spd = (heavy ? 5.2 : 3.0) * (0.4 + Math.random() * 0.9);
       slot.mesh.visible = true;
-      slot.mesh.position.set(x, 0.75 + Math.random() * 0.4, z);
-      slot.mesh.scale.setScalar(heavy ? 1.2 : 0.78);
+      slot.mesh.material =
+        kind === 'water'
+          ? (i % 2 === 0 ? this.mats.ellaBlue : this.mats.flash)
+          : kind === 'draw'
+            ? (i % 3 === 0 ? this.mats.telegraphGold : i % 3 === 1 ? this.mats.nose : this.mats.ellaBlue)
+            : kind === 'beat'
+              ? (i % 2 === 0 ? this.mats.telegraphGold : this.mats.nose)
+              : (i % 4 === 0 ? this.mats.telegraphGold : i % 4 === 1 ? this.mats.nose : i % 4 === 2 ? this.mats.ellaBlue : this.mats.flash);
+      slot.mesh.position.set(x, 0.58 + Math.random() * 0.36, z);
+      slot.mesh.scale.setScalar(heavy ? 1.15 : 0.78);
       slot.vx = Math.cos(a) * spd;
       slot.vz = Math.sin(a) * spd;
-      slot.vy = 2.5 + Math.random() * 3.8;
-      slot.maxLife = 0.24 + Math.random() * 0.22;
+      slot.vy = 2.2 + Math.random() * 3.4;
+      slot.maxLife = 0.24 + Math.random() * 0.24;
       slot.life = slot.maxLife;
     }
   }
 
-  sync(state: MoState, tuning: MoTuning, dt: number) {
-    // Border walls scaled to tuning room size
-    const hw = tuning.roomHalfW;
-    const hh = tuning.roomHalfH;
-    this.arenaFloor.scale.set(hw / 11, hh / 7.5, 1);
-    this.borderWalls[0].position.set(0, 0.42, -hh - 0.5);
-    this.borderWalls[0].scale.set(hw * 2 + 2, 0.85, 1);
-    this.borderWalls[1].position.set(0, 0.42, hh + 0.5);
-    this.borderWalls[1].scale.set(hw * 2 + 2, 0.85, 1);
-    this.borderWalls[2].position.set(-hw - 0.5, 0.42, 0);
-    this.borderWalls[2].scale.set(1, 0.85, hh * 2 + 2);
-    this.borderWalls[3].position.set(hw + 0.5, 0.42, 0);
-    this.borderWalls[3].scale.set(1, 0.85, hh * 2 + 2);
-
-    // Subtle camera tracking keeps whole room readable on phone & desktop
-    const shakeMul = this.reducedShake ? 0.15 : 1.0;
-    this.shakeX += (state.shakeX * shakeMul - this.shakeX) * Math.min(1, 24 * dt);
-    this.shakeZ += (state.shakeZ * shakeMul - this.shakeZ) * Math.min(1, 24 * dt);
-    const camDist = this.camera.aspect < 1.55 ? 20.5 : 17.5;
-    // Lower camera slightly in lacquer mode so moon, clouds, pavilion, church & curb frame cleanly!
-    const isPondRoom = state.currentRoom === 'water_puppet_stage' || state.currentRoom === 'mirror_stage';
-    const camY = this.lacquerMode && isPondRoom ? (this.camera.aspect < 1.55 ? 10.6 : 10.0) : camDist;
-    const camZ = this.lacquerMode && isPondRoom ? (this.camera.aspect < 1.55 ? 19.2 : 17.8) : camDist * 0.78;
-    this.camera.position.set(state.px * 0.28 + this.shakeX, camY, state.pz * 0.18 + camZ + this.shakeZ);
-    this.camera.lookAt(state.px * 0.14, this.lacquerMode && isPondRoom ? 0.92 : 0, state.pz * 0.1 - (this.lacquerMode && isPondRoom ? 1.8 : -0.2));
-
-    // Rubbed-in room arrival (gold leaf first, then lacquer color over 1.25 s!)
-    this.elapsedSec += dt;
+  sync(state: MoState, tuning: MoTuning, dt: number): { minX: number; maxX: number; minZ: number; maxZ: number } {
+    const hw = state.roomHalfW;
+    const hh = state.roomHalfH;
     const roomKey = `${state.roomStep}:${state.currentRoom}`;
-    if (roomKey !== this.lastRoomKey) {
+    const isPondRoom = state.currentRoom === 'water_puppet_stage' || state.currentRoom === 'mirror_stage';
+    const isNewRoom = roomKey !== this.lastRoomKey;
+    if (isNewRoom) {
       this.lastRoomKey = roomKey;
       this.revealTime = 0;
+      this.overheadCam.snap();
+      this.lacquer?.setRoomSize(hw, hh);
+      this.lastPropsKey = '';
     }
+
+    const propsKey = `${roomKey}:${state.props.length}`;
+    if (this.lacquer && propsKey !== this.lastPropsKey) {
+      this.lastPropsKey = propsKey;
+      this.lacquer.setProps(state.props, isPondRoom);
+    }
+
+    this.arenaFloor.scale.set(hw / 11, hh / 7.5, 1);
+    this.borderWalls[0].position.set(0, 0.42, -hh - 0.5); this.borderWalls[0].scale.set(hw * 2 + 2, 0.85, 1);
+    this.borderWalls[1].position.set(0, 0.42, hh + 0.5); this.borderWalls[1].scale.set(hw * 2 + 2, 0.85, 1);
+    this.borderWalls[2].position.set(-hw - 0.5, 0.42, 0); this.borderWalls[2].scale.set(1, 0.85, hh * 2 + 2);
+    this.borderWalls[3].position.set(hw + 0.5, 0.42, 0); this.borderWalls[3].scale.set(1, 0.85, hh * 2 + 2);
+
+    // Strictly level-horizon soft-follow OverheadCameraRig:
+    // Brought closer for 8-year-old Ella (1.28 m) so she still fills ~1/6 viewport height!
+    const shakeMul = this.reducedShake || this.calmMode ? 0.0 : 1.0;
+    this.shakeX += (state.shakeX * shakeMul - this.shakeX) * Math.min(1, 24 * dt);
+    this.shakeZ += (state.shakeZ * shakeMul - this.shakeZ) * Math.min(1, 24 * dt);
+    const chorusZoom = state.chorusTimer > 0 && !this.reducedShake && !this.calmMode ? 0.88 : 1.0;
+    if (this.sideView) {
+      const sideX = state.px + 0.0;
+      const sideZ = state.pz + 6.4;
+      this.camera.position.set(sideX, 1.55, sideZ);
+      this.camera.lookAt(state.px, 0.85, state.pz);
+      this.camera.up.set(0, 1, 0);
+    } else {
+      this.overheadCam.update(
+        dt,
+        { x: state.px, z: state.pz, vx: state.pvx, vz: state.pvz, shakeX: this.shakeX, shakeZ: this.shakeZ },
+        { minX: -hw, maxX: hw, minZ: -hh, maxZ: hh },
+        isPondRoom
+          ? { height: 4.9 * chorusZoom, offsetZ: 9.4 * chorusZoom, lookY: 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+          : { height: 5.8 * chorusZoom, offsetZ: 6.9 * chorusZoom, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
+      );
+    }
+
+    // Measure 8-year-old Ella's height fraction of viewport honestly (~1/6 = 0.167!)
+    const pFoot = this.tmpV.set(state.px, 0, state.pz).project(this.camera).y;
+    const pHead = this.tmpPos.set(state.px, 1.28, state.pz).project(this.camera).y;
+    this.lastHeroFrac = Math.abs(pHead - pFoot) * 0.5;
+
+    // Rubbed-in room arrival (gold first, then lacquer color over 1.25 s!)
+    this.elapsedSec += dt;
     this.revealTime = Math.min(1.25, this.revealTime + dt);
     if (this.lacquer) {
       this.lacquer.setPondVisible(isPondRoom);
@@ -544,38 +719,131 @@ export class MoRenderer {
       this.lacquer.update(this.elapsedSec, this.camera.position.x);
     }
 
-    // Update player (Studio girl B sliding cleanly in her dream tunic, or gray-box capsule in ?look=gray)
+    // Update player with fluid bone-level pose blending (`createPoseBlender`).
     this.playerGroup.position.set(state.px, 0, state.pz);
-    const yaw = Math.atan2(state.facingX, state.facingZ);
-    this.playerGroup.rotation.y = yaw;
+    this.playerGroup.rotation.y = Math.atan2(state.facingX, state.facingZ);
+    const speed = Math.hypot(state.pvx, state.pvz);
     const isDashing = state.dashTimer > 0;
-    if (this.moGirl) {
-      const hitRecoil = state.playerFlash > 0 ? -0.18 : 0;
-      const swingLean = state.attackTimer > 0 ? 0.14 : isDashing ? 0.2 : 0;
-      this.moGirl.group.rotation.x = swingLean + hitRecoil;
-      this.moGirl.group.scale.set(isDashing ? 1.04 : 1.12, isDashing ? 1.05 : 1.12, isDashing ? 1.18 : 1.12);
-      this.shadowSlashMesh.visible = state.attackTimer > 0;
+    if (this.moGirl && this.poseBlender) {
+      let moveName: Move = 'ready';
+      let moveFrac = 0;
+      const offerNear = state.enemies.some((e) => e.kind === 'mirror_girl' && e.state === 'offer_hand');
+      if (state.phase === 'woke_lost') {
+        moveName = 'beaten';
+        moveFrac = 0.88;
+      } else if (offerNear || state.bossEndingTimer > 0) {
+        moveName = 'offer';
+        moveFrac = state.bossEndingTimer > 0 ? Math.min(1, 1 - state.bossEndingTimer / Math.max(0.1, tuning.bossEndingBeatSec)) : 0.45;
+      } else if (state.playerFlash > 0 && !this.calmMode) {
+        moveName = 'hit';
+        moveFrac = 1 - Math.min(1, state.playerFlash / 0.18);
+      } else if (isDashing) {
+        moveName = 'dash';
+        moveFrac = 1 - Math.min(1, state.dashTimer / Math.max(0.05, tuning.dashDuration));
+      } else if (state.lastCatchTimer > 0) {
+        moveName = 'catch';
+        moveFrac = 1 - Math.min(1, state.lastCatchTimer / 0.34);
+      } else if (state.chargeTime > 0.08) {
+        moveName = 'charge';
+        moveFrac = Math.min(1, state.chargeTime / Math.max(0.1, tuning.chargeTimeSec));
+      } else if (state.chorusTimer > 0) {
+        moveName = state.chorusWeapon === 'hat' ? 'throw' : 'spin';
+        moveFrac = ((state.chorusDuration - state.chorusTimer) * 2.0) % 1;
+      } else if (state.attackTimer > 0) {
+        if (state.hatOut && state.weapon === 'hat') {
+          moveName = 'throw';
+          moveFrac = 1 - Math.min(1, state.attackTimer / 0.25);
+        } else {
+          const swingIdx = (state.comboStep + 2) % 3;
+          moveName = swingIdx === 0 ? 'left' : swingIdx === 1 ? 'right' : 'spin';
+          const dur = tuning.staffSwingDuration * (swingIdx === 2 ? 1.25 : 1.0);
+          moveFrac = 1 - Math.min(1, state.attackTimer / Math.max(0.05, dur));
+        }
+      } else if (speed > 0.35) {
+        this.runPhase = (this.runPhase + dt * (speed / 3.4)) % 1;
+        moveName = 'run';
+        moveFrac = this.runPhase;
+      } else {
+        this.idlePhase = (this.idlePhase + dt * (state.noticeActive ? 0.24 : 0.48)) % 1;
+        moveName = 'ready';
+        moveFrac = this.idlePhase;
+      }
+      this.poseBlender.apply(moveName, moveFrac, dt, state.hatOut);
+      this.moGirl.group.scale.setScalar(ELLA_SCALE);
+
+      // Swing ribbon slash (pink for hat/combo finisher, blue for staff).
+      this.shadowSlashMesh.visible = state.attackTimer > 0 && !this.calmMode;
       if (this.shadowSlashMesh.visible) {
         const frac = 1 - Math.min(1, state.attackTimer / Math.max(0.05, tuning.staffSwingDuration));
-        this.shadowSlashMesh.rotation.z = frac * 0.4;
+        this.shadowSlashMesh.material = state.comboStep === 0 ? this.mats.nose : this.mats.ellaBlue;
+        this.shadowSlashMesh.rotation.z = frac * 0.6;
+        this.shadowSlashMesh.scale.setScalar(state.comboStep === 0 ? 1.25 : 1.0);
       }
     } else {
-      this.playerBody.material = state.playerFlash > 0 ? this.mats.flash : this.mats.player;
-      this.playerBody.scale.set(isDashing ? 0.88 : 1, isDashing ? 0.82 : 1, isDashing ? 1.24 : 1);
+      this.playerBody.material = state.playerFlash > 0 && !this.calmMode ? this.mats.flash : this.mats.player;
       this.playerHat.visible = !state.hatOut;
-      this.playerHat.material = state.hatEmpowered ? this.mats.telegraphGold : this.mats.nose;
       this.playerStaff.visible = state.weapon === 'staff' || state.attackTimer > 0;
-      if (state.attackTimer > 0) {
-        const frac = 1 - Math.min(1, state.attackTimer / Math.max(0.05, tuning.staffSwingDuration));
-        const dir = state.comboStep % 2 === 0 ? 1 : -1;
-        this.playerStaffPivot.rotation.y = (frac - 0.5) * 2.7 * dir;
-        this.shadowSlashMesh.visible = true;
-        this.shadowSlashMesh.rotation.z = frac * 0.4;
-      } else {
-        this.playerStaffPivot.rotation.y = 0;
-        this.shadowSlashMesh.visible = false;
+    }
+
+    // Ground beat pulse ring (shows beat silently under Ella's feet!).
+    const bp = this.calmMode ? state.beatPulse * 0.35 : state.beatPulse;
+    this.beatRing.visible = !state.roomCleared;
+    this.beatRing.scale.setScalar(0.88 + (1 - state.beatPulse) * (state.noticeActive ? 0.65 : 0.42));
+    this.beatRing.position.y = state.noticeActive ? 0.045 : 0.028;
+    this.beatRing.material = state.noticeActive ? this.mats.ellaBlue : bp > 0.35 ? this.mats.telegraphGold : this.mats.ellaBlue;
+
+    // Weapon drawn out of light (gold leading line + pink/blue leaf fill).
+    const drawing = state.weaponDrawTimer > 0 && !this.calmMode;
+    this.drawArc.visible = drawing;
+    this.drawFill.visible = drawing;
+    if (drawing) {
+      const u = 1 - Math.min(1, state.weaponDrawTimer / 0.32);
+      this.drawArc.rotation.z = u * Math.PI * 1.4;
+      this.drawArc.scale.setScalar(0.55 + u * 0.72);
+      this.drawFill.rotation.z = u * Math.PI * 1.2;
+      this.drawFill.scale.setScalar(0.45 + u * 0.68);
+      this.drawFill.material = state.weapon === 'hat' ? this.mats.nose : this.mats.ellaBlue;
+    }
+
+    // Playable 4 s chorus whirlwind ring.
+    this.chorusRing.visible = state.chorusTimer > 0 && !this.calmMode;
+    if (this.chorusRing.visible) {
+      this.chorusRing.rotation.z = this.elapsedSec * 9.5;
+      this.chorusRing.material = state.chorusWeapon === 'hat' ? this.mats.nose : this.mats.ellaBlue;
+      this.chorusRing.scale.setScalar(0.9 + state.beatPulse * 0.25);
+    }
+
+    // Thin gold *Để ý* sight lines to announced blows, swarm leader & weak spot!
+    let nlIdx = 0;
+    const showNotice = state.noticeActive || state.noticeReadyHitTimer > 0;
+    let weakEnemyPos: { x: number; z: number } | null = null;
+    if (showNotice) {
+      const targets: Array<{ x: number; z: number }> = [];
+      for (const e of state.enemies) {
+        if (e.telegraph) targets.push({ x: e.telegraph.x, z: e.telegraph.z });
+        else if (e.id === state.noticeLeaderId || e.id === state.noticeWeakTargetId) targets.push({ x: e.x, z: e.z });
+        if (e.id === state.noticeWeakTargetId) weakEnemyPos = { x: e.x, z: e.z };
+      }
+      for (const tg of targets) {
+        if (nlIdx >= MAX_NOTICE_LINES) break;
+        const dx = tg.x - state.px;
+        const dz = tg.z - state.pz;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.2) continue;
+        const nl = this.noticeLines[nlIdx++];
+        nl.visible = true;
+        nl.position.set((state.px + tg.x) * 0.5, 0.58, (state.pz + tg.z) * 0.5);
+        nl.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx));
+        nl.scale.set(len, 1, 1);
       }
     }
+    for (let i = nlIdx; i < MAX_NOTICE_LINES; i++) this.noticeLines[i].visible = false;
+    this.weakDiamond.visible = Boolean(weakEnemyPos);
+    if (weakEnemyPos) {
+      this.weakDiamond.position.set(weakEnemyPos.x, 1.9 + Math.sin(this.elapsedSec * 5) * 0.1, weakEnemyPos.z);
+      this.weakDiamond.rotation.y = this.elapsedSec * 3.0;
+    }
+
     this.playerChargeRing.visible = state.chargeTime > 0.08;
     if (this.playerChargeRing.visible) {
       const c = Math.min(1, state.chargeTime / Math.max(0.1, tuning.chargeTimeSec));
@@ -583,7 +851,7 @@ export class MoRenderer {
     }
     this.playerShellRing.visible = state.shellReady;
 
-    // Update obstacles (plus flickering floating water fires for lacquer fire hazards!)
+    // Update obstacles + floating gold-ringed water fire hazards
     let fireIdx = 0;
     for (let i = 0; i < MAX_OBSTACLES; i++) {
       const o = state.obstacles[i];
@@ -601,8 +869,12 @@ export class MoRenderer {
         const flick = 0.88 + Math.sin(this.elapsedSec * 7.5 + fireIdx * 1.9) * 0.14 + Math.cos(this.elapsedSec * 12.1 + fireIdx) * 0.07;
         fg.children[3].scale.set(1.0, flick, 1.0);
         fg.children[4].scale.set(0.55, 0.68 * flick, 0.55);
-        const ringPulse = 0.94 + Math.sin(this.elapsedSec * 2.2 + fireIdx) * 0.06;
-        fg.children[1].scale.setScalar(ringPulse);
+        fg.children[1].scale.setScalar(0.94 + Math.sin(this.elapsedSec * 2.2 + fireIdx) * 0.06);
+        continue;
+      }
+      // Hide duplicate box mesh when lacquer prop already drew the jetty/sunken wall/pier!
+      if (this.lacquerMode && (o.kind === 'block') && state.props.length > 0) {
+        m.visible = false;
         continue;
       }
       m.visible = true;
@@ -620,141 +892,151 @@ export class MoRenderer {
         m.scale.set(o.hw * 2, 0.22, o.hh * 2);
       } else {
         m.material = this.mats.obstacle;
-        // Keep the stage dock deck low on the water puppet pond so all 3 bamboo bays stay cleanly visible!
-        const h = o.kind === 'desk' ? 0.95 : (this.lacquerMode && state.currentRoom === 'water_puppet_stage' ? 0.34 : 1.5);
+        const h = o.kind === 'desk' ? 0.92 : 1.3;
         m.position.set(o.x, h * 0.5, o.z);
         m.scale.set(o.hw * 2, h, o.hh * 2);
       }
     }
-    for (let i = fireIdx; i < this.fireHazardRigs.length; i++) {
-      this.fireHazardRigs[i].visible = false;
-    }
+    for (let i = fireIdx; i < this.fireHazardRigs.length; i++) this.fireHazardRigs[i].visible = false;
 
-    // Update motorbike hazard lanes
-    for (let i = 0; i < MAX_LANES; i++) {
-      const l = state.lanes[i];
-      const m = this.laneMeshes[i];
-      if (!l) {
+    // Pickups (gentle floating gold bead off the main path)
+    for (let i = 0; i < MAX_PICKUPS; i++) {
+      const pk = state.pickups[i];
+      const m = this.pickupMeshes[i];
+      if (!pk || pk.collected) {
         m.visible = false;
         continue;
       }
+      m.visible = true;
+      m.position.set(pk.x, 0.55 + Math.sin(this.elapsedSec * 2.8 + i) * 0.12, pk.z);
+      m.rotation.y = this.elapsedSec * 1.4;
+    }
+
+    // Motorbike lanes
+    for (let i = 0; i < MAX_LANES; i++) {
+      const l = state.lanes[i];
+      const m = this.laneMeshes[i];
+      if (!l) { m.visible = false; continue; }
       m.visible = true;
       m.position.set(l.x, 0.35, l.z);
       m.scale.set(l.halfLen * 2, 0.7, l.halfWidth * 2);
     }
 
-    // Update Tall Tale decoys
+    // Tall Tale decoys
     for (let i = 0; i < MAX_DECOYS; i++) {
       const d = state.decoys[i];
       const m = this.decoyMeshes[i];
-      if (!d) {
-        m.visible = false;
-        continue;
-      }
+      if (!d) { m.visible = false; continue; }
       m.visible = true;
       m.position.set(d.x, 0.72, d.z);
     }
 
-    // Update Paps · Color With Me crayon lines
+    // Crayon lines
     for (let i = 0; i < MAX_CRAYONS; i++) {
       const cl = state.crayonLines[i];
       const m = this.crayonMeshes[i];
-      if (!cl) {
-        m.visible = false;
-        continue;
-      }
+      if (!cl) { m.visible = false; continue; }
       const dx = cl.x2 - cl.x1;
       const dz = cl.z2 - cl.z1;
-      const len = Math.max(0.2, Math.hypot(dx, dz));
       m.visible = true;
       m.material = this.crayonMats[cl.colorIndex];
       m.position.set((cl.x1 + cl.x2) * 0.5, 0.048, (cl.z1 + cl.z2) * 0.5);
       m.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx));
-      m.scale.set(len, 1, 1);
+      m.scale.set(Math.max(0.2, Math.hypot(dx, dz)), 1, 1);
     }
 
-    // Update enemies + floor telegraphs
+    // ---- Enemies: 10 Whispers (1 InstancedMesh draw!), Roll Call, Perfect Score, Mirror Girl ----
+    let wCount = 0;
+    let rcCount = 0;
+    let psCount = 0;
+    let hasMirror = false;
+    const vw = Math.max(1, innerWidth);
+    const vh = Math.max(1, innerHeight);
+    if (this.whisperFlock) this.whisperFlock.setTime(this.elapsedSec);
+
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const e = state.enemies[i];
-      const rig = this.enemyRigs[i];
+      const aux = this.enemyAux[i];
       const tgRig = this.telegraphRigs[i];
+      const edgeDot = this.edgeDots[i];
       if (!e) {
-        rig.group.visible = false;
+        aux.hpRoot.visible = false;
         tgRig.group.visible = false;
-        rig.prevState = 'none';
+        aux.prevState = 'none';
+        if (edgeDot) edgeDot.style.display = 'none';
         continue;
       }
-
-      if (e.state === 'windup' && rig.prevState !== 'windup' && e.telegraph) {
+      if (e.state === 'windup' && aux.prevState !== 'windup' && e.telegraph) {
         this.onTelegraphStart?.(e.telegraph.heavy);
       }
-      rig.prevState = e.state;
+      aux.prevState = e.state;
 
-      rig.group.visible = true;
-      // Paps · Fore! parabolic golf-ball launch height arc!
       let arcY = 0;
       if (e.arcTimer && e.arcTimer > 0 && e.arcDur) {
         const u = 1 - Math.min(1, e.arcTimer / e.arcDur);
         arcY = 4 * (e.arcHeight ?? 2.4) * u * (1 - u);
       }
-      rig.group.position.set(e.x, arcY, e.z);
       const eYaw = Math.atan2(e.facingX, e.facingZ);
-      rig.group.rotation.y = eYaw;
-      rig.hpRoot.rotation.y = -eYaw; // Keep HP bars strictly horizontal facing screen!
-
-      const flash = e.hitFlash > 0;
       const windup = e.state === 'windup';
-      const bodyMat = flash
-        ? this.mats.flash
-        : e.kind === 'mirror_girl'
-          ? this.mats.mirror
-          : e.kind === 'roll_call'
-            ? this.mats.enemyRoll
-            : e.kind === 'perfect_score'
-              ? this.mats.enemyPerfect
-              : this.mats.enemyWhisper;
-      rig.body.material = bodyMat;
-      rig.extra.material = windup ? this.mats.telegraphGold : bodyMat;
-      rig.mirrorHat.visible = false;
+      const flashScale = e.hitFlash > 0 ? 1.12 : 1.0;
 
-      if (e.kind === 'whisper') {
-        rig.body.scale.set(0.75, 0.62, 0.75);
-        rig.extra.visible = false;
-        rig.nose.position.set(0, 0.75, 0.35);
-        rig.hpRoot.position.y = 1.65;
-      } else if (e.kind === 'roll_call') {
-        rig.body.scale.set(0.95, 1.15, 0.95);
-        rig.extra.visible = true;
-        rig.extra.scale.set(0.85, 0.9, windup ? 1.55 : 1.15);
-        rig.extra.position.set(0.55, 1.15, windup ? 1.25 : 0.8);
-        rig.hpRoot.position.y = 2.4;
-      } else if (e.kind === 'perfect_score') {
-        rig.body.scale.set(1.55, 1.15, 1.55);
-        rig.extra.visible = true;
-        rig.extra.scale.set(4.0, 1.4, 0.75);
-        rig.extra.position.set(0, windup ? 2.45 : 1.55, 0);
-        rig.hpRoot.position.y = 2.85;
-      } else {
-        // Mirror Girl: sleek gold mirror of Mơ with matching cone hat!
-        rig.body.scale.set(1.02, 1.02, 1.02);
-        rig.extra.visible = e.state === 'offer_hand';
-        if (rig.extra.visible) {
-          rig.extra.scale.set(0.65, 0.55, 0.85);
-          rig.extra.position.set(0.28, 1.0, 0.72);
-        }
-        rig.mirrorHat.visible = true;
-        rig.mirrorHat.material = windup ? this.mats.telegraphGold : this.mats.mirror;
-        rig.hpRoot.position.y = 2.45;
+      if (e.kind === 'whisper' && this.whisperFlock && wCount < MAX_WHISPERS) {
+        const sc = 1.78 * flashScale;
+        this.tmpPos.set(e.x, 0.72 + arcY + Math.sin(this.elapsedSec * 4.2 + e.id) * 0.08, e.z);
+        this.tmpEuler.set(windup ? -0.24 : 0, eYaw, 0);
+        this.tmpQ.setFromEuler(this.tmpEuler);
+        this.tmpScale.setScalar(sc);
+        this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
+        this.whisperFlock.mesh.setMatrixAt(wCount++, this.tmpMat4);
+        aux.hpRoot.position.set(e.x, 1.38 + arcY, e.z);
+      } else if (e.kind === 'roll_call' && rcCount < MAX_ROLL_CALLS) {
+        const m = this.rollCallPool[rcCount++];
+        m.visible = true;
+        m.position.set(e.x, arcY, e.z);
+        m.rotation.set(windup ? -0.18 : 0, eYaw, 0);
+        m.scale.setScalar(1.02 * flashScale);
+        aux.hpRoot.position.set(e.x, 1.98 + arcY, e.z);
+      } else if (e.kind === 'perfect_score' && psCount < MAX_SCORES) {
+        const m = this.scorePool[psCount++];
+        m.visible = true;
+        m.position.set(e.x, (windup ? 0.55 : 0) + arcY, e.z);
+        m.rotation.set(0, eYaw, 0);
+        m.scale.setScalar(1.22 * flashScale);
+        aux.hpRoot.position.set(e.x, 2.15 + arcY, e.z);
+      } else if (e.kind === 'mirror_girl') {
+        hasMirror = true;
+        this.mirrorRig.visible = true;
+        this.mirrorRig.position.set(e.x, arcY, e.z);
+        this.mirrorRig.rotation.set(windup ? -0.2 : 0, eYaw, 0);
+        this.mirrorRig.scale.setScalar(1.08 * flashScale);
+        this.mirrorHat.material = windup ? this.mats.telegraphGold : this.mats.mirror;
+        this.mirrorArm.visible = e.state === 'offer_hand';
+        aux.hpRoot.position.set(e.x, 2.45 + arcY, e.z);
       }
-      // Windup lean pose (readability by pose, gold edge & sound — never color alone!)
-      rig.body.rotation.x = windup ? -0.22 : 0;
-      const hpFrac = Math.max(0.02, e.hp / Math.max(1, e.maxHp));
-      rig.hpBarFill.scale.x = hpFrac;
-      rig.hpBarFill.position.x = -(1 - hpFrac) * 0.5;
-      rig.hpBarBg.visible = e.state !== 'offer_hand';
-      rig.hpBarFill.visible = e.state !== 'offer_hand';
 
-      // Telegraph floor shape
+      // Thin crisp HP bar billboard (hidden on full-HP Whispers so swarms read cleanly!).
+      aux.hpRoot.visible = e.state !== 'offer_hand' && (e.kind !== 'whisper' || e.hp < e.maxHp);
+      aux.hpRoot.quaternion.copy(this.camera.quaternion);
+      aux.hpBarBg.rotation.x = 0;
+      aux.hpBarFill.rotation.x = 0;
+      const hpFrac = Math.max(0.02, e.hp / Math.max(1, e.maxHp));
+      aux.hpBarFill.scale.x = hpFrac;
+      aux.hpBarFill.position.x = -(1 - hpFrac) * 0.5;
+
+      // Off-screen gold edge marker
+      if (edgeDot) {
+        const proj = this.overheadCam.projectToEdge(e.x, 0.8, e.z, vw, vh, 24);
+        if (proj.onScreen) {
+          edgeDot.style.display = 'none';
+        } else {
+          edgeDot.style.display = 'block';
+          edgeDot.style.left = `${proj.x - 5}px`;
+          edgeDot.style.top = `${proj.y - 6}px`;
+          edgeDot.style.transform = `rotate(${proj.angle.toFixed(3)}rad)`;
+        }
+      }
+
+      // Telegraph floor indicator
       const tg = e.telegraph;
       if (!tg) {
         tgRig.group.visible = false;
@@ -763,64 +1045,55 @@ export class MoRenderer {
         tgRig.group.visible = true;
         tgRig.group.position.set(tg.x, 0, tg.z);
         tgRig.group.rotation.y = Math.atan2(tg.dirX, tg.dirZ);
-        tgRig.fill.visible = false;
-        tgRig.ring.visible = false;
-        tgRig.arcFill.visible = false;
-        tgRig.arcEdge.visible = false;
-        tgRig.crossA.visible = false;
-        tgRig.crossB.visible = false;
-        tgRig.line.visible = false;
-        tgRig.lineBorder.visible = false;
+        tgRig.fill.visible = tgRig.ring.visible = tgRig.arcFill.visible = tgRig.arcEdge.visible = false;
+        tgRig.crossA.visible = tgRig.crossB.visible = tgRig.line.visible = tgRig.lineBorder.visible = false;
         if (tg.kind === 'circle') {
-          tgRig.ring.visible = true;
-          tgRig.fill.visible = true;
+          tgRig.ring.visible = tgRig.fill.visible = true;
           tgRig.ring.scale.setScalar(tg.radius);
           tgRig.fill.scale.setScalar(tg.radius * (0.25 + 0.75 * frac));
         } else if (tg.kind === 'arc') {
-          tgRig.arcEdge.visible = true;
-          tgRig.arcFill.visible = true;
+          tgRig.arcEdge.visible = tgRig.arcFill.visible = true;
           tgRig.arcEdge.scale.setScalar(tg.radius);
           tgRig.arcFill.scale.setScalar(tg.radius * (0.25 + 0.75 * frac));
         } else if (tg.kind === 'grid') {
-          tgRig.crossA.visible = true;
-          tgRig.crossB.visible = true;
-          const armL = tg.length * 2;
-          tgRig.crossA.scale.set(armL, 1, 2.1 * (0.3 + 0.7 * frac));
-          tgRig.crossB.scale.set(2.1 * (0.3 + 0.7 * frac), 1, armL);
+          tgRig.crossA.visible = tgRig.crossB.visible = true;
+          tgRig.crossA.scale.set(tg.length * 2, 1, 2.1 * (0.3 + 0.7 * frac));
+          tgRig.crossB.scale.set(2.1 * (0.3 + 0.7 * frac), 1, tg.length * 2);
         } else {
-          tgRig.line.visible = true;
-          tgRig.lineBorder.visible = true;
+          // Vermilion center fill bordered by crisp gold outer edge (never blends gold under fill!).
+          tgRig.line.visible = tgRig.lineBorder.visible = true;
+          tgRig.lineBorder.material = this.mats.telegraphGold;
           tgRig.lineBorder.position.set(0, 0.025, tg.length * 0.5);
-          tgRig.lineBorder.scale.set(tg.radius * 2 + 0.25, tg.length, 1);
-          tgRig.line.position.set(0, 0.035, tg.length * 0.5 * frac);
-          tgRig.line.scale.set(tg.radius * 2, tg.length * frac, 1);
+          tgRig.lineBorder.scale.set(tg.radius * 2 + 0.24, tg.length + 0.16, 1);
+          tgRig.line.position.set(0, 0.038, tg.length * 0.5 * frac);
+          tgRig.line.scale.set(tg.radius * 1.92, tg.length * frac, 1);
         }
       }
     }
+    if (this.whisperFlock) {
+      this.whisperFlock.mesh.count = wCount;
+      this.whisperFlock.mesh.visible = wCount > 0;
+      this.whisperFlock.mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (let i = rcCount; i < MAX_ROLL_CALLS; i++) this.rollCallPool[i].visible = false;
+    for (let i = psCount; i < MAX_SCORES; i++) this.scorePool[i].visible = false;
+    if (!hasMirror) this.mirrorRig.visible = false;
 
-    // Update projectiles
     for (let i = 0; i < MAX_PROJS; i++) {
       const p = state.projectiles[i];
       const m = this.projMeshes[i];
-      if (!p) {
-        m.visible = false;
-        continue;
-      }
+      if (!p) { m.visible = false; continue; }
       m.visible = true;
       m.position.set(p.x, p.kind === 'wave' ? 0.2 : 0.95, p.z);
       m.scale.set(p.radius * 1.4, p.kind === 'wave' ? 0.65 : 1.0, p.radius * 1.4);
       m.rotation.y += dt * 12;
-      m.material = p.owner === 'enemy' ? this.mats.mirror : p.empowered || p.kind === 'wave' ? this.mats.telegraphGold : this.mats.nose;
+      m.material = p.owner === 'enemy' ? this.mats.mirror : p.empowered || p.kind === 'wave' ? this.mats.ellaBlue : this.mats.nose;
     }
 
-    // Update particles
     for (const slot of this.particles) {
       if (slot.life <= 0) continue;
       slot.life -= dt;
-      if (slot.life <= 0) {
-        slot.mesh.visible = false;
-        continue;
-      }
+      if (slot.life <= 0) { slot.mesh.visible = false; continue; }
       slot.mesh.position.x += slot.vx * dt;
       slot.mesh.position.y = Math.max(0.08, slot.mesh.position.y + slot.vy * dt);
       slot.mesh.position.z += slot.vz * dt;
@@ -830,11 +1103,12 @@ export class MoRenderer {
       slot.mesh.scale.setScalar((slot.life / slot.maxLife) * 1.1);
     }
 
-    this.renderer.info.reset();
-    this.renderer.render(this.scene, this.camera);
-    const rInfo = this.renderer.info.render as unknown as { calls: number; drawCalls?: number; triangles: number };
-    this.lastDraws = typeof rInfo.drawCalls === 'number' ? rInfo.drawCalls : rInfo.calls;
-    this.lastTris = rInfo.triangles;
+    this.pipeline.render(dt);
+    const st = this.pipeline.stats;
+    this.lastDraws = st.draws;
+    this.lastTris = st.triangles;
+
+    return this.overheadCam.getVisibleBounds(0.6);
   }
 
   setRevealForTest(t01: number, roomKey?: string) {
@@ -844,15 +1118,22 @@ export class MoRenderer {
   }
 
   stats(): RenderStats {
-    const backendObj = this.renderer.backend as unknown as { isWebGLBackend?: boolean; constructor?: { name?: string } } | undefined;
-    const isGL = Boolean(backendObj?.isWebGLBackend) || Boolean(backendObj?.constructor?.name?.includes('WebGL'));
+    const snap = this.pipeline.perf.snapshot();
     return {
-      backend: isGL ? 'WebGL2' : 'WebGPU',
+      backend: this.pipeline.isWebGPU ? 'WebGPU' : 'WebGL2',
       draws: this.lastDraws,
       triangles: this.lastTris,
       materials: this.materialCount,
-      compiledAfterStart: this.compiledDuringPlay,
+      compiledAfterStart: Math.max(0, snap.pipelines - this.warmPipelines),
       ready: this.ready,
+      heroScreenFrac: this.lastHeroFrac,
     };
+  }
+
+  dispose(): void {
+    this.edgeLayer?.remove();
+    this.moGirl?.dispose();
+    this.lacquer?.dispose();
+    this.pipeline.dispose();
   }
 }

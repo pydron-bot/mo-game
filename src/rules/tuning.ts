@@ -121,6 +121,15 @@ export interface MoTuning {
   sleepWellPerLoss: number;
   sleepWellMaxCut: number;
 
+  // ---- Ella's power (Để ý) & Beat Chorus (Job 209) ----
+  noticeStillSec: number;
+  noticeMaxSec: number;
+  noticeSlowScale: number;
+  noticeRechargeSec: number;
+  noticeHitMult: number;
+  chorusDurationSec: number;
+  chorusBeats: number;
+
   // ---- Room ----
   roomHalfW: number;
   roomHalfH: number;
@@ -234,6 +243,14 @@ export const DEFAULT_MO_TUNING: MoTuning = {
   bossEndingBeatSec: 2.0,
   sleepWellPerLoss: 0.15,
   sleepWellMaxCut: 0.6,
+
+  noticeStillSec: 0.35,
+  noticeMaxSec: 2.0,
+  noticeSlowScale: 0.5,
+  noticeRechargeSec: 6.0,
+  noticeHitMult: 2.0,
+  chorusDurationSec: 4.0,
+  chorusBeats: 8,
 
   roomHalfW: 11.0,
   roomHalfH: 7.5,

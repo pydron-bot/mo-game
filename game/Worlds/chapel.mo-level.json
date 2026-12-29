@@ -1,0 +1,25 @@
+{
+  "fight": false,
+  "halfH": 7.5,
+  "halfW": 11,
+  "id": "chapel",
+  "introLine": "Quiet — candles and a bell. Sit and rest a moment.",
+  "label": "The Chapel",
+  "mood": {
+    "ambient": "#f8ecd2",
+    "background": "#0a0605",
+    "fog": "#0a0605",
+    "key": "#ffe8ba",
+    "rim": "#ffe0aa"
+  },
+  "musicId": "mo-pond-night",
+  "pieceCountMax": 0,
+  "pieceCountMin": 0,
+  "pieceIds": [],
+  "startX": 0,
+  "startZ": 2.8,
+  "subtitle": "Quiet · candles and a bell",
+  "version": 1,
+  "waves": [],
+  "weather": "clear"
+}
