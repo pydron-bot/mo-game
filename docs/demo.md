@@ -48,7 +48,7 @@ Sound: music, effects, all. Picture: automatic, or phone, medium, high, ultra. S
 
 ## Picture
 
-The lacquer look of [the pond sheet](art/stage-a.jpg), Ella as close to her sheet as 3D allows ([study B](art/girl-b.jpg), being redrawn at eight years old, in pink and blue). The same picture everywhere, richer on stronger machines:
+The lacquer look of [the pond sheet](art/stage-a.jpg), Ella as close to her sheet as 3D allows (sheet B at eight years old, chosen, in pink and blue). The same picture everywhere, richer on stronger machines:
 
 | | Phone | Medium and high | Ultra |
 | --- | --- | --- | --- |

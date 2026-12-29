@@ -269,7 +269,7 @@ The family is Vietnamese Catholic. That is part of the home, the year and the co
 - Skin and clothes in few flat tones with fine dark lines; leaf and eggshell only in places that catch the light as the view moves.
 - Rooms arrive as if rubbed out of the lacquer: gold first, then color. An enemy that is beaten flakes into eggshell and leaf.
 - The day looks different: soft daylight, ordinary colors, a little messy. The first lacquer of the night creeps in from the edge of her blanket.
-- Clothes: at night a short pink *áo dài* over blue trousers, bare feet, a leaf hat a little too large; by day a pink hoodie with a blue stripe. High ponytail, three cream ripples near the hem (from study B, redrawn at eight).
+- Clothes: at night a short pink *áo dài* over blue trousers, bare feet, a leaf hat a little too large; by day a pink hoodie with a blue stripe, blue jeans and sneakers. **No baggy pants:** the jeans are straight and end at the ankle, the silk trousers fall straight and are not gathered. High ponytail with pointed locks, freckles, the curl by her cheek, three cream ripples near the hem, a blue scooter helmet with a flower and a star. The owner chose sheet B of Ella at eight.
 
 **Learned from, not copied:** Hades and *K-Pop Demon Hunters*. No heavy black comic shadows, no Greek ornament, no portrait style of theirs. We learn from their rhythm, not their pictures.
 
