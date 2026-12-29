@@ -1,0 +1,103 @@
+/**
+ * Pure orientation helpers for `docs/house.json` furniture `faces` field and
+ * window-side camera swings when Ella inspects a back-facing object (fridge magnets, TVs, plant table).
+ * ZERO DOM, Three.js, or Node imports.
+ */
+import { HOUSE_DATA, type HouseFloorId, type HouseThing } from './data';
+
+export type FaceSide = 'front' | 'back' | 'left' | 'right';
+
+export interface FaceDir {
+  side: FaceSide;
+  dx: number;
+  dz: number;
+  /** Y rotation that turns a local `+Z` front face toward `side`. */
+  yaw: number;
+}
+
+const FACE_TABLE: Record<FaceSide, FaceDir> = {
+  front: { side: 'front', dx: 0, dz: 1, yaw: 0 },
+  back: { side: 'back', dx: 0, dz: -1, yaw: Math.PI },
+  left: { side: 'left', dx: -1, dz: 0, yaw: -Math.PI / 2 },
+  right: { side: 'right', dx: 1, dz: 0, yaw: Math.PI / 2 },
+};
+
+export function normalizeFaces(faces?: string | string[]): FaceSide[] {
+  if (!faces) return [];
+  const raw = Array.isArray(faces) ? faces : [faces];
+  const out: FaceSide[] = [];
+  for (const s of raw) {
+    const k = s.trim().toLowerCase();
+    if (k === 'front' || k === 'back' || k === 'left' || k === 'right') out.push(k);
+  }
+  return out;
+}
+
+export function faceDir(side: FaceSide): FaceDir {
+  return FACE_TABLE[side];
+}
+
+export interface HouseCameraFocus {
+  id: string;
+  floor: HouseFloorId;
+  lookX: number;
+  lookY: number;
+  lookZ: number;
+  camX: number;
+  camY: number;
+  camZ: number;
+  face: FaceSide;
+}
+
+/**
+ * Window-side camera swings for items whose `faces` points away from the default south camera
+ * (`kitchen_fridge`, `living_tv`, `plant table`). Zero pieces are ever rotated toward the camera!
+ */
+export const HOUSE_BACK_FOCUS: Record<string, HouseCameraFocus> = {
+  kitchen_fridge: {
+    id: 'kitchen_fridge',
+    floor: 'first',
+    lookX: 10.026,
+    lookY: 1.02,
+    lookZ: 4.19,
+    camX: 10.026,
+    camY: 1.78,
+    camZ: 2.38,
+    face: 'back',
+  },
+  living_tv: {
+    id: 'living_tv',
+    floor: 'first',
+    lookX: 2.558,
+    lookY: 1.56,
+    lookZ: 4.02,
+    camX: 2.558,
+    camY: 1.98,
+    camZ: 1.75,
+    face: 'back',
+  },
+  plant_table: {
+    id: 'plant_table',
+    floor: 'first',
+    lookX: 7.938,
+    lookY: 0.72,
+    lookZ: 3.88,
+    camX: 7.938,
+    camY: 1.85,
+    camZ: 1.95,
+    face: 'back',
+  },
+};
+
+export function findHouseThing(floor: HouseFloorId, name: string): HouseThing | undefined {
+  return HOUSE_DATA[floor].things.find((t) => t.name === name);
+}
+
+export function getHouseCameraFocus(itemId: string | null | undefined): HouseCameraFocus | null {
+  if (!itemId) return null;
+  return HOUSE_BACK_FOCUS[itemId] ?? null;
+}
+
+export function isSoftNoColliderThing(t: HouseThing): boolean {
+  return t.name.toLowerCase().includes('dumpling') || t.name.toLowerCase().includes('stuffed');
+}

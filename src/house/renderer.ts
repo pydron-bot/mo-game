@@ -10,7 +10,8 @@
  *   - Glowing gold ring highlights the nearest interactive thing within touch reach
  */
 import * as THREE from 'three/webgpu';
-import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId } from './data';
+import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId, type HouseThing } from './data';
+import { faceDir, normalizeFaces } from './faces';
 
 const FLOOR_COLORS: Record<string, string> = {
   carpet: '#d5c4ac',
@@ -35,6 +36,7 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _yAxis = new THREE.Vector3(0, 1, 0);
 const _p = new THREE.Vector3();
+const _s = new THREE.Vector3(1, 1, 1);
 const _n = new THREE.Vector3();
 
 function pushGeo(batch: GeoBatch, geo: THREE.BufferGeometry, colorHex: string, mat4?: THREE.Matrix4) {
@@ -88,6 +90,171 @@ interface FoldingWall {
   x1: number;
   floor: HouseFloorId;
   curScale: number;
+}
+
+/** Adds a thin detail slab flush against the face side `side` of `t`, oriented strictly by `docs/house.json`. */
+function pushFacePanel(
+  batch: GeoBatch,
+  t: HouseThing,
+  side: 'front' | 'back' | 'left' | 'right',
+  uOffset: number,
+  yCenter: number,
+  width: number,
+  height: number,
+  depth: number,
+  col: string,
+  outset = 0.012,
+) {
+  const cx = (t.min[0] + t.max[0]) * 0.5;
+  const cz = (t.min[1] + t.max[1]) * 0.5;
+  const sx = t.max[0] - t.min[0];
+  const sz = t.max[1] - t.min[1];
+  const dir = faceDir(side);
+  const px = side === 'left' || side === 'right'
+    ? cx + dir.dx * (sx * 0.5 + outset)
+    : cx + uOffset;
+  const pz = side === 'front' || side === 'back'
+    ? cz + dir.dz * (sz * 0.5 + outset)
+    : cz + uOffset;
+  const boxW = side === 'left' || side === 'right' ? depth : width;
+  const boxD = side === 'left' || side === 'right' ? width : depth;
+  pushBox(batch, px, yCenter, pz, boxW, height, boxD, col);
+}
+
+/**
+ * Builds the fluffy pastel **rainbow dumpling** plushie sitting on the long seat of the sofa:
+ * round plump layered rainbow body, **two cute stubby arms**, **two cute stubby legs** (NOT an octopus!),
+ * tiny happy eyes & rosy cheeks facing `t.faces`. Soft decor: NO collider!
+ */
+function pushRainbowDumpling(batch: GeoBatch, t: HouseThing) {
+  const cx = (t.min[0] + t.max[0]) * 0.5;
+  const cz = (t.min[1] + t.max[1]) * 0.5;
+  const face = normalizeFaces(t.faces)[0] ?? 'front';
+  const dir = faceDir(face);
+  const tx = -dir.dz;
+  const tz = dir.dx;
+  const baseY = t.base;
+
+  const bands: Array<[number, number, number, string]> = [
+    [0.14, 0.25, 0.27, '#f8b8d0'],
+    [0.24, 0.26, 0.25, '#ffd2a8'],
+    [0.34, 0.24, 0.23, '#fff0a8'],
+    [0.44, 0.21, 0.20, '#bce8c8'],
+    [0.53, 0.16, 0.15, '#b8dcfa'],
+    [0.61, 0.10, 0.11, '#d6c2f4'],
+  ];
+  for (const [dy, r, h, col] of bands) {
+    const g = new THREE.SphereGeometry(r, 14, 10);
+    _m.compose(_p.set(cx, baseY + dy, cz), _q.identity(), _s.set(1.06, (h / (r * 2)) * 1.35, 1.02));
+    pushGeo(batch, g, col, _m);
+  }
+  _s.set(1, 1, 1);
+
+  for (const side of [-1, 1]) {
+    const arm = new THREE.SphereGeometry(0.075, 10, 8);
+    _m.compose(_p.set(cx + tx * side * 0.27 + dir.dx * 0.04, baseY + 0.30, cz + tz * side * 0.27 + dir.dz * 0.04), _q.identity(), _s.set(1.15, 0.85, 0.92));
+    pushGeo(batch, arm, side < 0 ? '#ffd2a8' : '#b8dcfa', _m);
+  }
+  for (const side of [-1, 1]) {
+    const leg = new THREE.SphereGeometry(0.08, 10, 8);
+    _m.compose(_p.set(cx + tx * side * 0.12 + dir.dx * 0.14, baseY + 0.07, cz + tz * side * 0.12 + dir.dz * 0.14), _q.identity(), _s.set(0.95, 0.72, 1.2));
+    pushGeo(batch, leg, side < 0 ? '#f4a4c4' : '#c6b4f0', _m);
+  }
+  _s.set(1, 1, 1);
+
+  for (const side of [-1, 1]) {
+    pushBox(batch, cx + tx * side * 0.085 + dir.dx * 0.245, baseY + 0.39, cz + tz * side * 0.085 + dir.dz * 0.245, 0.032, 0.038, 0.025, '#2b1e24');
+    pushBox(batch, cx + tx * side * 0.135 + dir.dx * 0.235, baseY + 0.34, cz + tz * side * 0.135 + dir.dz * 0.235, 0.045, 0.026, 0.022, '#f294b4');
+  }
+  pushBox(batch, cx + dir.dx * 0.248, baseY + 0.34, cz + dir.dz * 0.248, 0.052, 0.018, 0.020, '#8c4c5c');
+}
+
+/** Measured furniture (`things`) oriented strictly by `docs/house.json` `faces`! */
+function pushThing(batch: GeoBatch, t: HouseThing) {
+  const name = t.name.toLowerCase();
+  if (name.includes('dumpling')) {
+    pushRainbowDumpling(batch, t);
+    return;
+  }
+
+  const cx = (t.min[0] + t.max[0]) * 0.5;
+  const cz = (t.min[1] + t.max[1]) * 0.5;
+  const sx = t.max[0] - t.min[0];
+  const sz = t.max[1] - t.min[1];
+  const h = t.top - t.base;
+  const faces = normalizeFaces(t.faces);
+  const face = faces[0];
+  const opp: Record<'front' | 'back' | 'left' | 'right', 'front' | 'back' | 'left' | 'right'> = {
+    front: 'back', back: 'front', left: 'right', right: 'left',
+  };
+
+  pushBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, t.color);
+  if (!face) return;
+
+  if (name === 'fridge') {
+    pushFacePanel(batch, t, face, -sx * 0.24, t.base + h * 0.66, sx * 0.45, h * 0.60, 0.022, '#cfd5dc');
+    pushFacePanel(batch, t, face, sx * 0.24, t.base + h * 0.66, sx * 0.45, h * 0.60, 0.022, '#cfd5dc');
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.19, sx * 0.92, h * 0.30, 0.022, '#c5cbd4');
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.66, 0.022, h * 0.60, 0.026, '#565c64', 0.015);
+    pushFacePanel(batch, t, face, -0.06, t.base + h * 0.62, 0.026, 0.34, 0.042, '#f0f3f7', 0.028);
+    pushFacePanel(batch, t, face, 0.06, t.base + h * 0.62, 0.026, 0.34, 0.042, '#f0f3f7', 0.028);
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.31, sx * 0.54, 0.028, 0.042, '#f0f3f7', 0.028);
+    const magCols = ['#e56c9c', '#4a92d8', '#f4c44e', '#6cb878', '#e86848', '#a878d8'];
+    for (let i = 0; i < 9; i++) {
+      const mx = ((i % 3) - 1) * 0.16 + (i > 5 ? 0.05 : -0.04);
+      const my = t.base + h * (0.49 + Math.floor(i / 3) * 0.13);
+      pushFacePanel(batch, t, face, mx, my, 0.055, 0.058, 0.018, magCols[i % magCols.length], 0.026);
+    }
+    pushFacePanel(batch, t, opp[face], 0, t.base + 0.24, sx * 0.78, 0.34, 0.018, '#545860', 0.008);
+    return;
+  }
+
+  if (name === 'television') {
+    const fw = face === 'left' || face === 'right' ? sz : sx;
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.52, fw * 0.88, h * 0.80, 0.018, '#365878', 0.011);
+    pushFacePanel(batch, t, face, -fw * 0.18, t.base + h * 0.54, fw * 0.18, h * 0.42, 0.012, '#6ea8c8', 0.018);
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.06, fw * 0.18, 0.025, 0.016, '#58c878', 0.014);
+    pushFacePanel(batch, t, opp[face], 0, t.base + h * 0.48, fw * 0.58, h * 0.36, 0.016, '#2b2d34', 0.008);
+    return;
+  }
+
+  if (name === 'plant table') {
+    pushFacePanel(batch, t, face, 0, t.top - 0.12, sx * 0.86, 0.14, 0.020, '#4c3a32', 0.010);
+    pushFacePanel(batch, t, face, -sx * 0.22, t.top - 0.12, 0.04, 0.04, 0.025, '#e2be68', 0.020);
+    pushFacePanel(batch, t, face, sx * 0.22, t.top - 0.12, 0.04, 0.04, 0.025, '#e2be68', 0.020);
+    for (let i = 0; i < 4; i++) {
+      const px = t.min[0] + (sx * (i + 0.5)) / 4;
+      const pot = new THREE.CylinderGeometry(0.065, 0.052, 0.14, 8);
+      _m.makeTranslation(px, t.top + 0.07, cz);
+      pushGeo(batch, pot, i % 2 === 0 ? '#b86c4e' : '#e6dfd4', _m);
+      const leaf = new THREE.SphereGeometry(0.09, 8, 6);
+      _m.makeTranslation(px, t.top + 0.20, cz);
+      pushGeo(batch, leaf, i % 2 === 0 ? '#4e8452' : '#64985a', _m);
+    }
+    return;
+  }
+
+  const span = face === 'left' || face === 'right' ? sz : sx;
+  if (name.includes('sofa')) {
+    pushFacePanel(batch, t, opp[face], 0, t.top + 0.04, span * 0.96, h * 0.42, 0.14, '#545459', -0.05);
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.42, span * 0.88, h * 0.22, 0.024, '#7d7d84', 0.010);
+  } else if (name.includes('bed')) {
+    pushFacePanel(batch, t, opp[face], 0, t.top + 0.06, span * 0.68, 0.12, 0.34, '#f8f4ee', -0.22);
+  } else if (name.includes('fireplace')) {
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.38, span * 0.52, h * 0.56, 0.026, '#261e1a', 0.010);
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.24, span * 0.28, h * 0.24, 0.022, '#e87838', 0.018);
+  } else if (name.includes('mirror')) {
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.5, span * 0.82, h * 0.84, 0.018, '#b8cad8', 0.010);
+  } else if (faces.length === 2 || name.includes('cabinet') || name.includes('drawer') || name.includes('dresser') || name.includes('shelf') || name.includes('counter') || name.includes('island')) {
+    for (const f of faces) {
+      const fSpan = f === 'left' || f === 'right' ? sz : sx;
+      pushFacePanel(batch, t, f, 0, t.base + h * 0.5, fSpan * 0.86, h * 0.72, 0.018, '#cfc4b2', 0.008);
+      if (fSpan >= 0.6) {
+        pushFacePanel(batch, t, f, -fSpan * 0.12, t.base + h * 0.55, 0.036, 0.036, 0.026, '#d8b65c', 0.018);
+        pushFacePanel(batch, t, f, fSpan * 0.12, t.base + h * 0.55, 0.036, 0.036, 0.026, '#d8b65c', 0.018);
+      }
+    }
+  }
 }
 
 function buildFloorMesh(
@@ -208,18 +375,9 @@ function buildFloorMesh(
     }
   }
 
-  // Measured furniture (`things`)
+  // Measured furniture (`things`) oriented strictly by `docs/house.json` `faces`!
   for (const t of data.things) {
-    pushBox(
-      staticBatch,
-      (t.min[0] + t.max[0]) * 0.5,
-      (t.base + t.top) * 0.5,
-      (t.min[1] + t.max[1]) * 0.5,
-      t.max[0] - t.min[0],
-      t.top - t.base,
-      t.max[1] - t.min[1],
-      t.color,
-    );
+    pushThing(staticBatch, t);
   }
 
   // Christmas trees inside every room (`trees`)
@@ -366,7 +524,7 @@ export class HouseView {
     this.group.visible = v;
   }
 
-  sync(ellaX: number, ellaY: number, ellaZ: number, floor: HouseFloorId, nearestX: number | null, nearestZ: number | null, elapsed: number, dt: number) {
+  sync(ellaX: number, ellaY: number, ellaZ: number, floor: HouseFloorId, nearestX: number | null, nearestZ: number | null, elapsed: number, dt: number, camZ = ellaZ + 6.4) {
     this.activeFloor = floor;
     this.firstGroup.visible = floor === 'first';
     this.upperGroup.visible = floor === 'upper';
@@ -378,11 +536,13 @@ export class HouseView {
       v.mesh.visible = !inside;
     }
 
-    // Smoothly fold south-facing horizontal walls sitting between camera and Ella down to baseboards!
+    // Smoothly fold horizontal walls sitting between active camera and Ella (works from BOTH south and window sides!).
+    const minCZ = Math.min(ellaZ, camZ);
+    const maxCZ = Math.max(ellaZ, camZ);
     for (const fw of this.foldWalls) {
       if (fw.floor !== floor) continue;
       const inSpan = ellaX > fw.x0 - 1.2 && ellaX < fw.x1 + 1.2;
-      const shouldFold = inSpan && fw.z > ellaZ + 0.15 && fw.z < ellaZ + 5.8;
+      const shouldFold = inSpan && fw.z > minCZ + 0.15 && fw.z < maxCZ - 0.15;
       const target = shouldFold ? 0.06 : 1.0;
       fw.curScale += (target - fw.curScale) * Math.min(1, dt * 10);
       fw.mesh.scale.y = fw.curScale;

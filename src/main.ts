@@ -117,6 +117,8 @@ let houseFacingZ = 1;
 let houseFloor: HouseFloorId = 'first';
 let houseNearest: HouseInteractive | null = null;
 let housePanelOpen = false;
+let houseFocusItemId: string | null = null;
+let houseReverseView = false;
 const scooterLap = new ScooterLapTracker();
 
 // Pre-blurred canvas renderer (warm Christmas home blurred ONCE in advance!)
@@ -340,7 +342,7 @@ function setShellMode(mode: ShellMode) {
   renderer.setTitleMode(mode === 'title');
   renderer.setHouseMode(mode === 'house');
   touchControls.setVisible(touchForced && (mode === 'playing' || mode === 'house'));
-  if (mode !== 'house') housePanelOpen = false;
+  if (mode !== 'house') { housePanelOpen = false; houseFocusItemId = null; houseReverseView = false; }
 
   const hasContinue = shellSave.losses > 0 || shellSave.wins > 0 || shellSave.roomStep > 0 || shellSave.storySeen;
   btnTitleContinue.style.display = hasContinue ? 'block' : 'none';
@@ -502,6 +504,7 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
     return;
   }
   housePanelOpen = true;
+  houseFocusItemId = item === 'notebook' ? null : item.id;
   overlay.classList.add('show');
   modalViBlock.style.display = 'none';
   modalCards.innerHTML = '';
@@ -528,13 +531,13 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
     onChooseToy: (toy) => { shellSave.chosenToy = toy; persist(); },
     onSaveHatPaint: (url) => { shellSave.hatPaintDataUrl = url; persist(); },
     onBeatTap: () => audio.spoonTap(true),
-    onClose: () => { housePanelOpen = false; overlay.classList.remove('show'); },
+    onClose: () => { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); },
   });
   const closeBtn = document.createElement('button');
   closeBtn.className = 'pill';
   closeBtn.textContent = uiText('close', settings.fullVietnamese);
   closeBtn.style.marginTop = '12px';
-  closeBtn.onclick = () => { housePanelOpen = false; overlay.classList.remove('show'); };
+  closeBtn.onclick = () => { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); };
   const closeWrap = document.createElement('div');
   closeWrap.style.cssText = 'width:100%;display:flex;justify-content:flex-end';
   closeWrap.appendChild(closeBtn);
@@ -606,7 +609,7 @@ window.addEventListener('keydown', (e) => {
     if (shellMode === 'playing') { setShellMode('paused'); return; }
     if (shellMode === 'paused') { setShellMode('playing'); return; }
     if (shellMode === 'memory') { exitMemory(); return; }
-    if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; overlay.classList.remove('show'); return; }
+    if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); return; }
   }
   if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
     if (houseNearest) openHousePanel(houseNearest);
@@ -936,9 +939,9 @@ function frame(now: number) {
       btnHouseAct.classList.toggle('show', Boolean(houseNearest));
       if (houseNearest) btnHouseAct.textContent = `${houseNearest.label} (E)`;
       if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView);
     } else {
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView);
     }
     frames++;
     requestAnimationFrame(frame);
@@ -1035,6 +1038,14 @@ requestAnimationFrame(frame);
   houseOpenFridge: () => {
     const it = findNearestInteractive(10.0, 3.92, 'first', 2.0);
     if (it) openHousePanel(it);
+  },
+  houseSetFocus: (itemId: string | null) => {
+    houseFocusItemId = itemId;
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  },
+  houseSetReverse: (v: boolean) => {
+    houseReverseView = v;
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
   },
   openPause: () => setShellMode('paused'),
   openSettings: (open = true) => optsDrawer.classList.toggle('show', open),

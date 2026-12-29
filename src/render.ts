@@ -26,6 +26,7 @@ import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
 import { buildLacquerPond, buildMirrorGirlRig, ClassroomEnv, LanternStreetEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv, type MirrorGirlRig } from './lacquer';
 import { HouseView } from './house/renderer';
+import { getHouseCameraFocus } from './house/faces';
 import type { HouseFloorId } from './house/data';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
@@ -838,6 +839,8 @@ export class MoRenderer {
     nearestX: number | null,
     nearestZ: number | null,
     dt: number,
+    focusItemId: string | null = null,
+    reverseView = false,
   ) {
     this.elapsedSec += dt;
     this.playerGroup.position.set(x, y, z);
@@ -847,12 +850,16 @@ export class MoRenderer {
       this.poseBlender.apply(moving ? 'walk' : 'ready', this.idlePhase, dt, false);
       this.moGirl.group.scale.setScalar(ELLA_SCALE);
     }
-    this.houseView.sync(x, y, z, floor, nearestX, nearestZ, this.elapsedSec, dt);
-    const camX = x;
-    const camY = y + 5.6;
-    const camZ = z + 6.4;
+    const focus = getHouseCameraFocus(focusItemId);
+    const camX = focus && focus.floor === floor ? focus.camX : x;
+    const camY = focus && focus.floor === floor ? focus.camY : y + (reverseView ? 4.4 : 5.6);
+    const camZ = focus && focus.floor === floor ? focus.camZ : z + (reverseView ? -5.8 : 6.4);
+    const lookX = focus && focus.floor === floor ? focus.lookX : x;
+    const lookY = focus && focus.floor === floor ? focus.lookY : y + 0.65;
+    const lookZ = focus && focus.floor === floor ? focus.lookZ : z;
+    this.houseView.sync(x, y, z, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ);
     this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * 8));
-    this.camera.lookAt(x, y + 0.65, z);
+    this.camera.lookAt(lookX, lookY, lookZ);
     this.camera.up.set(0, 1, 0);
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
