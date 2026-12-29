@@ -1,7 +1,10 @@
 import * as T from 'three/webgpu';
-import { createMoGirl } from './model';
-import { daylight, seconds, type Move } from './moves';
-
+import { createChild } from './child/model';
+import { performer } from './child/perform';
+import { durations as seconds, type Action as Move, accentAt } from './child/score';
+import { setStylizedOutlineSize } from 'fresnel-engine/stylized';
+import { daylight, type Move as Original } from './moves';
+const dayScene = (move: Move) => daylight(move as Original);
 const $ = (id: string) => document.getElementById(id)!;
 const select = document.querySelector('select')!,
   scrub = document.querySelector('input')!,
@@ -17,16 +20,20 @@ key.position.set(-3, 5, 4);
 const rim = new T.DirectionalLight(0xffd699, 2.4);
 rim.position.set(2, 2, -3);
 scene.add(key, rim, new T.HemisphereLight(0xfffaff, 0xffd7c2, 1.6));
-const girl = createMoGirl(),
-  kitchen = createMoGirl(true);
-scene.add(girl.group, kitchen.group);
+function make(day: boolean) {
+  const actor = createChild(day ? 'hoodie' : 'dream', day);
+  scene.add(actor.group);
+  return { ...actor, ...performer(actor) };
+}
+const girl = make(false),
+  kitchen = make(true);
 const shade = new T.Mesh(
   new T.CircleGeometry(1, 48),
   new T.MeshBasicMaterial({ color: 0x190f1a, transparent: true, opacity: 0.23 }),
 );
 shade.rotation.x = -Math.PI / 2;
-const bench = new T.Mesh(new T.BoxGeometry(1.24, 0.085, 0.46), new T.MeshStandardMaterial({ color: 0x884623 }));
-bench.position.set(0, 0.324, -0.32);
+const bench = new T.Mesh(new T.BoxGeometry(1.24, 0.065, 0.255), new T.MeshStandardMaterial({ color: 0x884623 }));
+bench.position.set(0, 0.247, -0.285);
 scene.add(shade, bench);
 const ground = new T.Color();
 scene.background = ground;
@@ -35,29 +42,18 @@ const inspect = params.has('inspect');
 type View = 'side' | 'game' | 'front';
 let view: View = 'game',
   m: Move = 'ready',
-  playing = !inspect,
+  playing = !inspect && !matchMedia('(prefers-reduced-motion: reduce)').matches,
   t = 0,
   rate = 1;
 for (const name of moves) select.add(new Option(name[0].toUpperCase() + name.slice(1), name));
-function draw(move: Move, phase: number, side: View) {
-  const day = daylight(move);
-  ground.setHex(day ? 0xe8d7bc : 0x494048);
-  const close = day && side !== 'game';
-  kitchen.group.visible = close;
-  girl.group.visible = !close;
-  const model = close ? kitchen : girl;
-  model.move(move, phase);
-  // In combat the hat is an independent projectile. For a throw study,
-  // show the brim leaving the grip on the first tick along local +Z.
-  if (move === 'throw') {
-    const hat = model.group.getObjectByName('leaf')!;
-    hat.scale.setScalar(1);
-    hat.parent!.worldToLocal(hat.position.set(0.29, 0.86, 0.5 + seconds.throw * phase * 15.5));
-    hat
-      .parent!.getWorldQuaternion(hat.quaternion)
-      .invert()
-      .multiply(new T.Quaternion().setFromEuler(new T.Euler(0, phase * 19, Math.PI / 2, 'YXZ')));
-  }
+function draw(move: Move, phase: number, side: View, dt = 0) {
+  const day = dayScene(move);
+  ground.setHex(day ? 0xf5dcbd : 0x534556);
+  kitchen.group.visible = day;
+  girl.group.visible = !day;
+  const model = day ? kitchen : girl;
+  model.pose(move, phase * seconds[move], dt);
+  setStylizedOutlineSize(canvas.height, 1.25);
   shade.scale.set(move === 'beaten' ? 0.85 : 0.45, 0.33, 1);
   shade.position.set(model.rig.root.position.x, 0, model.rig.root.position.z);
   bench.visible = ['chapel', 'table', 'laugh', 'wake'].includes(move);
@@ -67,7 +63,7 @@ function draw(move: Move, phase: number, side: View) {
     camera.position.set(0, 17.5, 13.65);
     camera.lookAt(0, 0, 0.2);
     camera.setViewOffset(canvas.width, canvas.height, 0, -canvas.height * 0.11, canvas.width, canvas.height);
-    camera.zoom = 4.7 * Math.min(1, aspect * 0.95);
+    camera.zoom = 7.7 * Math.min(1, aspect * 0.95);
   } else {
     camera.position.set(
       side === 'side' && move === 'beaten' ? 5 : side === 'side' ? -5 : 0,
@@ -76,18 +72,26 @@ function draw(move: Move, phase: number, side: View) {
     );
     camera.clearViewOffset();
     const tall = ['charge', 'fore', 'hit'].includes(move);
-    camera.lookAt(0, tall ? 1.06 : 0.8, 0);
-    camera.zoom = (tall ? 1.47 : move === 'beaten' ? 1.51 : 1.8) * Math.min(1, aspect * 0.62);
+    camera.lookAt(0, tall ? 0.76 : 0.61, 0);
+    camera.zoom = (tall ? 2.02 : move === 'beaten' ? 1.98 : 2.3) * Math.min(1, aspect * 0.62);
   }
   if (!inspect) camera.zoom *= innerHeight < 460 ? 0.78 : innerWidth < 540 ? 1.28 : 0.86;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
 }
-function refresh() {
-  draw(m, t, view);
-  document.body.classList.toggle('night', !daylight(m));
+// Skinning refreshes once per animation frame. Only draw the final pose
+// when several input events and a pause arrive before the next frame.
+let dirty = true;
+function refresh(dt = 0) {
+  draw(m, t, view, dt);
+  document.body.classList.toggle('night', !dayScene(m));
   scrub.value = String(Math.round(t * 1000));
-  out.value = (seconds[m] * t).toFixed(3) + ' / ' + seconds[m].toFixed(3) + ' s';
+  out.value =
+    (seconds[m] * t).toFixed(3) +
+    ' / ' +
+    seconds[m].toFixed(3) +
+    ' s' +
+    (accentAt(m, seconds[m] * t) ? ' · ' + accentAt(m, seconds[m] * t)!.kind : '');
   $('play').textContent = playing ? 'Pause' : 'Play';
   for (const name of ['front', 'side', 'game']) $(name).setAttribute('aria-pressed', String(view === name));
 }
@@ -95,7 +99,7 @@ function resize() {
   renderer.setPixelRatio(inspect ? 1 : Math.min(devicePixelRatio, 2));
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   camera.aspect = canvas.clientWidth / canvas.clientHeight;
-  refresh();
+  dirty = true;
 }
 resize();
 for (const move of ['ready', 'chapel', 'pocket', 'table'] as const)
@@ -115,8 +119,9 @@ if (inspect) {
     film: {
       seconds,
       backend: backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2',
-      frame(move: Move, phase: number, side: View) {
-        draw(move, phase, side);
+      async frame(move: Move, phase: number, side: View, dt = 0) {
+        await new Promise(requestAnimationFrame);
+        draw(move, phase, side, dt);
         return { compiled, jpg: canvas.toDataURL('image/jpeg', 0.95).split(',')[1] };
       },
     },
@@ -127,11 +132,11 @@ if (inspect) {
     m = select.value as Move;
     t = 0;
     playing = true;
-    refresh();
+    dirty = true;
   };
   $('play').onclick = () => {
     playing = !playing;
-    refresh();
+    dirty = true;
   };
   $('rate').onclick = () => {
     rate = rate === 1 ? 0.25 : 1;
@@ -140,18 +145,23 @@ if (inspect) {
   for (const name of ['front', 'side', 'game'] as const)
     $(name).onclick = () => {
       view = name;
-      refresh();
+      dirty = true;
     };
   scrub.oninput = () => {
     playing = false;
     t = Number(scrub.value) / 1000;
-    refresh();
+    dirty = true;
   };
   let last = performance.now();
   function tick(now: number) {
+    const dt = rate * Math.max(0, Math.min(0.05, (now - last) / 1000));
     if (playing) {
-      t = (t + (rate * Math.min(0.1, (now - last) / 1000)) / seconds[m]) % 1;
-      refresh();
+      t = (t + dt / seconds[m]) % 1;
+      dirty = true;
+    }
+    if (dirty) {
+      refresh(playing ? dt : 0);
+      dirty = false;
     }
     last = now;
     requestAnimationFrame(tick);
