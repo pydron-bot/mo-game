@@ -41,7 +41,7 @@ it.each([false, true])(
             freckles[Number(position.getX(i) > 0)].add([position.getX(i), position.getY(i)].join(','));
         }
       }
-      for (const cheek of freckles) expect(cheek.size).toBe(close ? 4 : 0);
+      for (const cheek of freckles) expect(cheek.size).toBe(close ? 7 : 0);
       for (const horizontal of [-1, 0, 1]) {
         c.detail({ horizontal });
         c.group.updateMatrixWorld(true);

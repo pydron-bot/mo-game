@@ -53,7 +53,7 @@ export function oriented(g: T.BufferGeometry, patch: InkPatch) {
 }
 
 function weight(role: InkPatch['role'], x: number, y: number, z: number, t: number) {
-  if (role === 'ear') return t < 0.42 ? 0.24 : 0.7;
+  if (role === 'ear') return t < 0.42 ? 0.24 : 0.95;
   if (role === 'finger') return 0.47;
   if (role === 'skull' && z > 0.09 && Math.abs(x) < 0.043 && y > 1.008 && y < 1.087) return 0.28;
   if (role === 'hair') return t > 0.92 ? 0.18 : 0.86;
@@ -61,9 +61,11 @@ function weight(role: InkPatch['role'], x: number, y: number, z: number, t: numb
 }
 function grid(p: InkPatch, scale: number) {
   const { cols, rows, role } = p;
+  // The face keeps its whole edge. A coarser one shows inside the profile.
+  if (role === 'skull' || role === 'ear') return { w: cols, h: rows };
   // Retain the long edges of narrow locks and the outline of the forehead.
-  const around = role === 'skull' ? 1.28 : role === 'gear' ? 1.5 : role === 'body' ? 1.33 : 1;
-  const length = role === 'hair' ? 1.55 : role === 'skull' ? 0.82 : role === 'body' ? 1.24 : 1;
+  const around = role === 'gear' ? 1.5 : role === 'body' ? 1.33 : 1;
+  const length = role === 'hair' ? 1.55 : role === 'body' ? 1.24 : 1;
   return {
     // Preserve the four extrema of a sleeve or a shoe.
     w: Math.min(

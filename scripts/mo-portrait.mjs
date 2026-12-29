@@ -39,7 +39,15 @@ try {
     const data = await page.evaluate(() => document.querySelector('canvas').toDataURL('image/jpeg', 0.94));
     writeFileSync(out + '/' + file + '.jpg', Buffer.from(data.split(',')[1], 'base64'));
   }
-  if (process.argv.includes('--play')) {
+  if (process.argv.includes('--turn')) {
+    const weights = await page.evaluate(() => window.turnWeights);
+    assert.equal(weights.length, 8);
+    if (!process.argv.includes('--plain')) {
+      assert.ok(weights[0][2] > 0.99 && weights[7][1] > 0.99);
+      assert.ok(weights[3][0] > 0.9 && weights[4][0] > 0.9);
+    }
+    await save('turn');
+  } else if (process.argv.includes('--play')) {
     const result = await page.evaluate(() => window.playSize);
     console.log('Screen height and triangle counts', result);
     assert.ok(result.height >= 60 && result.height <= 140);

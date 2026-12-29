@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { uv, step, float, vec3, attribute, normalView, smoothstep } from 'three/tsl';
 import { createStylizedRimController, applyBandedRimShader } from 'fresnel-engine/stylized';
+import { correctives } from './correctives';
 import { inkMesh, makeShell } from './ink';
 import { childRig } from './skeleton';
 import { Pattern } from './pattern';
@@ -15,7 +16,7 @@ import { paint } from './prints';
 import { props } from './gear';
 
 export type Outfit = 'dream' | 'pajamas' | 'hoodie' | Dress;
-export function createChild(outfit: Outfit, close = false, expression: Expression = 'rest') {
+export function createChild(outfit: Outfit, close = false, expression: Expression = 'rest', plain = false) {
   const child = childRig(),
     { rig, bones: b, skeleton } = child;
   const dream = outfit === 'dream';
@@ -40,12 +41,14 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     return mesh;
   }
   const g = new Pattern(close);
-  const portrait = attach('Portrait', face(close, expression), true);
+  const head = face(close, expression);
   hair(g, dream);
   if (dream) tunic(g);
   else if (outfit === 'plaid' || outfit === 'santa' || outfit === 'green') dresses(g, outfit);
   const mark = outfit === 'pajamas' ? pajamas(g) : outfit === 'hoodie' ? hoodie(g) : null;
-  const body = attach(outfit, g.geometry());
+  const dressed = g.geometry();
+  const portrait = attach('Portrait', head, true);
+  const body = attach(outfit, dressed);
   if (outfit === 'plaid') {
     // Paint the checks in bind space, including the sleeves. Only pattern
     // pieces with the plaid base dye sample this part of the material.
@@ -95,6 +98,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     makeShell([body.geometry, portrait.geometry, ...(gear ? [gear.geometry] : [])], budget),
   );
   group.add(outline);
+  const faceCamera = plain ? undefined : correctives(b.head, portrait, body, outline, gear, budget, expression);
   const stats = {
     triangles,
     outlineTriangles: outline.geometry.index!.count / 3,
@@ -106,6 +110,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     group,
     body,
     portrait,
+    faceCamera,
     stand,
     motion,
     stats,

@@ -98,11 +98,12 @@ export function face(close: boolean, expression: Expression) {
     for (let i = heights.length - 1; i > 0; i -= 2) heights.splice(i, 0, (heights[i - 1] + heights[i]) / 2);
   }
   g.ink = 'skull';
+  g.part = 'skull';
   g.surface(
-    close ? 42 : 24,
+    close ? 34 : 24,
     heights.length - 1,
     'head',
-    0xffbd89,
+    0xfdb682,
     (u, _v, _i, j) => {
       const a = (u - 0.5) * 2 * Math.PI;
       const angle = a - 0.65 * Math.sin(a);
@@ -122,6 +123,7 @@ export function face(close: boolean, expression: Expression) {
   );
   g.ink = undefined;
   const skull = g.vertexCount;
+  g.part = '';
   g.loft(
     'neck',
     skin,
@@ -139,6 +141,7 @@ export function face(close: boolean, expression: Expression) {
     // A rolled helix surrounding a recessed, warmer bowl. The back
     // tucks into the temple even when the head is turned in profile.
     const ear = g.vertexCount;
+    g.part = s > 0 ? 'earL' : 'earR';
     g.ink = 'ear';
     const rings = [
       [0, 103],
@@ -155,7 +158,7 @@ export function face(close: boolean, expression: Expression) {
       cols,
       rings.length - 1,
       'head',
-      0xffbd89,
+      0xfdb682,
       (u, _v, _i, j) => {
         const [r, x] = rings[j],
           a = 2 * Math.PI * u;
@@ -182,6 +185,7 @@ export function face(close: boolean, expression: Expression) {
     );
     // A clipped iris spans the aperture. The lid cuts the top and just
     // touches the bottom. Its two reflections share the glance joint.
+    g.part = 'face';
     const eyeRadius = still || grin ? 20 : 23;
     const eye = (a: number, v: number, h: number): Point => {
       const x = s * (55 + eyeRadius * a);
@@ -190,6 +194,11 @@ export function face(close: boolean, expression: Expression) {
         1088 + (still ? 3 : 0) + (set ? 6 : 2) * a + (joy ? 12 * (1 - a * a) : k * (v * (set ? 27 : 33) - 14));
       return cheek(x, y, h);
     };
+    const name = s > 0 ? 'L' : 'R';
+    g.marks['out' + name] = eye(1, 1, 7);
+    g.marks['in' + name] = eye(-1, 1, 7);
+    g.marks['top' + name] = eye(0, 1, 7);
+    g.marks['low' + name] = eye(0, 0, 3);
     const gaze = s > 0 ? 'gazeL' : 'gazeR';
     if (!joy) {
       g.surface(n, 3, 'eyes', 0xfff5de, (u, v) => eye(2 * u - 1, v, 3.2));
@@ -204,10 +213,7 @@ export function face(close: boolean, expression: Expression) {
           return eye(dx + k * w, mix(0.57 - (0.57 - low) * span, Math.min(high, 0.57 + 0.64 * span), v), h);
         });
       }
-      for (const [du, dv, r] of [
-        [-6, 0.69, 4.25],
-        [7, 0.35, 1.6],
-      ]) {
+      for (const [du, dv, r] of [[-5, 0.7, 3.1]]) {
         g.surface(
           close ? 11 : 7,
           1,
@@ -232,18 +238,25 @@ export function face(close: boolean, expression: Expression) {
       3,
       0.2,
     );
-    g.surface(n, 1, 'brows', ink, (u, v) => {
+    const brow = (u: number, v: number) => {
       const y = set
         ? 1118 + u * 24
         : (still || grin ? 1130 : 1121) + 8 * Math.sin(Math.PI * u) - s * (still ? 6 : 0.8) - u * 3;
-      return cheek(s * (24 + 55 * u), y + (v - 0.5) * (3 + 11 * Math.sin(Math.PI * u)), 4);
-    });
+      return cheek(s * (24 + 55 * u), y + (v - 0.5) * (3 + 9 * Math.sin(Math.PI * u)), 4);
+    };
+    g.surface(n, 1, 'brows', ink, brow);
+    g.marks['brow3' + name] = brow(0, 0.5);
+    g.marks['brow2' + name] = brow(0.5, 0.5);
+    g.marks['brow1' + name] = brow(1, 0.5);
     if (close)
       for (const [x, y, r] of [
-        [24, 1061, 2.2],
-        [42, 1066, 2.1],
-        [53, 1056, 2.5],
-        [69, 1063, 2.2],
+        [23, 1063, 1.3],
+        [36, 1070, 1.5],
+        [44, 1060, 2.3],
+        [54, 1067, 1.6],
+        [58, 1055, 1.9],
+        [68, 1063, 2.4],
+        [77, 1056, 1.4],
       ]) {
         g.surface(
           7,
@@ -273,6 +286,11 @@ export function face(close: boolean, expression: Expression) {
       grin ? z : z * (0.2 + 0.8 * Math.abs(a)),
     );
   };
+  g.marks.nose = cheek(0, 1065);
+  g.marks.mouthR = mouth(0, 0, 4);
+  g.marks.mouthL = mouth(1, 0, 4);
+  g.marks.mouthM = mouth(0.5, 0, 4);
+  g.marks.mouthB = mouth(0.5, 1, 4);
   g.surface(n, 4, 'mouth', 0x561e1b, (u, v) => mouth(u, v, 3));
   g.stroke(
     'mouth',
@@ -283,16 +301,16 @@ export function face(close: boolean, expression: Expression) {
   );
   if (grin) {
     for (const [a, b, length] of [
-      [0.08, 0.24, 0.33],
-      [0.24, 0.41, 0.39],
-      [0.51, 0.7, 0.36],
-      [0.7, 0.88, 0.32],
+      [0.17, 0.33, 0.27],
+      [0.335, 0.5, 0.35],
+      [0.505, 0.66, 0.33],
+      [0.665, 0.8, 0.26],
     ]) {
       g.surface(5, 2, 'mouth', 0xfff0cf, (u, v) =>
-        mouth(mix(a, b, u), 0.04 + v * length * (0.8 + 0.2 * Math.sin(u * Math.PI)), 5),
+        mouth(mix(a, b, u), 0.04 + v * length * Math.pow(Math.sin(Math.PI * (0.12 + 0.76 * u)), 0.45), 5),
       );
     }
-    g.surface(n, 2, 'mouth', 0xf37985, (u, v) =>
+    g.surface(n, 2, 'mouth', 0xf0706c, (u, v) =>
       mouth(0.16 + 0.68 * u, 0.96 - 0.45 * v * Math.sin(Math.PI * u), 6),
     );
   }
@@ -331,14 +349,14 @@ export function face(close: boolean, expression: Expression) {
       ).normalize();
       normal.setXYZ(i, p.x, p.y, p.z);
       const fringe = 1148 + 64 * bell((x - 42) / 53);
-      tint.lerp(blush, 0.71 * bell((Math.abs(x) - 63) / 32) * bell((y - 1054) / 21));
+      tint.lerp(blush, 0.48 * bell((Math.abs(x) - 63) / 32) * bell((y - 1054) / 21));
       tint.lerp(shade, 0.36 * fade(y, fringe - 15, fringe + 8));
     } else tint.lerp(shade, 0.92 * fade(y, 940, 979));
     color.setXYZ(i, tint.r, tint.g, tint.b);
   }
   for (const { ear, cols } of bowls)
     for (let i = ear; i < ear + 3 * cols; i++) {
-      tint.set(0xffbd89).lerp(shade, [0.98, 0.95, 0.59][Math.floor((i - ear) / cols)]);
+      tint.set(0xfdb682).lerp(shade, [0.98, 0.95, 0.59][Math.floor((i - ear) / cols)]);
       color.setXYZ(i, tint.r, tint.g, tint.b);
     }
   geometry.userData.skull = skull;
