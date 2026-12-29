@@ -6,16 +6,17 @@ import { setStylizedOutlineSize } from 'fresnel-engine/stylized';
 import { daylight, type Move as Original } from './moves';
 import { opponent, roles, schoolSeconds, type Act, type Role } from './opponent';
 
-type Move = Action | `${Role}-${Act}`;
+import { createRide, rides, type Ride } from './child/ride';
+type Move = Action | Ride | `${Role}-${Act}`;
 const school = new Map<Move, { role: Role; act: Act }>();
-const seconds = { ...durations } as Record<Move, number>;
+const seconds = { ...durations, ...rides } as Record<Move, number>;
 for (const role of roles)
   for (const act of Object.keys(schoolSeconds) as Act[]) {
     const name: Move = `${role}-${act}`;
     school.set(name, { role, act });
     seconds[name] = schoolSeconds[act];
   }
-const dayScene = (move: Move) => daylight(move as Original);
+const dayScene = (move: Move) => move in rides || daylight(move as Original);
 const $ = (id: string) => document.getElementById(id)!;
 const select = document.querySelector('select')!,
   scrub = document.querySelector('input')!,
@@ -38,6 +39,7 @@ function make(day: boolean) {
 }
 const girl = make(false),
   kitchen = make(true);
+const ride = createRide(kitchen);
 const cast = roles.map((role) => ({ role, ...opponent(role) }));
 scene.add(...cast.map((c) => c.mesh));
 const shade = new T.Mesh(
@@ -73,7 +75,13 @@ function draw(move: Move, phase: number, side: View, dt = 0) {
     if (enemy && c.mesh.visible) c.pose(enemy.act, phase * seconds[move]);
   }
   const model = day ? kitchen : girl;
-  if (!enemy) model.pose(move as Action, phase * seconds[move], dt);
+  ride.show(move in rides);
+  if (move in rides) {
+    const time = phase * seconds[move];
+    ride.pose(move as Ride, time, 3 * time * (move === 'brake' ? 1 - phase * 0.5 : 1));
+    if (dt) kitchen.motion.step(dt);
+    else kitchen.motion.reset();
+  } else if (!enemy) model.pose(move as Action, phase * seconds[move], dt);
   setStylizedOutlineSize(canvas.height, 1.25);
   shade.scale.set(move === 'beaten' ? 0.85 : 0.45, 0.33, 1);
   if (enemy) shade.position.set(0, 0, 0);
@@ -96,6 +104,10 @@ function draw(move: Move, phase: number, side: View, dt = 0) {
     const tall = ['charge', 'fore', 'hit'].includes(move);
     camera.lookAt(0, tall ? 0.76 : 0.61, 0);
     camera.zoom = (tall ? 2.02 : move === 'beaten' ? 1.98 : 2.3) * Math.min(1, aspect * 0.62);
+  }
+  if (move in rides) {
+    camera.zoom *= move === 'jump' ? 0.705 : 0.84;
+    if (side !== 'game') camera.lookAt(0, 0.818, 0);
   }
   if (enemy) {
     camera.zoom *= enemy.role === 'rollCall' ? 0.59 : 0.74;
@@ -130,6 +142,7 @@ function resize() {
 resize();
 for (const move of [
   'ready',
+  'coast',
   'chapel',
   'pocket',
   'table',
