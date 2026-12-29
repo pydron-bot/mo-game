@@ -9,8 +9,8 @@ A complete small game, about fifteen minutes of dream plus a house to explore: t
 | | What happens |
 | --- | --- |
 | **Title** | Her room at night, rain on the window, the leaf hat on the bedpost. Lacquer creeps over the wall and writes **Mơ**. *Dream · Go on · Settings.* The girl is alive in the picture: she breathes, turns over, tugs at the blanket |
-| **Story, about a minute** | Kitchen, evening, three days before Christmas. A spelling test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says something long that Ella does not understand, then the one word she does, *beautiful*. Ella says "okay", and hates that it is all she has. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
-| **The house** | She can be walked through it before bed: kitchen, living room, her room, hall and backyard, at least 25 things to look at or touch, her hat to paint, one toy to take along. Going to bed starts the dream. [More](plan.md#the-house) |
+| **Story, about a minute** | Kitchen, evening, three days before Christmas. Grandma has come from far away, her suitcase is still in the hall. A spelling test on the table: 98. "And the other two?" somebody asks on the phone about somebody else's kid. Grandma pushes a bowl over, says something long that Ella does not understand, then the one word she does, *beautiful*. Ella says "okay", and hates that it is all she has. Bed. The first gold line runs over the blanket. Four or five moving pictures made of the real models, a few words each. A tap goes on, holding skips it all |
+| **The house** | She can be walked through it before bed: [fifteen rooms and the backyard](house.md), at least 25 things to look at or touch, her hat to paint, one toy to take along. Going to bed starts the dream. [More](plan.md#the-house) |
 | **Learning, inside level 1** | One thing at a time, by doing: move, dash, hit, hold for the strong hit, throw the hat and catch it, gift. Last and most important: **stand still and notice**. Each appears when it is first useful, shows the real button of the phone, keyboard or gamepad in her hands, and goes when it is done. Can be left out and seen again from Settings |
 | **Five levels** | Below. After each one a gift is chosen: three offered, one taken |
 | **A rest** | The chapel, between levels 3 and 4. No fight, nothing to buy |
@@ -57,6 +57,17 @@ The lacquer look of [the pond sheet](art/stage-a.jpg), Ella as close to her shee
 | Leaf, eggshell, rain, sparks | fewer | full | full, with glow and HDR |
 | Limits per picture | 120 draws, 180,000 triangles | 250 draws, 600,000 | 400 draws, 1.5 million |
 
+### Ella up close
+
+| | Triangles of her own, with clothes, hair, hat and staff | Clothes |
+| --- | --- | --- |
+| **Close** (house, story, title, ending, choruses where the view comes near) | up to 30,000 | Real moving cloth: tunic panels, hood, sleeves, trouser legs, blanket. Threads, seams and stitching |
+| **Fight** | 12,000–15,000 | Real moving cloth for the tunic's two panels, ribbon and hair, with fewer points. The weave fades out before it can flicker |
+
+The ink outline comes on top. The detail goes where the eye goes: face, hands and feet, hair, hems and folds. From one to the other without a visible jump. The mirror girl has the same.
+
+Clothes and fabric are the engine's own (`ClothSim`, worn garments, the fabric material), the same for Ella, her family and later games. Fabric is painted, not photographed: cotton of the hoodie, silk of the *áo dài*, knitted cuffs must be told apart and still belong to the lacquer picture. Cloth keeps to the beat and to the body: it never goes through her, never flutters by itself, and calms down with her.
+
 **60 frames per second at every level,** with twenty enemies and a chorus going off. The picture gives way before the speed does. Nothing is compiled during play. First tap to title within 4 s on a fast connection.
 
 ## Everything from the engine, everything editable in Studio
@@ -87,7 +98,7 @@ The rules of the fight stay code, with tests. Their numbers are data.
 | --- | --- | --- | --- |
 | **1 · A strong first level** | The game on the engine's parts · the larger pond · the girl and enemies moving in the fight · fighting to the beat | The girl like her sheet · her moves, fluid · moves of the three enemies | Review, playing, putting together |
 | **2 · Start and end** | Title, settings, pause, learning, levels in order, saving | The kitchen and her room, moving pictures for the story | Story and all words |
-| **3 · The house** | Walking, folding walls, touching things, days that remember, notebook, two small games (golf, karaoke) | The five rooms and their things, sitting, picking up, cooking, waking | Every thing, every line, the words to learn |
+| **3 · The house** | Walking, folding walls, touching things, days that remember, notebook, two small games (golf, karaoke) | The [rooms](house.md) and their things, sitting, picking up, cooking, waking | Every thing, every line, the words to learn |
 | **4 · Levels 2, 3 and 4** | The three places from pieces, lights, rain, traffic | Their models: lanterns, gates, desks, motorbikes and riders | Balance |
 | **5 · Level 5 and the ending** | The golden stage, leaf flaking, the dance battle | The mirror girl and her dance | Ending |
 | **6 · Everything in Studio** | The game reads documents (from step 1 on, not at the end) | The new documents and *Play here* in Studio | The project folder |
