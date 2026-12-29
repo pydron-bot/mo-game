@@ -1,5 +1,13 @@
 # Building Paper kite
 
+[Head and shoulders, four drawing and rig pairs](fit/portrait.jpg) · [Revised bowl pose](fit/lift.jpg) · [Side glance](fit/look.jpg)
+
+Open `/src/people/portrait.html` in development. Add `?night` to check the braid, `?phone` to check the distant mesh and `?webgl` to force WebGL 2. Use `ROADMAP_SHOTS=/tmp/portraits node scripts/mo-portrait.mjs "$ENGINE"` to capture the four pairs and turn the character and key light. The drawing is cropped and magnified from the approved sheet. Each model panel renders at 960 × 960.
+
+The face uses its own skinned draw with continuous lighting and painted shadow under the fringe and chin. The gameplay mesh leaves off freckles. Use `child.portrait` as well as `child.body` for bounds or picking. The hair, clothing and hands remain on the body mesh. The profile still has a sharper nose and less rounded ear than the paper drawing.
+
+## Earlier full-body study
+
 [Approved design direction, source prompts and credits](https://github.com/pydron-bot/mo-game/blob/0938c48f/docs/art/child.md) · [Fitting sheet](child-b2.jpg) · [Wardrobe](child-wardrobe.jpg)
 
 Use a local Fresnel package with the two-tone shader option from 7bcc9865 and the experimental cloth exports from 9dca5e56. The release owner updates the game pin separately. The model uses the standard Fresnel character hierarchy with child-specific offsets and the existing hand sockets. Garments attach to the same skeleton. In metres the hip line is 0.594, knees 0.314, ankles 0.054 and crown 1.28. Extra bones sit at the brows, eyelids, mouth, cheek curl, hair, right fingers and props. The loose hair and single braid use the same guide joints.
