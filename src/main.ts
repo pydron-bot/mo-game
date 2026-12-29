@@ -183,6 +183,7 @@ const btnTitleStory = document.getElementById('btnTitleStory')!;
 const titleFootNote = document.getElementById('titleFootNote')!;
 const houseHud = document.getElementById('houseHud')!;
 const houseRoomTag = document.getElementById('houseRoomTag')!;
+const btnHouseTime = document.getElementById('btnHouseTime')!;
 const btnHouseNotebook = document.getElementById('btnHouseNotebook')!;
 const btnHouseBed = document.getElementById('btnHouseBed')!;
 const btnHouseExit = document.getElementById('btnHouseExit')!;
@@ -548,6 +549,12 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
 btnTitleDream.onclick = () => (shellSave.storySeen ? startDream(true) : openStory(true));
 btnTitleHouse.onclick = () => openHouse('first', 9.2, 3.2);
 btnTitleContinue.onclick = () => startDream(false);
+let houseTimeOfDay: 'morning' | 'evening' = 'morning';
+btnHouseTime.onclick = () => {
+  houseTimeOfDay = houseTimeOfDay === 'morning' ? 'evening' : 'morning';
+  renderer.setHouseTimeOfDay(houseTimeOfDay);
+  btnHouseTime.textContent = houseTimeOfDay === 'morning' ? 'Evening' : 'Morning';
+};
 btnHouseNotebook.onclick = () => openHousePanel('notebook');
 btnHouseBed.onclick = () => startDream(true);
 btnHouseExit.onclick = () => setShellMode('title');
@@ -1043,6 +1050,11 @@ requestAnimationFrame(frame);
   houseSetFocus: (itemId: string | null) => {
     houseFocusItemId = itemId;
     renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  },
+  houseSetTime: (mode: 'morning' | 'evening') => {
+    houseTimeOfDay = mode;
+    renderer.setHouseTimeOfDay(mode);
+    btnHouseTime.textContent = mode === 'morning' ? 'Evening' : 'Morning';
   },
   houseSetReverse: (v: boolean) => {
     houseReverseView = v;

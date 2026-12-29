@@ -22,10 +22,200 @@ const WORD_LABELS: Record<string, string> = {
 
 const MAGNET_PALETTE = ['#e54e8a', '#3b82d6', '#e6a828', '#48a45e', '#d95338', '#8a58c8'];
 
+function makeHeadlessFallback(): THREE.DataTexture {
+  const dt = new THREE.DataTexture(new Uint8Array([220, 212, 200, 255]), 1, 1);
+  dt.colorSpace = THREE.SRGBColorSpace;
+  dt.needsUpdate = true;
+  return dt;
+}
+
+function finalizeRepeatTex(canvas: HTMLCanvasElement, repeatX: number, repeatY: number): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Honey-oak wood plank floor texture (world-scaled repeating boards with seams & faint grain). */
+export function createWoodFloorTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const rows = 8;
+  const rh = c.height / rows;
+  const tones = ['#c8a274', '#be9668', '#cfa97c', '#b78e60', '#c69f70'];
+  for (let r = 0; r < rows; r++) {
+    const offset = ((r * 97) % 128);
+    const cols = 2;
+    const cw = c.width / cols;
+    for (let k = -1; k <= cols; k++) {
+      const x = k * cw + offset;
+      ctx.fillStyle = tones[(r * 3 + k + 5) % tones.length];
+      ctx.fillRect(x, r * rh, cw, rh);
+      // Faint horizontal grain streaks
+      ctx.fillStyle = 'rgba(110,72,38,0.08)';
+      for (let g = 0; g < 4; g++) {
+        ctx.fillRect(x, r * rh + 4 + g * 7, cw, 1.5);
+      }
+      // Subtle board bevel seam + butt joint
+      ctx.fillStyle = 'rgba(84,56,30,0.28)';
+      ctx.fillRect(x, r * rh, cw, 2);
+      ctx.fillRect(x, r * rh, 2, rh);
+    }
+  }
+  return finalizeRepeatTex(c, 0.55, 0.55);
+}
+
+/** Soft woven oatmeal-cream carpet texture for upstairs bedrooms, hall & stairs. */
+export function createCarpetTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#e5dac8';
+  ctx.fillRect(0, 0, 128, 128);
+  let seed = 42;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 650; i++) {
+    const x = Math.floor(rnd() * 128);
+    const y = Math.floor(rnd() * 128);
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(182,164,140,0.22)' : 'rgba(255,250,242,0.25)';
+    ctx.fillRect(x, y, 3, 2);
+  }
+  ctx.fillStyle = 'rgba(170,152,130,0.09)';
+  for (let y = 0; y < 128; y += 8) ctx.fillRect(0, y, 128, 1);
+  return finalizeRepeatTex(c, 0.8, 0.8);
+}
+
+/** Warm cream-gray stone tile grid for kitchen, laundry & bathrooms. */
+export function createTileFloorTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#cbc3b7';
+  ctx.fillRect(0, 0, 256, 256);
+  const step = 64;
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    ctx.fillStyle = (x + y) % 2 === 0 ? '#d8d0c4' : '#cfc7bb';
+    ctx.fillRect(x * step + 2, y * step + 2, step - 4, step - 4);
+  }
+  ctx.fillStyle = 'rgba(110,104,96,0.34)';
+  for (let i = 0; i <= 4; i++) {
+    ctx.fillRect(0, i * step, 256, 2);
+    ctx.fillRect(i * step, 0, 2, 256);
+  }
+  return finalizeRepeatTex(c, 0.55, 0.55);
+}
+
+/** Speckled cream quartz stone countertop texture for the kitchen island & counters. */
+export function createStoneCounterTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#f2eee7';
+  ctx.fillRect(0, 0, 128, 128);
+  // Soft grey marble veins
+  ctx.strokeStyle = 'rgba(155,150,145,0.22)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(0, 24); ctx.bezierCurveTo(42, 40, 82, 12, 128, 56); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 88); ctx.bezierCurveTo(50, 72, 92, 110, 128, 96); ctx.stroke();
+  let seed = 99;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 240; i++) {
+    ctx.fillStyle = rnd() > 0.4 ? 'rgba(130,126,122,0.18)' : 'rgba(255,255,255,0.45)';
+    ctx.fillRect(rnd() * 128, rnd() * 128, 2, 2);
+  }
+  return finalizeRepeatTex(c, 1.4, 1.4);
+}
+
+/** Winter sage grass lawn with subtle frost blades visible through the bay window & patio door. */
+export function createWinterLawnTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#5c7258';
+  ctx.fillRect(0, 0, 256, 256);
+  let seed = 77;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 1200; i++) {
+    const x = rnd() * 256, y = rnd() * 256;
+    const pick = rnd();
+    ctx.fillStyle = pick < 0.14 ? 'rgba(220,232,238,0.45)' : pick < 0.55 ? 'rgba(72,96,66,0.55)' : 'rgba(108,132,92,0.48)';
+    ctx.fillRect(x, y, 2, 6);
+  }
+  return finalizeRepeatTex(c, 18.0, 15.0);
+}
+
+/** Winter sky backdrop texture switching cleanly between pale morning & cozy starry evening. */
+export function createSkyBackdropTexture(): {
+  texture: THREE.Texture;
+  draw(timeOfDay: 'morning' | 'evening'): void;
+} {
+  if (typeof document === 'undefined') {
+    const dt = makeHeadlessFallback();
+    return { texture: dt, draw: () => {} };
+  }
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const draw = (mode: 'morning' | 'evening') => {
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    if (mode === 'morning') {
+      g.addColorStop(0, '#9bc0e0');
+      g.addColorStop(0.55, '#cfe0ee');
+      g.addColorStop(1, '#f4e6d2');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+      // Soft hazy winter morning sun glow
+      const sg = ctx.createRadialGradient(360, 140, 6, 360, 140, 90);
+      sg.addColorStop(0, 'rgba(255,250,230,0.85)');
+      sg.addColorStop(1, 'rgba(255,250,230,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, 512, 256);
+      // Soft wispy clouds
+      ctx.fillStyle = 'rgba(255,252,248,0.6)';
+      for (const [cx, cy, r] of [[110, 80, 26], [142, 74, 32], [176, 82, 24], [300, 62, 22], [328, 58, 28]] as const) {
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      g.addColorStop(0, '#101830');
+      g.addColorStop(0.58, '#1e2c4e');
+      g.addColorStop(1, '#3b4b6b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+      // Tiny winter stars
+      let s = 31;
+      const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+      ctx.fillStyle = 'rgba(240,245,255,0.85)';
+      for (let i = 0; i < 65; i++) {
+        const sx = rnd() * 512, sy = rnd() * 145;
+        const sr = rnd() > 0.8 ? 2 : 1.1;
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      }
+      // Pale winter moon
+      ctx.fillStyle = '#eef4ff';
+      ctx.beginPath(); ctx.arc(140, 72, 20, 0, Math.PI * 2); ctx.fill();
+    }
+    texture.needsUpdate = true;
+  };
+  draw('morning');
+  return { texture, draw };
+}
+
 export function createFridgeMagnetsTexture(): {
-  texture: THREE.CanvasTexture;
+  texture: THREE.Texture;
   draw(learnedIds: readonly string[]): void;
 } {
+  if (typeof document === 'undefined') return { texture: makeHeadlessFallback(), draw: () => {} };
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 384;
@@ -98,9 +288,10 @@ export function createFridgeMagnetsTexture(): {
 }
 
 export function createGeckoTvTexture(): {
-  texture: THREE.CanvasTexture;
+  texture: THREE.Texture;
   draw(elapsed: number): void;
 } {
+  if (typeof document === 'undefined') return { texture: makeHeadlessFallback(), draw: () => {} };
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 144;
