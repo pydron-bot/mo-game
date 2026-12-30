@@ -217,9 +217,32 @@ export class DreamMagic {
     await renderer.compileAsync(this.compositeScene, this.compositeCamera);
     const prevTarget = renderer.getRenderTarget();
     const prevAutoClear = renderer.autoClear;
+    const savedCull: Array<[THREE.Object3D, boolean]> = [];
+    const savedVis: Array<[THREE.Object3D, boolean]> = [];
+    const savedCount: Array<[THREE.InstancedMesh, number]> = [];
+    const showForWarm = (root: THREE.Object3D) => {
+      root.traverse((o) => {
+        if (!o.visible) {
+          savedVis.push([o, false]);
+          o.visible = true;
+        }
+        if (o.frustumCulled) {
+          savedCull.push([o, true]);
+          o.frustumCulled = false;
+        }
+        const im = o as THREE.InstancedMesh;
+        if (im.isInstancedMesh && im.count === 0 && im.instanceMatrix && im.instanceMatrix.count > 0) {
+          savedCount.push([im, 0]);
+          im.count = 1;
+        }
+      });
+    };
+    showForWarm(scene);
+    showForWarm(lightsGroup);
     try {
-      // Pre-render the full visible scene into targetA & composite quad once at load time so
-      // falling asleep / waking compiles 0 pipelines during play!
+      // Pre-render the full visible scene (with culling off & hidden dream/pond/gear variants shown)
+      // into targetA & targetB plus the wet-ink composite and lights overlay so falling asleep / waking
+      // compiles 0 pipelines!
       renderer.setRenderTarget(this.targetA);
       renderer.clear();
       renderer.render(scene, camera);
@@ -233,7 +256,7 @@ export class DreamMagic {
       renderer.render(this.compositeScene, this.compositeCamera);
 
       const lightsParent = lightsGroup.parent;
-      const savedVis = lightsGroup.visible;
+      const prevLightsVis = lightsGroup.visible;
       lightsGroup.visible = true;
       this.lightsOverlayScene.add(lightsGroup);
       renderer.setRenderTarget(null);
@@ -241,8 +264,11 @@ export class DreamMagic {
       renderer.clearDepth();
       renderer.render(this.lightsOverlayScene, camera);
       if (lightsParent) lightsParent.add(lightsGroup);
-      lightsGroup.visible = savedVis;
+      lightsGroup.visible = prevLightsVis;
     } finally {
+      for (const [im, c] of savedCount) im.count = c;
+      for (const [o, c] of savedCull) o.frustumCulled = c;
+      for (const [o, v] of savedVis) o.visible = v;
       renderer.autoClear = prevAutoClear;
       renderer.setRenderTarget(prevTarget);
     }

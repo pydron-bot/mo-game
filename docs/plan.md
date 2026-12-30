@@ -2,9 +2,11 @@
 
 [The demo we are building now](demo.md) · [Drawings](art/README.md)
 
+> **New direction since December 30, 2026: the dreams are [stories, puzzles and short films](dreams.md), not fights.** Everything below about fights, enemies, weapons, gifts, waves and losing is history and is not built any further. The family, the house, the look, the faith and the Vietnamese words stay as written.
+
 *Working title. **Mơ** is Vietnamese for "to dream". Without its accent it is only "Mo", which is what the first enemy tries to make of it.*
 
-An action rogue-lite. **Ella**, a Vietnamese-American girl, grows up by day and fights by night. At the start, and in the whole demo, she is eight. Whoever plays learns some Vietnamese with her. Every fight is a dream, and every enemy is a trouble she carries. When she loses, she wakes up.
+A story game. **Ella**, a Vietnamese-American girl, grows up by day and dreams by night. At the start, and in the whole demo, she is eight. Whoever plays learns some Vietnamese with her. Every dream is a small story about a trouble she carries, told in scenes, puzzles and short films.
 
 **Status:** in work. The fight is playable in one finished room. The first goal is one playable night, about ten minutes long, on phones and computers.
 

@@ -333,6 +333,7 @@ export const DEFAULT_LEVELS: LevelDoc[] = [
     weather: 'steam',
     mood: POND_MOOD,
     musicId: 'mo-pond-night',
+    musicCues: worldTrack('kitchen'),
     introLine: 'Giant kitchen — steam rises and hides the floor.',
   },
   {
@@ -390,6 +391,7 @@ export const DEFAULT_LEVELS: LevelDoc[] = [
     weather: 'clear',
     mood: POND_MOOD,
     musicId: 'mo-pond-night',
+    musicCues: worldTrack('market'),
     introLine: '4 AM market — hit awnings to drop them on troubles.',
   },
   {

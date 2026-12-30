@@ -798,7 +798,6 @@ export class MoRenderer {
     if (this.lacquer) this.lacquer.setPondVisible(true);
     this.cast.group.visible = true;
     this.dreamMagic.prepareForWarmup();
-    await this.dreamMagic.warmComposite(this.pipeline.renderer, this.scene, this.camera, this.lights.group);
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
@@ -807,6 +806,9 @@ export class MoRenderer {
       settleFrames: 1,
       awaitGpu: true,
     });
+    // Warm the wet-ink passage targets (`rgba8unorm`), composite quad, and lights overlay AFTER
+    // `pipeline.prewarm()` so every house + dream material matches the live bindings/environment!
+    await this.dreamMagic.warmComposite(this.pipeline.renderer, this.scene, this.camera, this.lights.group);
     this.cast.group.visible=false;
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);
@@ -1070,6 +1072,7 @@ export class MoRenderer {
     // The look follows like the camera, or the picture would jerk when a talk begins.
     this.homeAim.lerp(this.tmpV.set(lookX, lookY, lookZ), dt === 0 || focusItemId ? 1 : Math.min(1, dt * (talk ? 5 : 14)));
     this.camera.lookAt(this.homeAim);
+    this.houseView.cullRoomsByCamera(this.camera);
     this.camera.up.set(0, 1, 0);
     this.houseView.setView(drawX, y, drawZ, camX, camZ, !inFocus || Boolean(talk));
     if (this.dreamMagic.isPassageActive()) {
@@ -1492,8 +1495,8 @@ export class MoRenderer {
         fg.children[1].scale.setScalar(0.94 + Math.sin(this.elapsedSec * 2.2 + fireIdx) * 0.06);
         continue;
       }
-      // Hide duplicate box mesh when lacquer prop already drew the jetty/sunken wall/pier!
-      if (this.lacquerMode && (o.kind === 'block') && state.props.length > 0) {
+      // Hide duplicate box mesh when lacquer env already renders interactive awnings or breathing steam!
+      if (this.lacquerMode && ((o.kind === 'block' && state.props.length > 0) || (isMarket && o.kind === 'awning') || (isGiantKitchen && o.kind === 'steam'))) {
         m.visible = false;
         continue;
       }
@@ -1835,16 +1838,22 @@ export class MoRenderer {
       this.rimLight.intensity = 1.52;
       this.mirrorEnv.sync(dt, mPhase, this.calmMode, state.px);
     } else if (isMarket) {
-      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x16182c);
-      this.rimLight.color.setHex(0xffcf88);
-      this.rimLight.intensity = 1.48;
-      if (state.shakeMag > 0.08 || state.chorusTimer > 0) this.market.triggerAwningDrop(state.px, state.pz);
-      this.market.sync(dt);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x181a30);
+      this.rimLight.color.setHex(0xffca78);
+      this.rimLight.intensity = 1.62;
+      this.keyLight.color.setHex(0xffe2b4);
+      this.hemiLight.color.setHex(0xcbd4f0);
+      if (this.scene.fog) this.scene.fog.color.setHex(0x1e1f36);
+      if (state.chorusTimer > 0) this.market.triggerAwningDrop(state.px, state.pz);
+      this.market.sync(dt, state.obstacles);
     } else if (isGiantKitchen) {
-      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x2d241e);
-      this.rimLight.color.setHex(0xffe0aa);
-      this.rimLight.intensity = 1.45;
-      this.giantKitchen.sync(dt);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x241e19);
+      this.rimLight.color.setHex(0xffdca0);
+      this.rimLight.intensity = 1.58;
+      this.keyLight.color.setHex(0xffe8c4);
+      this.hemiLight.color.setHex(0xa8c0d8);
+      if (this.scene.fog) this.scene.fog.color.setHex(0x241e19);
+      this.giantKitchen.sync(dt, state.obstacles, state.time);
     } else if (isStreet) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x0e1120);
       this.rimLight.color.setHex(0xffd896);
@@ -1945,6 +1954,10 @@ export class MoRenderer {
 
   triggerDeskFold(x: number, z: number, strength = 1.25) {
     this.classroom.triggerFoldWave(x, z, strength);
+  }
+
+  triggerAwningDrop(x: number, z: number) {
+    this.market.triggerAwningDrop(x, z);
   }
 
   ellaStats() {

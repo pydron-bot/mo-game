@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { texture, uv, vec2 } from 'three/tsl';
+import type { RectObstacle } from '../rules/types';
 
 interface GeoBatch { pos: number[]; norm: number[]; col: number[]; idx: number[]; }
 const _c = new THREE.Color();
@@ -128,12 +129,17 @@ export class MarketEnv {
   private readonly awningsIM: THREE.InstancedMesh;
   private readonly bulbsIM: THREE.InstancedMesh;
   private readonly steamIM: THREE.InstancedMesh;
+  private readonly arenaAwnings: { group: THREE.Group; canopy: THREE.Mesh; zone: THREE.Mesh; drop: number; key: string }[] = [];
+  private readonly arenaCanopyMat: THREE.MeshLambertNodeMaterial;
+  private readonly arenaZoneMat: THREE.MeshBasicNodeMaterial;
+  private readonly solidMatRef: THREE.MeshLambertNodeMaterial;
   private readonly awnings: AwningSlot[] = [];
   private elapsed = 0;
 
   constructor(solidMat: THREE.MeshLambertNodeMaterial, glowMat: THREE.MeshBasicNodeMaterial) {
     this.group.name = 'mo-morning-market';
     this.group.visible = false;
+    this.solidMatRef = solidMat;
 
     const sB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
     const gB: GeoBatch = { pos: [], norm: [], col: [], idx: [] };
@@ -257,6 +263,40 @@ export class MarketEnv {
     this.steamIM = new THREE.InstancedMesh(stGeo, new THREE.MeshBasicNodeMaterial({ map: this.poolTex, color: 0xf8f2ea, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }), 6);
     this.steamIM.frustumCulled = false;
     this.group.add(this.steamIM);
+
+    // Interactive arena awning stalls (reusing shared `solidMat` + `poolTex` → zero extra shader compiles!).
+    this.arenaCanopyMat = new THREE.MeshLambertNodeMaterial({ color: 0xd4583b });
+    this.arenaZoneMat = new THREE.MeshBasicNodeMaterial({
+      color: 0xffc856, transparent: true, opacity: 0.40, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const poleGeo = new THREE.CylinderGeometry(0.055, 0.068, 2.35, 6);
+    const poleCol = new Float32Array(poleGeo.attributes.position.count * 3);
+    const pc = new THREE.Color('#c69a5c');
+    for (let i = 0; i < poleGeo.attributes.position.count; i++) {
+      poleCol[i * 3] = pc.r; poleCol[i * 3 + 1] = pc.g; poleCol[i * 3 + 2] = pc.b;
+    }
+    poleGeo.setAttribute('color', new THREE.BufferAttribute(poleCol, 3));
+    const canopyGeo = new THREE.BoxGeometry(1, 0.14, 1);
+    const zoneGeo = new THREE.PlaneGeometry(1, 1);
+    zoneGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 6; i++) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      const canopy = new THREE.Mesh(canopyGeo, this.arenaCanopyMat);
+      canopy.position.set(0, 2.32, 0);
+      grp.add(canopy);
+      const zone = new THREE.Mesh(zoneGeo, this.arenaZoneMat);
+      zone.position.set(0, 0.03, 0);
+      grp.add(zone);
+      for (const [px, pz] of [[-0.46, -0.42], [0.46, -0.42], [-0.46, 0.42], [0.46, 0.42]] as const) {
+        const pole = new THREE.Mesh(poleGeo, this.solidMatRef);
+        pole.position.set(px, 1.18, pz);
+        pole.userData.corner = [px, pz];
+        grp.add(pole);
+      }
+      this.group.add(grp);
+      this.arenaAwnings.push({ group: grp, canopy, zone, drop: 0, key: '' });
+    }
   }
 
   private writeAwnings() {
@@ -278,7 +318,7 @@ export class MarketEnv {
 
   setVisible(v: boolean) { this.group.visible = v; }
 
-  sync(dt: number) {
+  sync(dt: number, obstacles: readonly RectObstacle[] = []) {
     this.elapsed += dt;
     let dirty = false;
     for (const a of this.awnings) {
@@ -293,6 +333,38 @@ export class MarketEnv {
       this.steamIM.setMatrixAt(i, _m);
     }
     this.steamIM.instanceMatrix.needsUpdate = true;
+
+    // Sync interactive cut-down awning stalls inside the combat lanes.
+    let slotIdx = 0;
+    for (let i = 0; i < obstacles.length && slotIdx < this.arenaAwnings.length; i++) {
+      const o = obstacles[i];
+      if (o.kind !== 'awning') continue;
+      const slot = this.arenaAwnings[slotIdx++];
+      slot.group.visible = true;
+      slot.group.position.set(o.x, 0, o.z);
+      const target = o.fallen ? 1 : 0;
+      const key = `${o.x.toFixed(1)}:${o.z.toFixed(1)}`;
+      if (slot.key !== key) { slot.key = key; slot.drop = target; }
+      slot.drop += (target - slot.drop) * Math.min(1, dt * 11);
+      const w = o.hw * 2;
+      const d = o.hh * 2;
+      slot.canopy.scale.set(w * 1.06, 1, d * 1.06);
+      slot.canopy.position.set(0, 2.32 - slot.drop * 2.14, 0);
+      slot.canopy.rotation.set(slot.drop * 0.16, 0, (slotIdx % 2 === 0 ? 1 : -1) * (0.10 + slot.drop * 0.12));
+      slot.zone.visible = slot.drop < 0.92;
+      const pulse = 0.97 + Math.sin(this.elapsed * 3.2 + slotIdx) * 0.04;
+      slot.zone.scale.set(w * 1.12 * pulse, d * 1.12 * pulse, 1);
+      for (const ch of slot.group.children) {
+        const corner = ch.userData.corner as [number, number] | undefined;
+        if (!corner) continue;
+        ch.position.set(corner[0] * w, 1.18 - slot.drop * 0.85, corner[1] * d);
+        ch.rotation.z = slot.drop * (corner[0] < 0 ? 0.65 : -0.65);
+        ch.visible = slot.drop < 0.95;
+      }
+    }
+    for (let i = slotIdx; i < this.arenaAwnings.length; i++) {
+      this.arenaAwnings[i].group.visible = false;
+    }
   }
 
   dispose() {
@@ -300,6 +372,8 @@ export class MarketEnv {
     this.floorTex.dispose(); this.floorMat.dispose();
     this.skyTex.dispose(); this.skyMat.dispose();
     this.poolTex.dispose(); this.poolMat.dispose();
+    this.arenaCanopyMat.dispose();
+    this.arenaZoneMat.dispose();
     (this.awningsIM.material as THREE.Material).dispose();
     (this.bulbsIM.material as THREE.Material).dispose();
     (this.steamIM.material as THREE.Material).dispose();
