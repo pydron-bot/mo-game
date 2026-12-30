@@ -3,7 +3,7 @@ import { attribute, normalView, smoothstep, texture, uniform, uv, vec2 } from 't
 import { makeShell, inkMesh } from '../child/ink';
 import { Pattern } from '../child/pattern';
 import { youngerRig, type Age } from './rig';
-import { faces, portrait, hair, features, moods, slim, type Mood } from './face';
+import { faces, portrait, hair, features, moods, type Mood } from './face';
 import { clothes } from './clothes';
 
 export function createYounger(age: Age, close = false) {
@@ -41,14 +41,14 @@ export function createYounger(age: Age, close = false) {
   const p = new Pattern(close);
   features(p, age);
   hair(p, age);
-  const hairGeometry = slim(p.geometry(), age);
+  const hairGeometry = p.geometry();
   const { color, uv: coords } = hairGeometry.attributes;
   for (let i = 0; i < color.count; i++) {
     if (hairGeometry.userData.parts[i] !== 'hair') continue;
     const shine =
-      0.73 +
-      0.34 * Math.sin(coords.getY(i) * Math.PI) +
-      0.28 * Math.cos(coords.getX(i) * Math.PI * 8 + coords.getY(i) * 3);
+      0.86 +
+      0.2 * Math.sin(coords.getY(i) * Math.PI) +
+      0.1 * Math.cos(coords.getX(i) * Math.PI * 8 + coords.getY(i) * 3);
     color.setXYZ(i, color.getX(i) * shine, color.getY(i) * shine, color.getZ(i) * shine);
   }
   const atlas = faces(age, close);
@@ -73,7 +73,7 @@ export function createYounger(age: Age, close = false) {
   const parts = [body.geometry, head.geometry, locks.geometry];
   const solid =
     (age === 'toddler' ? crayon.index!.count / 3 : 0) + parts.reduce((n, g) => n + g.index!.count / 3, 0);
-  const shell = makeShell(parts, (close ? 12000 : 6000) - solid);
+  const shell = makeShell(parts, (close ? 20000 : 9000) - solid);
   const ink = inkMesh(body, shell);
   group.add(ink);
   const stats = { solid, ink: shell.index!.count / 3, triangles: solid + shell.index!.count / 3 };

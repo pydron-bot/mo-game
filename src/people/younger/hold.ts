@@ -18,7 +18,8 @@ export function carry(adult: Adult, baby: Younger, time: number) {
   const b = adult.bones,
     phase = (time * 2 * Math.PI) / moves.baby.held;
   adult.pose('breathe', (time * actions.breathe) / moves.baby.held);
-  b.head.rotation.set(0.12, 0.32, -0.07);
+  // Grandma is the smallest. She looks over the baby's hair, so that her glasses clear it.
+  b.head.rotation.set(adult.who === 'grandma' ? -0.02 : 0.12, 0.32, adult.who === 'grandma' ? 0.02 : -0.07);
   adult.detail({ horizontal: 0.65, vertical: -0.62, grip: 0.14 });
   const shoulder = b.upperArmL.getWorldPosition(new V()),
     rotation = adult.group.getWorldQuaternion(new T.Quaternion());

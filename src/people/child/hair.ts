@@ -58,7 +58,7 @@ function strand(
 }
 
 // Turn the completed loops and knot together, so the ribbon keeps its volume.
-function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: number, turn = 0) {
+export function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: number, turn = 0) {
   const start = g.points.length;
   const pink = 0xfa6b8f;
   g.ink = 'bow';

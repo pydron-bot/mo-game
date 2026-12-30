@@ -1,14 +1,15 @@
 import { Pattern, fade, type Binding, type Point } from '../child/pattern';
-import { oval, skin } from '../family/rig';
+import { oval } from '../family/rig';
+import { flesh as skin } from './face';
 import { sizes, sides, type Age } from './rig';
 
 export function clothes(age: Age, close: boolean) {
   const g = new Pattern(close),
     d = sizes[age],
     baby = age === 'baby';
-  const shirt = baby ? 0xfca3ab : 0xf04668,
-    rib = baby ? 0xe97f89 : 0xcd3556,
-    pants = baby ? shirt : 0x302932;
+  const shirt = baby ? 0xfba6ae : 0xf2587c,
+    rib = baby ? 0xec8792 : 0xd6426a,
+    pants = baby ? shirt : 0x3a343a;
   const { shoulder: y, hip: h, knee: k, ankle: a, wrist: w, elbow: e, belly: r } = d;
   const body: Binding = ([, v]) =>
     v < (h + y) / 2
@@ -16,8 +17,9 @@ export function clothes(age: Age, close: boolean) {
       : ['spine', 'chest', fade(v, (h + y) / 2, y - 26)];
   g.ink = 'body';
   g.loft('neck', skin, [
-    [y + 4, 42, 40],
-    [d.chin + 32, 41, 39],
+    [y + 2, 52, 50],
+    [y + 16, 40, 40, 0, 2],
+    [d.chin + 32, baby ? 38 : 33, 36],
   ]);
   g.loft(
     body,
@@ -27,17 +29,33 @@ export function clothes(age: Age, close: boolean) {
       [baby ? h - 28 : h + 19, r - 10, 79],
       [h + 43, r, 86, 0, 6],
       [h + 88, r - 7, 79, 0, 5],
-      [y - 30, r - 14, 63],
-      [y + 3, d.arm + 6, 58],
-      [y + 23, 45, 46],
+      [y - 30, r - 14, 65],
+      [y - 4, d.arm + 3, 59],
+      [y + 9, d.arm - 10, 54],
+      [y + 17, 48, 48],
     ],
     12,
   );
-  g.loft('chest', rib, [
-    [y + 11, 56, 54],
-    [y + 16, 56, 54],
-    [y + 26, 45, 44],
-  ]);
+  // A soft round neckband, lower in front.
+  const band = [
+    [-4, -7],
+    [5, -5],
+    [7, 3],
+    [1, 8],
+    [-7, 5],
+  ];
+  g.surface(
+    close ? 26 : 14,
+    band.length - 1,
+    'chest',
+    rib,
+    (u, _v, _i, j) => {
+      const a = u * 2 * Math.PI,
+        [out, up] = band[j];
+      return [(49 + out) * Math.sin(a), y + (baby ? 24 : 17) + up - 9 * Math.cos(a), (48 + out) * Math.cos(a) + 3];
+    },
+    true,
+  );
   g.loft('hips', pants, [
     [h - 55, 25, 42],
     [h - 38, r - 19, 72],
@@ -52,7 +70,7 @@ export function clothes(age: Age, close: boolean) {
         body,
         rib,
         [
-          [x, y + 11, 54],
+          [x, y + 5, 56],
           [x, y - 31, 64],
           [x, h + 87, 85],
           [x, h + 41, 93],
@@ -61,7 +79,7 @@ export function clothes(age: Age, close: boolean) {
         ],
         1.3,
       );
-    oval(g, 'chest', 0xffd1bf, [0, y + 10, 54], [5, 5, 3], 6, 3);
+    oval(g, 'chest', 0xffd1bf, [0, y - 5, 62], [6, 6, 3], 6, 3);
   } else {
     g.loft(
       body,
@@ -103,9 +121,11 @@ export function clothes(age: Age, close: boolean) {
       [w + 22, 36, 36, b, 5],
       [e - 15, 35, 35, v + s * 6],
       [e + 15, 34, 36, v - s * 5],
-      [y - 9, 36, 38, u],
-      [y + 10, 25, 31, u - s * 6],
-      [y + 19, 2, 6, u - s * 16],
+      [y - 28, 37, 39, u + s * 5],
+      [y - 9, 33, 37, u - s * 2],
+      [y + 5, 25, 32, u - s * 11],
+      [y + 13, 13, 21, u - s * 22],
+      [y + 16, 0, 0, u - s * 32],
     ]);
     g.loft(`lowerArm${side}`, rib, [
       [w - 2, 28, 28, b, 5],
@@ -125,12 +145,12 @@ export function clothes(age: Age, close: boolean) {
         hand,
         skin,
         [
-          [b + s * 6, w - 29, 7 + i * 12],
-          [b + s * 4, w - 46, 8 + i * 12],
-          [b - s * 5, w - 57 + 4 * i * i, 8 + i * 12],
+          [b + s * 5, w - 26, 7 + i * 13],
+          [b + s * 4, w - 40, 8 + i * 13],
+          [b, w - 50 + 3 * i * i, 8 + i * 12],
         ],
-        8,
-        5,
+        9.5,
+        7,
         5,
       );
     g.ink = 'body';

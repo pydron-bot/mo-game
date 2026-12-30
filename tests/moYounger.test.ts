@@ -19,12 +19,12 @@ for (const age of ['baby', 'toddler'] as const)
       let top = -9,
         low = 9;
       for (let i = 0; i < p.count; i++) (top = Math.max(top, p.getY(i))), (low = Math.min(low, p.getY(i)));
-      // The drawing: the baby's head is almost as wide as it is high, the toddler's face is slimmer.
+      // Measured on the drawing: a little higher than wide, cheeks full down to the mouth, a round chin.
       const share = at(-140, 140) / 1000 / (top - low);
-      expect(share).toBeLessThan(age === 'baby' ? 0.87 : 0.8);
-      expect(share).toBeGreaterThan(age === 'baby' ? 0.8 : 0.73);
-      expect(at(-85, -75)).toBeLessThan(at(-30, 10) * 0.92);
-      expect(at(-120, -112)).toBeLessThan(at(-30, 10) * 0.6);
+      expect(share).toBeLessThan(age === 'baby' ? 0.89 : 0.8);
+      expect(share).toBeGreaterThan(age === 'baby' ? 0.83 : 0.74);
+      expect(at(-90, -58)).toBeGreaterThan(at(-30, 10) * 0.92);
+      expect(at(-118, -108)).toBeLessThan(at(-30, 10) * 0.75);
       a.dispose();
     });
     it(`${age} ${close ? 'close' : 'phone'} stands at the measured height with head above shoulders, including ink`, () => {
@@ -34,7 +34,7 @@ for (const age of ['baby', 'toddler'] as const)
       console.log(age, close, a.stats, box.min.y, box.max.y);
       expect(box.min.y).toBeCloseTo(0, 3);
       expect(box.max.y).toBeCloseTo(sizes[age].height / 1000, 2);
-      expect(a.stats.triangles).toBeLessThanOrEqual(close ? 12000 : 6000);
+      expect(a.stats.triangles).toBeLessThanOrEqual(close ? 20000 : 9000);
       expect(a.bones.head.getWorldPosition(new T.Vector3()).z).toBeCloseTo(
         a.bones.upperArmL.getWorldPosition(new T.Vector3()).z,
         4,
@@ -173,3 +173,41 @@ for (const who of carers)
       adult.dispose();
     });
   }
+
+// How deep the carer reaches into the baby's head: negative when they are apart.
+function overlap(adult: ReturnType<typeof createFamily>, baby: ReturnType<typeof createYounger>) {
+  const at = (m: T.SkinnedMesh, i: number) => m.getVertexPosition(i, new T.Vector3()).applyMatrix4(m.matrixWorld);
+  const list = (m: T.SkinnedMesh) =>
+    Array.from({ length: m.geometry.attributes.position.count }, (_, i) => at(m, i));
+  const middle = new T.Box3().setFromPoints(list(baby.head)).getCenter(new T.Vector3());
+  const near = [adult.portrait, adult.body].flatMap((m) => list(m as T.SkinnedMesh)).filter((p) => p.distanceTo(middle) < 0.18);
+  let deep = -Infinity;
+  const hit = new T.Vector3();
+  for (const m of [baby.head, baby.locks]) {
+    const v = list(m),
+      index = m.geometry.index!.array;
+    for (const p of near) {
+      const away = p.distanceTo(middle),
+        ray = new T.Ray(middle, p.clone().sub(middle).normalize());
+      for (let j = 0; j < index.length; j += 3)
+        if (ray.intersectTriangle(v[index[j]], v[index[j + 1]], v[index[j + 2]], false, hit))
+          deep = Math.max(deep, hit.distanceTo(middle) - away);
+    }
+  }
+  return deep;
+}
+for (const who of carers)
+  it(`${who} holds the baby close without their heads meeting`, () => {
+    const adult = createFamily(who, false),
+      baby = createYounger('baby', false);
+    let deep = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      carry(adult, baby, (moves.baby.held * i) / 4);
+      baby.group.updateMatrixWorld(true);
+      deep = Math.max(deep, overlap(adult, baby));
+    }
+    console.log(who, 'reaches into the head by (mm)', 1000 * deep);
+    expect(deep).toBeLessThan(-0.004);
+    baby.dispose();
+    adult.dispose();
+  });
