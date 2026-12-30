@@ -1,6 +1,6 @@
 {
   "name": "mo-game",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "Mơ: a rogue-lite in a dream, built on Fresnel Engine.",

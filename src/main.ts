@@ -96,6 +96,7 @@ const renderer = await MoRenderer.create(
 const audio = new MoAudio(touchForced || settings.pictureTier === 'phone');
 renderer.setSideView(sideViewStart);
 renderer.onTelegraphStart = (heavy) => audio.telegraph(heavy);
+renderer.onLightsCome = () => audio.tinyBells();
 
 const startSeed = params.has('seed') ? Number(params.get('seed')) | 0 : (Math.floor(Date.now() / 1000) & 0x7fffffff);
 let sim = new MoSim(startSeed, {}, {
@@ -1299,6 +1300,7 @@ requestAnimationFrame(frame);
     houseFocusItemId = itemId;
     renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
   },
+  lights: () => renderer.lightsStats(),
   houseSetTime: (mode: 'morning' | 'evening') => {
     houseTimeOfDay = mode;
     renderer.setHouseTimeOfDay(mode);

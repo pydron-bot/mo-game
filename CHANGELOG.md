@@ -1,5 +1,12 @@
 # Changes
 
+## 0.11.0 · 2026-12-30 · Two lights
+
+- **Her little sister and Grandpa are with Ella now, as two lights.** Her sister is a pearl with wings like peach blossom petals, a thin gold ring and tiny sparks behind her. She circles Ella, looks at things, visits the star and rests at Ella's hood. Grandpa is a star lantern, *đèn ông sao*, that hangs a little ahead of her and swings as if a hand carried it. At home they come in the evening. In a dream they walk in with her, leave before the fight, and are there again when it is over or when she wakes.
+- Nothing can hurt them, they strike nobody and give no strength. They are company.
+- **At rest Ella holds her head level.** She used to tilt it at least ten degrees to one side, because she borrowed the pose for looking up at a grown-up. She now turns toward what she looks at, and her eyes follow her sister.
+- Three draws and one material for both lights. No lamp is added, so nothing is prepared during play.
+
 ## 0.10.1 · 2026-12-30
 
 - **She comes to rest.** When Ella stops walking or running, she takes one last short step and stands on both feet. Before, her legs froze in the middle of a stride when something to touch was near.

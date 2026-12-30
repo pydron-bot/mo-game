@@ -119,7 +119,21 @@ Drawn in the same hand as Ella. Each is known from above, by shape and color alo
 **Paps' hand sign** is the first word Ella understands without a sound. She shows it to Grandma, and Grandma, who has no idea what it means, makes it back.
 
 - **Ella does not speak Vietnamese,** and Grandma hardly any English. See below.
-- **Grandpa** is known only from a photograph and from what Mom remembers with a child's eyes. The dream is the one place where the two can meet. He is a figure at the edge of a room, never speaks, is never a trick and never a danger. Each thing Mom tells by day makes him a little clearer at night.
+- **Grandpa** is known only from a photograph and from what Mom remembers with a child's eyes. He is with her as a light, see below.
+- **Her little sister** is an angel. She is with her as a light, too.
+
+### The two lights
+
+Grandpa and Ella's little sister keep her company as two small lights (the owner's wish, December 30, 2026). Built in `src/people/lights`.
+
+| | What one sees | How it moves |
+| --- | --- | --- |
+| **Her little sister** | A pearl of light with wings like peach blossom petals, a thin gold ring, a few sparks behind her. Fits in Ella's hand | Quick and curious. Circles Ella, looks at things, visits the star, peeks out at the hood. Laughs like a tiny bell |
+| **Grandpa** (*Ông ngoại*) | A star lantern made of light, *đèn ông sao*, with a ring and a tassel | Calm. Hangs a little ahead of her and swings as if a hand carried it. Makes no sound |
+
+- **At home** they come when it gets dark. **In a dream** they walk in with her, leave before a fight, and are the first thing there when it is over, or when she has lost.
+- **They are never part of a fight:** nothing hurts them, they strike nobody, give no strength, cost nothing and are never a reward or a riddle. They do not speak, and nobody explains them.
+- What the family says about them, and whether the sister has a name, is the owner's to decide. Until then no line mentions her.
 
 ### Ella and Grandma
 

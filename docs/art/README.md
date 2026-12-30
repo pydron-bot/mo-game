@@ -89,3 +89,9 @@ Only Ông ngoại’s photograph belongs here. This small faded portrait shows h
 - [Vietnam Tourism on water puppets](https://vietnam.travel/things-to-do/vietnam-water-puppets/) describes the comic host, carved fig wood and lacquer. [The account of Tễu on page 43](https://takey.com/Thesis_22.pdf#page=43) informs the grin, tousled hair and swinging arms. The slim figure, closed shirt, paddle and painted wear are our interpretation. The Đào Thục reference above informs the rod.
 - The long tiled nave, arched stone front and bell tower draw on these views of [Phát Diệm Cathedral](https://en.wikipedia.org/wiki/Ph%C3%A1t_Di%E1%BB%87m_Cathedral). I used the photos for visual comparison only. The small village church, straight stage eaves and shore are original designs.
 - The tree, child, áo dài and headdress follow [Our Lady of La Vang](https://en.wikipedia.org/wiki/Our_Lady_of_La_Vang) and the [family’s faith brief](../plan.md#faith). The courtyard borrows stone arches and dark wood from Phát Diệm. Its layout is invented.
+
+## The two lights
+
+Ella's little sister, who is an angel, and her grandfather. They keep her company and take no part in a fight. Built in `src/people/lights`, described in [the plan](../plan.md).
+
+![A pearl of light with petal wings and a gold ring, and a star lantern with a tassel, beside Ella in her room](two-lights.jpg)

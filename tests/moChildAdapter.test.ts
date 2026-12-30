@@ -91,4 +91,37 @@ describe('Job 218 · Studio Ella drop-in adapter', () => {
     }
     ella.dispose();
   });
+
+  it('holds her head level at rest, and leans it only a touch when she looks up at somebody', () => {
+    const ella = createEllaActor('hoodie', false);
+    const b = ella.actor.bones;
+    const up = new THREE.Vector3();
+    /** Degrees that the top of her head leans to one side, chest and all. */
+    const lean = () => {
+      ella.group.updateMatrixWorld(true);
+      up.set(0, 1, 0).transformDirection(b.head.matrixWorld);
+      return Math.abs(Math.atan2(up.x, up.y) * THREE.MathUtils.RAD2DEG);
+    };
+    let t = 0;
+    const look = (mode: 'look' | 'talk', side: number, height: number, sec = 2) => {
+      let most = 0;
+      for (let i = 0; i < sec * 60; i++) {
+        ella.applyLook(mode, side, height, (t += 1 / 60), 1 / 60);
+        if (i > 40) most = Math.max(most, lean());
+      }
+      return most;
+    };
+    expect(look('look', 0, 0, 20)).toBeLessThan(3);
+    expect(look('look', 0, -0.3)).toBeLessThan(3);
+    expect(look('look', 0.7, 0)).toBeLessThan(5);
+    expect(look('talk', 0, 0.5)).toBeLessThan(3);
+    // From one side to the other without a jump.
+    let before = b.head.rotation.y;
+    for (let i = 0; i < 60; i++) {
+      ella.applyLook('look', -0.7, 0, (t += 1 / 60), 1 / 60);
+      expect(Math.abs(b.head.rotation.y - before)).toBeLessThan(0.09);
+      before = b.head.rotation.y;
+    }
+    ella.dispose();
+  });
 });
