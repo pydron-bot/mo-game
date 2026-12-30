@@ -38,3 +38,21 @@ it('seeks both actors and the Director camera independently of playback history'
   scene.actors[0].keys[1].time = 0;
   expect(() => sceneDocument.check({ ...OPENING_STORY_BEATS[2], take: scene })).toThrow();
 });
+
+import * as T from 'three/webgpu';
+import { createStage, palm } from '../src/acting/stage';
+it('meets palms, including after seeking from the bedroom', () => {
+  const stage = createStage(),
+    camera = new T.PerspectiveCamera(42, 1.7, 0.1, 50);
+  try {
+    const take = openingTake('memory');
+    for (const t of [4.9, 5.2, 5.88]) {
+      stage.sample('bed', openingTake('bed'), 2, 0, camera);
+      const { adult, child, touching } = stage.sample('memory', take, t, 0, camera);
+      expect(touching).toBe(true);
+      expect(palm(child, 'L').distanceTo(palm(adult, 'R'))).toBeLessThan(0.018);
+    }
+  } finally {
+    stage.dispose();
+  }
+});

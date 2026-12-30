@@ -24,7 +24,7 @@ import { MoSim, MO_DT } from './rules/sim';
 import { DEFAULT_MO_TUNING, MO_TUNE_FIELDS, type MoTuning } from './rules/tuning';
 import type { InputState } from './rules/types';
 import { DEFAULT_WORDS } from './schema/defaults';
-import { MemoryBackdrop } from './shell/memoryView';
+import {openingTake} from './acting/take';
 import {
   DAY_CYCLE_RESET_TEXT,
   DEFAULT_MO_SETTINGS,
@@ -142,8 +142,7 @@ let houseReverseView = false;
 const scooterLap = new ScooterLapTracker();
 
 // Pre-blurred canvas renderer (warm Christmas home blurred ONCE in advance!)
-const storyCanvas = document.getElementById('storyCanvas') as HTMLCanvasElement;
-const memoryBackdrop = new MemoryBackdrop(storyCanvas);
+const storyFrame = document.querySelector<HTMLElement>('.story-frame')!;
 
 function persist(cur: MoSim = sim) {
   const base = cur.toSaveData();
@@ -192,7 +191,12 @@ canvas.addEventListener('pointerdown', (e) => {
   else if (e.button === 2) pending.throwHat = true;
 });
 window.addEventListener('pointerup', (e) => { if (e.button === 0) mouseHeld = false; });
-window.addEventListener('resize', () => renderer.resize(innerWidth, innerHeight));
+function sizeView(){
+  if(canvas.parentElement===storyFrame)renderer.resize(storyFrame.clientWidth,storyFrame.clientHeight);
+  else renderer.resize(innerWidth,innerHeight);
+}
+window.addEventListener('resize', sizeView);
+new ResizeObserver(()=>{if(canvas.parentElement===storyFrame&&storyFrame.clientWidth)sizeView();}).observe(storyFrame);
 
 // ---- DOM refs ----
 const titleScreen = document.getElementById('titleScreen')!;
@@ -437,8 +441,14 @@ function setShellMode(mode: ShellMode) {
   titleScreen.classList.toggle('show', mode === 'title');
   storyScreen.classList.toggle('show', mode === 'story' || mode === 'memory');
   houseHud.classList.toggle('show', mode === 'house');
+  const story=mode==='story'||mode==='memory';
+  if(!story)renderer.setStoryMode(false);
   renderer.setTitleMode(mode === 'title');
   renderer.setHouseMode(mode === 'house');
+  if(story)renderer.setStoryMode(true);
+  const mount=story?storyFrame:stageEl;
+  if(canvas.parentElement!==mount){mount.append(canvas);sizeView();}
+  if(story)storyElapsed=0;
   touchControls.setVisible(touchForced && (mode === 'playing' || mode === 'house'));
   if (mode !== 'playing') {
     mouseHeld = false;
@@ -520,6 +530,7 @@ function advanceStory() {
     audio.spoonTap(spoonRhythm.taps === 0);
     vibrate(14);
     spoonRhythm.tap();
+    if(spoonRhythm.completed)storyElapsed=0;
     renderStoryBeat();
     return;
   }
@@ -529,6 +540,7 @@ function advanceStory() {
   }
   if (storyIndex < OPENING_STORY_BEATS.length - 1) {
     storyIndex++;
+    storyElapsed=0;
     spoonRhythm.reset();
     renderStoryBeat();
   } else {
@@ -1091,7 +1103,10 @@ function frame(now: number) {
     } else {
       spoonRhythm.lastTapFlash = Math.max(0, spoonRhythm.lastTapFlash - dt * 3);
     }
-    memoryBackdrop.render(beat.kind, storyElapsed, spoonRhythm.demoPulse, spoonRhythm.lastTapFlash, settings.calm);
+    const take=beat.take??openingTake(beat.kind);
+    const time=beat.rhythm?(spoonRhythm.completed?3+storyElapsed:spoonRhythm.taps?2.25:storyElapsed%1.8):storyElapsed;
+    const answer=spoonRhythm.completed?Math.max(0,1-Math.abs(storyElapsed-0.45)*6):spoonRhythm.demoPulse;
+    renderer.syncStory(beat.kind,take,time,dt,answer,spoonRhythm.lastTapFlash,settings.calm);
     requestAnimationFrame(frame);
     return;
   }

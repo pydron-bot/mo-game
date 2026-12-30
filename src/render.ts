@@ -1,3 +1,6 @@
+import { createStage } from './acting/stage';
+import type { Take } from './acting/take';
+import type { StoryBeatKind } from './shell/story';
 import { speech } from './acting/direction';
 /**
  * Fresnel Engine renderer for Mơ (Jobs 205 b follow-up + 207 a + 208):
@@ -188,6 +191,32 @@ export class MoRenderer {
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
+  private readonly cast=createStage();
+  private readonly storyVisibility=new Map<THREE.Object3D,boolean>();
+  private previousFov=42;
+
+  setStoryMode(active:boolean){
+    if(active===this.cast.group.visible)return;
+    if(active){
+      this.previousFov=this.camera.fov;
+      for(const obj of this.scene.children){
+        if(obj===this.cast.group||obj===this.camera||(obj as THREE.Light).isLight)continue;
+        this.storyVisibility.set(obj,obj.visible);
+        obj.visible=false;
+      }
+    }else{
+      for(const [obj,visible] of this.storyVisibility)obj.visible=visible;
+      this.storyVisibility.clear();
+      this.camera.fov=this.previousFov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.cast.group.visible=active;
+  }
+
+  syncStory(kind:StoryBeatKind,take:Take,time:number,dt:number,pulse:number,echo:number,calm:boolean){
+    this.cast.sample(kind,take,time,dt,this.camera,pulse,echo,calm);
+    this.pipeline.render(dt);
+  }
   private readonly homeAim = new THREE.Vector3();
   private houseMode = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
@@ -593,6 +622,8 @@ export class MoRenderer {
     this.dreamOnlyObjects = this.scene.children.filter(
       (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.mirrorEnv.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
     );
+    this.scene.add(this.cast.group);
+    this.cast.group.visible=false;
   }
 
   static async create(
@@ -718,6 +749,7 @@ export class MoRenderer {
       { id: 1, x: 0, z: -1, baseZ: -1, speed: 5, halfLen: 0.9, halfWidth: 0.4, partOffsetZ: 0, hitCooldown: 0 },
     ]);
     if (this.lacquer) this.lacquer.setPondVisible(true);
+    this.cast.group.visible=true;
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
@@ -726,6 +758,7 @@ export class MoRenderer {
       settleFrames: 1,
       awaitGpu: true,
     });
+    this.cast.group.visible=false;
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);
       this.pipeline.render(1 / 60);
@@ -1647,6 +1680,7 @@ export class MoRenderer {
 
   dispose(): void {
     this.edgeLayer?.remove();
+    this.cast.dispose();
     this.ellaDream?.dispose();
     this.ellaHome?.dispose();
     this.lacquer?.dispose();
