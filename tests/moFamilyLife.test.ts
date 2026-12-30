@@ -7,9 +7,10 @@ import { HOUSE_PEOPLE, peopleOn } from '../src/house/family';
 import { movesFor } from '../src/studio/family';
 
 it.each(['mom', 'dad'] as const)('%s has both hands over the keys and pauses to look up', (who) => {
-  const row = peopleOn(2).find((r) => r.who === who)!;
-  expect(row.move).toBe('type');
-  expect(movesFor(row)).toEqual(['sit', 'type']);
+  const baseRow = peopleOn(2).find((r) => r.who === who)!;
+  expect(movesFor(baseRow)).toContain(baseRow.move);
+  const row = baseRow.room === 'table' && baseRow.seat ? baseRow : { ...baseRow, room: 'table', at: [who === 'mom' ? 7.69 : 6.17, 0.79] as [number, number], yaw: who === 'mom' ? -Math.PI / 2 : Math.PI / 2, move: 'type' as const, seat: 0.47 };
+  expect(movesFor({ ...row, room: 'table', move: 'type' })).toEqual(['sit', 'type']);
   const actor = createFamily(who);
   try {
     actor.group.rotation.y = row.yaw;

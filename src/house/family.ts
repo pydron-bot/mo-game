@@ -12,7 +12,7 @@ import { placePeople, wallBetween, type SolidDisc } from './geometry';
 
 export type HousePersonId = 'mom' | 'dad' | 'nana' | 'paps';
 export type HouseDay = 1 | 2 | 3;
-export type HouseMove = 'mug' | 'sit' | 'stir' | 'color' | 'hips' | 'sign' | 'neck' | 'breathe' | 'laugh';
+export type HouseMove = 'mug' | 'sit' | 'stir' | 'color' | 'type' | 'hips' | 'sign' | 'neck' | 'breathe' | 'laugh';
 
 export interface TalkLine {
   who: HousePersonId | 'ella';
