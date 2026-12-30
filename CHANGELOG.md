@@ -3,7 +3,7 @@
 ## 0.14.1 · 2026-12-30 · A quieter, lighter house, and a new direction
 
 - **The dreams will be stories, not fights.** [The new plan](docs/dreams.md). The fights are still in this version until the first new dream is ready.
-- **Only the rooms one can see are drawn**, so the house costs less.
+- **Rooms outside the view are not drawn**, so most of the house costs less.
 - **Sounds at home come from their place** and are muffled behind a wall.
 - The fish tanks have real glass and swimming fish, snow falls outside the windows, and the fire flickers.
 - Ella's hair swings a little when she runs, stops and turns.

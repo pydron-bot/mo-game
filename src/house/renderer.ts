@@ -145,8 +145,8 @@ function appendTri(dst: GeoBatch, src: GeoBatch, i0: number, i1: number, i2: num
  * Keeps `piece`/`pieceTop` intact so through-wall `foldAway` behaves identically.
  */
 /**
- * Group rooms into coarse architectural visibility zones (`+4–8` draws vs `+35` per-closet draws)
- * while letting solid walls/closed doors hide entire wings (garage, parents suite, east wing).
+ * Group rooms into coarse zones (`+4–8` draws vs `+35` per-closet draws). A zone is left out only when it is outside
+ * the camera's view. Never by "there is a wall between": walls in front of Ella fold away, and one looks past them.
  */
 const ROOM_ZONE: Record<string, string> = {
   // First floor: 4 zones (+ outside)
@@ -158,17 +158,6 @@ const ROOM_ZONE: Record<string, string> = {
   parents: 'upper-west', parentsbath: 'upper-west', toilet: 'upper-west', momcloset: 'upper-west',
   upperhall: 'upper-mid', storage: 'upper-mid', storagecloset: 'upper-mid', open: 'upper-mid',
   ella: 'upper-east', linen: 'upper-east', ellacloset: 'upper-east', hallbath: 'upper-east', guest: 'upper-east', guestcloset: 'upper-east',
-};
-
-/** Zones visible from a given active zone (preserves open dollhouse sightlines while culling closed wings). */
-const ZONE_VISIBLE_FROM: Record<string, readonly string[]> = {
-  'first-main': ['first-main', 'first-front', 'first-back'], // hides garage wing behind wall/door
-  'first-front': ['first-front', 'first-main', 'first-back'],
-  'first-back': ['first-back', 'first-main', 'first-front', 'first-garage'],
-  'first-garage': ['first-garage', 'first-back', 'first-front'],
-  'upper-west': ['upper-west', 'upper-mid'], // hides east wing (ella/guest/hallbath)
-  'upper-mid': ['upper-mid', 'upper-west', 'upper-east'],
-  'upper-east': ['upper-east', 'upper-mid'], // hides parents suite wing
 };
 
 function finalizeBatchByRoom(
@@ -1168,20 +1157,18 @@ export class HouseView {
     if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay);
   }
 
-  /** Hide room-zone meshes outside the camera frustum or behind closed wing walls (keeping active zone & exterior shown). */
+  /** Hide room-zone meshes outside the camera frustum (keeping active zone & exterior shown). */
   cullRoomsByCamera(camera: THREE.Camera) {
     camera.updateMatrixWorld();
     this.cullProjScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.cullFrustum.setFromProjectionMatrix(this.cullProjScreen);
     const activeZone = ROOM_ZONE[this.activeRoomId] ?? '';
-    const allowed = activeZone ? ZONE_VISIBLE_FROM[activeZone] : undefined;
     let shown = 0;
     let total = 0;
     for (const chunk of this.roomChunks) {
       if (chunk.floor !== this.activeFloor) continue;
       total++;
-      const zoneOk = chunk.id === 'outside' || chunk.id === activeZone || !allowed || allowed.includes(chunk.id);
-      const vis = chunk.id === 'outside' || chunk.id === activeZone || (zoneOk && this.cullFrustum.intersectsBox(chunk.box));
+      const vis = chunk.id === 'outside' || chunk.id === activeZone || this.cullFrustum.intersectsBox(chunk.box);
       if (vis) shown++;
       for (const m of chunk.meshes) m.visible = vis;
     }
