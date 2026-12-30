@@ -9,36 +9,39 @@ export function silver(g: Pattern) {
   g.ink = 'hair';
   g.loft(
     'head',
-    0xa59c99,
+    0xbdb1ac,
     [
-      [1619, 5, 14],
-      [1603, 81, 93],
-      [1566, 121, 119, 0, -5],
-      [1539, 114, 115, 0, -11],
-      [1507, 109, 79, 0, -36],
-      [1455, 113, 73, 0, -61],
-      [1402, 79, 51, 0, -76],
-      [1381, 52, 26, 0, -71],
+      [1622, 5, 14],
+      [1611, 64, 69],
+      [1598, 89, 94, 0, -6],
+      [1583, 101, 108, 0, -7],
+      [1564, 104, 99, 0, -23],
+      [1518, 106, 100, 0, -28],
+      [1488, 103, 94, 0, -39],
+      [1460, 100, 92, 0, -41],
+      [1436, 94, 79, 0, -49],
+      [1410, 80, 57, 0, -62],
+      [1387, 50, 29, 0, -63],
       [1378, 1, 1, 0, -76],
     ],
-    g.close ? 32 : 17,
+    g.close ? 28 : 16,
   );
   for (const s of [-1, 1]) {
     g.loft(
       'head',
       0xb4aaa6,
       [
-        [1559, 12, 42, s * 96, 8],
-        [1535, 22, 66, s * 94, 5],
-        [1489, 13, 50, s * 104, 8],
-        [1450, 6, 13, s * 104, 51],
+        [1578, 13, 51, s * 83, 22],
+        [1547, 17, 66, s * 90, 15],
+        [1489, 10, 50, s * 97, 13],
+        [1444, 4, 9, s * 97, 51],
       ],
       12,
     );
   }
   const sweep = (path: Point[], width: number, color: number) => {
     const curve = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
-    const steps = g.close ? 17 : 9;
+    const steps = g.close ? 16 : 8;
     const frames = curve.computeFrenetFrames(steps, false);
     const surface = (u: number, v: number, i: number, j: number): Point => {
       const a = Math.PI * 2 * u;
@@ -53,59 +56,37 @@ export function silver(g: Pattern) {
   };
   sweep(
     [
-      [47, 1563, 54],
-      [14, 1616, 92],
-      [-58, 1575, 110],
-      [-113, 1553, 69],
-      [-111, 1517, 21],
+      [50, 1583, 67],
+      [30, 1615, 91],
+      [-42, 1606, 101],
+      [-95, 1580, 71],
+      [-113, 1582, 46],
     ],
-    32,
-    0xdad2cc,
+    24,
+    0xd4c7bf,
   );
   sweep(
     [
       [46, 1582, 73],
       [10, 1610, 52],
-      [-79, 1599, 65],
-      [-110, 1547, 8],
-      [-111, 1507, -32],
+      [-75, 1596, 65],
+      [-99, 1547, 8],
+      [-100, 1507, -32],
     ],
-    30,
+    22,
     0xcfc6c2,
   );
   sweep(
     [
-      [42, 1575, 71],
-      [81, 1587, 82],
-      [106, 1551, 30],
-      [117, 1498, -39],
+      [41, 1585, 66],
+      [76, 1580, 63],
+      [96, 1547, 36],
+      [87, 1486, -39],
     ],
-    21,
+    16,
     0xbdb4ae,
   );
-  sweep(
-    [
-      [5, 1601, 51],
-      [4, 1614, -34],
-      [5, 1582, -90],
-      [0, 1514, -118],
-      [0, 1393, -80],
-    ],
-    23,
-    0xc9bebb,
-  );
-  for (const s of [-1, 1])
-    sweep(
-      [
-        [22 * s, 1604, 33],
-        [58 * s, 1585, -61],
-        [71 * s, 1536, -103],
-        [48 * s, 1453, -96],
-        [13 * s, 1399, -81],
-      ],
-      28,
-      0xbfb5b0,
-    );
+  // The cropped back is one surface, with the grain in its vertex colors.
   g.ink = undefined;
 }
 
@@ -117,11 +98,23 @@ export function beard(g: Pattern, skinAt: (x: number, y: number, z: number) => P
     const x = 2 * u - 1;
     return skinAt(x * (45 - 27 * v * v), 1372 - 26 * v + 6 * x * x * v, off + 4 * Math.sin(v * Math.PI));
   };
-  g.surface(g.close ? 22 : 12, 6, 'head', 0xe0d6ca, (u, v) => chin(u, v, 3));
+  const grey = 0xded2c9;
+  g.surface(g.close ? 22 : 12, 6, 'head', grey, (u, v) => chin(u, v, 3));
   for (const side of [-1, 1]) {
-    g.surface(g.close ? 12 : 7, 4, 'head', 0xe7ded2, (u, v) =>
-      skinAt(side * u * 45, 1411 + 5 * u + 7 * (2 * v - 1) * (1 - u ** 3), 4 + 2 * Math.sin(v * Math.PI)),
-    );
+    // Two tapered halves curl down from the philtrum, on the same skin
+    // as the goatee. Fan the strokes out toward the corners of the smile.
+    const lip = (u: number, v: number, off: number) => {
+      const t = u + 0.09 * (1 - v) * Math.sin(Math.PI * u);
+      const y = 1411 + 3 * t + (v - 0.5) * (10 + 3 * Math.sin(Math.PI * t)) * (1 - t ** 5);
+      return skinAt(side * (0.3 + 44 * t), y, off + 1.8 * Math.sin(v * Math.PI));
+    };
+    g.surface(g.close ? 14 : 8, 4, 'head', grey, (u, v) => lip(u, v, 4));
+    const n = g.close ? 9 : 5;
+    for (let k = 1; k < n; k++) {
+      g.surface(1, 4, 'head', k % 2 ? 0xb2a49c : 0xf1e4db, (a, v) =>
+        lip((k + (a - 0.5) * 0.23 * Math.sin(v * Math.PI)) / n, v, 4.9),
+      );
+    }
   }
   if (g.close)
     for (let i = 1; i < 11; i++) {

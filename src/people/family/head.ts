@@ -71,7 +71,27 @@ const dadRings = [
   [1326, 22, 25, 65],
   [1325, 1, 1, 73],
 ];
-const ringsOf = (who: string) => (who === 'dad' ? dadRings : who === 'mom' ? momRings : rings);
+// Keep the beard on the same surface as the square jaw.
+const papsRings = [
+  [1606, 1, 1, 0],
+  [1598, 55, 55, 0],
+  [1579, 82, 96, 0],
+  [1546, 95, 111, 0],
+  [1500, 98, 116, 0],
+  [1479, 98, 117, 0],
+  [1458, 98, 118, 0],
+  [1432, 100, 119, 2],
+  [1420, 100, 118, 3],
+  [1399, 99, 115, 6],
+  [1387, 96, 109, 9],
+  [1372, 86, 89, 23],
+  [1357, 66, 65, 39],
+  [1347, 42, 40, 55],
+  [1343, 25, 22, 62],
+  [1342, 1, 1, 68],
+];
+const ringsOf = (who: string) =>
+  who === 'paps' ? papsRings : who === 'dad' ? dadRings : who === 'mom' ? momRings : rings;
 const at = (table: number[][], y: number, k: number) => {
   const i = Math.max(
       1,
@@ -262,12 +282,12 @@ const [ROOT, BASE] = [1.47, 1.412];
 export function profileAt(x: number, y: number, who: Profile = 'mom') {
   const mm = y * 1000;
   const lead = (h: number) => {
-    const base = who === 'paps' ? h + 12 * (1 - fade(h, 1337, 1454)) : h;
+    const base = who === 'paps' ? h + 17 * (1 - fade(h, 1332, 1454)) : h;
     const [r, d, c] = [1, 2, 3].map((k) => at(ringsOf(who), base, k));
     // Under the hair and under the chin the head keeps its own shape.
     return (
       (at(line[who], h, 1) - surface(0, base, r, d, c)) *
-      (who === 'paps' ? fade(h, 1330, 1337) : who === 'dad' ? fade(h, 1325, 1331) : fade(h, 1340, 1346)) *
+      (who === 'paps' ? fade(h, 1325, 1332) : who === 'dad' ? fade(h, 1325, 1331) : fade(h, 1340, 1346)) *
       (1 - fade(h, 1566, 1600))
     );
   };
@@ -339,7 +359,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     const name = side > 0 ? 'L' : 'R';
     g.part = 'ear' + name;
     g.ink = 'ear';
-    oval(g, 'head', complexion, [109 * side, 1432, 25], [20, dad ? 35 : 29, 17], close ? 13 : 8);
+    oval(g, 'head', complexion, [109 * side, 1432, 25], [20, man ? 35 : 29, 17], close ? 13 : 8);
     g.ink = undefined;
     oval(g, 'head', 0xdc895b, [117 * side, 1434, 36], [10, 15, 7], 7, 4);
     g.stroke(
@@ -374,7 +394,8 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
         side * (53 + 28 * x),
         (dad ? 1467 : 1471) +
           2.6 * x +
-          (v * (elder ? 18 : who === 'nana' ? 29 : mom ? 23.5 : dad ? 20 : 25) - 8) * arch ** 0.81,
+          (v * (elder ? 18 : who === 'nana' ? 29 : mom ? 23.5 : dad ? 20 : who === 'paps' ? 22 : 25) - 8) *
+            arch ** 0.81,
         z,
       );
     };
@@ -551,11 +572,12 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
         if (name === 'frames') p.setY(i, p.getY(i) + 0.003);
         continue;
       }
-      if (name === 'frames') p.setY(i, p.getY(i) + 0.009);
+      if (name === 'frames') p.setY(i, p.getY(i) + 0.005);
+      if (name === 'frames' || name === 'bridge' || name.startsWith('ear') || name.startsWith('eye'))
+        p.setX(i, p.getX(i) * 0.93);
       if (name === 'skull' || name === 'whiskers' || name === 'mouth' || name === 'nose') {
         const jaw = 1 - fade(p.getY(i), 1.349, 1.454);
-        p.setY(i, p.getY(i) - 0.012 * jaw);
-        p.setX(i, p.getX(i) * (1 + 0.24 * jaw));
+        p.setY(i, p.getY(i) - 0.017 * jaw);
       }
     }
   }

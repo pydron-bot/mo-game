@@ -463,7 +463,7 @@ export function relativeOutfit(who: Relative, close: boolean) {
     g.points[i + 1] = 0.783 + (g.points[i + 1] - 0.546) * 1.16;
   }
   const geo = g.geometry();
-  if (who === 'dad') {
+  if (who === 'dad' || who === 'paps') {
     // Shade the neck itself. A second surface can cut into it on a turn.
     const { position, color, uv } = geo.attributes;
     const shade = new T.Color(0xd88559);
@@ -471,10 +471,15 @@ export function relativeOutfit(who: Relative, close: boolean) {
       const part = geo.userData.parts[i];
       if (part === 'neck') {
         const shadow = fade(position.getY(i), 1.302, 1.334) * fade(position.getZ(i), -0.04, 0.04);
-        const c = new T.Color(0xffc29c).lerp(shade, shadow);
+        const c = new T.Color(who === 'dad' ? 0xffc29c : skin).lerp(shade, shadow);
         color.setXYZ(i, c.r, c.g, c.b);
       } else if (part === 'hair') {
-        const t = 1.04 + 0.21 * Math.cos(uv.getX(i) * 4 * Math.PI + uv.getY(i) * 2);
+        const t =
+          who === 'paps'
+            ? 1 +
+              0.16 * Math.cos(uv.getX(i) * 8 * Math.PI + uv.getY(i) * 5) -
+              0.19 * (1 - fade(position.getY(i), 1.42, 1.56))
+            : 1.04 + 0.21 * Math.cos(uv.getX(i) * 4 * Math.PI + uv.getY(i) * 2);
         color.setXYZ(i, color.getX(i) * t, color.getY(i) * t, color.getZ(i) * t);
       }
     }

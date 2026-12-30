@@ -94,7 +94,12 @@ export function hoodie(g: Pattern, navy = false) {
   g.loft(
     'neck',
     navy ? skin : 0xffc29c,
-    [[1405, 51, 54], ...(navy ? [] : [[1330, 54, 56] as Point]), [1310, 57, 58], [1220, 89, 73]],
+    [
+      [1405, 51, 54],
+      [1330, 54, 56],
+      [1310, 57, 58],
+      [1220, 89, 73],
+    ],
     15,
   );
   g.part = 'hoodie';
