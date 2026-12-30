@@ -495,6 +495,76 @@ export function pushExtraRoomThing(
     return true;
   }
 
+  // ---------------- FRONT HALL (`hall`) ----------------
+  if (t.room === 'hall' && name === 'red doormat') {
+    pushRoundedBox(batch, cx, t.top * 0.5, cz, sx, t.top, sz, 0.008, '#b82428', 0, 1);
+    pushBox(batch, cx, t.top + 0.001, cz, sx - 0.10, 0.004, sz - 0.10, '#d8cab8');
+    pushBox(batch, cx, t.top + 0.002, cz, sx - 0.16, 0.004, sz - 0.16, '#c4262c');
+    return true;
+  }
+
+  // ---------------- DINING ROOM (`dining`) ----------------
+  if (t.room === 'dining' && name === 'glass cabinet') {
+    pushBox(batch, cx, t.base + 0.04, cz, sx - 0.04, 0.08, sz - 0.04, '#3c1e18');
+    pushRoundedBox(batch, cx, t.base + 0.08 + (h - 0.14) * 0.5, cz, sx, h - 0.14, sz, 0.014, '#5a3127', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.03, cz, sx + 0.05, 0.06, sz + 0.05, 0.014, '#66382c', 0, 1);
+    for (let i = 0; i < 2; i++) {
+      const u = (i === 0 ? -0.25 : 0.25) * sx;
+      // Upper frosted-glass display doors showing inner shelf + stacked pale blue/white plates
+      pushFacePanel(batch, t, 'front', u, t.base + h * 0.66, sx * 0.42, h * 0.52, 0.016, '#b0c8d6', 0.010, 0.008);
+      pushFacePanel(batch, t, 'front', u, t.base + h * 0.66, sx * 0.42, 0.026, 0.026, '#4a2820', 0.016);
+      pushFacePanel(batch, t, 'front', u, t.base + h * 0.66, 0.026, h * 0.52, 0.026, '#4a2820', 0.016);
+      pushFacePanel(batch, t, 'front', u - 0.12, t.base + h * 0.58, 0.14, 0.06, 0.018, '#f6f8fa', 0.014, 0.006);
+      pushFacePanel(batch, t, 'front', u + 0.12, t.base + h * 0.72, 0.14, 0.06, 0.018, '#7aa4c8', 0.014, 0.006);
+      // Lower shaker panelled drawers/doors
+      pushShakerDoor(batch, t, 'front', u, t.base + h * 0.22, sx * 0.42, h * 0.30, '#62362c', '#4d2820', '#2b1612', '#e2c06c', 'knob', i === 0 ? 0.14 : -0.14, 0.05);
+    }
+    return true;
+  }
+
+  if (t.room === 'dining' && name === 'small cart') {
+    // Kept plain & honest (plan leaves contents/type unspecified — zero invented clutter!)
+    for (const lx of [-0.42, 0.42]) for (const lz of [-0.40, 0.40]) {
+      pushCyl(batch, cx + lx * sx, 0.024, cz + lz * sz, 0.022, 0.022, 0.022, '#3a3c42', 8, 0, 0, Math.PI / 2);
+      pushCyl(batch, cx + lx * sx, 0.048 + (h - 0.06) * 0.5, cz + lz * sz, 0.014, 0.014, h - 0.06, '#a8aeb6', 8);
+    }
+    pushRoundedBox(batch, cx, t.base + 0.22, cz, sx, 0.036, sz, 0.010, '#b9bcc2', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.02, cz, sx, 0.040, sz, 0.010, '#c6cad0', 0, 1);
+    return true;
+  }
+
+  if (t.room === 'dining' && name === 'dark bench') {
+    for (const lx of [-0.38, 0.38]) for (const lz of [-0.44, 0.44]) {
+      pushCyl(batch, cx + lx * sx, t.base + (h - 0.10) * 0.5, cz + lz * sz, 0.026, 0.018, h - 0.10, '#26262c', 8);
+    }
+    pushBox(batch, cx, t.base + 0.14, cz, 0.032, 0.032, sz - 0.18, '#26262c');
+    pushRoundedBox(batch, cx, t.top - 0.055, cz, sx, 0.11, sz, 0.036, '#383840', 0, 1);
+    return true;
+  }
+
+  if (t.room === 'dining' && name.includes('home altar')) {
+    // Reverent, calm, simple warm-wood shelf & cabinet (no faces, words, or caricatures!)
+    pushBox(batch, cx, t.base + 0.04, cz, sx - 0.04, 0.08, sz - 0.04, '#5a3822');
+    pushRoundedBox(batch, cx, t.base + 0.08 + (h - 0.12) * 0.5, cz, sx, h - 0.12, sz, 0.014, '#8a5a3c', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.022, cz, sx + 0.03, 0.044, sz + 0.03, 0.012, '#9a6846', 0, 1);
+    pushShakerDoor(batch, t, 'back', -sx * 0.22, t.base + 0.56, sx * 0.40, 0.72, '#986646', '#7c4e32', '#4a2e1c', '#d8b65c', 'knob', 0.10);
+    pushShakerDoor(batch, t, 'back', sx * 0.22, t.base + 0.56, sx * 0.40, 0.72, '#986646', '#7c4e32', '#4a2e1c', '#d8b65c', 'knob', -0.10);
+    // Small brass candle holders with gentle warm glow
+    for (const dx of [-0.18, 0.18]) {
+      pushCyl(batch, cx + dx, t.top + 0.06, cz, 0.020, 0.032, 0.12, '#d6b058', 8);
+      pushCyl(batch, cx + dx, t.top + 0.15, cz, 0.012, 0.012, 0.07, '#faf4e6', 6);
+      const flame = new THREE.SphereGeometry(0.018, 6, 5);
+      _m.makeTranslation(cx + dx, t.top + 0.20, cz);
+      pushGeo(glowBatch, flame, '#ffe48c', _m);
+    }
+    // Simple upright wooden cross & quiet blank photo frame above shelf
+    pushBox(batch, cx, t.top + 0.44, cz + 0.05, 0.028, 0.28, 0.020, '#5a3822');
+    pushBox(batch, cx, t.top + 0.48, cz + 0.05, 0.16, 0.028, 0.020, '#5a3822');
+    pushRoundedBox(batch, cx, t.top + 0.12, cz + 0.04, 0.14, 0.19, 0.024, 0.006, '#5a3822', 0, 1);
+    pushBox(batch, cx, t.top + 0.12, cz + 0.026, 0.10, 0.14, 0.010, '#e6dcc8');
+    return true;
+  }
+
   void glowBatch;
   void asPiece;
   return false;

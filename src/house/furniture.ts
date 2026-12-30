@@ -1348,11 +1348,11 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
   }
 
   if (name.includes('long table')) {
-    pushBox(batch, cx, t.top - 0.03, cz, sx + 0.08, 0.06, sz + 0.08, '#eef0f3');
-    pushBox(batch, cx, t.top - 0.14, cz - sz * 0.5 - 0.03, sx + 0.08, 0.20, 0.025, '#e2e5ea');
-    pushBox(batch, cx, t.top - 0.14, cz + sz * 0.5 + 0.03, sx + 0.08, 0.20, 0.025, '#e2e5ea');
-    pushBox(batch, cx - sx * 0.5 - 0.03, t.top - 0.14, cz, 0.025, 0.20, sz + 0.08, '#e6e9ee');
-    pushBox(batch, cx + sx * 0.5 + 0.03, t.top - 0.14, cz, 0.025, 0.20, sz + 0.08, '#e6e9ee');
+    pushRoundedBox(batch, cx, t.top - 0.03, cz, sx + 0.08, 0.06, sz + 0.08, 0.022, '#eef0f3', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.14, cz - sz * 0.5 - 0.03, sx + 0.08, 0.20, 0.028, 0.012, '#e2e5ea', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.14, cz + sz * 0.5 + 0.03, sx + 0.08, 0.20, 0.028, 0.012, '#e2e5ea', 0, 1);
+    pushRoundedBox(batch, cx - sx * 0.5 - 0.03, t.top - 0.14, cz, 0.028, 0.20, sz + 0.08, 0.012, '#e6e9ee', 0, 1);
+    pushRoundedBox(batch, cx + sx * 0.5 + 0.03, t.top - 0.14, cz, 0.028, 0.20, sz + 0.08, 0.012, '#e6e9ee', 0, 1);
     for (const lx of [-0.40, 0.40]) for (const lz of [-0.40, 0.40]) {
       const xL = cx + lx * sx;
       const zL = cz + lz * sz;
@@ -1367,13 +1367,13 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
         const u = (i - 1) * (longZ ? sz * 0.30 : sx * 0.30);
         const chx = longZ ? cx + side * (sx * 0.5 + 0.26) : cx + u;
         const chz = longZ ? cz + u : cz + side * (sz * 0.5 + 0.26);
-        pushBox(batch, chx, t.base + 0.45, chz, 0.42, 0.08, 0.42, '#8b8f94');
+        pushRoundedBox(batch, chx, t.base + 0.45, chz, 0.42, 0.085, 0.42, 0.028, '#8b8f94', 0, 1);
         for (const ox of [-0.17, 0.17]) for (const oz of [-0.17, 0.17]) {
-          pushBox(batch, chx + ox, t.base + 0.21, chz + oz, 0.04, 0.42, 0.04, '#565a60');
+          pushCyl(batch, chx + ox, t.base + 0.21, chz + oz, 0.022, 0.016, 0.42, '#565a60', 8);
         }
         const bx = longZ ? chx + side * 0.18 : chx;
         const bz = longZ ? chz : chz + side * 0.18;
-        pushBox(batch, bx, t.base + 0.78, bz, longZ ? 0.07 : 0.42, 0.60, longZ ? 0.42 : 0.07, '#7e8389');
+        pushRoundedBox(batch, bx, t.base + 0.78, bz, longZ ? 0.075 : 0.42, 0.60, longZ ? 0.42 : 0.075, 0.028, '#7e8389', 0, 1);
       }
     }
     // Suspend dining ring chandelier as its own tall piece (`top = 2.35`) so `foldAway` hides it when looking past!
