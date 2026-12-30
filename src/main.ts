@@ -96,6 +96,7 @@ const renderer = await MoRenderer.create(
 const audio = new MoAudio(touchForced || settings.pictureTier === 'phone');
 renderer.setSideView(sideViewStart);
 renderer.onTelegraphStart = (heavy) => audio.telegraph(heavy);
+renderer.onLightsCome = () => audio.tinyBells();
 
 const startSeed = params.has('seed') ? Number(params.get('seed')) | 0 : (Math.floor(Date.now() / 1000) & 0x7fffffff);
 let sim = new MoSim(startSeed, {}, {
@@ -140,6 +141,8 @@ let housePanelOpen = false;
 let houseFocusItemId: string | null = null;
 let houseReverseView = false;
 const scooterLap = new ScooterLapTracker();
+/** Set while she rides the scooter through the house (Job 226, second batch). */
+let houseRiding = false;
 
 // Pre-blurred canvas renderer (warm Christmas home blurred ONCE in advance!)
 const storyCanvas = document.getElementById('storyCanvas') as HTMLCanvasElement;
@@ -267,6 +270,12 @@ function handleHouseInteract(fingerLocalX = 0) {
   if (housePerson) {
     houseTalk.start(housePerson);
     showHouseTalk();
+    return;
+  }
+  if (houseTouchState.ridingScooter && houseFloor === 'first' && houseNearestTouch?.id !== 'scooter_first') {
+    houseTouchState.ridingScooter = false;
+    houseTouchState.scooterParked = [houseX, houseZ];
+    showHouseToast('Scooter parked');
     return;
   }
   if (houseNearestTouch) {
@@ -1128,16 +1137,19 @@ function frame(now: number) {
       // A light touch walks, a full one trots (1.2 / 2.4 m/s); riding the scooter glides faster across the ground floor!
       const push = Math.min(1, Math.hypot(mx, mz));
       const wanted = !moving ? 0 : houseTouchState.ridingScooter && houseFloor === 'first' ? 3.2 : push < 0.6 ? 1.2 : 2.4;
-      houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * 11);
+      houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * (moving ? 11 : 15));
       let walked = 0;
-      if (moving && !houseTalk.person) {
-        const len = Math.hypot(mx, mz);
+      // Let go, she takes one more short step before she stands.
+      if (!moving && houseSpeed < 0.35) houseSpeed = 0;
+      if ((moving || houseSpeed > 0) && !houseTalk.person) {
+        const wayX = moving ? mx : houseFacingX, wayZ = moving ? mz : houseFacingZ;
+        const len = Math.hypot(wayX, wayZ) || 1;
         const from = { x: houseX, z: houseZ };
-        const at = moveInHouse(houseX, houseZ, (mx / len) * houseSpeed * dt, (mz / len) * houseSpeed * dt, houseFloor);
+        const at = moveInHouse(houseX, houseZ, (wayX / len) * houseSpeed * dt, (wayZ / len) * houseSpeed * dt, houseFloor);
         houseX = at.x;
         houseZ = at.z;
-        houseFacingX = mx / len;
-        houseFacingZ = mz / len;
+        houseFacingX = wayX / len;
+        houseFacingZ = wayZ / len;
         if (houseTouchState.ridingScooter && houseFloor === 'first') {
           houseTouchState.scooterParked = [houseX, houseZ];
         }
@@ -1159,12 +1171,14 @@ function frame(now: number) {
       );
       housePerson = Math.abs(houseY) > 0.3 ? null : findNearestPerson(houseX, houseZ, houseFloor, shellSave.day, thing, houseFacingX, houseFacingZ);
       const roomName = roomAtPoint(houseX, houseZ, houseFloor);
-      const lap = scooterLap.observe(roomName, dt);
+      // The clock runs for the scooter, not for her feet.
+      houseRiding = Boolean(houseTouchState.ridingScooter && houseFloor === 'first');
+      const lap = scooterLap.observe(houseRiding ? roomName : '', dt);
       if (lap.finished && (shellSave.bestScooterLap === 0 || lap.timeSec < shellSave.bestScooterLap)) {
         shellSave.bestScooterLap = Number(lap.timeSec.toFixed(2));
         persist();
       }
-      houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
+      houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${houseRiding && scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
       const labelTarget = houseTalk.person ? null : housePerson ? PERSON_NAME[housePerson.who]
         : houseTouchState.ridingScooter && houseFloor === 'first' ? 'Park scooter'
         : houseNearestTouch
@@ -1318,6 +1332,7 @@ requestAnimationFrame(frame);
     houseFocusItemId = itemId;
     renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
   },
+  lights: () => renderer.lightsStats(),
   houseSetTime: (mode: 'morning' | 'evening') => {
     houseTimeOfDay = mode;
     renderer.setHouseTimeOfDay(mode);

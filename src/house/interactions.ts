@@ -238,7 +238,7 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
   {
     id: 'plush_dumpling',
     floor: 'first', room: 'living', thing: 'rainbow dumpling', label: 'Dumpling',
-    spot: [2.98, 2.52], lookAt: [3.56, 0.80, 1.98],
+    spot: [3.56, 2.92], lookAt: [3.56, 0.80, 1.98],
     box: { min: [3.25, 1.63], max: [3.95, 2.32], base: 0.43, top: 1.17 },
     move: 'talk', handMove: 'hug', sound: 'plush_squeak', pitchMul: 1.0,
     changes: 'Cycles: hug -> toss gently onto the rug -> put back on the sofa',

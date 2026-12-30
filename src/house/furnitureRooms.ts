@@ -542,26 +542,14 @@ export function pushExtraRoomThing(
     return true;
   }
 
-  if (t.room === 'dining' && name.includes('home altar')) {
-    // Reverent, calm, simple warm-wood shelf & cabinet (no faces, words, or caricatures!)
-    pushBox(batch, cx, t.base + 0.04, cz, sx - 0.04, 0.08, sz - 0.04, '#5a3822');
-    pushRoundedBox(batch, cx, t.base + 0.08 + (h - 0.12) * 0.5, cz, sx, h - 0.12, sz, 0.014, '#8a5a3c', 0, 1);
-    pushRoundedBox(batch, cx, t.top - 0.022, cz, sx + 0.03, 0.044, sz + 0.03, 0.012, '#9a6846', 0, 1);
-    pushShakerDoor(batch, t, 'back', -sx * 0.22, t.base + 0.56, sx * 0.40, 0.72, '#986646', '#7c4e32', '#4a2e1c', '#d8b65c', 'knob', 0.10);
-    pushShakerDoor(batch, t, 'back', sx * 0.22, t.base + 0.56, sx * 0.40, 0.72, '#986646', '#7c4e32', '#4a2e1c', '#d8b65c', 'knob', -0.10);
-    // Small brass candle holders with gentle warm glow
-    for (const dx of [-0.18, 0.18]) {
-      pushCyl(batch, cx + dx, t.top + 0.06, cz, 0.020, 0.032, 0.12, '#d6b058', 8);
-      pushCyl(batch, cx + dx, t.top + 0.15, cz, 0.012, 0.012, 0.07, '#faf4e6', 6);
-      const flame = new THREE.SphereGeometry(0.018, 6, 5);
-      _m.makeTranslation(cx + dx, t.top + 0.20, cz);
-      pushGeo(glowBatch, flame, '#ffe48c', _m);
+  if (name === 'dining chair') {
+    // The back stands on the far side of the seat, away from the table.
+    const back = face === 'right' ? -1 : 1;
+    pushRoundedBox(batch, cx, t.base + 0.45, cz, 0.42, 0.085, 0.42, 0.028, '#8b8f94', 0, 1);
+    for (const ox of [-0.17, 0.17]) for (const oz of [-0.17, 0.17]) {
+      pushCyl(batch, cx + ox, t.base + 0.21, cz + oz, 0.022, 0.016, 0.42, '#565a60', 8);
     }
-    // Simple upright wooden cross & quiet blank photo frame above shelf
-    pushBox(batch, cx, t.top + 0.44, cz + 0.05, 0.028, 0.28, 0.020, '#5a3822');
-    pushBox(batch, cx, t.top + 0.48, cz + 0.05, 0.16, 0.028, 0.020, '#5a3822');
-    pushRoundedBox(batch, cx, t.top + 0.12, cz + 0.04, 0.14, 0.19, 0.024, 0.006, '#5a3822', 0, 1);
-    pushBox(batch, cx, t.top + 0.12, cz + 0.026, 0.10, 0.14, 0.010, '#e6dcc8');
+    pushRoundedBox(batch, cx + back * 0.18, t.base + 0.78, cz, 0.075, 0.60, 0.42, 0.028, '#7e8389', 0, 1);
     return true;
   }
 

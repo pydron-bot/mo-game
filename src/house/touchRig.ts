@@ -439,16 +439,16 @@ export function createHouseTouchRig(
       // Soft breathing outline right around the nearest interactive thing
       if (activeBox) {
         outlineMesh.visible = true;
-        outlineMesh.position.set(
-          (activeBox.min[0] + activeBox.max[0]) * 0.5,
-          (activeBox.base + activeBox.top) * 0.5,
-          (activeBox.min[1] + activeBox.max[1]) * 0.5,
-        );
-        outlineMesh.scale.set(
-          (activeBox.max[0] - activeBox.min[0]) + 0.04,
-          (activeBox.top - activeBox.base) + 0.04,
-          (activeBox.max[1] - activeBox.min[1]) + 0.04,
-        );
+        const cx = (activeBox.min[0] + activeBox.max[0]) * 0.5;
+        // Where the thing has folded down, only its place on the floor is marked.
+        const away = isFolded(activeBox.min[0], activeBox.min[1], activeBox.max[0], activeBox.max[1], activeBox.top);
+        const cy = away ? 0.03 : (activeBox.base + activeBox.top) * 0.5;
+        const cz = (activeBox.min[1] + activeBox.max[1]) * 0.5;
+        const sx = (activeBox.max[0] - activeBox.min[0]) + 0.04;
+        const sy = away ? 0.02 : (activeBox.top - activeBox.base) + 0.04;
+        const sz = (activeBox.max[1] - activeBox.min[1]) + 0.04;
+        outlineMesh.position.set(cx, cy, cz);
+        outlineMesh.scale.set(sx, sy, sz);
         outlineMat.opacity = 0.03 + Math.sin(elapsed * 4.2) * 0.015;
         edgeMat.opacity = 0.48 + Math.sin(elapsed * 4.2) * 0.18;
       } else {

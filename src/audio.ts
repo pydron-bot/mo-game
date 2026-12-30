@@ -312,6 +312,14 @@ export class MoAudio {
     this.tone('ui', f, f * 1.01, 0.16, 0.045, 'triangle');
   }
 
+  /** Her little sister laughs: three tiny bells, one after the other. Grandpa makes no sound. */
+  tinyBells() {
+    [1568, 2093, 1760].forEach((f, i) => setTimeout(() => {
+      this.tone('ui', f, f, 0.42, 0.02, 'sine');
+      this.tone('ui', f * 2.76, f * 2.76, 0.16, 0.005, 'sine');
+    }, i * 95));
+  }
+
   houseSound(
     id:
       | 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit'

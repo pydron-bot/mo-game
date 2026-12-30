@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three/webgpu';
 import { createEllaActor, ELLA_CLOSE_TRI_LIMIT, ELLA_PLAY_TRI_LIMIT } from '../src/people/childAdapter';
 
 describe('Job 218 · Studio Ella drop-in adapter', () => {
@@ -62,5 +63,65 @@ describe('Job 218 · Studio Ella drop-in adapter', () => {
     dreamPlay.dispose();
     hoodiePlay.dispose();
     hoodieClose.dispose();
+  });
+
+  it('comes to rest on both feet from any stride, and starts again without a jump', () => {
+    const ella = createEllaActor('hoodie', false);
+    const b = ella.actor.bones;
+    const foot = (id: 'L' | 'R') => b[`foot${id}`].getWorldPosition(new THREE.Vector3());
+    for (const move of ['walk', 'run'] as const) {
+      for (let phase = 0; phase < 1; phase += 0.125) {
+        for (let i = 0; i < 12; i++) ella.applyMove(move, phase, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        const before = foot('L');
+        ella.applyLook('look', 0, 0, 0, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        expect(foot('L').distanceTo(before), `${move} ${phase} jumps`).toBeLessThan(0.06);
+        for (let i = 1; i < 24; i++) ella.applyLook('look', 0, 0, i / 60, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        const l = foot('L'), r = foot('R');
+        expect(Math.abs(l.y - r.y), `${move} ${phase} one foot up`).toBeLessThan(0.01);
+        expect(Math.abs(l.z - r.z), `${move} ${phase} still striding`).toBeLessThan(0.06);
+        expect(b.shinL.rotation.x + b.shinR.rotation.x, `${move} ${phase} knees`).toBeLessThan(0.9);
+        const still = foot('L');
+        ella.applyMove(move, phase, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        expect(foot('L').distanceTo(still), `${move} ${phase} starts with a jump`).toBeLessThan(0.12);
+      }
+    }
+    ella.dispose();
+  });
+
+  it('holds her head level at rest, and leans it only a touch when she looks up at somebody', () => {
+    const ella = createEllaActor('hoodie', false);
+    const b = ella.actor.bones;
+    const up = new THREE.Vector3();
+    /** Degrees that the top of her head leans to one side, chest and all. */
+    const lean = () => {
+      ella.group.updateMatrixWorld(true);
+      up.set(0, 1, 0).transformDirection(b.head.matrixWorld);
+      return Math.abs(Math.atan2(up.x, up.y) * THREE.MathUtils.RAD2DEG);
+    };
+    let t = 0;
+    const look = (mode: 'look' | 'talk', side: number, height: number, sec = 2) => {
+      let most = 0;
+      for (let i = 0; i < sec * 60; i++) {
+        ella.applyLook(mode, side, height, (t += 1 / 60), 1 / 60);
+        if (i > 40) most = Math.max(most, lean());
+      }
+      return most;
+    };
+    expect(look('look', 0, 0, 20)).toBeLessThan(3);
+    expect(look('look', 0, -0.3)).toBeLessThan(3);
+    expect(look('look', 0.7, 0)).toBeLessThan(5);
+    expect(look('talk', 0, 0.5)).toBeLessThan(3);
+    // From one side to the other without a jump.
+    let before = b.head.rotation.y;
+    for (let i = 0; i < 60; i++) {
+      ella.applyLook('look', -0.7, 0, (t += 1 / 60), 1 / 60);
+      expect(Math.abs(b.head.rotation.y - before)).toBeLessThan(0.09);
+      before = b.head.rotation.y;
+    }
+    ella.dispose();
   });
 });
