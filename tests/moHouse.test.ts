@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, WINTER_LIST_ITEMS } from '../src/house/data';
+import { bakeFloorAmbientOcclusion, newBatch, pushBox } from '../src/house/furniture';
+import { resolveHouseFloorKind } from '../src/house/renderer';
 import {
   FIRST_COLLIDERS,
   ScooterLapTracker,
@@ -49,7 +53,10 @@ describe('Job 214 measured house & Job 215 Vietnamese words', () => {
     expect(land.y).toBeCloseTo(1.85, 2);
     const top = updateStairFloor(6.42, 4.8, 'first');
     expect(top.floor).toBe('upper');
-    expect(top.y).toBe(0);
+    // Six centimetres below the hall on the last step: she walks up to it, she does not jump.
+    expect(top.y).toBeLessThanOrEqual(0);
+    expect(top.y).toBeGreaterThan(-0.06);
+    expect(updateStairFloor(6.2, 4.8, 'upper').y).toBe(0);
   });
 
   it('finds nearby interactive things and tracks full scooter laps around the stair ring', () => {
@@ -86,5 +93,30 @@ describe('Job 214 measured house & Job 215 Vietnamese words', () => {
     expect(canOpenWordDoor('mo', new Set(['dep', 'mo']))).toBe(true);
     expect(wordsDueForDay(1, new Set(['dep'])).some((w) => w.id === 'den')).toBe(true);
     expect(pictureDictionaryEntries(new Set(['dep'])).find((w) => w.id === 'dep')?.learned).toBe(true);
+  });
+
+  it('maps every room floor strictly to docs/house.json with zero wood floor surfaces remaining', () => {
+    for (const room of [...HOUSE_DATA.first.rooms, ...HOUSE_DATA.upper.rooms]) {
+      const kind = resolveHouseFloorKind(room.floor);
+      if (room.floor === 'void') {
+        expect(kind).toBeNull();
+      } else {
+        expect(kind).toBe(room.floor);
+      }
+    }
+    const rendererSrc = readFileSync(resolve('src/house/renderer.ts'), 'utf8');
+    const texturesSrc = readFileSync(resolve('src/house/textures.ts'), 'utf8');
+    expect(rendererSrc).not.toMatch(/WOOD_ROOMS|createWoodFloorTexture|house-wood-/);
+    expect(texturesSrc).not.toMatch(/createWoodFloorTexture/);
+  });
+
+  it('bakes soft ambient occlusion within [0.56, 1.0] near walls and corners', () => {
+    const batch = newBatch();
+    pushBox(batch, 0.25, 0.0, 0.25, 0.1, 0.02, 0.1, '#ffffff');
+    pushBox(batch, 3.0, 1.2, 2.0, 0.2, 0.2, 0.2, '#ffffff');
+    const res = bakeFloorAmbientOcclusion(HOUSE_DATA.first, [batch]);
+    expect(res.minFactor).toBeGreaterThanOrEqual(0.56);
+    expect(res.minFactor).toBeLessThan(0.95);
+    expect(res.maxFactor).toBeCloseTo(1.0, 4);
   });
 });

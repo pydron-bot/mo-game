@@ -18,15 +18,16 @@ import {
   type GamePipelineOptions,
 } from 'fresnel-engine';
 import { fx, silhouetteRimFeature, toNodeMaterial } from 'fresnel-engine/webgpu';
-import { createPoseBlender, type PoseBlender } from './people/blend';
-import { createMoGirl } from './people/model';
+import { createEllaActor, type EllaActorHandle } from './people/childAdapter';
 import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
-import { buildLacquerPond, type LacquerEnv } from './lacquer';
+import { buildLacquerPond, ClassroomEnv, LanternStreetEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
+import { createMirrorGirlActor, type MirrorGirlActorHandle } from './people/mirrorGirlAdapter';
 import { HouseView } from './house/renderer';
-import type { HouseFloorId } from './house/data';
+import { getHouseCameraFocus } from './house/faces';
+import { HOUSE_DATA, type HouseFloorId } from './house/data';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
 
@@ -81,7 +82,15 @@ const MAX_PARTICLES = 64;
 const MAX_PICKUPS = 4;
 const MAX_NOTICE_LINES = 8;
 /** Scale raw ~1.59 m rig down to 8-year-old Ella's target height (~1.28 m). */
-const ELLA_SCALE = 1.28 / 1.59;
+const ELLA_SCALE = 1.0;
+
+/**
+ * The camera at home, in metres from Ella. It stands low, a little above a grown-up's eyes: from high up her
+ * eyes disappear under the fringe and she looks angry.
+ */
+const HOME_VIEW = { up: 2.35, back: 4.8, aim: 0.8 };
+/** Metres that one full pair of steps covers, measured on her planted foot. */
+const HOME_STRIDE = { walk: 0.88, run: 1.5 };
 
 export class MoRenderer {
   readonly pipeline: GamePipeline;
@@ -110,10 +119,13 @@ export class MoRenderer {
   private playerStaffPivot = new THREE.Group();
   private playerStaff: THREE.Mesh;
   private playerHat: THREE.Mesh;
-  private moGirl: ReturnType<typeof createMoGirl> | null = null;
-  private poseBlender: PoseBlender | null = null;
+  private ellaDream: EllaActorHandle | null = null;
+  private ellaHome: EllaActorHandle | null = null;
+  private useCloseHome = false;
   private runPhase = 0;
   private idlePhase = 0;
+  private homeTurn = 0;
+  private homeFloor: HouseFloorId = 'first';
   private beatRing: THREE.Mesh;
   private rippleRings: THREE.Mesh[] = [];
   private rippleAges = [0, 0.55, 1.1];
@@ -141,9 +153,9 @@ export class MoRenderer {
   private whisperFlock: ReturnType<typeof whispers> | null = null;
   private rollCallPool: THREE.Mesh[] = [];
   private scorePool: THREE.Mesh[] = [];
-  private mirrorRig: THREE.Group;
-  private mirrorHat: THREE.Mesh;
-  private mirrorArm: THREE.Mesh;
+  private mirrorGirl!: MirrorGirlActorHandle;
+  private mirrorEnv!: MirrorStageEnv;
+  private lastMirrorHp = -1;
   private tmpMat4 = new THREE.Matrix4();
   private tmpQ = new THREE.Quaternion();
   private tmpScale = new THREE.Vector3();
@@ -166,6 +178,12 @@ export class MoRenderer {
   private arenaGrid: THREE.GridHelper;
   private borderWalls: THREE.Mesh[] = [];
   private lacquer: LacquerEnv | null = null;
+  private street: LanternStreetEnv;
+  private classroom: ClassroomEnv;
+  private river: MotorbikeRiverEnv;
+  private hemiLight: THREE.HemisphereLight;
+  private keyLight: THREE.DirectionalLight;
+  private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
   private houseMode = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
@@ -200,12 +218,15 @@ export class MoRenderer {
     this.scene.background = new THREE.Color(lacquerMode ? 0x0a0605 : 0x1f2226);
     this.scene.fog = new THREE.Fog(lacquerMode ? 0x0a0605 : 0x1f2226, lacquerMode ? 42 : 34, lacquerMode ? 88 : 68);
 
-    // Warm moonlit key + cool silver-blue rim edge light so Ella and enemies lift cleanly off the dark pond!
-    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xf8ecd2 : 0xf3f4f6, lacquerMode ? 0x3b2d20 : 0x3b3f46, lacquerMode ? 1.48 : 1.45);
-    const key = new THREE.DirectionalLight(lacquerMode ? 0xffe8ba : 0xffffff, lacquerMode ? 1.62 : 1.2);
+    // Bright readable key + cool silver-blue rim so Ella pops as the brightest figure on screen!
+    const hemi = new THREE.HemisphereLight(lacquerMode ? 0xfcf2dc : 0xf3f4f6, lacquerMode ? 0x52463c : 0x3b3f46, lacquerMode ? 1.68 : 1.5);
+    const key = new THREE.DirectionalLight(lacquerMode ? 0xfff0cc : 0xffffff, lacquerMode ? 1.92 : 1.35);
     key.position.set(10, 18, 12);
-    const rim = new THREE.DirectionalLight(lacquerMode ? 0xa8caff : 0xffe0aa, lacquerMode ? 1.15 : 0.85);
+    const rim = new THREE.DirectionalLight(lacquerMode ? 0xbedaff : 0xffe0aa, lacquerMode ? 1.28 : 0.9);
     rim.position.set(-12, 9, -12);
+    this.hemiLight = hemi;
+    this.keyLight = key;
+    this.rimLight = rim;
     this.scene.add(hemi, key, rim);
 
     // 14 base shared materials (14 + 4 crayon + 15 lacquer + 2 moGirl + 3 school = 38 <= 40!)
@@ -260,27 +281,20 @@ export class MoRenderer {
       this.scene.add(this.lacquer.group);
       this.materialCount += this.lacquer.materialCount; // +15 = 32
 
-      this.moGirl = createMoGirl(false);
-      this.moGirl.dress(true);
-      this.moGirl.group.scale.setScalar(ELLA_SCALE);
-      this.poseBlender = createPoseBlender(this.moGirl, 'ready');
-      // Upgrade her classic MeshStandardMaterials via Fresnel's toNodeMaterial + silhouetteRimFeature
-      // so she gets a crisp pink-gold rim edge matching her palette!
-      const seenMat = new Map<THREE.Material, THREE.NodeMaterial>();
-      this.moGirl.group.traverse((obj) => {
-        const mesh = obj as THREE.Mesh;
-        if (!mesh.isMesh || !mesh.material) return;
-        const src = mesh.material as THREE.Material;
-        let nm = seenMat.get(src);
-        if (!nm) {
-          nm = toNodeMaterial<THREE.NodeMaterial>(src);
-          fx(nm).add(silhouetteRimFeature(0xdbeeff, 0.78).feature);
-          seenMat.set(src, nm);
-        }
-        mesh.material = nm;
-      });
-      this.playerGroup.add(this.moGirl.group);
-      this.materialCount += seenMat.size; // +2 = 35
+      this.ellaDream = createEllaActor('dream', false);
+      this.ellaDream.group.scale.setScalar(ELLA_SCALE);
+      this.ellaDream.setViewportHeight(Math.max(1, innerHeight));
+      this.ellaDream.applyMove('ready', 0, 0);
+      this.playerGroup.add(this.ellaDream.group);
+
+      this.useCloseHome = !(innerHeight < 500 || matchMedia('(pointer: coarse)').matches);
+      this.ellaHome = createEllaActor('hoodie', this.useCloseHome);
+      this.ellaHome.group.scale.setScalar(ELLA_SCALE);
+      this.ellaHome.group.visible = false;
+      this.ellaHome.applyMove('ready', 0, 0);
+      this.playerGroup.add(this.ellaHome.group);
+
+      this.materialCount += this.ellaDream.materialCount;
     }
 
     // Player capsule fallback (`?look=gray`) + gameplay indicator rings
@@ -414,7 +428,7 @@ export class MoRenderer {
     this.weakDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.telegraphGold);
     this.weakDiamond.visible = false;
     this.scene.add(this.weakDiamond);
-    if (this.moGirl) {
+    if (this.ellaDream) {
       this.playerBody.visible = false;
       this.playerNose.visible = false;
       this.playerStaffPivot.visible = false;
@@ -454,18 +468,7 @@ export class MoRenderer {
       this.materialCount += 3; // +3 = 37 <= 40!
     }
 
-    // Mirror Girl sleek gold mirror silhouette
-    this.mirrorRig = new THREE.Group();
-    const mBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.85, 6, 12), this.mats.mirror);
-    mBody.position.y = 0.82;
-    this.mirrorHat = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.34, 16), this.mats.mirror);
-    this.mirrorHat.position.set(0, 1.72, 0);
-    this.mirrorArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.72), this.mats.mirror);
-    this.mirrorArm.position.set(0.28, 1.0, 0.56);
-    this.mirrorArm.visible = false;
-    this.mirrorRig.add(mBody, this.mirrorHat, this.mirrorArm);
-    this.mirrorRig.visible = false;
-    this.scene.add(this.mirrorRig);
+    // Mirror Girl rig is built right after `this.classroom` so it reuses `solidMat` & `glowMat` (+0 GPU materials!).
 
     // Razor-thin lacquer HP bar strokes (shown ONLY after the first hit on any enemy!).
     const hpBgGeo = new THREE.PlaneGeometry(0.92, 0.062);
@@ -597,8 +600,19 @@ export class MoRenderer {
 
     this.houseView = new HouseView();
     this.scene.add(this.houseView.group);
+    this.street = new LanternStreetEnv();
+    this.scene.add(this.street.group);
+    this.classroom = new ClassroomEnv();
+    this.scene.add(this.classroom.group);
+    this.mirrorEnv = new MirrorStageEnv(this.classroom.solidMat, this.classroom.glowMat);
+    this.scene.add(this.mirrorEnv.group);
+    this.mirrorGirl = createMirrorGirlActor();
+    this.mirrorGirl.group.visible = false;
+    this.scene.add(this.mirrorGirl.group);
+    this.river = new MotorbikeRiverEnv(false);
+    this.scene.add(this.river.group);
     this.dreamOnlyObjects = this.scene.children.filter(
-      (c) => c !== this.houseView.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
+      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.mirrorEnv.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
     );
   }
 
@@ -625,6 +639,7 @@ export class MoRenderer {
         shadows: 'off',
         csm: false,
         ao: false,
+        contactShadows: false,
         giMode: 'off',
         fog: false,
         froxelFog: false,
@@ -659,30 +674,104 @@ export class MoRenderer {
   }
 
   private async prewarm() {
-    // Register hidden pool variants so GamePipeline.prewarm compiles EVERY pipeline before play starts!
+    // Expose every room, trap, bike, pool mesh & InstancedMesh behind the Title screen BEFORE
+    // `GamePipeline.prewarm`, so `compileAsync` + `awaitGpu` finishes 100% of pipelines before play!
+    this.camera.position.set(0, 4.4, 12.2);
+    this.camera.lookAt(0, 1.3, 0);
+    const restoredVis: Array<[THREE.Object3D, boolean]> = [];
+    const showTmp = (o: THREE.Object3D | null | undefined) => {
+      if (!o) return;
+      restoredVis.push([o, o.visible]);
+      o.visible = true;
+    };
+    const origCounts: Array<[THREE.InstancedMesh, number]> = [];
+    const idMat = new THREE.Matrix4().makeTranslation(0, 0.5, 0);
+    for (const im of [this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM]) {
+      if (!im) continue;
+      origCounts.push([im, im.count]);
+      im.count = 1;
+      im.setMatrixAt(0, idMat);
+      im.instanceMatrix.needsUpdate = true;
+      showTmp(im);
+    }
+    showTmp(this.rollCallPool[0]);
+    showTmp(this.scorePool[0]);
+    showTmp(this.mirrorGirl.group);
+    showTmp(this.ellaDream?.group);
+    showTmp(this.ellaHome?.group);
+    showTmp(this.fireHazardRigs[0]);
+    showTmp(this.drawArc);
+    showTmp(this.drawFill);
+    showTmp(this.chorusRing);
+    showTmp(this.shadowSlashMesh);
+    showTmp(this.weakDiamond);
+    showTmp(this.noticeLines[0]);
+    showTmp(this.playerChargeRing);
+    showTmp(this.playerShellRing);
+    for (let i = 0; i < Math.min(4, this.particles.length); i++) showTmp(this.particles[i].mesh);
+    showTmp(this.projMeshes[0]);
+    showTmp(this.telegraphRigs[0]?.group);
+    if (this.telegraphRigs[0]) {
+      for (const ch of this.telegraphRigs[0].group.children) showTmp(ch);
+    }
+    showTmp(this.enemyAux[0]?.hpRoot);
+    showTmp(this.laneMeshes[0]);
+    showTmp(this.decoyMeshes[0]);
+    for (const cm of this.crayonMeshes) showTmp(cm);
+    showTmp(this.pickupMeshes[0]);
+    showTmp(this.cornerSprayL);
+    showTmp(this.cornerSprayR);
+    for (const rr of this.rippleRings) showTmp(rr);
+
+    // Single 3-light prewarm covering ALL dream rooms + both floors of the house!
+    // Because `houseView` reuses `MoRenderer`'s 3 lights, zero 3↔5 light shader variants exist.
+    this.houseView.setVisible(true);
+    this.houseView.firstGroup.visible = true;
+    this.houseView.upperGroup.visible = true;
+    this.street.setVisible(true);
+    this.street.sync(0, [
+      { id: 1, kind: 'marbles', x: -2, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+      { id: 2, kind: 'light_string', x: 2, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+      { id: 3, kind: 'paint_bucket', x: -4, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+      { id: 4, kind: 'sled', x: 4, z: 0, dirX: 1, dirZ: 0, radius: 1, armed: true, triggered: false, timer: 0, slideVx: 0, slideVz: 0 },
+    ], false);
+    this.classroom.setVisible(true);
+    this.classroom.sync(0, false);
+    this.mirrorEnv.setVisible(true);
+    this.mirrorEnv.sync(0, 1, false);
+    this.river.setVisible(true);
+    this.river.sync(0, 0, 0, { active: true, speed: 1, vx: 0, vz: 0, headingX: 0, headingZ: -1, lean: 0, jumpY: 0, jumpVy: 0, jumpCooldown: 0, passStrikeMul: 1 }, [
+      { id: 1, x: 0, z: -1, baseZ: -1, speed: 5, halfLen: 0.9, halfWidth: 0.4, partOffsetZ: 0, hitCooldown: 0 },
+    ]);
+    if (this.lacquer) this.lacquer.setPondVisible(true);
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
-      sliceMs: 200,
+      sliceMs: 250,
       frames: 1,
-      settleFrames: 0,
+      settleFrames: 1,
       awaitGpu: true,
     });
-    // Also warm the non-pond lacquer floor so entering classroom/etc. compiles 0 pipelines mid-play!
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);
-      this.pipeline.render(0);
+      this.pipeline.render(1 / 60);
       this.lacquer.setPondVisible(true);
-      this.pipeline.render(0);
     }
-    // Pre-compile BOTH floors of the house inside the real houseMode state so entering house or bed compiles 0 pipelines!
-    this.setHouseMode(true);
-    this.houseView.firstGroup.visible = true;
-    this.houseView.upperGroup.visible = true;
-    this.pipeline.render(0);
+
     this.houseView.upperGroup.visible = false;
-    this.setHouseMode(false);
-    this.pipeline.render(0);
+    this.houseView.setVisible(false);
+    this.street.setVisible(false);
+    this.classroom.setVisible(false);
+    this.mirrorEnv.setVisible(false);
+    this.river.setVisible(false);
+
+    for (const [o, v] of restoredVis) o.visible = v;
+    for (const [im, c] of origCounts) im.count = c;
+    this.pipeline.render(1 / 60);
+    const gpuDevice = (this.pipeline.renderer.backend as { device?: { queue?: { onSubmittedWorkDone?: () => Promise<void> } } } | undefined)?.device;
+    if (gpuDevice?.queue?.onSubmittedWorkDone) {
+      await gpuDevice.queue.onSubmittedWorkDone().catch(() => {});
+    }
     this.pipeline.perf.markWarm();
     this.warmPipelines = this.pipeline.perf.snapshot().pipelines;
     this.ready = true;
@@ -702,26 +791,67 @@ export class MoRenderer {
     this.titleMode = v;
   }
 
+  setHouseTimeOfDay(mode: 'morning' | 'evening') {
+    this.houseView.setTimeOfDay(mode);
+    if (!this.houseMode) return;
+    if (mode === 'evening') {
+      // Lamplight indoors, dusk outside. All walls share one warm tone; the rim light keeps a little of the blue evening.
+      this.scene.background = new THREE.Color(0x1a253b);
+      this.hemiLight.color.setHex(0xfff0e0);
+      this.hemiLight.groundColor.setHex(0xb09684);
+      this.hemiLight.intensity = 1.5;
+      this.keyLight.color.setHex(0xffe8d0);
+      this.keyLight.intensity = 1.0;
+      this.keyLight.position.set(1.5, 16.0, -1.5);
+      this.rimLight.color.setHex(0x9db4e0);
+      this.rimLight.intensity = 0.4;
+    } else {
+      this.scene.background = new THREE.Color(0xe6edf4);
+      this.hemiLight.color.setHex(0xfffaf2);
+      this.hemiLight.groundColor.setHex(0xf4e8dc);
+      this.hemiLight.intensity = 2.15;
+      this.keyLight.color.setHex(0xfff5e0);
+      this.keyLight.intensity = 2.05;
+      this.keyLight.position.set(2.5, 11.5, -4.5);
+      this.rimLight.color.setHex(0xffead0);
+      this.rimLight.intensity = 1.15;
+    }
+  }
+
   setHouseMode(active: boolean) {
     if (this.houseMode === active) return;
     this.houseMode = active;
     this.houseView.setVisible(active);
+    if (this.ellaDream) this.ellaDream.group.visible = !active;
+    if (this.ellaHome) this.ellaHome.group.visible = active;
     if (active) {
       this.savedVis.clear();
       for (const obj of this.dreamOnlyObjects) {
         this.savedVis.set(obj, obj.visible);
         obj.visible = false;
       }
+      this.street.setVisible(false);
+      this.classroom.setVisible(false);
+      this.mirrorEnv.setVisible(false);
+      this.river.setVisible(false);
       this.beatRing.visible = false;
       this.drawArc.visible = false;
       this.drawFill.visible = false;
       this.chorusRing.visible = false;
       this.shadowSlashMesh.visible = false;
-      this.scene.background = new THREE.Color(0xcbd8e3);
+      this.setHouseTimeOfDay(this.houseView.getTimeOfDay());
     } else {
       for (const [obj, vis] of this.savedVis) obj.visible = vis;
       this.savedVis.clear();
       this.scene.background = new THREE.Color(this.lacquerMode ? 0x0a0605 : 0x1f2226);
+      this.hemiLight.color.setHex(this.lacquerMode ? 0xfcf2dc : 0xf3f4f6);
+      this.hemiLight.groundColor.setHex(this.lacquerMode ? 0x52463c : 0x3b3f46);
+      this.hemiLight.intensity = this.lacquerMode ? 1.68 : 1.5;
+      this.keyLight.color.setHex(this.lacquerMode ? 0xfff0cc : 0xffffff);
+      this.keyLight.intensity = this.lacquerMode ? 1.92 : 1.35;
+      this.keyLight.position.set(10, 18, 12);
+      this.rimLight.color.setHex(this.lacquerMode ? 0xbedaff : 0xffe0aa);
+      this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
     }
     if (this.edgeLayer) this.edgeLayer.style.display = active ? 'none' : '';
   }
@@ -732,27 +862,61 @@ export class MoRenderer {
     z: number,
     facingX: number,
     facingZ: number,
-    moving: boolean,
+    /** Meters a second that she really moves. */
+    speed: number,
     floor: HouseFloorId,
     nearestX: number | null,
     nearestZ: number | null,
     dt: number,
+    focusItemId: string | null = null,
+    reverseView = false,
+    learnedWords: readonly string[] = ['dep'],
   ) {
     this.elapsedSec += dt;
-    this.playerGroup.position.set(x, y, z);
-    this.playerGroup.rotation.y = Math.atan2(facingX, facingZ);
-    if (this.moGirl && this.poseBlender) {
-      this.idlePhase = (this.idlePhase + dt * (moving ? 1.5 : 0.45)) % 1;
-      this.poseBlender.apply(moving ? 'walk' : 'ready', this.idlePhase, dt, false);
-      this.moGirl.group.scale.setScalar(ELLA_SCALE);
+    const moving = speed > 0.15;
+    const focus = getHouseCameraFocus(focusItemId);
+    const inFocus = Boolean(focus && focus.floor === floor);
+    // When camera swings close to a back-facing object, Ella steps cleanly to the side so she never blocks it!
+    const drawX = inFocus ? focus!.ellaX : x;
+    const drawZ = inFocus ? focus!.ellaZ : z;
+    const drawFX = inFocus ? focus!.lookX - focus!.ellaX : facingX;
+    const drawFZ = inFocus ? focus!.lookZ - focus!.ellaZ : facingZ;
+    this.playerGroup.position.set(drawX, y, drawZ);
+    const turn = Math.atan2(drawFX, drawFZ);
+    const left = Math.atan2(Math.sin(turn - this.homeTurn), Math.cos(turn - this.homeTurn));
+    this.homeTurn += left * (dt === 0 || inFocus ? 1 : Math.min(1, dt * 13));
+    this.playerGroup.rotation.y = this.homeTurn;
+    if (this.ellaHome) {
+      this.ellaHome.setCamera(this.camera);
+      this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? speed / (speed > 1.7 ? HOME_STRIDE.run : HOME_STRIDE.walk) : 0.3)) % 1;
+      this.ellaHome.group.rotation.z = 0;
+      this.ellaHome.group.scale.setScalar(ELLA_SCALE);
+      if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
+        const tx = inFocus ? focus!.lookX : nearestX!;
+        const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
+        const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
+        this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
+      } else {
+        this.ellaHome.applyMove(!moving ? 'ready' : speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
+      }
+      // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
+      this.ellaHome.lookUp(inFocus ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
     }
-    this.houseView.sync(x, y, z, floor, nearestX, nearestZ, this.elapsedSec, dt);
-    const camX = x;
-    const camY = y + 5.6;
-    const camZ = z + 6.4;
+    const camX = inFocus ? focus!.camX : x;
+    const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : HOME_VIEW.up);
+    const camZ = inFocus ? focus!.camZ : z + (reverseView ? -5.8 : HOME_VIEW.back);
+    const lookX = inFocus ? focus!.lookX : x;
+    const lookY = inFocus ? focus!.lookY : y + HOME_VIEW.aim;
+    const lookZ = inFocus ? focus!.lookZ : z;
+    this.houseView.updateFridgeMagnets(learnedWords);
+    this.houseView.sync(drawX, y, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY);
+    // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
+    if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
+    this.homeFloor = floor;
     this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * 8));
-    this.camera.lookAt(x, y + 0.65, z);
+    this.camera.lookAt(lookX, lookY, lookZ);
     this.camera.up.set(0, 1, 0);
+    this.houseView.setView(drawX, y, drawZ, camX, camZ, !inFocus);
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
@@ -768,6 +932,7 @@ export class MoRenderer {
   }
 
   resize(w: number, h: number) {
+    this.ellaDream?.setViewportHeight(h);
     this.pipeline.resize(w, h);
   }
 
@@ -813,7 +978,11 @@ export class MoRenderer {
     const hw = state.roomHalfW;
     const hh = state.roomHalfH;
     const roomKey = `${state.roomStep}:${state.currentRoom}`;
-    const isPondRoom = state.currentRoom === 'water_puppet_stage' || state.currentRoom === 'mirror_stage';
+    const isPondRoom = state.currentRoom === 'water_puppet_stage';
+    const isMirror = state.currentRoom === 'mirror_stage';
+    const isStreet = state.currentRoom === 'lantern_street';
+    const isClassroom = state.currentRoom === 'classroom';
+    const isRiver = state.currentRoom === 'motorbike_river';
     const isNewRoom = roomKey !== this.lastRoomKey;
     if (isNewRoom) {
       this.lastRoomKey = roomKey;
@@ -855,13 +1024,19 @@ export class MoRenderer {
       this.camera.lookAt(state.px, 0.85, state.pz);
       this.camera.up.set(0, 1, 0);
     } else {
+      const isPhone = innerHeight < 500;
+      const phoneMul = isPhone ? 0.62 : 1.0;
       this.overheadCam.update(
         dt,
         { x: state.px, z: state.pz, vx: state.pvx, vz: state.pvz, shakeX: this.shakeX, shakeZ: this.shakeZ },
         { minX: -hw, maxX: hw, minZ: -hh, maxZ: hh },
         isPondRoom
-          ? { height: 4.9 * chorusZoom, offsetZ: 9.4 * chorusZoom, lookY: 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
-          : { height: 5.8 * chorusZoom, offsetZ: 6.9 * chorusZoom, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
+          ? { height: 4.9 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.15 : 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+          : isMirror
+            ? { height: 4.15 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.28 : 1.72, leadDist: 1.35, boundsPadX: 1.8, boundsPadZ: 2.0 }
+            : isStreet || isClassroom || isRiver
+            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom * phoneMul, offsetZ: (isRiver ? 10.2 : 9.6) * chorusZoom * phoneMul, lookY: isPhone ? 1.25 : isClassroom ? 1.78 : isRiver ? 1.5 : 1.82, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+            : { height: 5.8 * chorusZoom * phoneMul, offsetZ: 6.9 * chorusZoom * phoneMul, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
       );
     }
 
@@ -901,56 +1076,69 @@ export class MoRenderer {
     }
 
     // Update player with fluid bone-level pose blending (`createPoseBlender`).
-    this.playerGroup.position.set(state.px, 0, state.pz);
-    this.playerGroup.rotation.y = Math.atan2(state.facingX, state.facingZ);
+    const scJumpY = isRiver && state.scooter?.active ? state.scooter.jumpY : 0;
+    const scLean = isRiver && state.scooter?.active ? state.scooter.lean : 0;
+    this.playerGroup.position.set(state.px, scJumpY + (isRiver && state.scooter?.active ? 0.12 : 0), state.pz);
+    this.playerGroup.rotation.set(0, Math.atan2(state.facingX, state.facingZ), 0);
+    if (this.ellaDream) this.ellaDream.group.rotation.z = 0;
     const speed = Math.hypot(state.pvx, state.pvz);
     const isDashing = state.dashTimer > 0;
-    if (this.moGirl && this.poseBlender) {
-      let moveName: Move = 'ready';
-      let moveFrac = 0;
-      const offerNear = state.enemies.some((e) => e.kind === 'mirror_girl' && e.state === 'offer_hand');
-      if (state.phase === 'woke_lost') {
-        moveName = 'beaten';
-        moveFrac = 0.88;
-      } else if (offerNear || state.bossEndingTimer > 0) {
-        moveName = 'offer';
-        moveFrac = state.bossEndingTimer > 0 ? Math.min(1, 1 - state.bossEndingTimer / Math.max(0.1, tuning.bossEndingBeatSec)) : 0.45;
-      } else if (state.playerFlash > 0 && !this.calmMode) {
-        moveName = 'hit';
-        moveFrac = 1 - Math.min(1, state.playerFlash / 0.18);
-      } else if (isDashing) {
-        moveName = 'dash';
-        moveFrac = 1 - Math.min(1, state.dashTimer / Math.max(0.05, tuning.dashDuration));
-      } else if (state.lastCatchTimer > 0) {
-        moveName = 'catch';
-        moveFrac = 1 - Math.min(1, state.lastCatchTimer / 0.34);
-      } else if (state.chargeTime > 0.08) {
-        moveName = 'charge';
-        moveFrac = Math.min(1, state.chargeTime / Math.max(0.1, tuning.chargeTimeSec));
-      } else if (state.chorusTimer > 0) {
-        moveName = state.chorusWeapon === 'hat' ? 'throw' : 'spin';
-        moveFrac = ((state.chorusDuration - state.chorusTimer) * 2.0) % 1;
-      } else if (state.attackTimer > 0) {
-        if (state.hatOut && state.weapon === 'hat') {
-          moveName = 'throw';
-          moveFrac = 1 - Math.min(1, state.attackTimer / 0.25);
-        } else {
-          const swingIdx = (state.comboStep + 2) % 3;
-          moveName = swingIdx === 0 ? 'left' : swingIdx === 1 ? 'right' : 'spin';
-          const dur = tuning.staffSwingDuration * (swingIdx === 2 ? 1.25 : 1.0);
-          moveFrac = 1 - Math.min(1, state.attackTimer / Math.max(0.05, dur));
-        }
-      } else if (speed > 0.35) {
-        this.runPhase = (this.runPhase + dt * (speed / 3.4)) % 1;
-        moveName = 'run';
-        moveFrac = this.runPhase;
+    if (this.ellaDream) {
+      this.ellaDream.setCamera(this.camera);
+      if (isRiver && state.scooter?.active) {
+        this.ellaDream.group.scale.setScalar(ELLA_SCALE);
+        this.ellaDream.applyScooter(scLean, speed, scJumpY, dt);
       } else {
-        this.idlePhase = (this.idlePhase + dt * (state.noticeActive ? 0.24 : 0.48)) % 1;
-        moveName = 'ready';
-        moveFrac = this.idlePhase;
+        let moveName: Move = 'ready';
+        let moveFrac = 0;
+        const offerNear = state.enemies.some((e) => e.kind === 'mirror_girl' && e.state === 'offer_hand');
+        if (state.phase === 'woke_lost') {
+          moveName = 'beaten';
+          moveFrac = 0.88;
+        } else if (offerNear || state.bossEndingTimer > 0) {
+          moveName = 'offer';
+          moveFrac = state.bossEndingTimer > 0 ? Math.min(1, 1 - state.bossEndingTimer / Math.max(0.1, tuning.bossEndingBeatSec)) : 0.45;
+        } else if (state.playerFlash > 0 && !this.calmMode) {
+          moveName = 'hit';
+          moveFrac = 1 - Math.min(1, state.playerFlash / 0.18);
+        } else if (isDashing) {
+          moveName = 'dash';
+          moveFrac = 1 - Math.min(1, state.dashTimer / Math.max(0.05, tuning.dashDuration));
+        } else if (state.lastCatchTimer > 0) {
+          moveName = 'catch';
+          moveFrac = 1 - Math.min(1, state.lastCatchTimer / 0.34);
+        } else if (state.chargeTime > 0.08) {
+          moveName = 'charge';
+          moveFrac = Math.min(1, state.chargeTime / Math.max(0.1, tuning.chargeTimeSec));
+        } else if (state.chorusTimer > 0) {
+          moveName = state.chorusWeapon === 'hat' ? 'throw' : 'spin';
+          moveFrac = ((state.chorusDuration - state.chorusTimer) * 2.0) % 1;
+        } else if (state.attackTimer > 0) {
+          if (state.hatOut && state.weapon === 'hat') {
+            moveName = 'throw';
+            moveFrac = 1 - Math.min(1, state.attackTimer / 0.25);
+          } else {
+            const swingIdx = (state.comboStep + 2) % 3;
+            moveName = swingIdx === 0 ? 'left' : swingIdx === 1 ? 'right' : 'spin';
+            const dur = tuning.staffSwingDuration * (swingIdx === 2 ? 1.25 : 1.0);
+            moveFrac = 1 - Math.min(1, state.attackTimer / Math.max(0.05, dur));
+          }
+        } else if (speed > 0.35) {
+          this.runPhase = (this.runPhase + dt * (speed / 3.4)) % 1;
+          moveName = 'run';
+          moveFrac = this.runPhase;
+        } else {
+          this.idlePhase = (this.idlePhase + dt * (state.noticeActive ? 0.24 : 0.48)) % 1;
+          moveName = 'ready';
+          moveFrac = this.idlePhase;
+        }
+        this.ellaDream.group.scale.setScalar(ELLA_SCALE);
+        this.ellaDream.applyMove(moveName, moveFrac, dt, this.elapsedSec * 2);
+        // Apply the same gentle `lookUp` in Levels 1-5 when Ella faces the elevated camera.
+        if (moveName !== 'beaten') {
+          this.ellaDream.lookUp(THREE.MathUtils.clamp(state.facingZ * 1.4 - 0.35, 0, 1));
+        }
       }
-      this.poseBlender.apply(moveName, moveFrac, dt, state.hatOut);
-      this.moGirl.group.scale.setScalar(ELLA_SCALE);
 
       // Swing ribbon slash (pink for hat/combo finisher, blue for staff).
       this.shadowSlashMesh.visible = state.attackTimer > 0 && !this.calmMode;
@@ -966,11 +1154,11 @@ export class MoRenderer {
       this.playerStaff.visible = state.weapon === 'staff' || state.attackTimer > 0;
     }
 
-    // Ground beat pulse ring (shows beat silently under Ella's feet!).
+    // Ground beat pulse ring (stays planted on the road even when Ella bunny-hops on her scooter!).
     const bp = this.calmMode ? state.beatPulse * 0.35 : state.beatPulse;
     this.beatRing.visible = !state.roomCleared;
     this.beatRing.scale.setScalar(0.88 + (1 - state.beatPulse) * (state.noticeActive ? 0.65 : 0.42));
-    this.beatRing.position.y = state.noticeActive ? 0.045 : 0.028;
+    this.beatRing.position.y = (state.noticeActive ? 0.045 : 0.028) - (isRiver && state.scooter?.active ? state.scooter.jumpY + 0.12 : 0);
     this.beatRing.material = state.noticeActive ? this.mats.ellaBlue : bp > 0.35 ? this.mats.telegraphGold : this.mats.ellaBlue;
 
     // Weapon drawn out of light (gold leading line + pink/blue leaf fill).
@@ -1093,11 +1281,11 @@ export class MoRenderer {
       m.rotation.y = this.elapsedSec * 1.4;
     }
 
-    // Motorbike lanes
+    // Motorbike lanes (hidden when MotorbikeRiverEnv draws real parting bikes!)
     for (let i = 0; i < MAX_LANES; i++) {
       const l = state.lanes[i];
       const m = this.laneMeshes[i];
-      if (!l) { m.visible = false; continue; }
+      if (!l || isRiver) { m.visible = false; continue; }
       m.visible = true;
       m.position.set(l.x, 0.35, l.z);
       m.scale.set(l.halfLen * 2, 0.7, l.halfWidth * 2);
@@ -1186,13 +1374,25 @@ export class MoRenderer {
         aux.hpRoot.position.set(e.x, 2.15 + arcY, e.z);
       } else if (e.kind === 'mirror_girl') {
         hasMirror = true;
-        this.mirrorRig.visible = true;
-        this.mirrorRig.position.set(e.x, arcY, e.z);
-        this.mirrorRig.rotation.set(windup ? -0.2 : 0, eYaw, 0);
-        this.mirrorRig.scale.setScalar(1.08 * flashScale);
-        this.mirrorHat.material = windup ? this.mats.telegraphGold : this.mats.mirror;
-        this.mirrorArm.visible = e.state === 'offer_hand';
-        aux.hpRoot.position.set(e.x, 2.45 + arcY, e.z);
+        this.mirrorGirl.group.visible = true;
+        this.mirrorGirl.group.position.set(e.x, arcY, e.z);
+        this.mirrorGirl.group.rotation.y = eYaw;
+        const hpLost = Math.max(0, 1 - e.hp / Math.max(1, e.maxHp));
+        if (this.lastMirrorHp > 0 && e.hp < this.lastMirrorHp) {
+          this.mirrorEnv.spawnHitFlakes(e.x, e.z, 14);
+        }
+        this.lastMirrorHp = e.hp;
+        this.mirrorGirl.setCamera(this.camera);
+        this.mirrorGirl.sync({
+          flakeAmount: hpLost,
+          offerHand: e.state === 'offer_hand',
+          windup,
+          hitFlash: e.hitFlash > 0,
+          moving: Math.hypot(e.vx, e.vz) > 0.25,
+          elapsed: this.elapsedSec,
+          dt,
+        });
+        aux.hpRoot.position.set(e.x, 1.55 + arcY, e.z);
       }
 
       // Thin crisp lacquer HP stroke (hidden until first hit on ALL enemies!).
@@ -1260,7 +1460,7 @@ export class MoRenderer {
     let reflCount = 0;
     let weakCount = 0;
     for (const e of state.enemies) {
-      if (isPondRoom && reflCount < MAX_ENEMIES) {
+      if ((isPondRoom || isMirror) && reflCount < MAX_ENEMIES) {
         const sc = e.kind === 'perfect_score' ? 1.25 : e.kind === 'roll_call' ? 0.92 : e.kind === 'mirror_girl' ? 0.85 : 0.48;
         this.tmpEuler.set(-Math.PI / 2, 0, 0);
         this.tmpQ.setFromEuler(this.tmpEuler);
@@ -1298,7 +1498,7 @@ export class MoRenderer {
     this.weakMarkIM.instanceMatrix.needsUpdate = true;
     for (let i = rcCount; i < MAX_ROLL_CALLS; i++) this.rollCallPool[i].visible = false;
     for (let i = psCount; i < MAX_SCORES; i++) this.scorePool[i].visible = false;
-    if (!hasMirror) this.mirrorRig.visible = false;
+    if (!hasMirror) { this.mirrorGirl.group.visible = false; this.lastMirrorHp = -1; }
 
     for (let i = 0; i < MAX_PROJS; i++) {
       const p = state.projectiles[i];
@@ -1324,6 +1524,52 @@ export class MoRenderer {
       slot.mesh.scale.setScalar((slot.life / slot.maxLife) * 1.1);
     }
 
+    this.street.setVisible(isStreet);
+    this.classroom.setVisible(isClassroom);
+    this.mirrorEnv.setVisible(isMirror);
+    this.river.setVisible(isRiver);
+    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isMirror && !isRiver;
+    if (isMirror) {
+      const mirrorEnemy = state.enemies.find((e) => e.kind === 'mirror_girl');
+      const mPhase = mirrorEnemy?.state === 'offer_hand' ? 3 : (mirrorEnemy?.phase ?? 1);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1f2236);
+      this.rimLight.color.setHex(0xffdf96);
+      this.rimLight.intensity = 1.52;
+      this.mirrorEnv.sync(dt, mPhase, this.calmMode, state.px);
+    } else if (isStreet) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1b2c4e);
+      this.rimLight.color.setHex(0xffd896);
+      this.rimLight.intensity = 1.48;
+      if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
+        this.street.gust(state.px, state.pz, state.chorusTimer > 0 ? 4.5 : 2.2);
+      }
+      this.street.sync(dt, state.traps ?? [], this.calmMode);
+    } else if (isClassroom) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1c2f4c);
+      this.rimLight.color.setHex(0xc8e4ff);
+      this.rimLight.intensity = 1.42;
+      if (state.shakeMag > 0.08 || state.chorusTimer > 0) {
+        this.classroom.triggerFoldWave(state.px, state.pz, state.chorusTimer > 0 ? 1.25 : 0.9);
+      } else {
+        for (const e of state.enemies) {
+          if (e.kind === 'perfect_score' && e.state === 'recover' && e.stateTimer > 0.4) {
+            this.classroom.triggerFoldWave(e.x, e.z, 1.3);
+            break;
+          }
+        }
+      }
+      this.classroom.sync(dt, this.calmMode);
+    } else if (isRiver) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(this.river.grayMode ? 0x2a2d32 : 0x1c2438);
+      // Warm golden rim on Ella straight from the oncoming motorbike headlights (0 shader recompiles!)
+      this.rimLight.color.setHex(0xffd27a);
+      this.rimLight.intensity = 1.62;
+      this.river.sync(dt, state.px, state.pz, state.scooter, state.riverBikes ?? []);
+    } else if (!this.houseMode && this.scene.background instanceof THREE.Color) {
+      this.rimLight.color.setHex(this.lacquerMode ? 0xbedaff : 0xffe0aa);
+      this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
+      this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
+    }
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
@@ -1351,10 +1597,27 @@ export class MoRenderer {
     };
   }
 
+  triggerDeskFold(x: number, z: number, strength = 1.25) {
+    this.classroom.triggerFoldWave(x, z, strength);
+  }
+
+  ellaStats() {
+    return {
+      dream: this.ellaDream ? { tris: this.ellaDream.triangles, inkTris: this.ellaDream.outlineTriangles, draws: this.ellaDream.draws, mats: this.ellaDream.materialCount } : null,
+      home: this.ellaHome ? { close: this.useCloseHome, tris: this.ellaHome.triangles, inkTris: this.ellaHome.outlineTriangles, draws: this.ellaHome.draws, mats: this.ellaHome.materialCount } : null,
+    };
+  }
+
   dispose(): void {
     this.edgeLayer?.remove();
-    this.moGirl?.dispose();
+    this.ellaDream?.dispose();
+    this.ellaHome?.dispose();
     this.lacquer?.dispose();
+    this.street.dispose();
+    this.classroom.dispose();
+    this.mirrorEnv.dispose();
+    this.mirrorGirl.dispose();
+    this.river.dispose();
     this.pipeline.dispose();
   }
 }

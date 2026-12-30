@@ -1,5 +1,85 @@
 # Changes
 
+## 0.9.0 · 2026-12-30
+
+The house can be walked in properly.
+
+- **Nothing to walk through any more.** Ella stops at every piece of furniture, tree, railing and closed door, and slides along them. A slow frame cannot carry her through either. Tests walk the whole house: every room and everything she can touch can be reached.
+- **The stairs are open.** From upstairs one looks down over the railing to the steps and the front hall. The floor that covered them is gone, and the camera goes up and down without a jump.
+- **The house opens like a dollhouse.** Walls between the camera and Ella glide down to a low edge, with the furniture of the rooms in front, in place of turning see-through.
+- Ella walks and runs at a child's speed, her feet keep to the floor, and she turns smoothly.
+- The front door, the yard door and the closet under the stairs are drawn closed, and are closed.
+
+## 0.8.2 · 2026-12-30
+
+- **Hitting fast no longer zooms the page on an iPhone.** Pinches and long presses are kept out of the game too.
+
+## 0.8.1 · 2026-12-30
+
+- **The game is published** at https://deeek.org/mo-game/ from every checked version on main. It is not linked from the main page and asks search engines not to list it.
+- The title shows the version, and an installed game notices a new one.
+
+## 0.8.0 · 2026-12-30
+
+- **Every room in the house is furnished:** both bathrooms upstairs and the one below, the laundry, the parents' room, the guest room, the closet, the halls and the dining room.
+- **Christmas details:** garlands over the kitchen cupboards and the sliding door, stockings on the mantel, a gold wreath above the mirror, paper flowers on Ella's gold wall.
+- Gold markers show only in the room Ella is in.
+- The family drawing with a slimmer Paps and an older Grandma is approved and in `docs/art/family.md`.
+
+## 0.7.0 · 2026-12-30
+
+- **Real furniture in the living room, the kitchen and Ella's room:** cushions with creases, drawers with gaps and handles, a sink and a stove, books, a bed with a blanket and a stuffed friend. Corners and the floor under things are softly shaded. The other rooms are next.
+- **Christmas trees with full branches**, baubles and lights in place of flat boards.
+- **Every room has its own wall color from the plan.** Ella's room is pink with one gold wall. The mornings are brighter.
+- **"Wake up" in the pause menu** ends a dream and opens the house. Losing the last night shows a card before the days begin again. G takes a gift, L still works.
+
+## 0.6.0 · 2026-12-30
+
+- **The rooms follow the plan more closely.** Carpet, and laminate printed with a stone tile pattern in the front hall, kitchen, laundry and bathrooms. The red and gold walls are smooth. The dining room has a long table with six gray high-backed chairs, a ring lamp and an evening lake on the wall.
+- **Ella stays in view.** Anything that would hide her from the waist up folds down to the floor as a whole piece and stands up again when she has passed. Windows and string lights go with their wall. Nothing is cut open any more.
+- **Evening at home:** warm lamplight in all rooms, with the fire and the lamps glowing and blue dusk outside.
+- **Ella's head is drawn from five angles**, with cleaner hair and ears in profile. She looks at the things near her and talks with her hands. In dreams she lifts her chin to the camera too.
+- **The whole demo was played from start to finish**, six times with keys and touch. A dream left in the middle continues in the same room with the same gifts. The game pauses when the tab is hidden, and the fight display fits a phone held upright.
+
+## 0.5.1 · 2026-12-29
+
+- **The camera at home stands lower and closer.** From high up Ella's eyes disappeared under her hair and she looked angry. Facing the camera she now lifts her chin and eyes a little.
+- **Nothing hides her:** walls, cupboards and stairs in front of her are cut off just above the floor, as in an open dollhouse. Every piece of furniture keeps its place and direction.
+- With the hoodie she wears black pants. She blinks less often.
+
+## 0.5.0 · 2026-12-29
+
+- **The new Ella is in the game**, with a dark ink line, cloth and hair that move, and her own moves for walking, fighting, resting and riding the scooter. At home she wears the unicorn hoodie, in dreams the pink tunic. Her newest face is not in yet.
+- **The house looks like a home:** white walls and morning light, wreaths on the kitchen cupboards, a table with chairs, the snack truck, letters on the fridge, and geckos on the television.
+- **The Mirror:** the golden child is now exactly as old and as tall as Ella. Her gold flakes off to red lacquer, and Ella sees herself faintly in the glass.
+
+## 0.4.0 · 2026-12-29
+
+- **Level 5, The Mirror:** the child everyone compares Ella with steps out of a tall mirror. Her gold flakes away as the dance goes on, and at the end she holds out her hand. All five levels of the demo can now be played.
+- **The Motorbike River** has wet reflections, three kinds of motorbike, and fourteen narrow tube houses, each different.
+- The house shows no fight buttons, its furniture faces the way it does in the plan, and the camera swings round for the fridge and the television.
+- Everything the game draws is prepared before it starts, so a new level no longer builds shaders while playing.
+- The house file says which way every piece of furniture faces, and the room pictures show it. The stuffed friend on the sofa is a rainbow dumpling.
+
+## 0.3.1 · 2026-12-29
+
+- Ella's scooter has three wheels: two in front that steer and stay flat on the road, one behind. The deck leans above them.
+
+## 0.3.0 · 2026-12-29
+
+- **Level 4, the Motorbike River:** Ella rides her pink and blue scooter through the rain. She leans into turns and hops over low things, and the traffic parts around her. The motorbikes are still plain blocks.
+- The corner of the screen counts the levels correctly: the chapel is a rest, not a level.
+
+## 0.2.0 · 2026-12-29
+
+The demo has its whole shape for the first time, from the title to the third level. Much of it is still made of plain blocks.
+
+- **Start:** a title over the living pond, a short story with a memory of last Christmas, settings, saving, learning by doing.
+- **The house:** both floors after the measured plan, 26 things to look at or touch, ten small things to do before Christmas. A photograph in the hall opens the memory. Grandma does not live here.
+- **Words:** the six tones to draw on a steamed mirror, letters on the fridge, a picture dictionary, and the *đàn bầu* that plays each word's melody. The Vietnamese is a draft until a fluent speaker has checked it.
+- **Level 1, the Moon Pond:** larger, warmer, and standing still to notice now helps clearly.
+- **Level 2, Christmas Eve Street,** with four homemade traps. **Level 3, the Endless Classroom,** with desks that fold away like paper.
+
 ## 0.1.0 · 2026-12-29
 
 The game moves out of the engine's repository into its own: the fight in one finished room, the girl with her moves, three enemies, the plan and the drawings.

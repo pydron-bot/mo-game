@@ -14,23 +14,27 @@
  *  - Clean `enterMemory` / `exitMemory` switch hook for Job 214 house integration
  *  - Preserves `?play=1` bypass for automated GPU captures
  */
-import { InputManager, SaveStore, TouchControls } from 'fresnel-engine';
+import { InputManager, SaveStore, TouchControls, blockBrowserGestures } from 'fresnel-engine';
 import { drawLaunchImages, fillHomeScreen, installOffline } from 'fresnel-engine/offline';
 import { MoAudio } from './audio';
 import { MoRenderer } from './render';
 import { GIFT_BY_ID } from './rules/gifts';
-import { DEMO_ROOM_ORDER, ROOM_DEFS } from './rules/rooms';
+import { DEMO_ROOM_ORDER, ROOM_DEFS, roomTag } from './rules/rooms';
 import { MoSim, MO_DT } from './rules/sim';
 import { DEFAULT_MO_TUNING, MO_TUNE_FIELDS, type MoTuning } from './rules/tuning';
 import type { InputState } from './rules/types';
 import { DEFAULT_WORDS } from './schema/defaults';
 import { MemoryBackdrop } from './shell/memoryView';
 import {
+  DAY_CYCLE_RESET_TEXT,
   DEFAULT_MO_SETTINGS,
   DEFAULT_SHELL_SAVE,
   advanceDayAfterLoss,
   dayHeaderText,
+  isGiftKeyPressed,
   migrateMoSave,
+  resetDreamForWakeUp,
+  shouldShowCycleResetCard,
   wakeStoryBySource,
   type MoSettings,
   type MoShellSave,
@@ -41,7 +45,7 @@ import { MEMORY_BY_ID, OPENING_STORY_BEATS, SpoonRhythmTracker, type StoryBeatDe
 import { TutorialTracker, type InputDeviceKind } from './shell/tutorial';
 import { findLineById, resolveMemoryLine, uiText, type ResolvedDialogueLine } from './shell/words';
 import { type HouseFloorId, type HouseInteractive } from './house/data';
-import { ScooterLapTracker, findNearestInteractive, resolveHousePosition, roomAtPoint, updateStairFloor } from './house/geometry';
+import { ScooterLapTracker, findNearestInteractive, moveInHouse, nearestFreeSpot, roomAtPoint, updateStairFloor } from './house/geometry';
 import { renderHousePanel } from './house/ui';
 
 type ShellMode = 'title' | 'story' | 'memory' | 'house' | 'playing' | 'paused';
@@ -112,11 +116,14 @@ let lastPhase = sim.state.phase;
 let houseX = 9.8;
 let houseY = 0;
 let houseZ = 3.2;
+let houseSpeed = 0;
 let houseFacingX = 0;
 let houseFacingZ = 1;
 let houseFloor: HouseFloorId = 'first';
 let houseNearest: HouseInteractive | null = null;
 let housePanelOpen = false;
+let houseFocusItemId: string | null = null;
+let houseReverseView = false;
 const scooterLap = new ScooterLapTracker();
 
 // Pre-blurred canvas renderer (warm Christmas home blurred ONCE in advance!)
@@ -149,6 +156,8 @@ const touchControls = new TouchControls(
   ],
   { autoShowOnTouch: true, floatingStick: true },
 );
+// iPhones take quick taps for "zoom in here" and ignore the page's own wish not to zoom. Hitting fast is the game.
+blockBrowserGestures([stageEl, ...document.querySelectorAll<HTMLElement>('.fe-touch-root')]);
 if (touchForced && shellMode === 'playing') touchControls.setVisible(true);
 else touchControls.setVisible(false);
 
@@ -181,6 +190,7 @@ const btnTitleStory = document.getElementById('btnTitleStory')!;
 const titleFootNote = document.getElementById('titleFootNote')!;
 const houseHud = document.getElementById('houseHud')!;
 const houseRoomTag = document.getElementById('houseRoomTag')!;
+const btnHouseTime = document.getElementById('btnHouseTime')!;
 const btnHouseNotebook = document.getElementById('btnHouseNotebook')!;
 const btnHouseBed = document.getElementById('btnHouseBed')!;
 const btnHouseExit = document.getElementById('btnHouseExit')!;
@@ -258,7 +268,7 @@ function applySettings() {
   btnTitleSettings.textContent = uiText('titleSettings', vi);
   btnTitleStory.textContent = uiText('titleStory', vi);
   titleDaySub.textContent = dayHeaderText(shellSave.day);
-  titleFootNote.textContent = uiText('draftNote', vi);
+  titleFootNote.textContent = `${__MO_VERSION__} · ${uiText('draftNote', vi)}`;
   btnStorySkip.textContent = uiText('skip', vi);
   storyNote.textContent = uiText('tapNext', vi);
   btnPause.textContent = uiText('pauseBtn', vi);
@@ -340,7 +350,12 @@ function setShellMode(mode: ShellMode) {
   renderer.setTitleMode(mode === 'title');
   renderer.setHouseMode(mode === 'house');
   touchControls.setVisible(touchForced && (mode === 'playing' || mode === 'house'));
-  if (mode !== 'house') housePanelOpen = false;
+  if (mode !== 'playing') {
+    mouseHeld = false;
+    pending.attack = pending.dash = pending.throwHat = pending.gift = pending.swap = pending.interact = false;
+    pending.choose = -1;
+  }
+  if (mode !== 'house') { housePanelOpen = false; houseFocusItemId = null; houseReverseView = false; }
 
   const hasContinue = shellSave.losses > 0 || shellSave.wins > 0 || shellSave.roomStep > 0 || shellSave.storySeen;
   btnTitleContinue.style.display = hasContinue ? 'block' : 'none';
@@ -441,19 +456,35 @@ function skipStory() {
   startDream(true);
 }
 
+let usedUrlSeed = false;
 function startDream(freshSeed = true) {
   audio.unlock();
-  const seed = freshSeed ? Math.floor(Math.random() * 1e6) : (shellSave.seed || startSeed);
+  const useUrlSeed = freshSeed && params.has('seed') && !usedUrlSeed;
+  if (useUrlSeed) usedUrlSeed = true;
+  const seed = useUrlSeed ? startSeed : freshSeed ? Math.floor(Math.random() * 1e6) : (shellSave.seed || startSeed);
+  const resumeRun = !freshSeed && shellSave.roomStep > 0 && shellSave.roomOrder?.length > shellSave.roomStep;
   sim = new MoSim(seed, { ...sim.tuning }, {
     losses: shellSave.losses,
     wins: shellSave.wins,
     sleepWell: settings.sleepWell,
     difficulty: settings.braveMode ? 'brave' : 'normal',
-    roomOrder: DEMO_ROOM_ORDER,
+    roomOrder: resumeRun ? shellSave.roomOrder : DEMO_ROOM_ORDER,
     fixedOrder: true,
   });
+  if (resumeRun) {
+    const targetRoom = shellSave.roomOrder[shellSave.roomStep];
+    sim.state.hp = Math.max(1, Math.min(sim.state.maxHp, shellSave.hp || sim.state.maxHp));
+    sim.state.weapon = shellSave.weapon || 'staff';
+    sim.state.gifts = [...(shellSave.gifts || [])];
+    sim.state.roomStep = Math.max(0, shellSave.roomStep - 1);
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = [targetRoom];
+    sim.choose(0);
+  }
   tutorial = new TutorialTracker(shellSave.tutorialDone);
-  lastSavedStep = -1;
+  lastSavedStep = resumeRun ? sim.state.roomStep : -1;
   lastPhase = 'playing';
   optsDrawer.classList.remove('show');
   setShellMode('playing');
@@ -476,10 +507,35 @@ function renderPauseModal() {
     modalFooter.appendChild(b);
   };
   mk(uiText('resume', vi), true, () => setShellMode('playing'));
+  mk(uiText('wakeUpBtn', vi), false, () => renderWakeUpConfirmModal());
   mk(uiText('titleSettings', vi), false, () => optsDrawer.classList.add('show'));
   mk(uiText('titleStory', vi), false, () => openStory(true));
   mk(uiText('newNight', vi), false, () => startDream(true));
   mk(uiText('backToTitle', vi), false, () => setShellMode('title'));
+}
+
+function renderWakeUpConfirmModal() {
+  const vi = settings.fullVietnamese;
+  overlay.classList.add('show');
+  modalViBlock.style.display = 'none';
+  modalTitle.textContent = uiText('wakeUpConfirmTitle', vi);
+  modalBody.textContent = uiText('wakeUpConfirmBody', vi);
+  modalCards.innerHTML = '';
+  modalFooter.innerHTML = '';
+  const mk = (label: string, primary: boolean, fn: () => void) => {
+    const b = document.createElement('button');
+    b.className = `pill${primary ? ' primary' : ''}`;
+    b.textContent = label;
+    b.onclick = fn;
+    modalFooter.appendChild(b);
+  };
+  mk(uiText('wakeUpBtn', vi), true, () => {
+    shellSave = resetDreamForWakeUp(shellSave);
+    lastSavedStep = -1;
+    persist();
+    openHouse('upper', 10.1, 2.2);
+  });
+  mk(uiText('stayInDream', vi), false, () => renderPauseModal());
 }
 
 function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
@@ -487,6 +543,10 @@ function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
   if (roomFloor) houseFloor = roomFloor;
   if (x !== undefined) houseX = x;
   if (z !== undefined) houseZ = z;
+  const free = nearestFreeSpot(houseX, houseZ, houseFloor);
+  houseX = free.x;
+  houseZ = free.z;
+  houseSpeed = 0;
   housePanelOpen = false;
   setShellMode('house');
 }
@@ -502,6 +562,7 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
     return;
   }
   housePanelOpen = true;
+  houseFocusItemId = item === 'notebook' ? null : item.id;
   overlay.classList.add('show');
   modalViBlock.style.display = 'none';
   modalCards.innerHTML = '';
@@ -528,13 +589,13 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
     onChooseToy: (toy) => { shellSave.chosenToy = toy; persist(); },
     onSaveHatPaint: (url) => { shellSave.hatPaintDataUrl = url; persist(); },
     onBeatTap: () => audio.spoonTap(true),
-    onClose: () => { housePanelOpen = false; overlay.classList.remove('show'); },
+    onClose: () => { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); },
   });
   const closeBtn = document.createElement('button');
   closeBtn.className = 'pill';
   closeBtn.textContent = uiText('close', settings.fullVietnamese);
   closeBtn.style.marginTop = '12px';
-  closeBtn.onclick = () => { housePanelOpen = false; overlay.classList.remove('show'); };
+  closeBtn.onclick = () => { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); };
   const closeWrap = document.createElement('div');
   closeWrap.style.cssText = 'width:100%;display:flex;justify-content:flex-end';
   closeWrap.appendChild(closeBtn);
@@ -545,6 +606,12 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
 btnTitleDream.onclick = () => (shellSave.storySeen ? startDream(true) : openStory(true));
 btnTitleHouse.onclick = () => openHouse('first', 9.2, 3.2);
 btnTitleContinue.onclick = () => startDream(false);
+let houseTimeOfDay: 'morning' | 'evening' = 'morning';
+btnHouseTime.onclick = () => {
+  houseTimeOfDay = houseTimeOfDay === 'morning' ? 'evening' : 'morning';
+  renderer.setHouseTimeOfDay(houseTimeOfDay);
+  btnHouseTime.textContent = houseTimeOfDay === 'morning' ? 'Evening' : 'Morning';
+};
 btnHouseNotebook.onclick = () => openHousePanel('notebook');
 btnHouseBed.onclick = () => startDream(true);
 btnHouseExit.onclick = () => setShellMode('title');
@@ -606,7 +673,7 @@ window.addEventListener('keydown', (e) => {
     if (shellMode === 'playing') { setShellMode('paused'); return; }
     if (shellMode === 'paused') { setShellMode('playing'); return; }
     if (shellMode === 'memory') { exitMemory(); return; }
-    if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; overlay.classList.remove('show'); return; }
+    if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); return; }
   }
   if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
     if (houseNearest) openHousePanel(houseNearest);
@@ -681,7 +748,7 @@ function gatherInput(): InputState {
   const dashEdge = inputMgr.consumeEdge('Space') || inputMgr.consumeEdge('ShiftLeft') || inputMgr.consumeEdge('ShiftRight');
   const attackEdge = inputMgr.consumeEdge('KeyJ');
   const throwEdge = inputMgr.consumeEdge('KeyK') || snap.interactPressed;
-  const giftEdge = inputMgr.consumeEdge('KeyL') || snap.ragdollPressed;
+  const giftEdge = isGiftKeyPressed((code) => inputMgr.consumeEdge(code), snap.ragdollPressed);
   const swapEdge = inputMgr.consumeEdge('KeyQ');
   const chooseIndex = inputMgr.consumeEdge('Digit1') ? 0 : inputMgr.consumeEdge('Digit2') ? 1 : inputMgr.consumeEdge('Digit3') ? 2 : pending.choose;
 
@@ -712,6 +779,8 @@ function gatherInput(): InputState {
 }
 
 // ---- Modals (Gift, Door, Waking 3-Day Arc, Christmas Morning Ending) ----
+let pendingCycleResetCard = false;
+let handledWakeLossSeedTick = '';
 function renderModalIfNeeded() {
   if (shellMode !== 'playing') return;
   const s = sim.state;
@@ -746,24 +815,41 @@ function renderModalIfNeeded() {
       modalCards.appendChild(b);
     });
   } else if (s.phase === 'woke_lost') {
-    shellSave.day = advanceDayAfterLoss(shellSave.day);
-    shellSave.losses = s.losses;
-    shellSave.lastWakeSource = s.lastWakeSource || '';
-    persist(sim);
-    const wake = wakeStoryBySource(shellSave.lastWakeSource, shellSave.day, s.sleepWell);
+    const lossKey = `${s.seed}:${s.losses}:${s.tick}`;
+    if (handledWakeLossSeedTick !== lossKey) {
+      handledWakeLossSeedTick = lossKey;
+      const prevDay = shellSave.day;
+      shellSave.day = advanceDayAfterLoss(prevDay);
+      shellSave.losses = s.losses;
+      shellSave.lastWakeSource = s.lastWakeSource || '';
+      pendingCycleResetCard = shouldShowCycleResetCard(prevDay, shellSave.day);
+      persist(sim);
+    }
     overlay.classList.add('show');
-    modalTitle.textContent = `${wake.title} · ${dayHeaderText(shellSave.day)}`;
-    modalBody.textContent = `${wake.body} ${wake.keptStrength}`;
     modalCards.innerHTML = '';
-    const sleepCard = document.createElement('button');
-    sleepCard.className = 'card';
-    sleepCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('backToSleep', vi)}</div><div class="desc">Jump right back in (5 s).</div>`;
-    sleepCard.onclick = () => startDream(true);
-    const houseCard = document.createElement('button');
-    houseCard.className = 'card';
-    houseCard.innerHTML = `<div class="from">Measured house</div><div class="title">Walk through the house</div><div class="desc">Visit the kitchen, bathroom mirror, or Ella’s bed.</div>`;
-    houseCard.onclick = () => openHouse('upper', 10.1, 2.2);
-    modalCards.append(sleepCard, houseCard);
+    if (pendingCycleResetCard) {
+      const resetMsg = vi ? uiText('dayCycleResetBody', true) : DAY_CYCLE_RESET_TEXT;
+      modalTitle.textContent = uiText('wokeTitle', vi);
+      modalBody.textContent = resetMsg;
+      const resetCard = document.createElement('button');
+      resetCard.className = 'card';
+      resetCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('beginDayOne', vi)}</div><div class="desc">${resetMsg}</div>`;
+      resetCard.onclick = () => { pendingCycleResetCard = false; startDream(true); };
+      modalCards.appendChild(resetCard);
+    } else {
+      const wake = wakeStoryBySource(shellSave.lastWakeSource, shellSave.day, s.sleepWell);
+      modalTitle.textContent = `${wake.title} · ${dayHeaderText(shellSave.day)}`;
+      modalBody.textContent = `${wake.body} ${wake.keptStrength}`;
+      const sleepCard = document.createElement('button');
+      sleepCard.className = 'card';
+      sleepCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('backToSleep', vi)}</div><div class="desc">Jump right back in (5 s).</div>`;
+      sleepCard.onclick = () => startDream(true);
+      const houseCard = document.createElement('button');
+      houseCard.className = 'card';
+      houseCard.innerHTML = `<div class="from">Measured house</div><div class="title">Walk through the house</div><div class="desc">Visit the kitchen, bathroom mirror, or Ella’s bed.</div>`;
+      houseCard.onclick = () => openHouse('upper', 10.1, 2.2);
+      modalCards.append(sleepCard, houseCard);
+    }
   } else if (s.phase === 'woke_won') {
     // Christmas morning! The sentence comes back whole for the first time.
     for (const w of ['ba_grandma', 'thuong', 'con']) {
@@ -783,7 +869,18 @@ function renderModalIfNeeded() {
     modalCards.innerHTML = '';
     const again = document.createElement('button');
     again.className = 'card';
-    again.innerHTML = `<div class="from">${uiText('ellaAnswerLabel', vi)}</div><div class="title">Con thương bà.</div><div class="desc">Play another dream night.</div>`;
+    again.innerHTML = `
+      <div class="from">${uiText('ellaAnswerLabel', vi)}</div>
+      <div class="title" style="display:flex;align-items:center;gap:10px">
+        <span>Con thương bà.</span>
+        <svg width="76" height="26" viewBox="0 0 76 26" aria-label="Ella drawn tone slightly off">
+          <path d="M4 13 L26 13" fill="none" stroke="rgba(244,196,78,0.45)" stroke-width="2" stroke-dasharray="3 3"/>
+          <path d="M4 15 Q16 5 26 14" fill="none" stroke="#e56c9c" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M36 8 L58 20" fill="none" stroke="#f4c44e" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="desc">Her written words stay right; her spoken tone curls gently high. Play another night.</div>
+    `;
     again.onclick = () => startDream(true);
     modalCards.appendChild(again);
   } else {
@@ -794,7 +891,8 @@ function renderModalIfNeeded() {
 function syncHUD() {
   const s = sim.state;
   heroNameEl.textContent = s.nameStages[s.nameStage] ?? DEFAULT_WORDS.rollCallNameStages[0];
-  roomTagEl.textContent = s.currentRoom === 'mirror_stage' ? 'Mirror' : `Level ${Math.min(5, s.roomStep + 1)}/5`;
+  roomTagEl.textContent = roomTag(s.roomOrder, s.roomStep);
+  document.body.classList.toggle('hint-faded', shellMode === 'playing' && s.time > 5.0);
   hpFillEl.style.width = `${Math.max(0, (s.hp / s.maxHp) * 100)}%`;
   giftFillEl.style.width = `${Math.max(0, (s.giftMeter / sim.tuning.giftMeterMax) * 100)}%`;
   btnWeapon.textContent = s.weapon === 'staff' ? DEFAULT_WORDS.ui.staffLabel : DEFAULT_WORDS.ui.hatLabel;
@@ -837,7 +935,7 @@ function syncHUD() {
     bossLabel.textContent = s.bossEndingTimer > 0
       ? "You're beautiful."
       : boss.state === 'offer_hand'
-        ? 'Walk closer or press E — take her hand'
+        ? (touchForced || activeDevice === 'touch') ? 'Walk closer — take her hand' : 'Walk closer or press E — take her hand'
         : boss.phase === 2
           ? `Con Nhà Người Ta · New moves ${s.bossScorePlayer}/${sim.tuning.mirrorPhase2PointsTarget}`
           : 'Con Nhà Người Ta';
@@ -858,6 +956,17 @@ function syncHUD() {
     persist(sim);
   }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    mouseHeld = false;
+    pending.attack = pending.dash = pending.throwHat = pending.gift = pending.swap = pending.interact = false;
+    pending.choose = -1;
+    persist(sim);
+    if (shellMode === 'playing') setShellMode('paused');
+  }
+});
+window.addEventListener('pagehide', () => persist(sim));
 
 applySettings();
 setShellMode(shellMode);
@@ -899,21 +1008,26 @@ function frame(now: number) {
       const mx = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
       const mz = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
       const moving = Math.hypot(mx, mz) > 0.08;
+      // A light touch walks, a full one trots: 1.2 and 2.4 m/s, what an eight-year-old does indoors.
+      const push = Math.min(1, Math.hypot(mx, mz));
+      const wanted = !moving ? 0 : push < 0.6 ? 1.2 : 2.4;
+      houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * 11);
+      let walked = 0;
       if (moving) {
         const len = Math.hypot(mx, mz);
-        const speed = 3.4;
-        const nx = houseX + (mx / len) * speed * dt;
-        const nz = houseZ + (mz / len) * speed * dt;
-        const resolved = resolveHousePosition(nx, nz, houseFloor, 0.24);
-        houseX = resolved.x;
-        houseZ = resolved.z;
+        const from = { x: houseX, z: houseZ };
+        const at = moveInHouse(houseX, houseZ, (mx / len) * houseSpeed * dt, (mz / len) * houseSpeed * dt, houseFloor);
+        houseX = at.x;
+        houseZ = at.z;
         houseFacingX = mx / len;
         houseFacingZ = mz / len;
+        // Her legs follow the way she really made, so she stands still in front of a wall.
+        walked = dt > 0 ? Math.hypot(houseX - from.x, houseZ - from.z) / dt : 0;
       }
       const st = updateStairFloor(houseX, houseZ, houseFloor);
       houseFloor = st.floor;
       houseY = st.y;
-      houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+      houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
       const roomName = roomAtPoint(houseX, houseZ, houseFloor);
       const lap = scooterLap.observe(roomName, dt);
       if (lap.finished && (shellSave.bestScooterLap === 0 || lap.timeSec < shellSave.bestScooterLap)) {
@@ -922,11 +1036,11 @@ function frame(now: number) {
       }
       houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
       btnHouseAct.classList.toggle('show', Boolean(houseNearest));
-      if (houseNearest) btnHouseAct.textContent = `${houseNearest.label} (E)`;
+      if (houseNearest) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? houseNearest.label : `${houseNearest.label} (E)`;
       if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     } else {
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     }
     frames++;
     requestAnimationFrame(frame);
@@ -986,6 +1100,7 @@ requestAnimationFrame(frame);
   sim: () => sim,
   stats: () => ({
     ...renderer.stats(),
+    ella: renderer.ellaStats(),
     frameMs: emaMs.v,
     frames,
     mode: shellMode,
@@ -1013,7 +1128,7 @@ requestAnimationFrame(frame);
   houseMoveTo: (floor: HouseFloorId, x: number, z: number) => {
     houseFloor = floor; houseX = x; houseZ = z; houseY = 0;
     houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
-    renderer.syncHouse(houseX, houseY, houseZ, 0, 1, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
+    renderer.syncHouse(houseX, houseY, houseZ, 0, 1, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
   },
   houseOpenNotebook: () => openHousePanel('notebook'),
   houseOpenMirror: () => {
@@ -1024,6 +1139,19 @@ requestAnimationFrame(frame);
     const it = findNearestInteractive(10.0, 3.92, 'first', 2.0);
     if (it) openHousePanel(it);
   },
+  houseSetFocus: (itemId: string | null) => {
+    houseFocusItemId = itemId;
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  },
+  houseSetTime: (mode: 'morning' | 'evening') => {
+    houseTimeOfDay = mode;
+    renderer.setHouseTimeOfDay(mode);
+    btnHouseTime.textContent = mode === 'morning' ? 'Evening' : 'Morning';
+  },
+  houseSetReverse: (v: boolean) => {
+    houseReverseView = v;
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  },
   openPause: () => setShellMode('paused'),
   openSettings: (open = true) => optsDrawer.classList.toggle('show', open),
   setFullVi: (v: boolean) => { settings.fullVietnamese = v; applySettings(); },
@@ -1032,7 +1160,99 @@ requestAnimationFrame(frame);
   setCalm: (v: boolean) => { settings.calm = v; applySettings(); },
   openGift: () => { sim.state.enemies = []; sim.state.pendingWaves = []; sim.step({}); renderModalIfNeeded(); syncHUD(); },
   setReveal: (t01: number) => { renderer.setRevealForTest(t01, `${sim.state.roomStep}:${sim.state.currentRoom}`); const vb = renderer.sync(sim.state, sim.tuning, MO_DT); sim.setViewBounds(vb.minX, vb.maxX, vb.minZ, vb.maxZ); },
-  jumpBoss: () => { sim.state.roomStep = 5; sim.state.currentRoom = 'mirror_stage'; sim.state.enemies = []; sim.state.pendingWaves = []; sim.state.phase = 'door_choice'; sim.state.doorChoices = ['mirror_stage']; sim.choose(0); renderModalIfNeeded(); syncHUD(); },
+  jumpBoss: () => { sim.state.roomStep = 5; sim.state.currentRoom = 'mirror_stage'; sim.state.enemies = []; sim.state.pendingWaves = []; sim.state.phase = 'door_choice'; sim.state.doorChoices = ['mirror_stage']; sim.choose(0); setShellMode('playing'); renderModalIfNeeded(); syncHUD(); },
+  setMirrorPhase: (phase: 1 | 2 | 3) => {
+    const boss = sim.state.enemies.find((e) => e.kind === 'mirror_girl');
+    if (!boss) return;
+    boss.phase = phase;
+    boss.hp = phase === 1 ? boss.maxHp : phase === 2 ? Math.round(boss.maxHp * 0.42) : 1;
+    boss.hitFlash = phase === 2 ? 0.15 : 0;
+    boss.x = 0;
+    boss.z = phase === 3 ? -0.4 : -2.2;
+    boss.facingX = 0;
+    boss.facingZ = 1;
+    boss.state = phase === 3 ? 'offer_hand' : 'chase';
+    boss.telegraph = undefined;
+    if (phase === 3) {
+      sim.state.px = -0.95;
+      sim.state.pz = 1.45;
+      sim.state.facingX = 0.45;
+      sim.state.facingZ = -0.89;
+    } else if (phase === 2) {
+      sim.state.px = -1.1;
+      sim.state.pz = 2.6;
+      sim.state.facingX = 0.35;
+      sim.state.facingZ = -0.94;
+    }
+    syncHUD();
+  },
+  jumpStreet: () => {
+    sim.state.roomStep = 0;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['lantern_street'];
+    sim.choose(0);
+    setShellMode('playing');
+    renderModalIfNeeded();
+    syncHUD();
+  },
+  jumpClassroom: () => {
+    sim.state.roomStep = 1;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['classroom'];
+    sim.choose(0);
+    // Ensure a Perfect Score stands cleanly visible in the opening classroom shot!
+    if (!sim.state.enemies.some((e) => e.kind === 'perfect_score')) {
+      sim.state.enemies.push({
+        id: sim.state.nextEntityId++,
+        kind: 'perfect_score',
+        x: 3.1, z: -2.2, vx: 0, vz: 0, facingX: -0.7, facingZ: 0.7,
+        radius: 0.72, hp: 110, maxHp: 110, revived: false,
+        slowTimer: 0, hitFlash: 0, state: 'windup', stateTimer: 0.45,
+        cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+      });
+    }
+    setShellMode('playing');
+    renderModalIfNeeded();
+    syncHUD();
+  },
+  foldDesks: (x = 0, z = -2.2, strength = 1.35) => renderer.triggerDeskFold(x, z, strength),
+  jumpRiver: (showAllThree = false) => {
+    sim.state.roomStep = 3;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['motorbike_river'];
+    sim.choose(0);
+    if (showAllThree) {
+      if (!sim.state.enemies.some((e) => e.kind === 'roll_call')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'roll_call', x: -3.2, z: -2.6, vx: 0, vz: 0, facingX: 1, facingZ: 0.4,
+          radius: 0.56, hp: 90, maxHp: 90, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+      if (!sim.state.enemies.some((e) => e.kind === 'perfect_score')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'perfect_score', x: 3.6, z: -2.8, vx: 0, vz: 0, facingX: -1, facingZ: 0.4,
+          radius: 0.72, hp: 110, maxHp: 110, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'windup', stateTimer: 0.45, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+    }
+    setShellMode('playing');
+    renderModalIfNeeded();
+    syncHUD();
+  },
+  riverStats: () => ({
+    scooter: sim.state.scooter,
+    bikes: (sim.state.riverBikes ?? []).map((b) => ({ id: b.id, x: b.x, z: b.z, partOffsetZ: b.partOffsetZ })),
+    px: sim.state.px,
+    pz: sim.state.pz,
+  }),
   triggerWake: () => { sim.state.hp = 1; sim.state.hurtInvuln = 0; sim.state.losses++; sim.state.lastWakeSource = 'roll_call'; sim.state.phase = 'woke_lost'; lastPhase = 'woke_lost'; renderModalIfNeeded(); syncHUD(); },
   triggerWin: () => { sim.state.wins++; sim.state.phase = 'woke_won'; lastPhase = 'woke_won'; renderModalIfNeeded(); syncHUD(); },
 };

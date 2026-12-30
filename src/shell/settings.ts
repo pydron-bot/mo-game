@@ -107,8 +107,37 @@ export function migrateMoSave(raw: Record<string, unknown>, fromVersion: number)
   };
 }
 
+export const GIFT_KEY_CODES = ['KeyL', 'KeyG'] as const;
+
+export const DAY_CYCLE_RESET_TEXT = 'The dream starts over. Ella remembers more than it thinks.';
+
+/** True when either L or G (or ragdoll/gift alias) triggers Chorus/Gift. Evaluates all keys so none stay latched. */
+export function isGiftKeyPressed(consumeEdge: (code: string) => boolean, aliasPressed = false): boolean {
+  let triggered = false;
+  for (const code of GIFT_KEY_CODES) {
+    if (consumeEdge(code)) triggered = true;
+  }
+  return triggered || aliasPressed;
+}
+
 export function advanceDayAfterLoss(day: 1 | 2 | 3): 1 | 2 | 3 {
   return day === 1 ? 2 : day === 2 ? 3 : 1;
+}
+
+export function shouldShowCycleResetCard(prevDay: 1 | 2 | 3, nextDay: 1 | 2 | 3): boolean {
+  return prevDay === 3 && nextDay === 1;
+}
+
+/** Ends an active dream without recording a loss, returning Ella safely to the house. */
+export function resetDreamForWakeUp(save: MoShellSave): MoShellSave {
+  return {
+    ...save,
+    roomStep: 0,
+    roomOrder: [],
+    hp: DEFAULT_MO_TUNING.playerMaxHp,
+    weapon: 'staff',
+    gifts: [],
+  };
 }
 
 export function dayHeaderText(day: 1 | 2 | 3): string {

@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { createEllaActor, ELLA_CLOSE_TRI_LIMIT, ELLA_PLAY_TRI_LIMIT } from '../src/people/childAdapter';
+
+describe('Job 218 · Studio Ella drop-in adapter', () => {
+  it('stays within play (<= 15k) and close (<= 30k) triangle budgets with ink outline included', () => {
+    const dreamPlay = createEllaActor('dream', false);
+    const hoodiePlay = createEllaActor('hoodie', false);
+    const hoodieClose = createEllaActor('hoodie', true);
+
+    console.log('dreamPlay', { tris: dreamPlay.triangles, bodyTris: dreamPlay.actor.stats.triangles, inkTris: dreamPlay.outlineTriangles, draws: dreamPlay.draws, mats: dreamPlay.materialCount });
+    console.log('hoodiePlay', { tris: hoodiePlay.triangles, bodyTris: hoodiePlay.actor.stats.triangles, inkTris: hoodiePlay.outlineTriangles, draws: hoodiePlay.draws, mats: hoodiePlay.materialCount });
+    console.log('hoodieClose', { tris: hoodieClose.triangles, bodyTris: hoodieClose.actor.stats.triangles, inkTris: hoodieClose.outlineTriangles, draws: hoodieClose.draws, mats: hoodieClose.materialCount });
+
+    expect(dreamPlay.triangles).toBeLessThanOrEqual(ELLA_PLAY_TRI_LIMIT);
+    expect(hoodiePlay.triangles).toBeLessThanOrEqual(ELLA_PLAY_TRI_LIMIT);
+    expect(hoodieClose.triangles).toBeLessThanOrEqual(ELLA_CLOSE_TRI_LIMIT);
+    expect(dreamPlay.outlineTriangles).toBeGreaterThan(0);
+
+    // Exercise every required move cleanly (zero NaN bones / cloth!)
+    for (const mv of ['ready', 'walk', 'run', 'dash', 'left', 'right', 'spin', 'throw', 'catch', 'hit', 'beaten', 'offer', 'sit'] as const) {
+      dreamPlay.applyMove(mv, 0.5, 1 / 60);
+    }
+    dreamPlay.setCamera(null);
+    hoodiePlay.setCamera(null);
+    hoodiePlay.applyMove('walk', 0.4, 1 / 60);
+    hoodiePlay.applyMove('sit', 0.2, 1 / 60);
+
+    // Look & Talk: head tilts gently, eyes lead upward (never thrown back!).
+    hoodiePlay.applyLook('look', 0.6, 0.85, 0.3, 1 / 60);
+    expect(hoodiePlay.actor.bones.head.rotation.x).toBeGreaterThan(-0.25);
+    expect(hoodiePlay.actor.bones.gazeL.rotation.x).toBeLessThan(0);
+    hoodiePlay.applyLook('talk', -0.5, 0.7, 0.5, 1 / 60);
+    expect(hoodiePlay.actor.bones.head.rotation.x).toBeGreaterThan(-0.25);
+
+    // Hard scooter brake test: speed 7.0 -> 0.0 must keep hair & back tunic panel behind pins!
+    dreamPlay.group.position.set(0, 0, 0);
+    dreamPlay.applyScooter(0.2, 7.0, 0, 1 / 60);
+    for (let i = 0; i < 12; i++) {
+      dreamPlay.group.position.z += 7.0 / 60;
+      dreamPlay.applyScooter(0.1, 7.0, 0, 1 / 60);
+    }
+    for (let i = 0; i < 10; i++) {
+      dreamPlay.applyScooter(0, 0, 0, 1 / 60);
+    }
+    const sim = dreamPlay.actor.motion.sim as unknown as {
+      panels: Array<{ spec: { id: string }; cols: number; rows: number; pos: Float64Array }>;
+    };
+    for (const p of sim.panels) {
+      if (p.spec.id !== 'hair' && p.spec.id !== 'back') continue;
+      const limitZ = p.spec.id === 'hair' ? 0.025 : 0.005;
+      for (let r = 1; r < p.rows; r++) {
+        const dz = p.pos[(r * p.cols) * 3 + 2] - p.pos[2];
+        expect(dz).toBeLessThanOrEqual(limitZ);
+      }
+    }
+
+    for (const bn of dreamPlay.actor.skeleton.bones) {
+      expect(Number.isFinite(bn.quaternion.x)).toBe(true);
+      expect(Number.isFinite(bn.position.y)).toBe(true);
+    }
+
+    dreamPlay.dispose();
+    hoodiePlay.dispose();
+    hoodieClose.dispose();
+  });
+});

@@ -37,6 +37,8 @@ export interface HouseThing {
   base: number;
   top: number;
   color: string;
+  /** The side with the doors, screen, seat or opening. Two values: one half each way. */
+  faces?: string | string[];
 }
 
 export interface HouseTree {
@@ -125,10 +127,10 @@ export const HOUSE_INTERACTIVES: readonly HouseInteractive[] = [
     afterDreamLine: 'The mirror remembers the song from the pond.',
   },
   {
-    id: 'grandma_suitcase', floor: 'first', room: 'hall', label: 'Grandma’s suitcase',
-    x: 6.52, z: 8.95, kind: 'memory', memoryId: 'christmas_pot_1',
-    dayLines: ['Cedar and star anise still cling to the handle. Touching it brings back last Christmas.', 'The ribbon tag is worn soft. Tap Grandma’s rhythm again.', 'Almost time to travel. One more listen to the spoon on the pot.'],
-    afterDreamLine: 'The beat of the dream came right out of this memory.',
+    id: 'christmas_photo', floor: 'first', room: 'hall', label: 'Last Christmas, a photo',
+    x: 6.52, z: 8.05, kind: 'memory', memoryId: 'christmas_pot_1',
+    dayLines: ['Grandma and Ella, both blurry, both laughing. Mom took it without looking.', 'Ella knows what the kitchen smelled like that day. She taps the frame: once, twice, then the quick one.', 'One year ago. Ella still had the other tooth.'],
+    afterDreamLine: 'The beat of the dream came right out of this picture.',
   },
   {
     id: 'hall_clock', floor: 'first', room: 'backhall', label: 'Curled round clock',
@@ -226,7 +228,7 @@ export const HOUSE_INTERACTIVES: readonly HouseInteractive[] = [
   },
   {
     id: 'backyard_putt', floor: 'first', room: 'table', label: 'Backyard putt & herbs',
-    x: 6.2, z: -0.35, kind: 'putt',
+    x: 6.15, z: 0.4, kind: 'putt',
     dayLines: ['Paps’ putter and a warm coffee cup on the frosty back steps. Putt into the mug!', 'Frost sparkles along Mom’s herb bed.', 'One more clean putt before evening.'],
     afterDreamLine: 'Fore! Clean wooden tock echoes in the dream.',
   },
@@ -264,7 +266,7 @@ export const HOUSE_INTERACTIVES: readonly HouseInteractive[] = [
   },
   {
     id: 'ella_toys', floor: 'upper', room: 'ella', label: 'Mountain of plushies',
-    x: 11.15, z: 0.85, kind: 'toy_pick',
+    x: 11.3, z: 1.7, kind: 'toy_pick',
     dayLines: ['It looks like a pile, yet she knows every single name. Pick one to bring tonight!', 'The chosen plush waits right beside her pillow.', 'Ready for Christmas Eve.'],
     afterDreamLine: 'Your chosen friend stayed close all night.',
     learnWord: 'trau',

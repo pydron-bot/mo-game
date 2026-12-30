@@ -326,6 +326,30 @@
       ],
       "tone": "ngang",
       "vi": "con"
+    },
+    {
+      "contour": [
+        [
+          0,
+          0.42
+        ],
+        [
+          1,
+          0.9
+        ]
+      ],
+      "draft": true,
+      "en": "so very",
+      "foundAt": "kitchen",
+      "id": "lam",
+      "neededAt": "christmas_pot_1",
+      "pictureHint": "Warm steam rising high",
+      "returnDays": [
+        2,
+        3
+      ],
+      "tone": "sac",
+      "vi": "lắm"
     }
   ],
   "lines": [
@@ -346,6 +370,7 @@
         },
         {
           "en": "so very",
+          "learnWord": "lam",
           "vi": "lắm."
         }
       ],

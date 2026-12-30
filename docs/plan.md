@@ -53,7 +53,7 @@ Each of these is seen in the house by day and does something in the dream at nig
 | --- | --- | --- |
 | **Drawing** (this is what she knows everything about) | Notebook, pencils in their order, drawings on every door, coloring with Paps | **She draws her weapons.** The gold line in the air is her own hand. The player can paint her hat with a finger, a few colors, and fights with that very hat |
 | **Toys** | A shelf where each one has its place and its story | One comes along each night, grown large and alive: a plush water buffalo that charges, a tin frog drummer that keeps the beat, a wooden duck on wheels that finds hidden things |
-| **Her scooter** | In the laundry room by the garage door, scratched, with ribbons on the handles. A short lap round the backyard | **Level 4 is ridden on it:** weaving through the river of motorbikes, jumping, striking in passing |
+| **Her scooter** | A kick scooter with **three wheels**, two in front and one behind, pink and blue. In the laundry room by the garage door, scratched, with ribbons on the handles. A short lap round the backyard | **Level 4 is ridden on it:** weaving through the river of motorbikes, jumping, striking in passing |
 | **Christmas** | The demo plays on the last three days before it. The house fills with lights, a nativity scene and baking. Every day a little more | **Level 2 is her favorite night of the year,** and she is at her happiest there |
 | **Funny Christmas films** | She knows them by heart and says the lines along (ours, invented) | Level 2 has **homemade traps**: marbles, a string of lights to trip over, a bucket of paint on a gate, a sled let go. She sets them before the wave comes. Slapstick, nobody is hurt, Whispers end up blue |
 | **Cartoons** | *The Geckos*, a small family that lives behind a kitchen clock. Twenty seconds at a time on the television. **In the memory Grandma watches with her,** and both laugh at the same moment, in no language at all | The Geckos sit on the walls of the laughing pavilion |
@@ -107,10 +107,10 @@ Drawn in the same hand as Ella. Each is known from above, by shape and color alo
 | | Face and hair | Clothes | How they move |
 | --- | --- | --- | --- |
 | **Mom** | Warm brown skin, long dark brown waves with a side part, a small bow clip, little earrings | A thick Christmas sweater in berry red and cream with a knitted pattern, dark pleated skirt, tights and boots. At home slippers | Quick and small. One raised eyebrow says it all. Holds her cup with both hands |
-| **Dad** | Light skin, short dark brown hair that never lies flat, glasses | Gray hoodie, jeans, brown shoes; for work a dark jacket over the same hoodie | A head taller than Mom, a little stooped, one hand at his neck. Falls asleep wherever he sits |
-| **Nana** | Light skin, blond hair to the shoulders, black-framed glasses, laugh lines | Red and black checked flannel shirt, jeans | Laughs with her whole body, eyes closed. One hand always on somebody's shoulder |
-| **Paps** | Light skin, short gray hair combed to one side, gray mustache and white chin beard, thin glasses | Dark gray hoodie | Tall and calm. Instead of waving he makes the hand sign for *I love you*: thumb, first and little finger up |
-| **Bà ngoại** | The owner's to decide | | |
+| **Dad** | Light skin, **short** dark brown hair that stands up a little in front, clean-shaven, thin rectangular glasses | Gray hoodie, jeans, brown shoes; for work a dark jacket over the same hoodie | A head taller than Mom, a little stooped, one hand at his neck. Falls asleep wherever he sits |
+| **Nana** | Light skin, smooth **straight** blond hair to the shoulders, turned in a little at the ends, black-framed glasses, laugh lines | Red and black checked flannel shirt, jeans | Laughs with her whole body, eyes closed. One hand always on somebody's shoulder |
+| **Paps** | **Slim to medium build**, no belly, no heavy neck. Light skin, short gray hair combed neatly to one side; a **short white goatee**: a trimmed mustache, and a neat short beard that covers the whole chin from one corner of the mouth to the other. Cheeks and the sides of the jaw are bare; thin **rectangular** glasses | Dark gray hoodie | Tall and calm. Instead of waving he makes the hand sign for *I love you*: thumb, first and little finger up |
+| **Bà ngoại** ([picture to compare with](reference/grandma.jpg)) | A Vietnamese grandmother, and she must look it: a wide, round, full face with a short round chin, small almond-shaped brown eyes with soft lids, a short, low, rounded nose. Warm light skin with soft lines, neat chin-length silver hair swept to the side; her eyes are behind thin, dark plum-colored glasses, small pearl earrings | Dark red jacket with a small stand-up collar and a black band down the front, straight black trousers, flat black shoes; a small wristwatch, a plain gold ring | Small and upright, hands folded in front of her. A quiet smile with closed lips that reaches her eyes first |
 
 **Two small scenes from this family**
 - **The gingerbread village.** Nana, Paps and Ella build it at the kitchen table: walls, icing, roof. The roof slides, and Paps has icing in his face. Ella places the candies by color and eats every seventh. What they built stands in the kitchen from then on.
@@ -294,7 +294,7 @@ The family is Vietnamese Catholic. That is part of the home, the year and the co
 
 | Outfit | What it is |
 | --- | --- |
-| **Hoodie** | Pink, or warm red if she prefers, with her own drawing of a **unicorn** on the front: a white head with a big friendly eye, a golden horn, a pink and blue mane. Straight blue jeans turned up once, red canvas sneakers with white toes. For the scooter, with the blue helmet with a flower and a star |
+| **Hoodie** | Pink, or warm red if she prefers, with her own drawing of a **unicorn** on the front: a white head with a big friendly eye, a golden horn, a pink and blue mane. Straight **black** pants turned up once, red canvas sneakers with white toes. For the scooter, with the blue helmet with a flower and a star |
 | **Green dress** | Soft sage green, long sleeves, high waist. Red leggings, red buckle shoes |
 | **Plaid Christmas dress** | Red and black checks with a ruffled hem and a white collar, dark tights, red glitter shoes. Party glasses with paper stars on them, which she refuses to take off |
 | **Santa dress** | Red with white fur trim and a round white collar, black belt, two black buttons, red tights, black boots. For Christmas Eve |

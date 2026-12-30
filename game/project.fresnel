@@ -226,7 +226,7 @@
       "path": "Prefabs/weapon-hat.mo-weapon.json"
     },
     "d-kfg8232yezue8ndi": {
-      "hash": "368a5dd2b3940b1d43340ecf64415d5ad967ae17a4a76c69404545040ed58d35",
+      "hash": "d98bd0d74d5badf0329d3fbd55e2b783b0bf15bcca7b1be19ee46b3ef23216c7",
       "kind": "mo-words",
       "name": "Words & Learning",
       "path": "UI/words.mo-words.json"

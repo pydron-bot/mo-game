@@ -115,6 +115,10 @@ try {
   await page.waitForFunction(() => document.querySelector('output').value.includes('playing'), null, {
     timeout: 65000,
   });
+  const backend = await page.locator('header output').getAttribute('data-backend');
+  assert.equal(backend, process.argv.includes('--webgl') ? 'WebGL 2' : 'WebGPU');
+  assert.equal(await page.locator('#stage canvas').count(), 1);
+  console.log('Play here', backend);
   await page.tap('#hit');
   await page.tap('#dash');
   await shot('play');

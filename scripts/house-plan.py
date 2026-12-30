@@ -17,7 +17,7 @@ R1 = [
  ('kitchen', 'Kitchen', '', 'tile', [(1240,130),(1724,130),(1724,580),(1632,580),(1545,665),(1545,770),(1240,770)], (1450,550)),
  ('pantry', 'pantry', '', 'closet', [(1632,593),(1724,593),(1724,768),(1553,768),(1553,672)], (1645,700)),
  ('listcloset', 'closet', '', 'closet', [(952,593),(1090,593),(1090,676),(952,676)], (1021,645)),
- ('backhall', 'back hallway', '', 'carpet', [(383,672),(945,672),(945,1032),(710,797),(383,797)], (690,745)),
+ ('backhall', 'Back hallway', '', 'carpet', [(383,672),(945,672),(945,1032),(710,797),(383,797)], (690,745)),
  ('laundry', 'Laundry', '', 'tile', [(138,672),(370,672),(370,914),(138,914)], (308,745)),
  ('bathroom', 'Bathroom', '', 'tile', [(390,810),(660,810),(660,914),(390,914)], (540,868)),
  ('hall', 'Hall', '', 'tile', [(952,835),(1085,835),(1085,1180),(1238,1180),(1238,1400),(952,1400)], (1050,1270)),
@@ -69,6 +69,7 @@ T1 = [
  ('living','rug',235,265,545,570,.02,'#c9c4bd',0,None),('living','sofa, under the bay window',200,132,640,225,.85,'#66666b',0,'sofa'),('living','sofa, side with the long seat',535,225,640,425,.8,'#66666b',0,None),('living','big footstool',330,285,475,385,.45,'#6f6f75',0,None),('living','white bookshelf',129,180,172,262,1.1,'#ffffff',0,'books'),
  ('living','television cabinet',350,610,545,656,.95,'#a39c94',0,'television'),('living','television',375,650,525,658,2.0,'#17181c',1.25,None),
  ('living','pink snack truck',655,235,810,390,1.5,'#ef8fb8',0,'truck'),('living','two fish tanks, one above the other',745,135,880,185,1.3,'#5aa9d6',0,'fish'),
+ ('living','rainbow dumpling',545,335,632,420,1.15,'#e9b7d6',.45,None),
  ('living','toy shelf',900,592,936,655,.9,'#ffffff',0,None),
  ('table','gray rug with a white lattice',925,285,1135,475,.02,'#6b6f73',0,None),('table','family table, short end to the glass door',965,165,1095,395,.75,'#7a4a34',0,'table'),('table','screens and laptop',985,190,1078,240,1.2,'#1f2024',.75,'desk'),('table','office chair',905,195,950,245,1.1,'#26262b',0,None),('table','office chair',1112,195,1157,245,1.1,'#26262b',0,None),('table','wooden chair',912,320,955,363,1.0,'#7a4a34',0,None),('table','wooden chair',1105,310,1148,353,1.0,'#7a4a34',0,None),('table','wooden chair',1008,408,1051,451,1.0,'#7a4a34',0,None),('table','plant table',1108,630,1222,676,.9,'#33292a',0,'plants'),
  ('kitchen','counter with sink',1278,130,1724,212,.92,'#2f2526',0,None),('kitchen','counter',1640,212,1724,578,.92,'#2f2526',0,None),('kitchen','stove',1636,370,1722,472,.95,'#c9ccd0',0,'stove'),
@@ -76,7 +77,7 @@ T1 = [
  ('kitchen','island',1278,333,1500,445,.95,'#2f2526',0,'island'),('kitchen','fridge',1390,672,1495,768,1.8,'#9aa0a6',0,'fridge'),('kitchen','gingerbread bear in a red hat',1236,405,1272,445,.7,'#b9743c',0,None),('kitchen','big plant',1238,350,1272,384,.8,'#4d7050',0,None),
  ('laundry','washing machine',145,690,243,790,1.0,'#f4f5f6',0,None),('laundry','dryer',145,800,243,898,1.0,'#f4f5f6',0,None),('laundry','wall cabinets',140,680,185,905,2.1,'#2f2526',1.45,None),('laundry','shoe rack and coats',262,676,362,708,.9,'#8d8a92',0,None),
  ('bathroom','sink cabinet',390,812,463,912,.85,'#2f2526',0,None),('bathroom','toilet',612,835,658,892,.75,'#ffffff',0,None),
- ('hall','red doormat',1025,1325,1155,1390,.02,'#c4262c',0,None),("hall","Grandma's suitcase",960,1290,995,1340,.6,'#8a5a3c',0,None),
+ ('hall','red doormat',1025,1325,1155,1390,.02,'#c4262c',0,None),
  ('dining','long table',1410,900,1560,1185,.76,'#f3f1ec',0,'long table'),('dining','glass cabinet',1450,787,1660,840,2.0,'#5a3127',0,'glass cabinet'),('dining','small cart',1385,787,1435,830,.85,'#b9bcc2',0,None),
  ('dining','dark bench',1244,960,1300,1120,.45,'#33333a',0,'bench'),('dining','home altar, ours',1255,1375,1335,1400,1.2,'#8a5a3c',0,'altar'),
 ]
@@ -96,6 +97,30 @@ T2 = [
  ('guest','white shelf desk with television',1264,935,1308,1085,.75,'#ffffff',0,None),('guest','television',1268,955,1280,1065,1.45,'#17181c',.75,None),('guest','small black drawers',1264,860,1306,925,.75,'#26262b',0,None),
  ('guest','two pink drawer carts',1268,1175,1350,1232,.8,'#e79ab8',0,'gifts'),('guest','tall mirror',1300,1233,1355,1239,1.8,'#c9ccd0',0,None),('guest','rolls of wrapping paper',1340,812,1376,842,1.0,'#c4405f',0,None),
 ]
+# which way each thing faces: the side with the doors, the screen, the seat, the opening. back = window side of the
+# house, front = street side. From the pictures of the house, never guessed. Two values: one half each way.
+FACES = {
+ 'living': {'fireplace':'right','narrow table with two lamps':'front','sofa, under the bay window':'front','sofa, side with the long seat':'left','white bookshelf':'right','television cabinet':'back','television':'back','pink snack truck':'front','two fish tanks, one above the other':'front','toy shelf':'left','rainbow dumpling':'front'},
+ 'table': {'screens and laptop':['left','right'],'office chair':['right','left'],'wooden chair':['right','left','back'],'plant table':'back'},
+ 'kitchen': {'counter with sink':'front','counter':'left','stove':'left','wall cabinets':'front','wall cabinets, stove side':'left','wall cabinet by the tree':'front','island':'back','fridge':'back','gingerbread bear in a red hat':'left'},
+ 'laundry': {'washing machine':'right','dryer':'right','wall cabinets':'right','shoe rack and coats':'front'},
+ 'bathroom': {'sink cabinet':'right','toilet':'left'},
+ 'dining': {'glass cabinet':'front','small cart':'front','dark bench':'right','home altar, ours':'back'},
+ 'parents': {'bed':'front','tall headboard':'front','nightstand left':'front','nightstand right':'front','chest of drawers':'right','dressing table, heart mirror':'right','drawers with the photographs':'left','television cabinet':'back','television':'back'},
+ 'parentsbath': {'shower':'right','tub':'right','two sinks':'back','towel rack':'left'}, 'toilet': {'toilet':'left'},
+ 'momcloset': {'coats and dresses':'back','long dresses':'left'},
+ 'ella': {'bed':'left','white headboard':'left','nightstand':'left','mountain of stuffed animals':'front','desk shelf':'front','white dresser':'right','ribbon board':'back'},
+ 'upperhall': {'white corner shelf with books':'front','red velvet chair':'right'},
+ 'hallbath': {'sink cabinet':'front','toilet':'front','tub':'left'},
+ 'guest': {'bed':'left','white headboard with crystal buttons':'left','white shelf desk with television':'right','television':'right','small black drawers':'right','two pink drawer carts':'back','tall mirror':'back','rolls of wrapping paper':'front'},
+}
+def facing(T):
+    seen = {}; out = []
+    for q in T:
+        v = FACES.get(q[0], {}).get(q[1]); n = seen.get(q[:2], 0); seen[q[:2]] = n + 1
+        several = sum(1 for o in T if o[:2] == q[:2]) > 1
+        out.append({'faces': v[n] if several and isinstance(v, list) else v} if v else {})
+    return out
 # trees: room, name, point, height, color
 X1 = [('living','white tree with a pink glow',195,590,2.1,'#f6c3cf'),('living','small pink tree in the window',450,90,.75,'#ef8fb8'),('kitchen','slim white tree',1212,170,1.9,'#f4e4ea'),('backhall','snowy silver tree',1035,872,1.9,'#aebfca'),('stairs','red and white tree on the landing',1185,728,2.0,'#d2848a'),('dining','the big family tree',1480,1335,2.3,'#3f7d4c')]
 X2 = [('parents','green tree with a star',246,85,1.8,'#3f7d4c'),('parents','white glowing tree',728,85,1.8,'#f1e2b8'),('ella','slim pink tree',1335,70,1.7,'#ef8fb8'),('upperhall','small white tree',880,665,1.7,'#f4f1f1'),('guest','a dress form as a tree, gold and pink',1290,1135,1.6,'#c79a3d')]
@@ -113,13 +138,13 @@ def floor(f, R, Ws, Rl, T, X, st):
         return {'from': p, 'to': q, 'openings': o}
     return {'rooms': [{'id': i, 'name': (n+' '+s).strip(), 'floor': fl, 'outline': [m(*p) for p in poly], 'walls': WALLC.get(i, '#ece7df'), 'accent': ({'side': ACC[i][0], 'color': ACC[i][1]} if i in ACC else None)} for i, n, s, fl, poly, _ in R],
       'walls': [wall(w) for w in Ws], 'railings': [{'from': m(*r[:2]), 'to': m(*r[2:])} for r in Rl],
-      'things': [{'room': r, 'name': n, 'min': m(a, b), 'max': m(c, d), 'base': z, 'top': h, 'color': col} for r, n, a, b, c, d, h, col, z, _ in T],
+      'things': [{'room': r, 'name': n, 'min': m(a, b), 'max': m(c, d), 'base': z, 'top': h, 'color': col, **w} for (r, n, a, b, c, d, h, col, z, _), w in zip(T, facing(T))],
       'trees': [{'room': r, 'name': n, 'at': m(x, y), 'height': h, 'color': c} for r, n, x, y, h, c in X], 'stairs': st}
 S1 = {'width': .92, 'lower': {'min': F1(1100,835), 'max': F1(1222,1175), 'up': 'back', 'steps': 10}, 'landing': {'min': F1(1100,690), 'max': F1(1222,835), 'height': 1.85}, 'upper': {'min': F1(955,690), 'max': F1(1100,815), 'up': 'left', 'steps': 5}}
 OUTSIDE = {'porch': {'min': [6.35, 9.8], 'max': [8.45, 11.3]}, 'driveway': {'min': [.45, 12.3], 'max': [5.75, 18.0]}, 'frontTree': {'at': [10.4, 12.9], 'ring': .8, 'height': 7},
   'herbs': {'min': [4.95, -.7], 'max': [6.0, -.25], 'height': .35}, 'backTrees': 'a close row of tall dark evergreens, 9 m behind the house', 'backSteps': 'ours: three wooden steps from the glass door to the lawn',
   'frontWindows': 'the upper hall window has a round arch; both windows of the right part have dark shutters'}
-data = {'about': "Ella's house, measured. Meters. x: left to right, y: back to front, 0/0 at the back left outer corner. Openings in meters along their wall.", 'story': 2.75, 'ceiling': 2.44, 'wall': .11, 'outerWall': .15, 'doorHeight': 2.03,
+data = {'about': "Ella's house, measured. Meters. x: left to right, y: back to front, 0/0 at the back left outer corner. Openings in meters along their wall. faces: the side with the doors, screen, seat or opening; back = toward y 0, front = toward the street.", 'story': 2.75, 'ceiling': 2.44, 'wall': .11, 'outerWall': .15, 'doorHeight': 2.03,
   'first': floor(F1, R1, W1, RAIL1, T1, X1, S1), 'upper': floor(F2, R2, W2, RAIL2, T2, X2, S1), 'outside': OUTSIDE}
 
 D = '#3a2f2a'; FC = {'carpet':'#efe5d6','tile':'#ddd3c4','closet':'#e3d8c6','concrete':'#d9d6cf','void':'#ffffff'}
@@ -146,6 +171,9 @@ def svg(key, f, R, Ws, T, X, name, depth, yard):
     for q in fl['things']:
         if q['base'] > .5: continue
         a, b = P(q['min']), P(q['max']); s.append(f'<rect x="{a[0]:.1f}" y="{a[1]:.1f}" width="{b[0]-a[0]:.1f}" height="{b[1]-a[1]:.1f}" rx="2" fill="{q["color"]}" stroke="{D}" stroke-width="1"/>')
+        for w in ([q['faces']] if isinstance(q.get('faces'), str) else q.get('faces', [])):
+            dx, dy = {'back': (0, -1), 'front': (0, 1), 'left': (-1, 0), 'right': (1, 0)}[w]; mx = (a[0]+b[0])/2+dx*(b[0]-a[0])/2; my = (a[1]+b[1])/2+dy*(b[1]-a[1])/2
+            t.append(f'<path d="M{mx-dy*6+dx:.1f} {my+dx*6+dy:.1f}L{mx+dx*8:.1f} {my+dy*8:.1f}L{mx+dy*6+dx:.1f} {my-dx*6+dy:.1f}Z" fill="#ffd23f" stroke="{D}" stroke-width="1"/>')
         l = lab[q['name']+q['room']]
         if l:
             dark = sum(int(q['color'][i:i+2], 16) for i in (1,3,5)) < 380; w = b[0]-a[0]; h = b[1]-a[1]

@@ -62,7 +62,7 @@ const LABELS: Record<TutorialStepId, Record<InputDeviceKind, [string, string]>> 
   },
   gift: {
     touch: ['Play Chorus', 'Tap GIFT when full'],
-    keyboard: ['Play Chorus', 'L / F when full'],
+    keyboard: ['Play Chorus', 'G / L / F when full'],
     gamepad: ['Play Chorus', 'LT when full'],
   },
   notice: {

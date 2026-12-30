@@ -14,6 +14,7 @@ import { WINTER_LIST_ITEMS, type HouseInteractive } from './data';
 import { playDanBauTone } from '../words/danBau';
 import {
   FRIDGE_MAGNET_WORDS,
+  TONE_BY_ID,
   VI_TONES,
   canOpenWordDoor,
   checkMagnetSpell,
@@ -63,7 +64,7 @@ export function renderHousePanel(
       c.className = 'card';
       c.style.opacity = w.learned ? '1' : '0.62';
       c.innerHTML = `
-        <div class="from">${w.learned ? 'Learned' : w.foundAt} · ${w.tone}</div>
+        <div class="from">${w.learned ? 'Learned' : w.foundAt} · ${TONE_BY_ID[w.tone].label}</div>
         <div class="title" style="font-size:1.2em;color:${w.learned ? '#f4c44e' : '#f4ebd8'}">${w.vi}</div>
         <div class="desc">${w.learned ? w.en : '—'} · ${w.pictureHint}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px">

@@ -2,6 +2,9 @@
  * Shared plain-TypeScript types for Mơ (no Three.js or DOM imports).
  */
 
+import type { StreetTrap } from './traps';
+import type { RiverBike, ScooterState } from './scooterRiver';
+
 export type WeaponId = 'staff' | 'hat';
 
 export type GiftId =
@@ -359,4 +362,7 @@ export interface MoState {
   totalDamageTaken: number;
   totalDamageDealt: number;
   lastWakeSource?: string;
+  traps?: StreetTrap[];
+  scooter?: ScooterState;
+  riverBikes?: RiverBike[];
 }
