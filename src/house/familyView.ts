@@ -134,10 +134,13 @@ export class FamilyView {
     this.setDay(1);
   }
 
-  setDay(day: number) {
-    if (day === this.day) return;
+  private schedule?: readonly HousePersonRow[];
+
+  setDay(day: number, schedule?: readonly HousePersonRow[]) {
+    if (day === this.day && schedule === this.schedule) return;
+    this.schedule = schedule;
     this.day = day;
-    const rows = peopleOn(day);
+    const rows = peopleOn(day, schedule);
     for (const f of this.figures) {
       const row = rows.find((r) => r.who === f.who) ?? null;
       if (row) this.floors[row.floor].add(f.model.group, f.shadow);

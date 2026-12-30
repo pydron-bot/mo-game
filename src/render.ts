@@ -830,14 +830,16 @@ export class MoRenderer {
   }
 
   /** Who is at home. Changes only from one day to the next. */
-  setHouseDay(day: number) {
-    this.houseView.family.setDay(day);
+  setHouseDay(day: number, schedule?: readonly HousePersonRow[]) {
+    this.houseSchedule = schedule;
+    this.houseView.family.setDay(day, schedule);
   }
 
   /** The conversation that the camera follows, or null. */
   setHouseTalk(person: HousePersonRow | null, line: TalkLine | null = null) {
     this.houseTalk = person && line ? { person, line } : null;
   }
+  private houseSchedule?: readonly HousePersonRow[];
   private houseTalk: { person: HousePersonRow; line: TalkLine } | null = null;
 
   syncHouse(
@@ -862,7 +864,7 @@ export class MoRenderer {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
     const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
-    const view = talk ? talkView(talk.person, x, z, this.camera.aspect) : null;
+    const view = talk ? talkView(talk.person, x, z, this.camera.aspect, this.houseSchedule) : null;
     const focus = view
       ? {
           floor, ellaX: x, ellaZ: z, lookX: view.look[0], lookY: view.look[1], lookZ: view.look[2],

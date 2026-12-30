@@ -36,6 +36,12 @@ it('refuses duplicate visits, mismatched words, walls, overlap and unusable layo
   const doc = copy(),
     p = doc.rows[0];
   expect(() => checkFamily({ ...doc, rows: [...doc.rows, p] })).toThrow(/one visit/);
+  p.move = 'neck';
+  expect(() => checkFamily(doc)).toThrow(/move/);
+  p.move = 'mug';
+  p.lines[0].move = 'sign';
+  expect(() => checkFamily(doc)).toThrow(/gesture/);
+  delete p.lines[0].move;
   p.lines[0].learn = 'nuoc';
   expect(() => checkFamily(doc, DEFAULT_WORDS)).toThrow(/Vietnamese/);
   delete p.lines[0].learn;

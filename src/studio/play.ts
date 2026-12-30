@@ -1,3 +1,5 @@
+import { familyKind, type FamilyDoc } from './family';
+import { rehearse } from './family-play';
 import { startArt } from './studio-kinds';
 import { storyKind } from './scenes';
 import { playStory } from './story-play';
@@ -24,6 +26,10 @@ async function start() {
 
   const title = document.querySelector('strong')!;
   title.textContent = entry.name;
+  if (entry.kind === familyKind) {
+    await rehearse(await project.read<FamilyDoc>(id), Number(query.get('visit')), data.words, query.has('webgl'));
+    return;
+  }
   if (entry.kind === storyKind) {
     const beats = Object.entries(project.manifest.documents)
       .filter(([, m]) => m.kind === storyKind)

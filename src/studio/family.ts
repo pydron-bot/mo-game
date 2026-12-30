@@ -1,5 +1,6 @@
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorId } from '../house/data';
 import {
+  HOUSE_PEOPLE,
   findNearestPerson,
   peopleDiscs,
   peopleOn,
@@ -22,8 +23,17 @@ import type { ProjectDocumentKind } from 'fresnel-engine/experimental';
 
 export const familyKind = 'mo-family';
 export type FamilyDoc = { version: 1; rows: HousePersonRow[] };
-export const standing: HouseMove[] = ['breathe', 'mug', 'stir', 'hips', 'sign', 'neck', 'laugh'];
+const specific: Record<HousePersonRow['who'], HouseMove[]> = {
+  mom: ['mug'],
+  dad: ['neck'],
+  nana: ['stir', 'hips'],
+  paps: ['sign'],
+};
 export const seated: HouseMove[] = ['sit', 'color'];
+export function movesFor(p: HousePersonRow): HouseMove[] {
+  if (p.seat !== undefined) return p.who === 'paps' ? seated : ['sit'];
+  return ['breathe', 'laugh', ...specific[p.who]];
+}
 export const familyDocument: ProjectDocumentKind = {
   kind: familyKind,
   label: 'Family',
@@ -183,7 +193,19 @@ export function checkFamily(doc: FamilyDoc, words?: MoProjectBundle['words']) {
     )
       throw Error(tag + 'invalid prop');
     if (p.busy !== undefined && typeof p.busy !== 'boolean') throw Error(tag + 'check busy hands');
-    const moves = p.seat === undefined ? standing : seated;
+    if (
+      p.seat !== undefined &&
+      !HOUSE_PEOPLE.some(
+        (s) =>
+          s.seat === p.seat &&
+          s.floor === p.floor &&
+          s.at[0] === p.at[0] &&
+          s.at[1] === p.at[1] &&
+          s.yaw === p.yaw,
+      )
+    )
+      throw Error(tag + 'choose a seat from the floor plan');
+    const moves = movesFor(p);
     if (
       !moves.includes(p.move) ||
       (p.seat !== undefined && (!Number.isFinite(p.seat) || p.seat < 0.2 || p.seat > 0.7))
