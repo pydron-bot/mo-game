@@ -148,7 +148,7 @@ export function hoodie(g: Pattern) {
   const rose = 0xe8507c,
     berry = 0xad2b56,
     navy = 0x244987;
-  legs(g, 0x395a89, 'jeans');
+  legs(g, 0x26242b, 'jeans');
   sneakers(g);
   hands(g, false);
   for (const s of [-1, 1]) {

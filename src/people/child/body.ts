@@ -157,7 +157,7 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
     if (denim)
       g.loft(
         leg,
-        0x91a3ae,
+        0x3b3842,
         [
           [130, 54, 72, x],
           [128, 59, 74, x],
@@ -169,7 +169,7 @@ export function legs(g: Pattern, color: number, fit: 'silk' | 'tights' | 'jeans'
     if (!slim)
       g.stroke(
         leg,
-        denim ? 0x253753 : 0x1d1748,
+        denim ? 0x4a4652 : 0x1d1748,
         [
           [x + s * (denim ? 66 : 69), 531, 15],
           [x + s * r, 324, 13],
