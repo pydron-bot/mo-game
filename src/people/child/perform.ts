@@ -115,7 +115,7 @@ export function performer(actor: Actor) {
     const hurt = move.startsWith('hit') || move === 'beaten';
     const laugh = move === 'laugh' || move.endsWith('Chorus');
     const sleepy = move === 'wake' ? 1 - ease(t, 0.24, 0.4) : move === 'beaten' ? ease(t, 0.35, 0.72) : 0;
-    const blink = hurt ? 1 - ease(t, 0.15, 0.38) : move === 'ready' ? 1 - ease(Math.abs(t - 0.57), 0, 0.035) : 0;
+    const blink = hurt ? 1 - ease(t, 0.15, 0.38) : move === 'ready' ? 1 - ease(Math.abs(t - 0.57), 0, 0.022) : 0;
     actor.detail({
       horizontal: glance?.horizontal ?? p.look / 38,
       vertical: glance?.vertical ?? -p.nod / 52,
