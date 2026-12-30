@@ -19,7 +19,7 @@ import { drawLaunchImages, fillHomeScreen, installOffline } from 'fresnel-engine
 import { MoAudio } from './audio';
 import { MoRenderer } from './render';
 import { GIFT_BY_ID } from './rules/gifts';
-import { DEMO_ROOM_ORDER, ROOM_DEFS, roomTag } from './rules/rooms';
+import { DEMO_ROOM_ORDER, ROOM_DEFS, isDemoRoomOrder, roomTag } from './rules/rooms';
 import { MoSim, MO_DT } from './rules/sim';
 import { DEFAULT_MO_TUNING, MO_TUNE_FIELDS, type MoTuning } from './rules/tuning';
 import type { InputState } from './rules/types';
@@ -500,7 +500,7 @@ function startDream(freshSeed = true) {
   const useUrlSeed = freshSeed && params.has('seed') && !usedUrlSeed;
   if (useUrlSeed) usedUrlSeed = true;
   const seed = useUrlSeed ? startSeed : freshSeed ? Math.floor(Math.random() * 1e6) : (shellSave.seed || startSeed);
-  const resumeRun = !freshSeed && shellSave.roomStep > 0 && shellSave.roomOrder?.length > shellSave.roomStep;
+  const resumeRun = !freshSeed && shellSave.roomStep > 0 && isDemoRoomOrder(shellSave.roomOrder) && shellSave.roomOrder.length > shellSave.roomStep;
   sim = new MoSim(seed, { ...sim.tuning }, {
     losses: shellSave.losses,
     wins: shellSave.wins,

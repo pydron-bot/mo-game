@@ -252,9 +252,9 @@ export class MirrorStageEnv {
       pushBox(sb, side * 3.55, 3.7, -8.85, 0.62, 5.8, 0.68, '#58251e');
       pushBox(sb, side * 3.22, 3.7, -8.62, 0.18, 5.8, 0.34, '#e6c26a');
       pushBox(sb, side * 3.88, 3.7, -8.65, 0.14, 5.6, 0.28, '#c99f44');
-      // Corner lotus finials on the mirror base
-      const fin = new THREE.OctahedronGeometry(0.32, 0);
-      _m.makeTranslation(side * 4.15, 1.18, -8.55);
+      // Corner finials on the mirror base
+      const fin = new THREE.BoxGeometry(0.32, 0.36, 0.32);
+      _m.makeTranslation(side * 4.15, 1.12, -8.55);
       pushGeo(gb, fin, '#f2d074', _m);
     }
     // Arch ring capping the mirror frame
@@ -334,19 +334,14 @@ export class MirrorStageEnv {
     }
 
     // ---- 3b. Low stage props to weave around during the dance battle (all y <= 0.62 m for clear sightlines!) ----
-    // Two low lotus lantern plinths with warm golden floating candles
+    // Two low plain square paper lanterns on wooden plinths
     for (const [lx, lz] of [[-5.6, -2.1], [5.6, -2.1]] as const) {
-      const base = new THREE.CylinderGeometry(0.68, 0.82, 0.24, 10);
-      _m.makeTranslation(lx, 0.12, lz);
-      pushGeo(sb, base, '#5e2a22', _m);
-      const rim = new THREE.CylinderGeometry(0.72, 0.72, 0.06, 10);
-      _m.makeTranslation(lx, 0.25, lz);
-      pushGeo(gb, rim, '#e5c268', _m);
-      const cup = new THREE.CylinderGeometry(0.24, 0.18, 0.16, 8);
-      _m.makeTranslation(lx, 0.34, lz);
-      pushGeo(gb, cup, '#f4e8c8', _m);
-      const flame = new THREE.OctahedronGeometry(0.10, 0);
-      _m.makeTranslation(lx, 0.50, lz);
+      pushBox(sb, lx, 0.14, lz, 0.72, 0.28, 0.72, '#5e2a22');
+      pushBox(gb, lx, 0.29, lz, 0.76, 0.05, 0.76, '#e5c268');
+      pushBox(gb, lx, 0.48, lz, 0.46, 0.34, 0.46, '#f4e6c2');
+      pushBox(sb, lx, 0.66, lz, 0.54, 0.05, 0.54, '#4c2620');
+      const flame = new THREE.CylinderGeometry(0.05, 0.05, 0.10, 6);
+      _m.makeTranslation(lx, 0.42, lz);
       pushGeo(gb, flame, '#ffdf78', _m);
     }
     // Two low carved cinnabar-and-gold lacquer benches flanking the south-west & south-east floor
