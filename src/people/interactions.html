@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><link rel="icon" href="data:," />
+  <title>Ella • Everyday moves</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #39293c;
+      background: #fff6e5;
+      font: 500 16px/1.4 system-ui;
+      display: grid;
+      height: 100dvh;
+      grid-template-rows: 1fr auto;
+    }
+    main {
+      position: relative;
+      min-height: 0;
+      background: linear-gradient(#f7d39b, #fff3cf 58%, #f5dfc2);
+    }
+    canvas {
+      display: block;
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    header {
+      position: absolute;
+      left: 5vw;
+      top: 4vh;
+      pointer-events: none;
+    }
+    small {
+      color: #894630;
+      text-transform: uppercase;
+      letter-spacing: 0.17em;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 0.2rem 0;
+      font:
+        600 clamp(23px, 3vw, 45px)/1.1 Georgia,
+        serif;
+    }
+    footer {
+      width: min(100%, 890px);
+      margin: auto;
+      padding: 14px max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom));
+      display: grid;
+      gap: 10px;
+      align-items: center;
+      grid-template-columns: 1fr auto auto;
+    }
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      font-weight: 600;
+      min-height: 46px;
+      border-radius: 12px;
+      background: #ffefcf;
+      border: 1px solid #e5caad;
+      padding: 0 14px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+    }
+    #play {
+      background: #713648;
+      color: white;
+      border: none;
+      min-width: 6em;
+    }
+    input {
+      height: 30px;
+      accent-color: #953749;
+      width: 100%;
+      margin: 0;
+      cursor: pointer;
+    }
+    label {
+      font-size: 14px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      grid-column: 1/-1;
+    }
+    output {
+      font:
+        14px ui-monospace,
+        monospace;
+      white-space: nowrap;
+    }
+    @media (max-width: 580px) {
+      footer {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        padding: 10px;
+        gap: 6px;
+      }
+      select,
+      button {
+        padding: 0 9px;
+      }
+      #play {
+        min-width: 4.7em;
+      }
+    }
+    @media (max-height: 490px) {
+      footer {
+        padding: 6px 18px;
+        gap: 4px;
+      }
+      header {
+        top: 3vh;
+        left: 3vw;
+      }
+      h1 {
+        max-width: 25vw;
+      }
+      small {
+        font-size: 10px;
+      }
+    }
+  </style>
+  <main>
+    <canvas aria-label="Drag to orbit Ella"></canvas>
+    <header>
+      <small>Mơ &nbsp; / &nbsp; Everyday moves</small>
+      <h1></h1>
+      <output id="counter"></output>
+    </header>
+  </main>
+  <footer>
+    <select aria-label="Movement" id="move"></select
+    ><button id="play">Pause</button><button id="stop">Stop</button>
+    <label
+      >Time<input type="range" min="0" max="2.5" step=".01" value="0" id="seek" /><output id="time"></output
+    ></label>
+    <label
+      >Target<input type="range" min=".24" max="1.15" step=".01" id="height" /><output id="level"></output
+    ></label>
+  </footer>
+  <script type="module" src="./interactions.ts"></script>
+</html>
