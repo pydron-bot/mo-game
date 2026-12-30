@@ -173,13 +173,16 @@ Whoever plays learns with Ella, for the same reason: to understand Grandma. **Th
 - **Settings:** help with Vietnamese *more, normal, off*; and the whole game in Vietnamese, for those who grew up with it.
 - Every word, accent and sentence is checked by a fluent speaker before it goes online. All the Vietnamese in this plan is a draft.
 
-## Three ages
+## Four ages
 
 | Age | Troubles (each one becomes an enemy, a room or a boss) |
 | --- | --- |
 | **Child, 8** (the demo) | A teacher who cannot say her name · giggling that stops when she comes in · the spelling test · a cousin who can do everything · the lunch the others stare at · not understanding Grandma |
 | **Teenager** | Two languages, two halves, and never enough of either · the perfect grade · "where are you *really* from?" · the mirror |
+| **Student, about 20** (a draft) | Away from home for the first time · the telephone call that gets shorter every week · wanting something else than everybody expects · cooking Grandma's soup from memory, and it tastes wrong |
 | **Adult** | Being talked over at work · being taken for a type · caring for parents · the silence about the war and leaving · the grandfather she only knows from a photograph |
+
+Before them, as memories, she is also seen as a baby and as a toddler. Mom and Dad grow older with her, a little at every age.
 
 Same girl, same home, other furniture. The last boss of the whole game is **the Silence**, a dark sea of everything the family never told. It cannot be beaten by force: she has to stop, listen, and remember what she was told on many different days.
 
