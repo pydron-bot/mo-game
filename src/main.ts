@@ -296,7 +296,7 @@ function handleHouseInteract(fingerLocalX = 0) {
   if (houseNearestTouch) {
     const row = houseNearestTouch;
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
-    if (res.sound) audio.houseSound(res.sound, res.pitchMul);
+    if (res.sound) audio.houseSound(res.sound, res.pitchMul, houseNearestTouch ? [houseNearestTouch.spot[0], houseNearestTouch.spot[1]] : [houseX, houseZ]);
     if (row.id === 'scooter_first' && !houseTouchState.ridingScooter) {
       houseTouchState.scooterParked = [houseX, houseZ];
     }
@@ -1228,12 +1228,14 @@ function frame(now: number) {
           showHouseToast('Scooter parked');
         } else handleHouseInteract();
       }
+      audio.updateHouseEar(houseX, houseZ, houseFacingX, houseFacingZ, houseFloor, dt);
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor,
         housePerson ? null : houseNearest?.x ?? null, housePerson ? null : houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
         shellSave.learnedWords, houseTouchState, housePerson ? null : houseNearestTouch?.box ?? null, houseLookTarget,
       );
     } else {
+      audio.updateHouseEar(houseX, houseZ, houseFacingX, houseFacingZ, houseFloor, dt);
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor,
         houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
@@ -1339,7 +1341,7 @@ requestAnimationFrame(frame);
   houseTriggerTouch: (id?: string, fingerLocalX = 0) => {
     if (id) {
       const r = triggerHouseTouch(houseTouchState, id, fingerLocalX);
-      if (r.sound) audio.houseSound(r.sound, r.pitchMul);
+      if (r.sound) audio.houseSound(r.sound, r.pitchMul, [houseX, houseZ]);
       if (r.handMove && r.lookAt && id !== 'bed_ella' && id !== 'scooter_first') {
         renderer.triggerHouseHand(r.handMove, r.lookAt);
       }
