@@ -6,6 +6,7 @@ import { skirt } from './skirts';
 import { pink, cream } from './body';
 import { applyBandedRimShader, createStylizedRimController } from 'fresnel-engine/stylized';
 import { inkColor, inkWidth } from './ink';
+import { HairEndSwing } from '../hairSwing';
 
 export function fabric(
   group: T.Group,
@@ -139,7 +140,12 @@ export function fabric(
     a = new T.Vector3(),
     t = new T.Vector3(),
     gravity = new T.Vector3(),
-    down = new T.Vector3(0, -1, 0);
+    down = new T.Vector3(0, -1, 0),
+    hairSwing = new HairEndSwing(),
+    swingEuler = new T.Euler(),
+    swingQuat = new T.Quaternion(),
+    fwdVec = new T.Vector3();
+  let lastSwing = { pitch: 0, roll: 0 };
   const rotate = (joint: T.Object3D, start: number, end: number, reset: boolean) => {
     matrix.copy(joint.parent!.matrixWorld).invert();
     a.fromArray(guide.pos, (start * cols + 1) * 3).applyMatrix4(matrix);
@@ -190,17 +196,33 @@ export function fabric(
     rotate(b.mane, 0, 3, reset);
     rotate(b.plait, 3, 6, reset);
     rotate(b.tip, 6, 9, reset);
+    // Job 254: subtle secondary damped-spring swing strictly on the hair ends (0.000 at rest!).
+    if (!reset && (lastSwing.pitch !== 0 || lastSwing.roll !== 0)) {
+      swingEuler.set(lastSwing.pitch * 0.45, 0, lastSwing.roll * 0.45);
+      swingQuat.setFromEuler(swingEuler);
+      b.plait.quaternion.multiply(swingQuat);
+      swingEuler.set(lastSwing.pitch, 0, lastSwing.roll);
+      swingQuat.setFromEuler(swingEuler);
+      b.tip.quaternion.multiply(swingQuat);
+      b.plait.updateMatrixWorld(true);
+      b.tip.updateMatrixWorld(true);
+    }
   }
   return {
     cloth,
     sim,
     reset() {
       group.updateMatrixWorld(true);
+      lastSwing = { pitch: 0, roll: 0 };
+      hairSwing.reset();
       sim.reset();
       sync(true);
     },
     step(dt: number, windX = 0, windY = 0, windZ = 0, timeScale = 1) {
       group.updateMatrixWorld(true);
+      const pos = group.matrixWorld.elements;
+      fwdVec.set(0, 0, 1).transformDirection(group.matrixWorld);
+      lastSwing = hairSwing.step(dt * timeScale, pos[12], pos[14], Math.atan2(fwdVec.x, fwdVec.z));
       sim.step(dt, windX, windY, windZ, timeScale);
       sync();
     },
