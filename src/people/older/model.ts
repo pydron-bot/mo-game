@@ -33,7 +33,8 @@ function daughter(year: Year, close: boolean) {
       map: face ? map : null,
     });
     // Soft painted front light shared with the existing family portraits.
-    const u = uv().x.sub(0.5).mul(profile.mul(-0.32).add(1)).add(0.5);
+    const fromCenter = uv().x.sub(0.5);
+    const u = uv().x.sub(fromCenter.mul(13).clamp(-1, 1).mul(profile).mul(0.03));
     const atlas = face && map ? texture(map, vec2(u, uv().y)) : null;
     if (atlas) atlas.updateMatrix = true;
     const base = atlas ? atlas.rgb : attribute('color', 'vec3');
@@ -110,6 +111,11 @@ function daughter(year: Year, close: boolean) {
     const draw = move === 'draw',
       carry = move === 'carry';
     sample(draw ? 'sit' : carry ? 'stand' : (move as 'stand' | 'walk' | 'sit'), time, 0.45 / scale);
+    // Keep the right wrist clear of the bag while stepping.
+    if (year !== 32 && (move === 'stand' || move === 'walk')) {
+      b.upperArmR.rotation.z -= 0.16;
+      b.lowerArmR.rotation.x += 0.1;
+    }
     propGroup.visible = draw || carry;
     notebook.visible = true;
     notebook.rotation.set(0, 0, 0);
@@ -120,6 +126,7 @@ function daughter(year: Year, close: boolean) {
       paper.position.copy(notebook.position);
       paper.rotation.copy(notebook.rotation);
       paper.position.z -= 0.002;
+      paper.position.y += 0.009;
       pencil.position.set(0.057, 1.033, 0.168);
       pencil.rotation.z = -0.34;
       group.updateMatrixWorld(true);

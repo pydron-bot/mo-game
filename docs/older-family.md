@@ -25,3 +25,52 @@ All distances below are approximate millimetres. Vertical positions run down fro
 | Dad | 205 | 91 | 41 × 27 | 158 | 260 | 287 | 82 | 188 / 276 / 123 |
 
 The parents’ faces repeat the same landmarks in successive rows. The changes are at the lids and the corners of the eyes and mouth, with progressively more silver hair. The existing rigs determine the actual proportions for Mom and Dad. The measurements above are estimates from drawings, especially Dad's spiked crown.
+
+## Review the models
+
+[Six ages at the same scale](art/ella-lineup.jpg) · [Ella with her parents](art/older-family.jpg)
+
+With dependencies and the engine installed, run `npm run dev` and open `/src/people/older.html`. Use `?phone` for the lighter geometry, `?webgl` to force WebGL 2, or combine them as `?phone&webgl`. This page is a development study and does not change the campaign or save data.
+
+- **All ages** puts nine months, two, eight, fifteen, twenty and thirty-two on one ground line in front and profile. The infant is held in the standing reference pose for measurement.
+- **Family** shows Mom, Ella and Dad over the four later dates. Mom's green knit becomes russet. Dad trades his hood for a striped crew neck, then a half zip. The small garment drawings in **Compare** show those cuts separately.
+- **Compare** aligns the portraits by crown and chin. Each pair shows the drawing on the left. **Overlay** adds a 50% copy of the drawing over the model head. The full figures underneath keep the source aspect ratio. The parent sheet has a slightly turned portrait and only two full views, so the other two are model views with clothing notes.
+- Choose a person and **Ella’s age**, then pick a movement and expression. **Turnaround** freezes four angles, **Play** loops the movement. Try **carry** and **draw** for the two uses of the sketchbook.
+
+### Using the rig
+
+```ts
+import { study } from './src/people/older/model';
+
+const actor = study('ella', 20, false);
+scene.add(actor.group);
+actor.pose('draw', 0.6, 'calm');
+// On removal
+actor.dispose();
+```
+
+Ages are discrete shape and clothing presets. The rig and joint names are the same at 15, 20 and 32. Rebuild the actor when the age changes, then sample the same movement at the same time. The review preloads all three variants so it can show them together. The baby, toddler and eight-year-old still use their own proportions and movement libraries. The mother's and father's measurements stay tied to the accepted models, including Dad's short hair and glasses. Do not interpolate between garments or reuse the adult hand targets for a smaller child.
+
+For a reproducible review, replace the final path with a Fresnel checkout containing the browser launcher.
+
+```sh
+npx vitest run tests/moOlder.test.ts tests/moYounger.test.ts tests/moFamily.test.ts
+ROADMAP_SHOTS=/tmp/older-close node scripts/mo-older.mjs ../fresnel-engine --webgl
+ROADMAP_SHOTS=/tmp/older-phone node scripts/mo-older.mjs ../fresnel-engine --phone
+```
+
+The browser probe checks visible pixels, backend selection, touch playback and pipeline creation after warmup. It cannot judge resemblance or prove physical device performance.
+
+### Comparing head proportions
+
+Each pair below is drawing / close mesh. Front uses skin width at the cheeks divided by crown-to-chin height. Side uses nose-to-hair depth at head level divided by that height. The test samples the unposed mesh above 1.39 m in rig coordinates, excluding locks hanging below the jaw. The side figures are only about 55 to 75 pixels high at the head. Differences of a few hundredths are within the uncertainty of the reference. Mom's hair and Dad's pointed tips change the silhouette. I preserved the accepted parent heads even where they depart from the sheets.
+
+| Person | Front | Side | Phone triangles | Near triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Ella 15 | 0.62 / 0.62 | 0.94 / 0.96 | 11,880 | 29,862 |
+| Ella 20 | 0.60 / 0.60 | 0.91 / 0.96 | 11,928 | 29,786 |
+| Ella 32 | 0.58 / 0.58 | 0.91 / 0.92 | 11,976 | 27,754 |
+| Mom at all three dates | 0.61 / 0.72 | 0.90 / 1.05 | 11,852 | 29,060 |
+| Dad at all three dates | 0.56 / 0.59 | 0.84 / 0.87 | 10,162–10,982 | 24,626–26,062 |
+
+Ink and props are included. The step from eight to fifteen is most apparent in the length of the legs and reduced head size relative to height. The warmer brown reads as a change in light beside the darker eight-year-old hair. The profile overlay still shows a shorter forehead-to-nose projection and a smaller wave at the back of the head than in the drawing. Age is a selector in the study. There is no campaign placement or saved age field in the main Studio project format.

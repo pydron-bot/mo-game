@@ -37,8 +37,8 @@ export function wardrobe(g: Pattern, year: Year) {
       [1262, 111, 73],
       [1235, 151, 85],
       [1180, 153, 88],
-      [1050, 134, 78],
-      [948, 135, 86],
+      [1050, 134, 84, 0, 2],
+      [948, 135, 91, 0, 2],
       [880, 149, 95],
       [843, 146, 90],
       [837, 120, 72],
@@ -50,9 +50,9 @@ export function wardrobe(g: Pattern, year: Year) {
     'chest',
     trim,
     [
-      [1283, 53, 50],
-      [1271, 88, 69],
-      [1259, 110, 79],
+      [1291, 54, 50],
+      [1273, 75, 65],
+      [1258, 113, 82],
     ],
     16,
   );
@@ -95,6 +95,7 @@ export function wardrobe(g: Pattern, year: Year) {
       [796, 150, 97],
       [742, 134, 84],
       [732, 100, 52],
+      [732, 0, 0],
     ],
     16,
   );
@@ -162,8 +163,9 @@ export function wardrobe(g: Pattern, year: Year) {
       ([, y]) => [hip, shin, Math.max(0, Math.min(1, (490 - y) / 82))],
       trousers,
       [
+        [833, 0, 0, sign * 77],
         [830, 68, 84, sign * 77],
-        [764, 75, 95, sign * 77],
+        [764, 75, 103, sign * 77, -9],
         [621, 70, 78, sign * 83],
         [479, 58, 65, sign * 86],
         [441, 59, 64, sign * 87, 9],
@@ -200,6 +202,16 @@ export function wardrobe(g: Pattern, year: Year) {
       12,
     );
     if (year !== 32)
+      g.surface(8, 3, foot, 0xffe8c9, (u, v) => {
+        const a = (u - 0.5) * (2.18 - v * 0.6);
+        // Follow the round boot above the sole, then roll the cap into the instep.
+        return [
+          sign * 93 + (67 - 3 * v) * Math.sin(a),
+          19 + v * 35,
+          (107 - 4 * v - 16 * v ** 8) * Math.cos(a) + 32,
+        ];
+      });
+    if (year !== 32)
       for (let i = 0; i < 3; i++)
         g.stroke(
           foot,
@@ -229,8 +241,8 @@ export function wardrobe(g: Pattern, year: Year) {
       torso,
       leather,
       [
-        [teen ? 114 : -107, 1255, 0],
-        [teen ? 104 : -108, 1241, 70],
+        [teen ? 108 : -99, 1267, 0],
+        [teen ? 104 : -101, 1259, 65],
         [teen ? 89 : -108, 1202, 89],
         [teen ? 7 : -120, 1090, 98],
         [-114, 928, 104],
@@ -242,9 +254,9 @@ export function wardrobe(g: Pattern, year: Year) {
       torso,
       leather,
       [
-        [teen ? 114 : -107, 1255, 0],
-        [teen ? 86 : -117, 1200, -81],
-        [teen ? 2 : -112, 1072, -94],
+        [teen ? 108 : -99, 1267, 0],
+        [teen ? 86 : -117, 1200, -69],
+        [teen ? 2 : -112, 1072, -75],
         [-143, 910, -63],
         [-187, 840, 33],
         [-170, 823, 98],

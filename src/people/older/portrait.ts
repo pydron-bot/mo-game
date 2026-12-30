@@ -66,41 +66,49 @@ const bell = (x: number) => Math.exp(-x * x);
 export function portrait(year: Year, close: boolean) {
   const d = faces[year],
     [b, c, m, j] = d.widths;
+  // Profile in millimetres. Keep both lips and the bridge in the phone mesh.
+  // Front and back are signed depths, local prominence narrows toward the tip.
   const rings = [
-    [9, 0, 0, 0],
-    [22, 32, 39, 52],
-    [43, 64, 68, 98],
-    [78, b - 2, 89, 124],
-    [d.brow, b, 97, 128],
-    [d.eye - 15, c - 1, 96, 129],
-    [d.eye, c, 94, 129],
-    [d.eye + 16, c, 97, 124],
-    [d.nose - 8, c - 2, 99, 113],
-    [d.nose, c - 3, 100, 107],
-    [d.nose + 7, c - 5, 99, 99],
-    [d.mouth, m, 104, 75],
-    [d.height - 31, m - 10, 102, 42],
-    [d.height - 15, j, 99, 0],
-    [d.height - 4, 22, 88, -38],
-    [d.height, 0, 69, -69],
+    [10, 0, -10, -10, 0],
+    [22, 32, 39, -49, 0],
+    [43, 64, 68, -83, 0],
+    [78, b - 2, 92, -111, 0],
+    [d.brow, b, 100, -121, 0],
+    [d.eye - 15, c - 1, 100, -123, 0],
+    [d.eye, c, 97, -122, 0],
+    [d.eye + 12, c, 98, -120, 1],
+    [d.nose - 13, c - 1, 100, -118, 6],
+    [d.nose - 5, c - 2, 101, -112, 16],
+    [d.nose, c - 3, 102, -107, 17],
+    [d.nose + 5, c - 4, 102, -100, 13],
+    [d.nose + 10, c - 5, 101, -95, 1],
+    [d.mouth - 5, m + 2, 102, -87, 4],
+    [d.mouth, m, 102, -81, 1],
+    [d.mouth + 6, m - 2, 102, -74, 3],
+    [d.mouth + 13, m - 4, 100, -62, 0],
+    [d.height - 27, m - 11, 101, -33, 0],
+    [d.height - 15, j, 100, 0, 0],
+    [d.height - 6, 32, 96, 26, 0],
+    [d.height - 2, 23, 88, 41, 0],
+    [d.height, 0, 68, 68, 0],
   ];
   const g = new Pattern(close);
   g.part = 'skull';
   g.ink = 'skull';
-  const n = close ? 48 : 32;
+  const n = close ? 40 : 24;
   g.surface(
     n,
     rings.length - 1,
     'head',
     skin,
     (u, _v, _i, i) => {
-      const [down, w, front, back] = rings[i],
+      const [down, w, front, back, tip] = rings[i],
         a = u * 2 * Math.PI;
       const z = Math.cos(a),
         x = Math.sin(a);
-      const nose =
-        z > 0 ? (11 * bell((down - d.nose) / 12) + 4 * bell((down - d.nose + 11) / 20)) * bell(x / 0.14) : 0;
-      return [w * x, crown - down, (front - back) / 2 + (z * (front + back)) / 2 + nose];
+      const middle = T.MathUtils.lerp(-9, 68, T.MathUtils.smoothstep(down, d.mouth, d.height));
+      const nose = z > 0 ? tip * bell(x / (down > d.nose + 10 ? 0.35 : 0.16)) : 0;
+      return [w * x, crown - down, middle + Math.abs(z) * ((z > 0 ? front : back) - middle) + nose];
     },
     true,
   );
@@ -201,27 +209,27 @@ export function paint(year: Year, close: boolean) {
 
 export function locks(g: Pattern, year: Year) {
   const d = faces[year],
-    hair = 0x43271f;
+    hair = 0x4a2a20;
   for (const s of [-1, 1]) {
     const y = crown - (d.top + d.end) / 2;
     g.part = 'ear';
     g.ink = 'ear';
-    oval(g, 'head', skin, [s * (d.ear - 16), y, 10], [16, (d.end - d.top) / 2, 21], 10, 6);
+    oval(g, 'head', skin, [s * (d.ear - 16), y, 6], [16, (d.end - d.top) / 2, 23], 10, 6);
     g.ink = undefined;
     g.stroke(
       'head',
       0xbd644d,
       [
-        [s * 87, y + 8, 29],
-        [s * 96, y + 12, 28],
-        [s * 100, y + 3, 26],
-        [s * 94, y - 9, 29],
+        [s * (d.ear - 13), y + 9, 28],
+        [s * (d.ear - 6), y + 12, 21],
+        [s * d.ear, y + 3, 10],
+        [s * (d.ear - 1), y - 9, 3],
       ],
       2,
       1,
     );
     if (year !== 15)
-      oval(g, 'head', year === 20 ? 0xffe6bb : 0xffb436, [s * 95, y - 22, 28], [8, 9, 7], 8, 4);
+      oval(g, 'head', year === 20 ? 0xffe6bb : 0xffb436, [s * 95, y - 22, 17], [8, 9, 7], 8, 4);
   }
   g.part = 'hair';
   g.ink = 'hair';
@@ -234,11 +242,11 @@ export function locks(g: Pattern, year: Year) {
       const a = u * 2 * Math.PI,
         front = Math.cos(a);
       const theta =
-        v * (2.72 - (2.72 - Math.acos(1 - d.line / 142)) * T.MathUtils.smoothstep(front, -0.12, 0.76));
+        v * (2.72 - (2.72 - Math.acos(1 - d.line / 142)) * T.MathUtils.smoothstep(front, -0.27, 0.72));
       return [
         108 * Math.sin(a) * Math.sin(theta),
         crown - 142 + 142 * Math.cos(theta),
-        -12 + Math.sin(theta) * front * (front > 0 ? 131 : d.depth - 133),
+        -12 + Math.sin(theta) * front * (front > 0 ? 131 : d.depth - 131),
       ];
     },
     true,
@@ -253,7 +261,7 @@ export function locks(g: Pattern, year: Year) {
       'head',
       color,
       (u, v, _i, i) => {
-        const k = width * Math.max(0, Math.sin(v * Math.PI)) ** 0.31,
+        const k = width * Math.max(0, Math.sin(v * Math.PI)) ** 0.36,
           a = u * Math.PI * 2;
         return curve
           .getPointAt(v)
@@ -274,12 +282,12 @@ export function locks(g: Pattern, year: Year) {
       wave(
         [
           [x * 81, 49, z * 88],
-          [x * 102, 130, z * 106],
-          [x * 129, 0.39 * end + 35, z * 112],
-          [x * 103, end * 0.61, z * 105],
-          [x * 146, end * 0.81, z * 104],
-          [x * 132, end * 0.91, z * 101],
-          [x * 84, end, z * 78],
+          [x * 96, 115, z * 103],
+          [x * (year === 32 ? 105 : 133), 0.39 * end + 23, z * 108],
+          [x * 109, end * 0.61, z * 101],
+          [x * 145, end * 0.81, z * (year === 32 ? 123 : 148)],
+          [x * 127, end * 0.91, z * 119],
+          [x * 84, end, z * 93],
         ],
         34,
         i % 2 ? hair : 0x523026,
@@ -290,12 +298,12 @@ export function locks(g: Pattern, year: Year) {
       [
         [s * 39, 22, 45],
         [s * 93, 91, 49],
-        [s * 114, 152, -14],
-        [s * 133, 179, -30],
-        [s * 113, 214, -34],
+        [s * 106, 152, -43],
+        [s * 122, 179, -30],
+        [s * 106, 214, -50],
         [s * 144, 234 + (height - 310) * 0.36, -19],
         [s * 114, 255 + (height - 310) * 0.49, -27],
-        [s * 143, height * 0.89, -25],
+        [s * 139, height * 0.89, -25],
         [s * 90, height, -56],
       ],
       26,
@@ -304,8 +312,8 @@ export function locks(g: Pattern, year: Year) {
     wave(
       [
         [s * 73, 109, 33],
-        [s * 109, 163, -18],
-        [s * 109, 214, -31],
+        [s * 108, 162, -42],
+        [s * 111, 214, -45],
         [s * 120, height * 0.8, -16],
         [s * 86, height, -41],
       ],
@@ -315,12 +323,12 @@ export function locks(g: Pattern, year: Year) {
   }
   wave(
     [
-      [31, 14, 40],
-      [9, 23, 74],
-      [-26, 54, 93],
+      [31, 18, 31],
+      [9, 32, 65],
+      [-26, 55, 85],
       [-75, 99, 70],
-      [-99, 135, 31],
-      [-112, 162, -12],
+      [-99, 125, 23],
+      [-106, 157, -6],
     ],
     23,
     0x502d22,
@@ -335,12 +343,29 @@ export function locks(g: Pattern, year: Year) {
     17,
     hair,
   );
+  // A curl separating at the nape breaks up the otherwise even back edge.
+  if (year !== 32) {
+    for (const sign of [-1, 1]) {
+      wave(
+        [
+          [sign * 36, 136, -108],
+          [sign * 54, 221, -141],
+          [sign * 64, length * 0.64, -125],
+          [sign * 48, length * 0.83, -169],
+          [sign * 23, length * 0.94, -151],
+          [sign * 56, length * 0.99, -144],
+        ],
+        16,
+        0x603a2d,
+      );
+    }
+  }
   if (year !== 32)
     wave(
       [
         [-100, 110, 65],
-        [-84, 98, 94],
-        [-63, 88, 102],
+        [-84, 98, 85],
+        [-63, 88, 100],
       ],
       9,
       0xec5142,

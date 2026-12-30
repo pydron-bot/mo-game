@@ -1,3 +1,5 @@
+import { createYounger } from '../younger/model';
+import { pose as youngerPose } from '../younger/movement';
 import { outfitSketch } from './swatches';
 import * as T from 'three/webgpu';
 import { createChild } from '../child/model';
@@ -27,7 +29,9 @@ const sketches = [
 const people = ['ella', 'mom', 'dad'] as const;
 const base = [createChild('hoodie'), createFamily('mom', close), createFamily('dad', close)];
 const studies = years.flatMap((year) => people.map((who) => study(who, year, close)));
-const all = [...base, ...studies];
+const younger = [createYounger('baby', close), createYounger('toddler', close)];
+for (const child of younger) youngerPose(child, 'rest', 0);
+const all = [...base, ...studies, ...younger];
 for (const actor of all) scene.add(actor.group);
 for (const [idx, model] of studies.entries())
   model.pose(idx % 3 === 0 ? 'draw' : idx % 3 === 1 ? 'mug' : 'stand', 0);
@@ -86,7 +90,29 @@ function show(mode: string) {
       ? (faces[year].height / 1000) * actor.group.scale.y
       : (i === 1 ? 0.311 : 0.331) * actor.group.scale.y;
   const crown = i === 2 ? 1.658 * actor.group.scale.y : height;
-  if (mode === 'family') {
+  if (mode === 'years') {
+    // All ages use the same scale and ground line. Render separately so each side
+    // view has the same camera distance and doesn't overlap its neighbours.
+    const w = close ? 300 : 190,
+      h = w * 3;
+    canvas.width = 6 * w;
+    canvas.height = 2 * h;
+    const order = [...younger, base[0], studies[0], studies[3], studies[6]];
+    for (const j of [0, 1])
+      for (const [k, model] of order.entries()) {
+        for (const a of all) a.group.visible = a === model;
+        if (k >= 3) studies[3 * (k - 3)].pose('stand', 0);
+        frame(w, h, 1.92, 0.8, (-j * Math.PI) / 2, k * w, j * h);
+        ctx.fillStyle = '#743c33';
+        ctx.font = 'italic ' + Math.round(w * 0.126) + 'px Georgia';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          ['9 months', '2 years', '8 years', '15 years', '20 years', '32 years'][k],
+          (k + 0.5) * w,
+          (j + 1) * h - w * 0.065,
+        );
+      }
+  } else if (mode === 'family') {
     const w = close ? 880 : 560,
       h = Math.round(w * 0.95);
     canvas.width = w * 2;
@@ -107,20 +133,20 @@ function show(mode: string) {
       ctx.font = 'italic ' + Math.round(h * 0.045) + 'px Georgia';
       ctx.fillText('Ella at ' + [8, ...years][j], x + w / 2, y + 0.069 * h);
     }
-  } else if (mode === 'compare') {
+  } else if (mode === 'compare' || mode === 'overlay') {
     actor.pose(i === 0 ? 'carry' : 'stand', 0);
     const img = sketches[i ? 1 : 0],
       dy = 384 * (row + 1);
     const [fx, fy, fh, sx, sy, sh] =
       i === 0
         ? [
-            [565, 525, 159, 296, 492, 55],
-            [564, 860, 170, 296, 835, 55],
-            [565, 1210, 171, 296, 1191, 59],
+            [565, 525, 159, 302, 492, 55],
+            [564, 860, 170, 302, 835, 55],
+            [565, 1210, 171, 302, 1191, 59],
           ][row]
         : i === 1
-          ? [426, 40 + dy, 185, 235, 38 + dy, 67]
-          : [905, 23 + dy, 208, 744, 16 + dy, 75];
+          ? [426, 40 + dy, 185, 248, 38 + dy, 67]
+          : [905, 23 + dy, 208, 755, 16 + dy, 75];
     canvas.width = 4 * size;
     canvas.height = 2.5 * size;
     ctx.fillStyle = '#ffeddb';
@@ -142,6 +168,12 @@ function show(mode: string) {
         size * 0.86,
       );
       frame(size, size, chin * 1.24, crown - chin / 2, (-k * Math.PI) / 2, (k * 2 + 1) * size);
+    }
+    if (mode === 'overlay') {
+      ctx.globalAlpha = 0.5;
+      for (const j of [0, 1])
+        ctx.drawImage(canvas, j * 2 * size, 0, size, size, (j * 2 + 1) * size, 0, size, size);
+      ctx.globalAlpha = 1;
     }
     const top = i ? dy : [482, 826, 1180][row],
       len = i ? 384 : [342, 352, 356][row];

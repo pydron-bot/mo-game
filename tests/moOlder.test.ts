@@ -22,7 +22,7 @@ for (const who of ['ella', 'mom', 'dad'] as const)
             const part = mesh.geometry.userData.parts[i];
             p.fromBufferAttribute(position, i);
             if (part === 'skull') skull.expandByPoint(p);
-            if (part === 'hair' || part === 'tuft') hair.expandByPoint(p);
+            if ((part === 'hair' || part === 'tuft') && p.y > 1.39) hair.expandByPoint(p);
             if (part.startsWith('ear')) ear.expandByPoint(p);
           }
         }
@@ -38,6 +38,8 @@ for (const who of ['ella', 'mom', 'dad'] as const)
         );
         expect(Math.abs(skull.getCenter(p).x)).toBeLessThan(0.006);
         expect(h).toBeGreaterThan(0.26);
+        expect(depth / h).toBeGreaterThan(0.81);
+        expect(depth / h).toBeLessThan(1.08);
         expect(ear.max.x).toBeGreaterThan(0.092);
         if (who === 'ella') {
           expect(width).toBeCloseTo(faces[year].widths[1] * 0.002, 4);

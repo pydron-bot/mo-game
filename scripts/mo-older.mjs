@@ -33,6 +33,13 @@ try {
   await page.waitForSelector('canvas[data-ready="turn"]', { timeout: 60000 });
   async function save(name) {
     console.log(name, await page.locator('p').textContent());
+    const visible = await page.locator('canvas').evaluate((c) => {
+      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let foreground = 0;
+      for (let j = 0; j < data.length; j += 64) if (data[j] < 200 && data[j] > 15) foreground++;
+      return (foreground * 64) / data.length;
+    });
+    assert(visible > 0.025 && visible < 0.98, name + ' is blank');
     if (out)
       writeFileSync(
         resolve(out, name + '.jpg'),
@@ -43,6 +50,8 @@ try {
       );
   }
   await save('first');
+  await page.locator('#years').tap();
+  await save('ages');
   await page.locator('#family').tap();
   await save('family');
   await page.locator('#compare').tap();
@@ -51,6 +60,11 @@ try {
     for (const age of ['15', '20', '32']) {
       await page.selectOption('#age', age);
       await save(name + age);
+      if (name === 'ella') {
+        await page.locator('#overlay').tap();
+        await save('overlay' + age);
+        await page.locator('#compare').tap();
+      }
     }
   }
   await page.selectOption('#who', 'ella');
@@ -60,6 +74,15 @@ try {
   for (const m of ['laughing', 'tired', 'calm']) {
     await page.selectOption('#mood', m);
     await save(m);
+  }
+  const method = await page.locator('p').textContent();
+  assert(method.includes(gl ? 'WebGL 2' : 'WebGPU'), method);
+  for (const name of ['ella', 'mom', 'dad']) {
+    await page.selectOption('#who', name);
+    await page.selectOption('#move', 'walk');
+    await page.locator('#play').tap();
+    await page.waitForFunction(() => document.querySelector('canvas').dataset.ready === 'play');
+    await page.locator('#play').tap();
   }
   assert.equal(await page.locator('canvas').getAttribute('data-late'), '0');
   assert.deepEqual(errors, []);
