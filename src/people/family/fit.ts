@@ -4,7 +4,7 @@ import type { Mother } from './model';
 // Normalized 200 x 200 crops of the illustrated family sheet 2da6e2eb.
 // Left/right are page directions in the frontal drawing. Coordinates are
 // hand picked once. A turn changes the projected mesh points, never the targets.
-const targets = [
+const momTargets = [
   { left: [70, 94], right: [122, 93], nose: [96, 116], mouth: [96, 132], chin: [96, 160], stud: [42, 130] },
   { left: [111, 92], right: [155, 84], nose: [147, 105], mouth: [137, 123], chin: [139, 148], stud: [86, 132] },
   { left: [156, 95], nose: [187, 114], mouth: [172, 134], chin: [164, 155], ear: [123, 116] },
@@ -21,6 +21,28 @@ const points = {
 type Label = keyof typeof points;
 
 export function measureFace(mom: Mother, cam: T.Camera) {
+  const targets =
+    mom.who === 'grandma'
+      ? [
+          {
+            left: [76, 104],
+            right: [125, 104],
+            nose: [100, 120],
+            mouth: [100, 135],
+            chin: [100, 161],
+            stud: [50, 138],
+          },
+          {
+            left: [77, 98],
+            right: [127, 97],
+            nose: [104, 119],
+            mouth: [105, 135],
+            chin: [105, 163],
+            stud: [43, 133],
+          },
+          { left: [154, 98], nose: [181, 114], mouth: [167, 132], chin: [155, 157], ear: [117, 118] },
+        ]
+      : momTargets;
   const mesh = mom.portrait;
   const p = mesh.geometry.attributes.position;
   const parts: string[] = mesh.geometry.userData.parts;

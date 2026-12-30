@@ -1,3 +1,4 @@
+import { spectacles } from './relatives';
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { Pattern, fade, type Binding, type Point } from '../child/pattern';
 import { dark, skin, oval, cream } from './rig';
@@ -48,7 +49,7 @@ function skinAt(x: number, y: number, z = 0): Point {
   const [_, r, d, c] = a.map((v, j) => v + (b[j] - v) * t);
   return [x, y, surface(x, y, r, d, c) + z];
 }
-export function portrait(close: boolean) {
+export function portrait(close: boolean, elder = false) {
   const g = new Pattern(close);
   g.part = 'skull';
   g.ink = 'skull';
@@ -94,7 +95,7 @@ export function portrait(close: boolean) {
     g.part = 'eye' + name;
     const lens = (x: number, v: number, z: number) => {
       const arch = Math.max(0, 1 - x * x);
-      return skinAt(side * (53 + 28 * x), 1471 + 2.6 * x + (v * 25 - 8) * arch ** 0.81, z);
+      return skinAt(side * (53 + 28 * x), 1471 + 2.6 * x + (v * (elder ? 18 : 25) - 8) * arch ** 0.81, z);
     };
     const n = close ? 16 : 9;
     g.surface(n, 3, 'eyes', 0xfff1d9, (u, v) => lens(2 * u - 1, v, 3));
@@ -116,7 +117,7 @@ export function portrait(close: boolean) {
     const lid = Array.from({ length: 10 }, (_, i) => lens((2 * i) / 9 - 1, 1, 8));
     g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 2.65, 3.65);
     if (close) g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
-    g.surface(n, 1, 'brows', 0x392219, (u, v) =>
+    g.surface(n, 1, 'brows', elder ? 0x86716a : 0x392219, (u, v) =>
       skinAt(
         side * (24 + 60 * u),
         1525 + Math.sin(u * 3.24) * 9 - 4 * u + (v - 0.5) * (15 - 8 * u) * Math.sin(u * Math.PI) ** 0.31,
@@ -132,6 +133,49 @@ export function portrait(close: boolean) {
       0.55,
       3,
     );
+  }
+  if (elder) {
+    g.part = 'crease';
+    const line = (a: number[][]) =>
+      g.stroke(
+        'head',
+        0xbe744f,
+        a.map(([x, y]) => skinAt(x, y, 3)),
+        0.85,
+        0.36,
+        3,
+      );
+    for (const s of [-1, 1]) {
+      line([
+        [s * 26, 1426],
+        [s * 39, 1415],
+        [s * 45, 1398],
+        [s * 41, 1388],
+      ]);
+      line([
+        [s * 36, 1457],
+        [s * 58, 1452],
+        [s * 77, 1458],
+      ]);
+      line([
+        [s * 80, 1474],
+        [s * 88, 1472],
+        [s * 92, 1469],
+      ]);
+      line([
+        [s * 16, 1385],
+        [s * 24, 1386],
+        [s * 29, 1389],
+      ]);
+    }
+    for (const y of [1542, 1553, 1563])
+      line([
+        [-38, y],
+        [-21, y + 2],
+        [0, y],
+        [26, y + 1],
+        [40, y - 1],
+      ]);
   }
   g.part = 'bridge';
   g.stroke(
@@ -175,6 +219,7 @@ export function portrait(close: boolean) {
   );
   g.stroke('head', 0xde8d60, [skinAt(-10, 1428, 4), skinAt(0, 1426, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
   g.stroke('mouth', 0xce7550, [skinAt(-15, 1391, 3), skinAt(0, 1389, 4), skinAt(15, 1391, 3)], 0.98, 0.24, 3);
+  if (elder) spectacles(g, 0x482721);
   const geo = g.geometry();
   const { color, position: p } = geo.attributes;
   const bell = (v: number) => Math.exp(-v * v);
@@ -186,6 +231,16 @@ export function portrait(close: boolean) {
     const bridge = bell((x - 0.013) / 0.009) * bell((y - 1.44) / 0.021);
     const shade = 0.105 * blush + 0.13 * bridge + 0.11 * bell((y - 1.427) / 0.006) * bell(x / 0.016);
     color.setXYZ(i, color.getX(i), color.getY(i) * (1 - shade), color.getZ(i) * (1 - shade * 0.72));
+  }
+  if (elder) {
+    for (let i = 0; i < p.count; i++) {
+      const name = geo.userData.parts[i];
+      if (name !== 'frames') {
+        const y = p.getY(i);
+        p.setX(i, p.getX(i) * (1 + 0.12 * (1 - fade(y, 1.395, 1.48))));
+        p.setY(i, y + 0.014 * (1 - fade(y, 1.348, 1.424)));
+      }
+    }
   }
   return geo;
 }

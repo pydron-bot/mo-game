@@ -1,3 +1,5 @@
+import { relatives, perform, relativeOutfit, type Relative } from './relatives';
+import { actions } from './movement';
 import * as T from 'three/webgpu';
 import { attribute, mix, normalView, smoothstep, texture, uv, vec3 } from 'three/tsl';
 import { applyBandedRimShader, createStylizedRimController } from 'fresnel-engine/stylized';
@@ -55,7 +57,9 @@ function key(geometry: T.BufferGeometry, index: number) {
       y = p.getY(i),
       z = p.getZ(i);
     const near = x * side > 0;
-    if (name === 'bridge') {
+    if (name === 'frames') {
+      if (profile && z > 0.105) p.setZ(i, 0.129 + (z - 0.127) * 0.8);
+    } else if (name === 'bridge') {
       p.setZ(i, z + (up ? 0.021 : -0.016));
     } else if (name.startsWith('eye')) {
       const delta = Math.abs(x) - 0.053;
@@ -167,11 +171,16 @@ function shapes(head: T.Object3D, body: T.SkinnedMesh, face: T.SkinnedMesh, shel
   }
   return faceCamera;
 }
-export function createMom(close = false) {
+export const createMom = (close = false) => createFamily('mom', close);
+export type Person = 'mom' | Relative;
+export function createFamily(who: Person, close = false) {
+  const profile = who === 'mom' ? undefined : relatives[who];
+  const scale = profile?.scale ?? 1;
   const actor = familyRig(),
     { bones, skeleton } = actor;
   const group = new T.Group();
-  group.name = 'Mom';
+  group.name = profile?.label ?? 'Mom';
+  group.scale.setScalar(scale);
   group.add(actor.rig.root);
   const light = createStylizedRimController(0, 0, 1),
     fabric = knit();
@@ -209,11 +218,18 @@ export function createMom(close = false) {
     group.add(mesh);
     return mesh;
   };
-  const body = attach('Winter knit', outfit(close), false),
-    head = attach('Portrait', portrait(close), true);
+  const body = attach(
+      who === 'mom' ? 'Winter knit' : who,
+      who === 'mom' ? outfit(close) : relativeOutfit(who, close),
+      false,
+    ),
+    head = attach('Portrait', portrait(close, who === 'grandma'), true);
   const cup = new T.Mesh(cupGeometry(), new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide }));
-  group.add(cup);
-  const triangles = [body, head, cup].reduce((n, m) => n + m.geometry.index!.count / 3, 0);
+  if (!profile) group.add(cup);
+  const triangles = (profile ? [body, head] : [body, head, cup]).reduce(
+    (n, m) => n + m.geometry.index!.count / 3,
+    0,
+  );
   const budget = (close ? 30000 : 12000) - triangles;
   const outline = inkMesh(body, makeShell([body.geometry, head.geometry], budget));
   group.add(outline);
@@ -226,16 +242,31 @@ export function createMom(close = false) {
   const faceCamera = shapes(bones.head, body, head, outline, budget);
   const acting = gestures(actor);
   const sample = animate(actor, acting, group, cup);
-  const drapeSkirt = seatedFolds(body.geometry, head.geometry, outline.geometry, budget);
-  function pose(...args: Parameters<typeof sample>) {
-    drapeSkirt(args[0] === 'sit');
-    sample(...args);
+  const drapeSkirt = profile ? undefined : seatedFolds(body.geometry, head.geometry, outline.geometry, budget);
+  const { mug, ...basic } = actions;
+  const moves: Record<string, number> = profile ? { ...basic, ...profile.moves } : actions;
+  function pose(move: string, time: number, seatTop = 0.45, target?: T.Vector3) {
+    if (!Object.hasOwn(moves, move)) throw new RangeError(move);
+    drapeSkirt?.(move === 'sit');
+    const custom = profile && Object.hasOwn(profile.moves, move);
+    sample(custom ? 'breathe' : (move as keyof typeof actions), time, seatTop / scale);
+    if (custom) perform(actor, group, move, time, target);
   }
   pose('stand', 0);
-  const motion = drape(group, actor);
+  const motion = profile
+    ? {
+        reset() {
+          group.updateMatrixWorld(true);
+        },
+        step(_dt: number, _x = 0, _z = 0) {},
+        dispose() {},
+      }
+    : drape(group, actor);
   motion.reset();
   return {
     ...actor,
+    moves,
+    who,
     group,
     body,
     portrait: head,
@@ -244,7 +275,7 @@ export function createMom(close = false) {
     motion,
     faceCamera,
     detail: acting.detail,
-    stats: { triangles, outlineTriangles: outline.geometry.index!.count / 3, draws: 4 },
+    stats: { triangles, outlineTriangles: outline.geometry.index!.count / 3, draws: profile ? 3 : 4 },
     dispose() {
       for (const m of [body, head, outline, cup]) {
         m.geometry.dispose();

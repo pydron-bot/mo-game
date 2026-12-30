@@ -38,7 +38,11 @@ try {
     if (out) writeFileSync(out + '/' + name + '.jpg', buf);
   }
   await page.goto(
-    server.resolvedUrls.local[0] + 'src/people/family.html?check' + (phone ? '&phone' : '') + (gl ? '&webgl' : ''),
+    server.resolvedUrls.local[0] +
+      'src/people/family.html?check&person=' +
+      encodeURIComponent(process.argv.find((a) => a.startsWith('--person='))?.slice(9) ?? 'mom') +
+      (phone ? '&phone' : '') +
+      (gl ? '&webgl' : ''),
   );
   await page.waitForFunction(() => !!window.study);
   const { backend, actions, stats, child, play } = await page.evaluate(() => window.study);
@@ -77,6 +81,11 @@ try {
     [6, 6, 5, 6, 5],
   );
   assert.ok(samples.flat().every((p) => Number.isFinite(p.error)));
+  console.log(
+    'Landmarks at 512 px',
+    samples.map((row) => row.map((p) => p.label + ' ' + Math.round(p.error)).join(', ')),
+  );
+  if (out) writeFileSync(out + '/fit.json', JSON.stringify(samples, null, 2));
   // Catch misregistered crops or a wrong camera. These are normalized
   // screen distances, not measurements of the person in world space.
   for (const i of [0, 1, 2])
@@ -84,11 +93,6 @@ try {
       samples[i].every((p) => p.error < 32),
       'portrait alignment ' + i,
     );
-  console.log(
-    'Landmarks at 512 px',
-    samples.map((row) => row.map((p) => p.label + ' ' + Math.round(p.error)).join(', ')),
-  );
-  if (out) writeFileSync(out + '/fit.json', JSON.stringify(samples, null, 2));
   // Include the renderer's full-screen output pass in the frame accounting.
   const baseline = await page.evaluate(() => window.study.draw('empty'));
   console.log('Empty scene', baseline);
@@ -97,7 +101,7 @@ try {
       let result;
       for (let i = 0; i < 7; i++) {
         await new Promise(requestAnimationFrame);
-        result = await window.study.draw(mode, i / 60, 'mug');
+        result = await window.study.draw(mode, i / 60, window.study.initial);
       }
       return result;
     }, mode);
@@ -129,7 +133,7 @@ try {
   }
   assert.equal(await page.evaluate(() => window.study.compiled()), 0);
   assert.deepEqual(errors, []);
-  console.log('Eight actions, two scales in scene, no new pipelines');
+  console.log(Object.keys(actions).length + ' actions, two scales in scene, no new pipelines');
 } finally {
   await browser?.close();
   await server.close();

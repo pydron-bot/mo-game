@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu';
 import { createChild } from '../child/model';
-import { createMom } from './model';
+import { createFamily } from './model';
 import { measureFace } from './fit';
-import { actions, type Action } from './movement';
+import { relatives, type Relative } from './relatives';
+type Action = string;
 
 import house from '../../../docs/house.json';
 const bench = house.first.things.find((t) => t.name === 'dark bench');
@@ -18,39 +19,70 @@ cam.position.z = 4;
 const sun = new T.DirectionalLight(0xfff4ee, 1.14);
 sun.position.set(-3, 5, 4);
 scene.background = new T.Color(0xffeddb);
-const mom = createMom(close),
+const key = params.get('person') ?? 'mom';
+const person = Object.hasOwn(relatives, key) ? (key as Relative) : 'mom';
+const grandma = person === 'grandma';
+const actor = createFamily(person, close),
   ella = createChild('hoodie', false);
-scene.add(new T.AmbientLight(0xfff5e8, 2.18), sun, mom.group, ella.group);
-const extras = params.has('check') ? [createMom(), createMom()] : [];
+scene.add(new T.AmbientLight(0xfff5e8, 2.18), sun, actor.group, ella.group);
+const extras = params.has('check') ? [createFamily(person), createFamily(person)] : [];
 for (const actor of extras) scene.add(actor.group);
 const canvas = document.querySelector('canvas')!,
   ctx = canvas.getContext('2d')!;
 const status = document.querySelector('p')!,
-  sel = document.querySelector('select')!;
+  sel = document.querySelector<HTMLSelectElement>('select[aria-label="Movement"]')!;
+const actions = actor.moves,
+  initial = Object.keys(actions).at(-1)!;
+const title = actor.group.name;
+document.querySelector('h1')!.textContent = title;
+document.title = 'Mơ · ' + title;
+const picker = document.querySelector('#person') as HTMLSelectElement;
+for (const name of ['mom', ...Object.keys(relatives)])
+  picker.add(new Option(name === 'mom' ? 'Mom' : relatives[name as Relative].label, name));
+picker.value = person;
+picker.onchange = () => {
+  params.set('person', picker.value);
+  location.search = params.toString();
+};
 const actionList = Object.keys(actions) as Action[];
 for (const a of actionList) sel.add(new Option(a, a));
-sel.value = 'mug';
+sel.value = initial;
 const size = close ? 512 : 320;
 const sketch = new Image();
 let generation = 0,
   line = false,
   start = 0,
   raf = 0;
-const args = [
-  [886, 1294, 208, 0, 0, 0],
-  [635, 13, 242, 0.465, -0.153, 0.19],
-  [320, 4, 86, Math.PI / 2, 0, 0],
-  [635, 13, 242, 0.465, -0.31, 0.19],
-  [320, 4, 86, -Math.PI / 2, 0, 0],
-  [454, 3, 122, Math.PI, 0, 0],
-];
-const measure = measureFace(mom, cam);
+const args = grandma
+  ? [
+      [128, 1297, 78, 0, 0, 0],
+      [635, 1291, 213, 0.18, 0, 0],
+      [281, 1296, 80, Math.PI / 2, 0, 0],
+      [635, 1291, 213, 0.18, -0.24, 0],
+      [281, 1296, 80, -Math.PI / 2, 0, 0],
+      [432, 1296, 87, Math.PI, 0, 0],
+    ]
+  : [
+      [886, 1294, 208, 0, 0, 0],
+      [635, 13, 242, 0.465, -0.153, 0.19],
+      [320, 4, 86, Math.PI / 2, 0, 0],
+      [635, 13, 242, 0.465, -0.31, 0.19],
+      [320, 4, 86, -Math.PI / 2, 0, 0],
+      [454, 3, 122, Math.PI, 0, 0],
+    ];
+const measure = measureFace(actor, cam);
 const samples: ReturnType<typeof measure>[] = [];
-const trace = [
-  'M43 117 Q61 155 93 160 Q135 161 145 112 M51 94 Q66 81 81 94 M110 93 Q124 80 140 92 M76 127 Q96 140 121 127',
-  'M73 118 Q97 145 130 146 Q174 140 164 72 M93 95 Q105 80 120 92 M140 85 Q153 70 161 82 M121 120 Q141 128 155 116',
-  'M124 130 Q148 156 169 155 Q172 144 172 134 L176 123 L188 114 L176 102 Q179 59 157 38 M143 94 Q155 80 166 92',
-];
+const trace = grandma
+  ? [
+      'M44 116 Q57 162 100 161 Q146 160 154 115 M74 132 Q100 145 126 132',
+      'M49 116 Q67 168 109 161 Q155 158 162 111 M82 136 Q108 145 131 134',
+      'M110 125 Q133 155 160 158 Q165 141 177 113 L165 98',
+    ]
+  : [
+      'M43 117 Q61 155 93 160 Q135 161 145 112 M51 94 Q66 81 81 94 M110 93 Q124 80 140 92 M76 127 Q96 140 121 127',
+      'M73 118 Q97 145 130 146 Q174 140 164 72 M93 95 Q105 80 120 92 M140 85 Q153 70 161 82 M121 120 Q141 128 155 116',
+      'M124 130 Q148 156 169 155 Q172 144 172 134 L176 123 L188 114 L176 102 Q179 59 157 38 M143 94 Q155 80 166 92',
+    ];
 function setFraming(width: number, center: number, aspect = 1) {
   cam.left = -width / 2;
   cam.right = width / 2;
@@ -63,18 +95,18 @@ let lastTick = -1,
 function advance(move: Action, u: number) {
   const tick = Math.round(u * 60);
   if (lastMove !== move || lastTick < 0 || tick < lastTick || tick - lastTick > 6) {
-    mom.pose(move, tick / 60, seatTop);
-    mom.motion.reset();
+    actor.pose(move, tick / 60, seatTop);
+    actor.motion.reset();
   } else {
     for (let j = lastTick + 1; j <= tick; j++) {
-      mom.pose(move, j / 60, seatTop);
-      mom.motion.step(1 / 60);
+      actor.pose(move, j / 60, seatTop);
+      actor.motion.step(1 / 60);
     }
   }
   lastMove = move;
   lastTick = tick;
 }
-async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
+async function draw(mode = 'pairs', u = 0, move: Action = initial) {
   const id = ++generation;
   const crowd = mode === 'crowd',
     empty = mode === 'empty',
@@ -89,16 +121,16 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
     canvas.height = h * rows;
     renderer.setSize(w, h, false);
   }
-  mom.group.visible = !empty;
+  actor.group.visible = !empty;
   ella.group.visible = crowd || mode === 'scene';
   for (const actor of extras) actor.group.visible = crowd;
-  mom.group.position.x = together ? 0.285 : 0;
+  actor.group.position.x = together ? 0.285 : 0;
   if (together) {
     setFraming((1.94 * w) / h, 0.86, w / h);
     ella.group.position.x = -0.312;
     ella.group.rotation.y = 0.32;
     ella.motion.reset();
-    mom.group.rotation.y = -0.26;
+    actor.group.rotation.y = -0.26;
     if (crowd)
       for (const [i, actor] of extras.entries()) {
         actor.group.position.x = i === 0 ? -0.953 : 0.985;
@@ -115,7 +147,7 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
     return { drawCalls, triangles };
   }
   lastTick = -1;
-  mom.pose('stand', 0);
+  actor.pose('stand', 0);
   samples.length = 0;
   for (let i = 0; i < (turn ? 8 : args.length); i++) {
     await new Promise(requestAnimationFrame);
@@ -124,14 +156,20 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
     // Register each independent crop to its optical centre. No adjustments
     // to the turn, and the body and face always move together.
     const shift = turn ? 0 : [-0.008, 0.041, 0.011, 0.045, -0.011, 0][i];
-    mom.group.position.x = shift;
-    if (!turn && i === 5) setFraming(0.675, 1.35);
+    actor.group.position.x = shift;
+    if (grandma) {
+      actor.group.position.x = turn ? 0 : [0, -0.013, 0.006, -0.007, -0.006, 0][i];
+      setFraming(
+        (turn ? 0.395 : [0.393, 0.381, 0.402, 0.381, 0.402, 0.44][i]) * 0.93,
+        (turn ? 1.47 : [1.479, 1.473, 1.474, 1.5, 1.474, 1.453][i]) * 0.93,
+      );
+    } else if (!turn && i === 5) setFraming(0.675, 1.35);
     else setFraming(0.395, turn ? 1.462 : [1.462, 1.465, 1.465, 1.479, 1.465, 1.462][i]);
-    mom.group.rotation.y = turn ? Math.PI * (i / 7 - 0.5) : yaw;
-    mom.bones.head.rotation.set(pitch, 0, roll);
-    mom.detail({ vertical: i === 3 && !turn ? 0.73 : 0 });
+    actor.group.rotation.y = turn ? Math.PI * (i / 7 - 0.5) : yaw;
+    actor.bones.head.rotation.set(pitch, 0, roll);
+    actor.detail({ vertical: i === 3 && !turn ? 0.73 : 0 });
 
-    mom.group.updateMatrixWorld(true);
+    actor.group.updateMatrixWorld(true);
     renderer.render(scene, cam);
     const x = (turn ? i % 4 : (i % 2) * 2) * w,
       y = Math.floor(i / (turn ? 4 : 2)) * h;
@@ -198,7 +236,7 @@ async function show(mode: string) {
     mode === 'pairs'
       ? 'Front · three quarters · profile · up · reverse · back. The tilt repeats the three-quarter drawing. The reverse mirrors the profile. Blue marks the drawing, gold marks the model.'
       : mode === 'scene'
-        ? 'Ella and Mom at the same scale. Choose a movement above.'
+        ? 'Ella and ' + title + ' at the same scale. Choose a movement above.'
         : 'One rig from −90° to +90°.';
   start = performance.now();
   function play(t: number) {
@@ -218,7 +256,7 @@ document.getElementById('lines')!.onclick = (e) => {
 };
 sketch.src = new URL('../../../docs/art/family.jpg', import.meta.url).href;
 await sketch.decode();
-await draw(extras.length ? 'crowd' : 'scene', 0, 'mug');
+await draw(extras.length ? 'crowd' : 'scene', 0, initial);
 await show(params.has('pairs') ? 'pairs' : 'turn');
 if (params.has('check')) {
   const backend = renderer.backend as unknown as {
@@ -235,11 +273,12 @@ if (params.has('check')) {
     study: {
       draw,
       samples,
-      stats: mom.stats,
+      stats: actor.stats,
       child: ella.stats,
       play: extras[0].stats,
       backend: backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2',
       actions,
+      initial,
       compiled: () => compiled,
       loaded: () => sketch.naturalWidth > 0,
     },

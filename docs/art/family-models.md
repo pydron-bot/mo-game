@@ -42,3 +42,14 @@ mom.dispose()
 Call `pose` before each cloth step. For an immediate seek, sample the action at the destination and call `motion.reset()`. Motion names and loop lengths are in [movement.ts](../../src/people/family/movement.ts). The hair and pleated skirt follow two unrendered cloth strips. The skirt uses the staff joint, reparented to the hips. Sitting switches the skirt and ink to a fitted lap shape. Standing restores the original coordinates and resumes cloth motion. The mug uses two-hand inverse kinematics. Warm up with the mug visible to cover all four draws.
 
 The head, body and ink share five view weights. The close mesh uses 29,580 triangles including ink and mug. The play mesh uses 11,816. The review page is separate from the game. No character spawns or room layouts change.
+
+## Grandma
+
+Choose **Grandma** on the same page or open `/src/people/family.html?person=grandma&pairs`. Her short silver waves, rounded frames, soft eye and smile folds, burgundy jacket, trousers and watch share the actor rig and five head targets. The rims and temples are solid geometry. There is no glass covering the eyes.
+
+```sh
+ROADMAP_SHOTS=/tmp/grandma node scripts/mo-family.mjs "$ENGINE" --person=grandma
+ROADMAP_SHOTS=/tmp/grandma-play node scripts/mo-family.mjs "$ENGINE" --person=grandma --phone --webgl
+```
+
+Inspect `fold.jpg` and `cheek.jpg`. Call `createFamily('grandma', false)` for the play mesh. The `moves` property lists each loop in seconds. Both personal gestures start and end with folded hands. The fourth argument of `pose('cheek', seconds, seatTop, target)` accepts a world-space wrist target just outside the cheek. The reach peaks at 1.75 seconds. Adjust the approach to keep the cheek within arm's reach. The test checks the wrist on a target in reach. The two borrowed views and the rear view follow the same comparison convention as Mom.
