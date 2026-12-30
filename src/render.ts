@@ -798,7 +798,6 @@ export class MoRenderer {
     if (this.lacquer) this.lacquer.setPondVisible(true);
     this.cast.group.visible = true;
     this.dreamMagic.prepareForWarmup();
-    await this.dreamMagic.warmComposite(this.pipeline.renderer, this.scene, this.camera, this.lights.group);
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
@@ -807,6 +806,9 @@ export class MoRenderer {
       settleFrames: 1,
       awaitGpu: true,
     });
+    // Warm the wet-ink passage targets (`rgba8unorm`), composite quad, and lights overlay AFTER
+    // `pipeline.prewarm()` so every house + dream material matches the live bindings/environment!
+    await this.dreamMagic.warmComposite(this.pipeline.renderer, this.scene, this.camera, this.lights.group);
     this.cast.group.visible=false;
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);

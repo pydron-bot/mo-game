@@ -794,7 +794,7 @@ export class MoSim {
       s.pvx = s.dashDirX * t.dashSpeed;
       s.pvz = s.dashDirZ * t.dashSpeed;
     } else {
-      const steamSlow = s.currentRoom === 'giant_kitchen' && isInDenseSteam(s.obstacles, s.px, s.pz, s.time) ? 0.78 : 1.0;
+      const steamSlow = s.currentRoom === 'giant_kitchen' && isInDenseSteam(s.obstacles, s.px, s.pz, s.time) ? 0.84 : 1.0;
       const slow = (s.chargeTime > 0.08 ? 0.52 : s.attackTimer > 0 ? 0.65 : 1.0) * steamSlow;
       s.pvx = mx * t.playerSpeed * slow;
       s.pvz = mz * t.playerSpeed * slow;
@@ -1756,7 +1756,7 @@ export class MoSim {
         e.telegraph = {
           kind: 'line', x: e.x, z: e.z, dirX: ux, dirZ: uz,
           radius: 1.05, length: 4.8, arcRad: 0, heavy: true, elapsed: 0,
-          duration: this.song.clock.align(Math.max(0.8, t.perfectTelegraphSec - 0.06), 0.14, 0.8),
+          duration: this.song.clock.align(Math.max(0.8, t.perfectTelegraphSec), 0.14, 0.8),
           sourceId: e.id,
         };
       } else {

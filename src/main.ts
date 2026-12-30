@@ -1048,7 +1048,8 @@ function syncHUD() {
   }
 
   // One-at-a-time contextual learning toast inside Level 1
-  const prompt = shellMode === 'playing' ? tutorial.current(s, activeDevice) : null;
+  const dmHint = renderer.dreamMagicStats();
+  const prompt = shellMode === 'playing' && !(dmHint.passageActive && dmHint.passageProgress < 0.70) ? tutorial.current(s, activeDevice) : null;
   if (prompt) {
     learnAction.textContent = prompt.action;
     learnKey.textContent = prompt.control;
@@ -1248,31 +1249,37 @@ function frame(now: number) {
   }
 
   if (shellMode === 'playing') {
-    acc += dt;
-    while (acc >= MO_DT) {
-      const inp = gatherInput();
-      sim.step(inp, MO_DT);
-      tutorial.observe(sim.state, MO_DT);
-      const s = sim.state;
-      for (const ev of s.events) {
-        const isPond = s.currentRoom === 'water_puppet_stage' || s.currentRoom === 'mirror_stage';
-        if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy, sim.song); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
-        else if (ev.kind === 'enemy_kill') { audio.kill(); renderer.spawnBurst(ev.x, ev.z, 16, true, 'default'); vibrate(20); }
-        else if (ev.kind === 'player_hit') { audio.playerHit(); renderer.spawnBurst(ev.x, ev.z, 8, true, 'default'); vibrate(35); }
-        else if (ev.kind === 'dash') audio.dash();
-        else if (ev.kind === 'throw') { audio.throwHat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 5, false, 'draw'); }
-        else if (ev.kind === 'catch') { audio.catchHat(); renderer.spawnBurst(ev.x, ev.z, 6, false, 'beat'); }
-        else if (ev.kind === 'gift') { audio.gift(); renderer.spawnBurst(ev.x, ev.z, 14, true, 'draw'); }
-        else if (ev.kind === 'fore_tock') { audio.foreTock(); renderer.spawnBurst(ev.x, ev.z, 12, true, 'default'); }
-        else if (ev.kind === 'beat_hit') { audio.beatHit(ev.amount); renderer.spawnBurst(ev.x, ev.z, 4, ev.heavy, 'beat'); }
-        else if (ev.kind === 'awning_drop') { audio.awningDrop(); renderer.triggerAwningDrop(ev.x, ev.z); renderer.spawnBurst(ev.x, ev.z, 14, true, 'beat'); vibrate(24); }
-        else if (ev.kind === 'chorus_beat') { audio.chorusBeat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 18 : 8, ev.heavy, 'draw'); }
-        else if (ev.kind === 'weapon_draw') { audio.weaponDraw(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 7, false, 'draw'); }
+    const dm = renderer.dreamMagicStats();
+    const holdDream = dm.passageActive && dm.passageProgress < 0.70;
+    if (!holdDream) {
+      acc += dt;
+      while (acc >= MO_DT) {
+        const inp = gatherInput();
+        sim.step(inp, MO_DT);
+        tutorial.observe(sim.state, MO_DT);
+        const s = sim.state;
+        for (const ev of s.events) {
+          const isPond = s.currentRoom === 'water_puppet_stage' || s.currentRoom === 'mirror_stage';
+          if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy, sim.song); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
+          else if (ev.kind === 'enemy_kill') { audio.kill(); renderer.spawnBurst(ev.x, ev.z, 16, true, 'default'); vibrate(20); }
+          else if (ev.kind === 'player_hit') { audio.playerHit(); renderer.spawnBurst(ev.x, ev.z, 8, true, 'default'); vibrate(35); }
+          else if (ev.kind === 'dash') audio.dash();
+          else if (ev.kind === 'throw') { audio.throwHat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 5, false, 'draw'); }
+          else if (ev.kind === 'catch') { audio.catchHat(); renderer.spawnBurst(ev.x, ev.z, 6, false, 'beat'); }
+          else if (ev.kind === 'gift') { audio.gift(); renderer.spawnBurst(ev.x, ev.z, 14, true, 'draw'); }
+          else if (ev.kind === 'fore_tock') { audio.foreTock(); renderer.spawnBurst(ev.x, ev.z, 12, true, 'default'); }
+          else if (ev.kind === 'beat_hit') { audio.beatHit(ev.amount); renderer.spawnBurst(ev.x, ev.z, 4, ev.heavy, 'beat'); }
+          else if (ev.kind === 'awning_drop') { audio.awningDrop(); renderer.triggerAwningDrop(ev.x, ev.z); renderer.spawnBurst(ev.x, ev.z, 14, true, 'beat'); vibrate(24); }
+          else if (ev.kind === 'chorus_beat') { audio.chorusBeat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 18 : 8, ev.heavy, 'draw'); }
+          else if (ev.kind === 'weapon_draw') { audio.weaponDraw(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 7, false, 'draw'); }
+        }
+        acc -= MO_DT;
       }
-      acc -= MO_DT;
+      if (sim.state.phase === 'playing' && !sim.state.roomCleared) audio.follow(sim.song, sim.state.noticeActive, sim.state.currentRoom);
+      else audio.rest();
+    } else {
+      acc = 0;
     }
-    if (sim.state.phase === 'playing' && !sim.state.roomCleared) audio.follow(sim.song, sim.state.noticeActive, sim.state.currentRoom);
-    else audio.rest();
   } else {
     // Title / Pause: still poll gamepad Start edge so controller can unpause cleanly.
     const gp = sampleGamepad();
