@@ -1,32 +1,38 @@
 import * as T from 'three/webgpu';
 import { Pattern, fade, type Binding } from '../child/pattern';
-import { skin, cream, berry, oval, torso } from './rig';
+import { skin, cream, oval, torso } from './rig';
+import { hands } from '../child/body';
 import { hair } from './head';
 
-// Two ranks of little stepped diamonds and a star, woven into the same draw as the wool.
+// One seamless repeat of the floral knit. Ribs are shaded separately.
 export function knit() {
-  const rgb = [0x873134, 0xffe2b2, 0xaf4845, 0xe28c69].map((c) => new T.Color(c));
-  const w = 32,
-    h = 64,
+  const w = 256,
+    h = 256,
     data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const a = Math.abs((x % 16) - 8),
-        b = Math.abs((y % 32) - 16),
-        band = y % 32;
-      const star = (a + b < 7 && Math.min(a, b) < 2) || (a === b && a <= 4);
-      const stripe = band === 4 || band === 28 || band === 6 || band === 26;
-      const fleck = (a + b) % 4 === 0 && b > 11;
-      const col = rgb[star || stripe || fleck ? 1 : band < 4 || band > 28 ? 2 : 0];
-      const light = x % 2 === y % 2 ? 1 : 0.88;
-      data.set(
-        [Math.round(255 * col.r * light), Math.round(255 * col.g * light), Math.round(255 * col.b * light), 255],
-        4 * (w * y + x),
-      );
+  const wool = new T.Color(0x852e30),
+    flax = new T.Color(0xf6d09c);
+  const cell = (v: number) => v - Math.round(v);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const u = (i + 0.5) / w,
+        v = (j + 0.5) / h;
+      const x = cell(u),
+        y = cell(v - 0.5) * 1.25,
+        r = Math.hypot(x, y);
+      const petals = 0.251 + 0.103 * Math.cos(Math.atan2(y, x) * 6);
+      const leaf = Math.abs(x) > 0.365 && Math.abs(x) - Math.abs(y) > 0.35;
+      const motif =
+        (r < petals && r > 0.048) ||
+        leaf ||
+        Math.abs(Math.abs(y) - 0.414) < 0.019 ||
+        Math.hypot(cell(u * 4) / 4, Math.abs(y) - 0.52) < 0.042;
+      const c = motif || Math.abs(y) > 0.56 || (Math.abs(y) > 0.38 && Math.abs(y) < 0.46) ? wool : flax;
+      const tone = (c === flax ? 0.81 : 1) * 0.955 + 0.045 * Math.cos(u * 2 * Math.PI * 24);
+      data.set([c.r * 255 * tone, c.g * 255 * tone, c.b * 255 * tone, 255], 4 * (j * w + i));
     }
   const tex = new T.DataTexture(data, w, h);
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.magFilter = T.NearestFilter;
+  tex.magFilter = T.LinearFilter;
   tex.minFilter = T.LinearMipMapLinearFilter;
   tex.generateMipmaps = true;
   tex.needsUpdate = true;
@@ -50,13 +56,14 @@ export function outfit(close: boolean) {
   );
   g.outline = true;
   g.part = 'sweater';
+  const startSweater = g.points.length;
   g.loft(
     torso,
     wool,
     [
       [1306, 62, 59],
-      [1280, 132, 84],
-      [1252, 168, 89],
+      [1275, 124, 83],
+      [1241, 166, 89],
       [1174, 165, 112, 0, 7],
       [1106, 154, 114, 0, 5],
       [995, 130, 93],
@@ -65,37 +72,49 @@ export function outfit(close: boolean) {
     ],
     22,
   );
+  g.part = 'rib';
   g.loft(
     'chest',
     cream,
     [
-      [1314, 66, 58],
-      [1294, 82, 69],
-      [1277, 136, 88],
+      [1315, 64, 61, 0, 1],
+      [1303, 83, 73, 0, 1],
+      [1276, 126, 90, 0, 2],
+      [1261, 132, 92, 0, 3],
     ],
-    16,
+    20,
   );
   g.loft(
     'spine',
     cream,
     [
-      [950, 144, 99],
-      [923, 143, 98],
-      [910, 138, 97],
+      [953, 147, 101],
+      [923, 145, 100],
+      [899, 139, 99],
     ],
     16,
   );
+  // Scoop the front neck seam on both layers before binding.
+  const collar = g.points;
+  for (let k = startSweater; k < collar.length; k += 3) {
+    const y = collar[k + 1],
+      z = collar[k + 2];
+    if (y > 1.23 && y < 1.318 && z > 0.048 && Math.abs(collar[k]) < 0.128) {
+      const dip = fade(z, 0.048, 0.08) * fade(y, 1.23, 1.27);
+      collar[k + 1] -= 0.029 * dip;
+    }
+  }
   // Lower folds follow a suspended hem bone, with the waistband held at the hips.
   g.part = 'pleats';
   g.surface(
     close ? 96 : 48,
-    5,
-    ([, y]) => ['hips', 'staff', 1 - fade(y, 612, 810)],
-    0x322a3d,
+    7,
+    ([, y]) => ['hips', 'staff', 1 - fade(y, 699, 836)],
+    0x4c4052,
     (u, v) => {
       const a = u * Math.PI * 2,
         t = Math.sin(12 * a),
-        fold = (t - 0.48 * Math.sin(24 * a)) * 11 * (0.4 + 0.6 * v);
+        fold = (t - 0.45 * Math.sin(24 * a)) * 8 * (0.4 + 0.6 * v);
       return [
         Math.sin(a) * (128 + v * 83 + fold),
         940 - 501 * v + 4 * Math.cos(a * 12) * v,
@@ -175,58 +194,37 @@ export function outfit(close: boolean) {
       arm,
       wool,
       [
-        [1281, 15, 33, s * 136],
-        [1265, 52, 52, s * 151],
-        [1227, 64, 72, s * 157],
-        [1121, 62, 65, s * 173],
-        [993, 58, 59, s * 183],
-        [855, 61, 68, s * 188],
+        [1265, 15, 33, s * 136],
+        [1249, 45, 44, s * 151],
+        [1210, 57, 61, s * 157],
+        [1115, 54, 57, s * 173],
+        [993, 52, 53, s * 183],
+        [855, 55, 59, s * 188],
         [814, 53, 52, s * 190],
         [789, 39, 45, s * 190],
       ],
       11,
     );
+    g.part = 'rib';
     g.loft(
       `lowerArm${side}`,
       cream,
       [
-        [825, 47, 52, s * 190],
-        [772, 40, 44, s * 190],
+        [825, 56, 58, s * 190],
+        [769, 44, 49, s * 190],
       ],
       9,
     );
-    g.part = 'hand';
-    const hand = `hand${side}` as const;
-    oval(g, hand, skin, [s * 191, 744, 4], [25, 53, 41], 9, 5);
-    g.outline = false;
-    for (const [j, digit] of (['pinky', 'ring', 'middle', 'index'] as const).entries()) {
-      const z = -21 + j * 17;
-      g.stroke(
-        `${digit}${side}`,
-        skin,
-        [
-          [s * 193, 732, z],
-          [s * 193, 695, z + 1],
-          [s * 181, 679 + Math.abs(j - 1.6) * 9, z + 3],
-        ],
-        10,
-        6,
-        5,
-      );
-    }
-    g.stroke(
-      `thumb${side}`,
-      skin,
-      [
-        [s * 177, 767, 28],
-        [s * 174, 739, 47],
-        [s * 171, 719, 48],
-      ],
-      14,
-      8,
-      6,
-    );
-    g.outline = true;
+  }
+  // Fit Ella's palm, rounded fingertips and finger lines to the adult wrist.
+  g.part = 'hand';
+  const start = g.points.length;
+  hands(g, false);
+  for (let k = start; k < g.points.length; k += 3) {
+    const s = Math.sign(g.points[k]);
+    g.points[k] += s * 0.041;
+    g.points[k + 1] = 0.783 + (g.points[k + 1] - 0.546) * 1.24;
+    g.points[k + 2] *= 1.14;
   }
   return g.geometry();
 }

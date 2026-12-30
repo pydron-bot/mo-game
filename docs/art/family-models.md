@@ -5,7 +5,7 @@
 From the game checkout, use the engine pinned in package.json. Run `npm run engine`, `npm ci` and `npm run dev`. Open [/src/people/family.html](../../src/people/family.html) on the dev server. Add `?phone&webgl` to inspect the play mesh with WebGL 2.
 
 - **Turn** shows eight separate renders of the same rig from left profile to right profile.
-- **Load drawing** opens the family's illustrated model sheet locally. Use the version below for these crop coordinates. **Contours** draws the same cyan guides on both sides of each pair. Look at the jawline, eyes, clip and smile. The small profile comes from the full-length figure. The last panel repeats the three-quarter drawing because the sheet has no upward pose. The traces help compare the shapes visually.
+- **Load drawing** opens the family's illustrated model sheet locally. Use the version below for these crop coordinates. **Contours** draws the same cyan guides on both sides of each pair. Look at the jawline, eyes, clip and smile. The small profile comes from the full-length figure. The six pairs show front, three quarters, profile, looking up, reverse profile and back. The sheet has three independent face drawings. The fourth pair repeats the three-quarter drawing and the fifth mirrors the profile for proportions. The barrette stays on its own side of the model.
 - **With Ella** plays the selected motion. The two rigs share a floor and a metre scale. Mom stands about 1.66 m tall and Ella about 1.28 m. The seated pose assumes a 35 cm drop at the hips. No furniture is loaded.
 
 ```sh
@@ -17,6 +17,12 @@ ROADMAP_SHOTS=/tmp/mom-play node scripts/mo-family.mjs "$ENGINE" --webgl --phone
 ```
 
 Set `ENGINE` to a Fresnel checkout containing the headless browser helper. The script reads the sheet from the fetched commit, or from `FAMILY_SHEET` if set. It writes local snapshots of the comparisons, eight views, each action and the four-person load check. That check uses two extra, independent play instances of Mom alongside Mom and Ella. It counts drawn triangles and draws against an empty frame and watches for pipeline creation after warm-up. A software browser can check rendering and workload but cannot predict device frame rates.
+
+## Reading the contour check
+
+Select **Contours** after loading the drawing. The blue dots are fixed marks in the illustrated crops. On the model, gold dots show the corresponding vertices after morphing, skinning and projection. A red segment shows each difference. The rear view is for checking hair only. Each front-facing crop has its own centering offset. The eight-frame turn keeps the camera fixed throughout.
+
+The script saves `fit.json` beside each set of images. Each row lists the marks for one view. Coordinates use a 200-unit square, and `error` gives the screen distance normalized to 512 pixels. The first three views have a 32-pixel guard against gross misalignment. The upward and reverse comparisons use borrowed drawings and are reported separately. Check the eyes, stud, smile and hairline by sight too. A vertex can project to the desired point and still be hidden by another surface.
 
 ## Using the rig
 
@@ -35,6 +41,6 @@ function tick(frame: number) {
 mom.dispose()
 ```
 
-Call `pose` before each cloth step. For an immediate seek, sample the action at the destination and call `motion.reset()`. Motion names and loop lengths are in [movement.ts](../../src/people/family/movement.ts). The hair and pleated skirt follow two unrendered cloth strips. The skirt uses the staff joint, reparented to the hips. Keep the hem fixed in the seated pose. The mug uses two-hand inverse kinematics. Warm up with the mug visible to cover all four draws.
+Call `pose` before each cloth step. For an immediate seek, sample the action at the destination and call `motion.reset()`. Motion names and loop lengths are in [movement.ts](../../src/people/family/movement.ts). The hair and pleated skirt follow two unrendered cloth strips. The skirt uses the staff joint, reparented to the hips. Sitting switches the skirt and ink to a fitted lap shape. Standing restores the original coordinates and resumes cloth motion. The mug uses two-hand inverse kinematics. Warm up with the mug visible to cover all four draws.
 
-The head, body and ink share five view weights. The close mesh uses 29,388 triangles including ink and mug. The play mesh uses 11,976. The review page is separate from the game. No character spawns or room layouts change.
+The head, body and ink share five view weights. The close mesh uses 29,372 triangles including ink and mug. The play mesh uses 11,720. The review page is separate from the game. No character spawns or room layouts change.

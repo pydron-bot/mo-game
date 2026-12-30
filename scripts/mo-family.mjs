@@ -66,20 +66,36 @@ try {
     'repeated turn frames',
   );
   const source = process.env.FAMILY_SHEET;
-  await page
-    .locator('input')
-    .setInputFiles(
-      source || {
-        name: 'family.jpg',
-        mimeType: 'image/jpeg',
-        buffer: execFileSync('git', ['show', 'ecd106d1:docs/art/family.jpg']),
-      },
-    );
+  await page.locator('input').setInputFiles(
+    source || {
+      name: 'family.jpg',
+      mimeType: 'image/jpeg',
+      buffer: execFileSync('git', ['show', 'ecd106d1:docs/art/family.jpg']),
+    },
+  );
   await page.waitForFunction(() => window.study.loaded() && document.querySelector('p').dataset.ready === 'pairs');
   await save('pairs');
   await page.locator('#lines').tap();
   await page.waitForFunction(() => document.querySelector('p').dataset.ready === 'pairs');
   await save('overlay');
+  const samples = await page.evaluate(() => window.study.samples);
+  assert.deepEqual(
+    samples.map((row) => row.length),
+    [6, 6, 5, 6, 5],
+  );
+  assert.ok(samples.flat().every((p) => Number.isFinite(p.error)));
+  // Catch misregistered crops or a wrong camera. These are normalized
+  // screen distances, not measurements of the person in world space.
+  for (const i of [0, 1, 2])
+    assert.ok(
+      samples[i].every((p) => p.error < 32),
+      'portrait alignment ' + i,
+    );
+  console.log(
+    'Landmarks at 512 px',
+    samples.map((row) => row.map((p) => p.label + ' ' + Math.round(p.error)).join(', ')),
+  );
+  if (out) writeFileSync(out + '/fit.json', JSON.stringify(samples, null, 2));
   // Include the renderer's full-screen output pass in the frame accounting.
   const baseline = await page.evaluate(() => window.study.draw('empty'));
   console.log('Empty scene', baseline);
@@ -107,12 +123,15 @@ try {
   for (const [name, duration] of Object.entries(actions)) {
     // Look, walk and breathe return to centre halfway through the loop.
     const peak = duration * (['look', 'walk', 'breathe'].includes(name) ? 0.25 : 0.5);
-    await page.evaluate(async ([action, end]) => {
-      for (const time of [0, end / 2, end - 1 / 60, end]) {
-        await new Promise(requestAnimationFrame);
-        await window.study.draw('scene', time, action);
-      }
-    }, [name, peak]);
+    await page.evaluate(
+      async ([action, end]) => {
+        for (const time of [0, end / 2, end - 1 / 60, end]) {
+          await new Promise(requestAnimationFrame);
+          await window.study.draw('scene', time, action);
+        }
+      },
+      [name, peak],
+    );
     await save(name);
   }
   assert.equal(await page.evaluate(() => window.study.compiled()), 0);

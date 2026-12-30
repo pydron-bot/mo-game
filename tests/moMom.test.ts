@@ -102,3 +102,33 @@ it('repeats the blink after the first loop and closes the mouth again', () => {
     m.dispose();
   }
 });
+
+it.each([true, false])(
+  'lays the front skirt across both knees, then restores the entire mesh (close=%s)',
+  (close) => {
+    const m = createMom(close);
+    try {
+      const geo = m.body.geometry;
+      const p = geo.attributes.position,
+        before = p.array.slice();
+      const ink = (m.group.getObjectByName('Ink') as T.SkinnedMesh).geometry.attributes.position;
+      const edge = ink.array.slice();
+      m.pose('sit', 0);
+      const knees = [false, false];
+      for (let j = 0; j < p.count; j++) {
+        if (geo.userData.parts[j] !== 'pleats') continue;
+        const x = p.getX(j);
+        if (Math.abs(Math.abs(x) - 0.085) < 0.036 && p.getZ(j) > 0.361 && p.getY(j) > 0.825)
+          knees[x > 0 ? 1 : 0] = true;
+        expect(p.getY(j)).toBeGreaterThan(0.675);
+      }
+      expect(knees).toEqual([true, true]);
+      expect(ink.array.some((v, i) => v !== edge[i])).toBe(true);
+      m.pose('stand', 0);
+      expect(p.array.every((v, i) => v === before[i])).toBe(true);
+      expect(ink.array.every((v, i) => v === edge[i])).toBe(true);
+    } finally {
+      m.dispose();
+    }
+  },
+);

@@ -7,33 +7,33 @@ import { dark, skin, oval, cream } from './rig';
 const rings = [
   [1606, 1, 1, 0],
   [1598, 48, 46, 0],
-  [1579, 84, 87, 0],
-  [1546, 108, 108, 0],
-  [1500, 118, 115, 1],
-  [1479, 119, 117, 1],
-  [1458, 118, 117, 1],
-  [1440, 118, 117, 3],
-  [1432, 117, 117, 5],
-  [1426, 116, 114, 7],
-  [1420, 115, 114, 8],
-  [1410, 112, 109, 10],
-  [1399, 103, 102, 15],
-  [1387, 94, 95, 20],
-  [1372, 81, 79, 28],
-  [1357, 63, 66, 36],
-  [1343, 39, 38, 53],
-  [1337, 22, 25, 53],
-  [1335, 1, 1, 55],
+  [1579, 81, 87, 0],
+  [1546, 102, 110, 0],
+  [1500, 108, 116, 0],
+  [1479, 109, 117, 0],
+  [1458, 110, 118, 0],
+  [1440, 112, 119, 1],
+  [1432, 112, 119, 2],
+  [1426, 112, 118, 3],
+  [1420, 111, 118, 3],
+  [1410, 108, 117, 4],
+  [1399, 100, 115, 6],
+  [1387, 91, 109, 9],
+  [1372, 77, 89, 23],
+  [1357, 55, 65, 39],
+  [1346, 31, 40, 50],
+  [1343, 18, 24, 62],
+  [1342, 1, 1, 68],
 ];
 function surface(x: number, y: number, r: number, d: number, c: number) {
   const a = Math.abs(x / r);
-  const cheek = Math.pow(Math.max(0, 1 - a ** 1.99), 0.56);
+  const cheek = Math.pow(Math.max(0, 1 - a ** 2.3), 0.49);
   const bell = (v: number) => Math.exp(-v * v);
   return (
     c +
     d * cheek +
-    bell(x / 16) * (11 * bell((y - 1426) / 10) + 6 * bell((y - 1435) / 18)) +
-    bell(x / 30) * 5 * bell((y - 1397) / 7)
+    bell(x / 20) * (12 * bell((y - 1433) / 18) + 8 * bell((y - 1444) / 27)) +
+    bell(x / 30) * 2 * bell((y - 1397) / 11)
   );
 }
 function skinAt(x: number, y: number, z = 0): Point {
@@ -52,7 +52,7 @@ export function portrait(close: boolean) {
   g.part = 'skull';
   g.ink = 'skull';
   g.surface(
-    close ? 44 : 20,
+    close ? 52 : 24,
     rings.length - 1,
     'head',
     skin,
@@ -60,7 +60,9 @@ export function portrait(close: boolean) {
       const [y, r, d, c] = rings[j],
         t = (u - 0.5) * Math.PI * 2,
         x = r * Math.sin(t);
-      return [x, y, Math.cos(t) >= 0 ? surface(x, y, r, d, c) : c + d * Math.cos(t)];
+      const z = Math.cos(t) >= 0 ? surface(x, y, r, d, c) : c + d * Math.cos(t);
+      // Under the jaw the silhouette climbs towards the ear.
+      return [x, y + (1 - fade(y, 1345, 1442)) * (1 - fade(z, -53, 102)) * 29, z];
     },
     true,
   );
@@ -69,71 +71,122 @@ export function portrait(close: boolean) {
     const name = side > 0 ? 'L' : 'R';
     g.part = 'ear' + name;
     g.ink = 'ear';
-    oval(g, 'head', skin, [115 * side, 1422, 25], [20, 29, 17], close ? 13 : 8);
+    oval(g, 'head', skin, [109 * side, 1432, 25], [20, 29, 17], close ? 13 : 8);
     g.ink = undefined;
-    oval(g, 'head', 0xc06a4b, [124 * side, 1426, 34], [9, 14, 9], 7, 4);
-    oval(g, 'head', 0xffbb45, [120 * side, 1397, 41], [9, 9, 7], 9);
-    oval(g, 'head', cream, [116 * side, 1401, 46], [3, 3, 2], 5, 3);
+    oval(g, 'head', 0xdc895b, [117 * side, 1434, 36], [10, 15, 7], 7, 4);
+    g.stroke(
+      'head',
+      0xb96744,
+      [
+        [side * 112, 1433, 43],
+        [side * 121, 1437, 43],
+        [side * 126, 1431, 42],
+        [side * 120, 1424, 44],
+        [side * 121, 1419, 44],
+      ],
+      1.4,
+      0.4,
+      3,
+    );
+    oval(g, 'head', 0xffbb45, [109 * side, 1405, 42], [9, 9, 7], 9);
+    oval(g, 'head', cream, [105 * side, 1409, 47], [3, 3, 2], 5, 3);
     g.part = 'eye' + name;
     const lens = (x: number, v: number, z: number) => {
       const arch = Math.max(0, 1 - x * x);
-      return skinAt(side * (53 + 27 * x), 1469 + 1.6 * x + (v * 26 - 9) * arch ** 0.72, z);
+      return skinAt(side * (53 + 28 * x), 1471 + 2.6 * x + (v * 25 - 8) * arch ** 0.81, z);
     };
     const n = close ? 16 : 9;
     g.surface(n, 3, 'eyes', 0xfff1d9, (u, v) => lens(2 * u - 1, v, 3));
     for (const [radius, depth, color] of [
       [0.53, 6, 0x522c20],
-      [0.415, 7, 0x24131b],
+      [0.445, 7, 0x24131b],
     ]) {
       g.surface(n, 4, ('gaze' + name) as 'gazeL' | 'gazeR', color, (u, v) => {
         const t = u * 2 - 1;
-        return lens(t * radius - 0.03, 0.54 + (v - 0.5) * Math.sqrt(1 - t * t), depth);
+        return lens(t * radius - 0.115, 0.48 + (v - 0.5) * Math.sqrt(1 - t * t), depth);
       });
     }
     const shine = lens(-side * 0.19, 0.67, 9);
     oval(g, side > 0 ? 'gazeL' : 'gazeR', 0xfffbe6, shine, [2.3, 2.3, 1.6], 6, 3);
+    g.surface(n, 1, 'eyes', 0xc67b4d, (u, v) => {
+      const [x, y] = lens(u * 1.8 - 0.88, 1, 0);
+      return skinAt(x, y + 6 + (v - 0.5) * Math.sin(Math.PI * u) * 1.9, 3);
+    });
     const lid = Array.from({ length: 10 }, (_, i) => lens((2 * i) / 9 - 1, 1, 8));
-    g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 1.35, 2.5);
+    g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 2.65, 3.65);
     if (close) g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
-    g.surface(n, 1, 'brows', dark, (u, v) =>
-      skinAt(side * (23 + 58 * u), 1502 + Math.sin(u * 3.24) * 9 - 2 * u + (v - 0.5) * (11 - 7 * u), 4),
+    g.surface(n, 1, 'brows', 0x392219, (u, v) =>
+      skinAt(
+        side * (24 + 60 * u),
+        1525 + Math.sin(u * 3.24) * 9 - 4 * u + (v - 0.5) * (15 - 8 * u) * Math.sin(u * Math.PI) ** 0.31,
+        4,
+      ),
     );
     g.part = 'nose';
     g.stroke(
       'head',
-      0xa54d3d,
-      [skinAt(4 * side, 1418, 1), skinAt(9 * side, 1420, 2), skinAt(14 * side, 1422, 2)],
-      0.88,
-      0.35,
+      0xcf835b,
+      [skinAt(4 * side, 1428, 3), skinAt(9 * side, 1430, 3), skinAt(14 * side, 1432, 3)],
+      1.1,
+      0.55,
       3,
     );
   }
+  g.part = 'bridge';
+  g.stroke(
+    'head',
+    0x984723,
+    [
+      [7, 1463, 116],
+      [5, 1450, 124],
+      [9, 1444, 131],
+      [13, 1438, 132],
+      [13, 1433, 131],
+      [9, 1429, 131],
+    ],
+    0.24,
+    1.4,
+    4,
+  );
   g.part = 'mouth';
   // A single mouth joint opens the painted inside. The lip corners stay on the cheeks.
   const jaw: Binding = ([x, y]) => [
     'head',
     'mouth',
-    Math.max(0, Math.min(1, (1397 + 11 * (x / 42) ** 2 - y) / 1.2)),
+    Math.max(0, Math.min(1, (1397 + 11 * (x / 38) ** 2 - y) / 1.2)),
   ];
   const lip = (u: number, v: number, z: number) => {
     const a = 2 * u - 1;
-    return skinAt(a * 42, 1397 + 11 * a * a - (1 - a * a) * 1.2 * v, 4.3 + z);
+    return skinAt(a * 38, 1397 + 11 * a * a - (1 - a * a) * 1.2 * v, 2.1 + z);
   };
-  g.surface(close ? 20 : 10, 3, jaw, 0x6a2027, (u, v) => lip(u, v, 0));
+  g.surface(close ? 20 : 10, 3, jaw, 0x873c2d, (u, v) => lip(u, v, 0));
   g.surface(10, 1, jaw, cream, (u, v) => lip(0.11 + u * 0.78, 0.04 + v * 0.29, 1));
   g.stroke(
     'head',
     0x762f23,
     Array.from({ length: 13 }, (_, i) => {
       const a = (i - 6) / 6;
-      return skinAt(a * 42, 1397 + 11 * a * a, 5);
+      return skinAt(a * 38, 1397 + 11 * a * a, 2.7);
     }),
-    1.8,
-    1.7,
+    1.76,
+    1.63,
     4,
   );
-  g.stroke('head', 0xcc744e, [skinAt(-10, 1418, 4), skinAt(0, 1416, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
-  return g.geometry();
+  g.stroke('head', 0xde8d60, [skinAt(-10, 1428, 4), skinAt(0, 1426, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
+  g.stroke('mouth', 0xce7550, [skinAt(-15, 1391, 3), skinAt(0, 1389, 4), skinAt(15, 1391, 3)], 0.98, 0.24, 3);
+  const geo = g.geometry();
+  const { color, position: p } = geo.attributes;
+  const bell = (v: number) => Math.exp(-v * v);
+  for (let i = 0; i < p.count; i++) {
+    if (geo.userData.parts[i] !== 'skull' || p.getZ(i) < 0) continue;
+    const x = Math.abs(p.getX(i)),
+      y = p.getY(i);
+    const blush = bell((x - 0.071) / 0.039) * bell((y - 1.436) / 0.023);
+    const bridge = bell((x - 0.013) / 0.009) * bell((y - 1.44) / 0.021);
+    const shade = 0.105 * blush + 0.13 * bridge + 0.11 * bell((y - 1.427) / 0.006) * bell(x / 0.016);
+    color.setXYZ(i, color.getX(i), color.getY(i) * (1 - shade), color.getZ(i) * (1 - shade * 0.72));
+  }
+  return geo;
 }
 
 const waves: Binding = ([, y]) =>
@@ -142,122 +195,169 @@ const waves: Binding = ([, y]) =>
     : y > 1200
       ? ['mane', 'plait', 1 - fade(y, 1200, 1350)]
       : ['plait', 'tip', 1 - fade(y, 1040, 1200)];
+
+// A swept lock on each side, sampled like Ella's strands. Each row runs
+// from hairline over the crown to the centre back, returning under the hair.
+// The front edge begins *at* the part. The nine rails never end at the ears.
 export function hair(g: Pattern) {
   g.part = 'hair';
-  g.ink = 'hair';
-  g.surface(
-    g.close ? 38 : 22,
-    g.close ? 14 : 9,
-    'head',
-    dark,
-    (u, v) => {
-      const a = (u - 0.5) * Math.PI * 2,
-        h = v * (2.19 - 1.08 * Math.cos(a) - 0.24 * Math.exp(-(((a - 0.43) / 0.51) ** 2)));
-      return [146 * Math.sin(h) * Math.sin(a), 1491 + 164 * Math.cos(h), -8 + 139 * Math.sin(h) * Math.cos(a)];
-    },
-    true,
-  );
-  for (let i = 0; i < 9; i++) {
-    const a = (i - 4) * 0.407;
-    g.surface(
-      g.close ? 9 : 6,
-      g.close ? 32 : 12,
-      waves,
-      [0x422523, 0x4c2d24, 0x3f2521][i % 3],
-      (u, v) => {
-        const r = 2 * Math.PI * u,
-          t = v * Math.PI * 5.9 + i * 0.78,
-          off = 21 * Math.sin(t);
-        const w = Math.min(1, 0.06 + v * 6) * (1 - fade(v, 0.85, 1) * 0.98);
-        const radius = 115 + off - 69 * (1 - fade(v, 0, 0.2)) + 34 * v;
-        return [
-          (radius + 32 * Math.sin(r) * w) * Math.sin(a) + 33 * Math.cos(r) * w * Math.cos(a),
-          1598 - v * (513 + 33 * Math.sin(i * 3.5)),
-          -(radius + 32 * Math.sin(r) * w) * Math.cos(a) +
-            37 * Math.cos(r) * w * Math.sin(a) -
-            22 * v +
-            fade(v, 0.44, 0.72) * 60,
+  for (const side of [-1, 1]) {
+    const left = side < 0;
+    const start: Point[] = [
+      [18, 1577, 70],
+      [34, 1597, 104],
+      [43, 1635, 97],
+      [31, 1634, 46],
+      [23, 1620, -67],
+      [2, 1544, -143],
+      [-5, 1490, -109],
+      [2, 1540, -35],
+      [24, 1580, 4],
+    ];
+    const arch: Point[] = left
+      ? [
+          [1, 1560, 91],
+          [-5, 1576, 138],
+          [-17, 1624, 133],
+          [-7, 1654, 68],
+          [-9, 1633, -67],
+          [12, 1497, -170],
+          [5, 1461, -99],
+          [-12, 1540, -35],
+          [-1, 1559, 35],
+        ]
+      : [
+          [62, 1554, 81],
+          [70, 1571, 106],
+          [92, 1585, 102],
+          [82, 1620, 37],
+          [60, 1604, -72],
+          [-12, 1497, -170],
+          [-5, 1461, -99],
+          [31, 1531, -35],
+          [38, 1534, 35],
         ];
-      },
-      true,
+    const rows: Point[][] = [start, arch];
+    const ring = (values: number[][]) => rows.push(values.map(([x, y, z]) => [x * side, y, z]));
+    ring([
+      [87, left ? 1496 : 1510, 66],
+      [90, left ? 1497 : 1529, 115],
+      [96, 1550, 124],
+      [116, 1580, 44],
+      [112, 1565, -100],
+      [-12, 1441, -176],
+      [-7, 1411, -96],
+      [82, 1478, -64],
+      [95, 1493, 10],
+    ]);
+    ring([
+      [106, 1447, 14],
+      [128, 1474, 65],
+      [162, 1467, 88],
+      [146, 1505, 24],
+      [146, 1477, -104],
+      [-14, 1387, -192],
+      [-9, 1381, -92],
+      [82, 1410, -78],
+      [110, 1442, -6],
+    ]);
+    // Two broad S curves. The nearer lock comes forward across her shoulder.
+    const bend = (y: number, x: number, z: number, back: number, r = 1) => {
+      const inner = x - 72 * r;
+      ring([
+        [inner, y, z - 27 * r],
+        [inner + 9 * r, y, z + 10 * r],
+        [x - 11 * r, y, z + 19 * r],
+        [x + 12 * r, y, z - 15 * r],
+        [x + 4 * r, y, -98 * r],
+        [-7, y - 8, back],
+        [-10, y + 12, -85 * r],
+        [inner - 59 * r, y, -68 * r],
+        [inner - 10 * r, y, z - 50 * r],
+      ]);
+    };
+    bend(1389, 179, 12, -201);
+    bend(1318, 151, 37, -175);
+    bend(1242, 207, left ? 145 : 49, -194);
+    bend(1171, 188, left ? 166 : 53, -173, 0.93);
+    bend(1110, 148, left ? 155 : 63, -156, 0.76);
+    bend(1061, 165, left ? 144 : 44, -132, 0.4);
+    ring([
+      [164, 1047, 126],
+      [174, 1038, 128],
+      [186, 1046, 126],
+      [164, 1063, 90],
+      [113, 1044, -64],
+      [3, 1019, -129],
+      [2, 1022, -128],
+      [110, 1044, -60],
+      [159, 1063, 89],
+    ]);
+    const paths = start.map((_, i) => new CatmullRomCurve3(rows.map((r) => new Vector3(...r[i]))));
+    const n = g.close ? 42 : 21,
+      cols = g.close ? 32 : 16;
+    const loops = Array.from(
+      { length: n + 1 },
+      (_, j) =>
+        new CatmullRomCurve3(
+          paths.map((path) => path.getPoint(j / n)),
+          true,
+        ),
     );
-  }
-  // Side part and the front two waves.
-  for (const s of [-1, 1]) {
-    const line =
-      s < 0
-        ? [
-            [51, 1599, 76],
-            [26, 1610, 93],
-            [-11, 1585, 117],
-            [-76, 1536, 109],
-            [-118, 1499, 66],
-            [-144, 1468, 22],
-            [-141, 1429, 2],
-          ]
-        : [
-            [43, 1591, 75],
-            [80, 1586, 90],
-            [110, 1548, 72],
-            [124, 1507, 54],
-            [139, 1461, 12],
-            [143, 1424, 0],
-            [143, 1395, 9],
-          ];
-    const widths = [9, 26, 28, 23, 21, 15, 3];
-    const path = new CatmullRomCurve3(line.map((v) => new Vector3(...v)));
-    const thick = new CatmullRomCurve3(widths.map((r, i) => new Vector3(i, r, 0)));
-    g.surface(
-      g.close ? 14 : 7,
-      g.close ? 24 : 12,
-      'head',
-      0x492823,
-      (u, v, i, j) => {
-        const a = u * 2 * Math.PI;
-        const r = thick.getPoint(v).y;
-        const { x, y, z } = path.getPoint(v);
-        return [x + s * r * Math.sin(a), y + r * Math.sin(a) * 0.76, z + r * Math.cos(a)];
-      },
-      true,
-    );
-    if (g.close) {
-      for (const d of [-1, 1]) {
-        const guide: Point[] = Array.from({ length: 16 }, (_, i) => {
-          const v = 0.081 + (0.785 * i) / 15;
-          const { x, y, z } = path.getPoint(v),
-            r = thick.getPoint(v).y;
-          return [x + d * r * 0.28, y + d * s * r * 0.19, z + r * 0.99];
-        });
-        g.ink = undefined;
-        g.stroke('head', d < 0 ? 0x2b1819 : 0x754535, guide, 1.6, 0.49, 3);
-        g.ink = 'hair';
-      }
+    function at(u: number, j: number): Point {
+      const p = loops[j].getPoint(u);
+      return [p.x, p.y, p.z];
     }
+    g.ink = 'hair';
+    g.surface(cols, n, waves, 0x55342b, (u, _v, _i, j) => at(u, j), true);
+    g.ink = undefined;
+    // Sample the same surface on both sides of each tapered line.
+    if (g.close)
+      for (const strand of [4, 7, 10, 13, 15, 17]) {
+        for (const edge of [0, 1]) {
+          const k = strand + edge;
+          g.surface(1, n - 2, waves, edge ? 0x71483a : 0x371f19, (u, v, _i, j) => {
+            const r = loops[j + 1],
+              t = k / cols;
+            const center = r.getPoint(t);
+            const other = r.getPoint((k + (u > 0.5 ? 1 : -1)) / cols);
+            const tangent = other.sub(center).normalize();
+            const along = loops[j + 2].getPoint(t).sub(loops[j].getPoint(t));
+            const out = r.getTangent(t).cross(along).normalize();
+            if (out.dot(center.clone().sub(r.getPoint((t + 0.5) % 1))) < 0) out.negate();
+            const w = (edge ? 2.9 : 1.3) * Math.sin(v * Math.PI) ** 0.45;
+            const p = center.addScaledVector(tangent, w).addScaledVector(out, 0.52);
+            return [p.x, p.y, p.z];
+          });
+        }
+      }
   }
-  g.ink = undefined;
   g.part = 'clip';
+  // Rounded ends on the enamel barrette.
+  oval(g, 'head', 0xd43624, [-126, 1528, 103], [7.3, 7.3, 7.3], 7, 4);
+  oval(g, 'head', 0xd43624, [-91, 1554, 130], [7, 7, 7], 7, 4);
   g.stroke(
     'head',
-    0xdc3122,
+    0xe13a2c,
     [
-      [-118, 1517, 99],
-      [-104, 1531, 121],
-      [-86, 1543, 136],
+      [-126, 1528, 103],
+      [-111, 1541, 122],
+      [-91, 1554, 130],
     ],
-    8,
-    7.5,
-    7,
+    9.5,
+    8.6,
+    9,
   );
   g.stroke(
     'head',
-    0xff8d68,
+    0xff9274,
     [
-      [-119, 1521, 105],
-      [-106, 1534, 129],
-      [-95, 1543, 139],
+      [-125, 1532, 110],
+      [-110, 1544, 129],
+      [-94, 1558, 136],
     ],
-    1,
-    0.6,
+    1.2,
+    0.4,
     3,
   );
 }

@@ -65,7 +65,7 @@ export function drape(group: T.Group, { rig, bones: b }: ChildRig) {
       swing(b.mane, hair.pos, 0, 3, 0.085);
       swing(b.plait, hair.pos, 3, 6, 0.13);
       swing(b.tip, hair.pos, 6, 9, 0.17);
-      if (b.staff.scale.z === 1) swing(b.staff, hem.pos, 0, 6, 0.053);
+      if (b.thighL.rotation.x > -1) swing(b.staff, hem.pos, 0, 6, 0.053);
     },
     dispose() {
       sim.dispose();

@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { createChild } from '../child/model';
 import { createMom } from './model';
+import { measureFace } from './fit';
 import { actions, type Action } from './movement';
 
 const params = new URLSearchParams(location.search);
@@ -36,7 +37,11 @@ const args = [
   [635, 13, 242, 0.465, -0.153, 0.19],
   [320, 4, 86, Math.PI / 2, 0, 0],
   [635, 13, 242, 0.465, -0.31, 0.19],
+  [320, 4, 86, -Math.PI / 2, 0, 0],
+  [454, 3, 122, Math.PI, 0, 0],
 ];
+const measure = measureFace(mom, cam);
+const samples: ReturnType<typeof measure>[] = [];
 const trace = [
   'M43 117 Q61 155 93 160 Q135 161 145 112 M51 94 Q66 81 81 94 M110 93 Q124 80 140 92 M76 127 Q96 140 121 127',
   'M73 118 Q97 145 130 146 Q174 140 164 72 M93 95 Q105 80 120 92 M140 85 Q153 70 161 82 M121 120 Q141 128 155 116',
@@ -74,9 +79,10 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
   const w = together ? (close ? 960 : 844) : size,
     h = together ? (close ? 660 : 390) : size;
   const columns = together ? 1 : 4;
-  if (canvas.width !== columns * w || canvas.height !== (together ? h : h * 2)) {
+  const rows = together ? 1 : turn ? 2 : 3;
+  if (canvas.width !== columns * w || canvas.height !== rows * h) {
     canvas.width = columns * w;
-    canvas.height = together ? h : 2 * h;
+    canvas.height = h * rows;
     renderer.setSize(w, h, false);
   }
   mom.group.visible = !empty;
@@ -106,11 +112,17 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
   }
   lastTick = -1;
   mom.pose('stand', 0);
-  setFraming(0.395, 1.462);
-  for (let i = 0; i < (turn ? 8 : 4); i++) {
+  samples.length = 0;
+  for (let i = 0; i < (turn ? 8 : args.length); i++) {
     await new Promise(requestAnimationFrame);
     if (id !== generation) return;
     const [cx, sy, sw, yaw, pitch, roll] = args[turn ? 0 : i];
+    // Register each independent crop to its optical centre. No adjustments
+    // to the turn, and the body and face always move together.
+    const shift = turn ? 0 : [-0.008, 0.041, 0.011, 0.045, -0.011, 0][i];
+    mom.group.position.x = shift;
+    if (!turn && i === 5) setFraming(0.675, 1.35);
+    else setFraming(0.395, turn ? 1.462 : [1.462, 1.465, 1.465, 1.479, 1.465, 1.462][i]);
     mom.group.rotation.y = turn ? Math.PI * (i / 7 - 0.5) : yaw;
     mom.bones.head.rotation.set(pitch, 0, roll);
     mom.detail({ vertical: i === 3 && !turn ? 0.73 : 0 });
@@ -122,22 +134,57 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
     if (!turn) {
       ctx.fillStyle = '#fff4e4';
       ctx.fillRect(x, y, w, h);
-      if (sketch.naturalWidth) ctx.drawImage(sketch, cx - sw / 2, sy, sw, sw, x, y, w, h);
-      else {
+      if (sketch.naturalWidth) {
+        ctx.save();
+        if (i === 4) {
+          ctx.translate(2 * x + w, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(sketch, cx - sw / 2, sy, sw, sw, x, y, w, h);
+        ctx.restore();
+      } else {
         ctx.fillStyle = '#643d32';
         ctx.font = '22px system-ui';
         ctx.fillText('Load family.jpg', x + 24, y + h / 2);
       }
     }
     ctx.drawImage(renderer.domElement, x + (turn ? 0 : w), y);
-    if (!turn && line)
+    if (!turn && i < 5) samples.push(measure(i));
+    if (!turn && line && i < 5)
       for (let j = 0; j < 2; j++) {
         ctx.save();
         ctx.translate(x + j * w, y);
         ctx.scale(w / 200, h / 200);
         ctx.strokeStyle = '#008ca6';
         ctx.lineWidth = 1.15;
-        ctx.stroke(new Path2D(trace[i === 3 ? 1 : i]));
+        ctx.save();
+        if (i === 4) {
+          ctx.translate(200, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.stroke(new Path2D(trace[[0, 1, 2, 1, 2][i]]));
+        ctx.restore();
+        for (const {
+          reference: [rx, ry],
+          x: px,
+          y: py,
+        } of samples[i]) {
+          ctx.fillStyle = '#007989';
+          ctx.beginPath();
+          ctx.arc(rx, ry, 1.6, 0, 2 * Math.PI);
+          ctx.fill();
+          if (j === 1) {
+            ctx.strokeStyle = '#942843';
+            ctx.beginPath();
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(px, py);
+            ctx.stroke();
+            ctx.fillStyle = '#ffb747';
+            ctx.beginPath();
+            ctx.arc(px, py, 1.3, 0, 2 * Math.PI);
+            ctx.fill();
+          }
+        }
         ctx.restore();
       }
   }
@@ -151,7 +198,7 @@ async function show(mode: string) {
   status.textContent =
     mode === 'pairs'
       ? sketch.naturalWidth
-        ? 'Front · three quarters · profile · upward tilt. The tilt uses the three-quarter drawing for comparison.'
+        ? 'Front · three quarters · profile · up · reverse · back. The tilt repeats the three-quarter drawing. The reverse mirrors the profile. Blue marks the drawing, gold marks the model.'
         : 'Choose family.jpg for the drawing and fixed contours.'
       : mode === 'scene'
         ? 'Ella and Mom at the same scale. Choose a movement above.'
@@ -200,6 +247,7 @@ if (params.has('check')) {
   Object.assign(window, {
     study: {
       draw,
+      samples,
       stats: mom.stats,
       child: ella.stats,
       play: extras[0].stats,

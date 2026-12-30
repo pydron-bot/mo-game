@@ -39,9 +39,9 @@ export function animate(actor: ChildRig, acting: ReturnType<typeof gestures>, gr
       -0.082 * laugh - 0.103 * yaw,
     );
     const hem = b.staff;
-    hem.scale.z = sit ? 0.67 : 1;
-    hem.position.z = sit ? 0.085 : 0;
-    hem.rotation.x = sit ? -PI * 0.487 : -0.078 * stride * (1 - cos(2 * phase - 0.51));
+    hem.scale.z = 1;
+    hem.position.z = 0;
+    hem.rotation.x = sit ? 0 : -0.078 * stride * (1 - cos(2 * phase - 0.51));
     hem.rotation.z = 0.05 * stride * sin(phase - 0.4);
     if (sit) b.root.position.y -= 0.35;
     for (const s of [-1, 1]) {
@@ -51,9 +51,9 @@ export function animate(actor: ChildRig, acting: ReturnType<typeof gestures>, gr
       b[`thigh${side}`].rotation.x = sit ? -1.54 : -s * step * 0.32 - 0.31 * lift;
       b[`shin${side}`].rotation.x = sit ? 1.52 : 0.08 * stride + 0.51 * lift;
       b[`foot${side}`].rotation.set(-0.06 * stride - 0.17 * lift, s * 0.114, 0);
-      b[`upperArm${side}`].rotation.set(sit ? -0.28 : s * 0.23 * step + 0.056, 0, s * (0.119 + 0.061 * laugh));
+      b[`upperArm${side}`].rotation.set(sit ? -0.28 : s * 0.23 * step + 0.056, 0, s * (0.065 + 0.061 * laugh));
       b[`lowerArm${side}`].rotation.set(
-        sit ? -0.97 : -0.116 - 0.07 * stride - 0.15 * talk,
+        sit ? -0.97 : -0.244 - 0.07 * stride - 0.15 * talk,
         0,
         -s * (sit ? 0.49 : 0.04),
       );

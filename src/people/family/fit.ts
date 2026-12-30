@@ -1,0 +1,61 @@
+import * as T from 'three/webgpu';
+import type { Mother } from './model';
+
+// Normalized 200 x 200 crops of the illustrated family sheet ecd106d1.
+// Left/right are page directions in the frontal drawing. Coordinates are
+// hand picked once. A turn changes the projected mesh points, never the targets.
+const targets = [
+  { left: [70, 94], right: [122, 93], nose: [96, 116], mouth: [96, 132], chin: [96, 160], stud: [42, 130] },
+  { left: [111, 92], right: [155, 84], nose: [147, 105], mouth: [137, 123], chin: [139, 148], stud: [86, 132] },
+  { left: [156, 95], nose: [187, 114], mouth: [172, 134], chin: [164, 155], ear: [123, 116] },
+];
+const points = {
+  left: ['eyeR', -50, 1474, 113],
+  right: ['eyeL', 50, 1474, 113],
+  nose: ['skull', 0, 1440, 140],
+  mouth: ['mouth', 0, 1397, 125],
+  chin: ['skull', 0, 1342, 68],
+  stud: ['earR', -109, 1405, 49],
+  ear: ['earR', -112, 1432, 42],
+} as const;
+type Label = keyof typeof points;
+
+export function measureFace(mom: Mother, cam: T.Camera) {
+  const mesh = mom.portrait;
+  const p = mesh.geometry.attributes.position;
+  const parts: string[] = mesh.geometry.userData.parts;
+  const pos = new T.Vector3();
+  // Locate the same landmark on either resolution, before morphing.
+  function nearest(label: Label, mirror: boolean) {
+    const [name, x, y, z] = points[label];
+    const wanted = mirror ? name.replace(/R$/, 'L') : name;
+    const goal = new T.Vector3(mirror ? -x : x, y, z).multiplyScalar(0.001);
+    let best = Infinity,
+      index = -1;
+    for (let j = 0; j < p.count; j++) {
+      if (parts[j] !== wanted) continue;
+      const d = pos.fromBufferAttribute(p, j).distanceToSquared(goal);
+      if (d < best) {
+        best = d;
+        index = j;
+      }
+    }
+    if (index < 0) throw Error('Unknown landmark ' + label);
+    return index;
+  }
+  const lookups = [0, 1, 2, 1, 2].map((source, i) =>
+    Object.entries(targets[source]).map(([label, [x, y]]) => ({
+      label,
+      index: nearest(label as Label, i === 4),
+      reference: [i === 4 ? 200 - x : x, y],
+    })),
+  );
+  return (view: number) =>
+    lookups[view].map(({ label, index, reference }) => {
+      mesh.getVertexPosition(index, pos).applyMatrix4(mesh.matrixWorld).project(cam);
+      const x = 100 + pos.x * 100,
+        y = 100 - pos.y * 100;
+      const error = (Math.hypot(x - reference[0], y - reference[1]) * 512) / 200;
+      return { label, reference, x, y, error };
+    });
+}
