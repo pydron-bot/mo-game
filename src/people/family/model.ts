@@ -12,7 +12,7 @@ import { inkMesh, makeShell } from '../child/ink';
 import { fade } from '../child/pattern';
 import { familyRig } from './rig';
 import { portrait, profileAt, halfWidth } from './head';
-import { outfit, knit, cupGeometry } from './clothes';
+import { outfit, knit, cupGeometry, KNIT } from './clothes';
 import { drape } from './cloth';
 import { animate } from './movement';
 
@@ -48,7 +48,7 @@ function knitMask(geometry: T.BufferGeometry) {
     if (geometry.userData.parts[i] !== 'sweater') continue;
     fibers[i] = 1;
 
-    coords.setXY(i, position.getX(i) * 9.6 + position.getZ(i) * 0.45, position.getY(i) * 7.6);
+    coords.setXY(i, position.getX(i) * KNIT.around + position.getZ(i) * 0.45, (position.getY(i) - KNIT.from) / KNIT.height);
   }
   geometry.setAttribute('knit', new T.BufferAttribute(fibers, 1));
 }
@@ -114,7 +114,9 @@ function key(geometry: T.BufferGeometry, index: number) {
       const temple = Math.exp(-(((y - (drawn ? 1.452 : 1.467)) / 0.083) ** 2)) * fade(z, -0.134, 0.007);
       // The sweep over her forehead stands as far forward as the forehead.
       const sweep = drawn && !part ? 0.026 * fade(y, 1.535, 1.565) * (1 - fade(y, 1.565, 1.64)) * fade(z, 0.03, 0.09) : 0;
-      p.setZ(i, z + blend * shift + sweep - (part ? 0 : drawn ? 0.08 : profile ? 0.059 : up ? 0.016 : 0) * temple);
+      // Seen from the side her hair hangs behind the shoulder and leaves the neck free.
+      const behind = drawn && !part ? 0.75 * Math.max(0, z + 0.035) * (1 - fade(y, 1.36, 1.45)) : 0;
+      p.setZ(i, z + blend * shift - behind + sweep - (part ? 0 : drawn ? 0.08 : profile ? 0.059 : up ? 0.016 : 0) * temple);
     } else if (name === 'skull' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
       p.setY(i, y + jaw * (up ? 0.017 : profile ? 0.009 : 0.001));

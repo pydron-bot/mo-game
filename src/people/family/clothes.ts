@@ -4,34 +4,41 @@ import { skin, cream, oval, torso } from './rig';
 import { hands } from '../child/body';
 import { hair } from './head';
 
-// One seamless repeat of the floral knit. Ribs are shaded separately.
+// The front of the sweater from cuff height to shoulder, once over its height and repeated around her:
+// brick red, a cream band of flowers across the chest and one above the cuffs, rows of dots between them.
+export const KNIT = { from: 0.76, height: 0.54, around: 9.2 };
 export function knit() {
-  const w = 256,
-    h = 256,
+  const w = 128,
+    h = 512,
     data = new Uint8Array(w * h * 4);
-  const wool = new T.Color(0x852e30),
-    flax = new T.Color(0xf6d09c);
+  const wool = new T.Color(0x96342f),
+    flax = new T.Color(0xf7d9b4);
   const cell = (v: number) => v - Math.round(v);
+  const wide = 1000 / KNIT.around;
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
       const u = (i + 0.5) / w,
-        v = (j + 0.5) / h;
-      const x = cell(u),
-        y = cell(v - 0.5) * 1.25,
-        r = Math.hypot(x, y);
-      const petals = 0.251 + 0.103 * Math.cos(Math.atan2(y, x) * 6);
-      const leaf = Math.abs(x) > 0.365 && Math.abs(x) - Math.abs(y) > 0.35;
-      const motif =
-        (r < petals && r > 0.048) ||
-        leaf ||
-        Math.abs(Math.abs(y) - 0.414) < 0.019 ||
-        Math.hypot(cell(u * 4) / 4, Math.abs(y) - 0.52) < 0.042;
-      const c = motif || Math.abs(y) > 0.56 || (Math.abs(y) > 0.38 && Math.abs(y) < 0.46) ? wool : flax;
-      const tone = (c === flax ? 0.81 : 1) * 0.955 + 0.045 * Math.cos(u * 2 * Math.PI * 24);
+        y = (KNIT.from + (KNIT.height * (j + 0.5)) / h) * 1000;
+      let cream = false;
+      for (const middle of [1131, 893]) {
+        const dy = y - middle;
+        if (Math.abs(dy) < 47) {
+          const x = cell(u) * wide,
+            r = Math.hypot(x, dy);
+          const petals = 27 + 12 * Math.cos(Math.atan2(dy, x) * 6);
+          const bud = Math.abs(cell(u - 0.5) * wide) + Math.abs(dy) * 0.62 < 12;
+          cream = !((r < petals && r > 5) || bud || Math.abs(Math.abs(dy) - 41) < 1.6);
+        }
+        cream ||= Math.abs(Math.abs(dy) - 55) < 2.2;
+        cream ||= Math.hypot(cell(u * 5) * (wide / 5), Math.abs(dy) - 68) < 4.6;
+      }
+      cream ||= Math.abs(y - 984) < 2.2 || Math.hypot(cell(u * 5) * (wide / 5), y - 971) < 4.4;
+      const c = cream ? flax : wool;
+      const tone = 0.965 + 0.035 * Math.cos(u * 2 * Math.PI * 22) * Math.cos((y / 7) * 2 * Math.PI);
       data.set([c.r * 255 * tone, c.g * 255 * tone, c.b * 255 * tone, 255], 4 * (j * w + i));
     }
   const tex = new T.DataTexture(data, w, h);
-  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.wrapS = T.RepeatWrapping;
   tex.magFilter = T.LinearFilter;
   tex.minFilter = T.LinearMipMapLinearFilter;
   tex.generateMipmaps = true;
@@ -47,13 +54,21 @@ export function outfit(close: boolean) {
     'neck',
     skin,
     [
-      [1384, 48, 48],
-      [1340, 56, 54],
-      [1291, 56, 49],
-      [1244, 88, 82],
+      [1424, 48, 60, 0, -24],
+      [1384, 43, 55, 0, -12],
+      [1336, 42, 49, 0, -5],
+      [1300, 46, 45],
+      [1278, 62, 53],
+      [1248, 100, 80],
     ],
     12,
   );
+  // The shadow of the chin.
+  g.surface(12, 2, 'neck', 0xdc9061, (u, v) => {
+    const a = (u - 0.5) * Math.PI,
+      drop = 74 * Math.cos(a) ** 0.6;
+    return [Math.sin(a) * 42.6, 1398 - drop * v, Math.cos(a) * 45];
+  });
   g.outline = true;
   g.part = 'sweater';
   const startSweater = g.points.length;
@@ -75,12 +90,12 @@ export function outfit(close: boolean) {
   g.part = 'rib';
   g.loft(
     'chest',
-    0xe0b181,
+    0xf3d8b2,
     [
-      [1297, 56, 54, 0, 1],
-      [1282, 84, 73, 0, 1],
-      [1266, 120, 90, 0, 2],
-      [1261, 132, 92, 0, 3],
+      [1286, 70, 62, 0, 1],
+      [1279, 86, 74, 0, 1],
+      [1262, 120, 92, 0, 2],
+      [1253, 137, 97, 0, 3],
     ],
     20,
   );
@@ -101,7 +116,7 @@ export function outfit(close: boolean) {
       z = collar[k + 2];
     if (y > 1.23 && y < 1.318 && z > 0.009 && Math.abs(collar[k]) < 0.128) {
       const dip = fade(z, 0.009, 0.077) * fade(y, 1.23, 1.27);
-      collar[k + 1] -= 0.018 * dip;
+      collar[k + 1] -= 0.026 * dip;
     }
   }
   // Lower folds follow a suspended hem bone, with the waistband held at the hips.
@@ -110,7 +125,7 @@ export function outfit(close: boolean) {
     close ? 96 : 48,
     7,
     ([, y]) => ['hips', 'staff', 1 - fade(y, 699, 836)],
-    0x4c4052,
+    0x454257,
     (u, v) => {
       const a = u * Math.PI * 2,
         t = Math.sin(12 * a),
@@ -226,7 +241,18 @@ export function outfit(close: boolean) {
     g.points[k + 1] = 0.783 + (g.points[k + 1] - 0.546) * 1.24;
     g.points[k + 2] *= 1.14;
   }
-  return g.geometry();
+  const geo = g.geometry();
+  // Painted locks: broad soft lanes of lighter and darker hair that follow her waves.
+  const { color, uv } = geo.attributes;
+  const base = new T.Color(0x55342b),
+    lanes = close ? 6 : 4;
+  for (let i = 0; i < color.count; i++) {
+    if (geo.userData.parts[i] !== 'hair' || Math.abs(color.getX(i) - base.r) > 0.002) continue;
+    const lane = Math.cos(2 * Math.PI * lanes * uv.getX(i) + 1.1 * Math.sin(uv.getY(i) * 17));
+    const tone = 1.02 + 0.2 * lane;
+    color.setXYZ(i, base.r * tone, base.g * tone, base.b * tone);
+  }
+  return geo;
 }
 
 // The cup stays in the scene for warm-up. Visibility is switched only by the mug action.

@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { childRig, type Joint } from '../child/skeleton';
 import { fade, type Binding, type Point, Pattern } from '../child/pattern';
 
-export const skin = 0xf5ad78,
+export const skin = 0xfaaf7e,
   dark = 0x33201d,
   cream = 0xffebcc,
   berry = 0x912f36;

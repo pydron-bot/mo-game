@@ -8,9 +8,9 @@ import { dark, skin, oval, cream } from './rig';
 // Keep the features on the very same surface at both resolutions.
 const rings = [
   [1606, 1, 1, 0],
-  [1598, 48, 46, 0],
-  [1579, 81, 87, 0],
-  [1546, 102, 110, 0],
+  [1598, 62, 62, 0],
+  [1579, 90, 98, 0],
+  [1546, 104, 113, 0],
   [1500, 108, 116, 0],
   [1479, 109, 117, 0],
   [1458, 110, 118, 0],
@@ -19,13 +19,13 @@ const rings = [
   [1432, 112, 119, 2],
   [1426, 112, 118, 3],
   [1420, 111, 118, 3],
-  [1410, 108, 117, 4],
-  [1399, 100, 115, 6],
-  [1387, 91, 109, 9],
-  [1372, 77, 89, 23],
-  [1357, 55, 65, 39],
-  [1347, 35, 40, 55],
-  [1343, 20, 22, 62],
+  [1410, 110, 117, 4],
+  [1399, 107, 115, 6],
+  [1387, 101, 109, 9],
+  [1372, 87, 89, 23],
+  [1357, 66, 65, 39],
+  [1347, 44, 40, 55],
+  [1343, 27, 22, 62],
   [1342, 1, 1, 68],
 ];
 const at = (table: number[][], y: number, k: number) => {
@@ -163,19 +163,20 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     if (!man) oval(g, 'head', who === 'nana' ? 0xffe2b6 : 0xffbb45, [109 * side, 1405, 42], [9, 9, 7], 9);
     if (!man) oval(g, 'head', cream, [105 * side, 1409, 47], [3, 3, 2], 5, 3);
     g.part = 'eye' + name;
+    const mom = who === 'mom';
     const lens = (x: number, v: number, z: number) => {
       const arch = Math.max(0, 1 - x * x);
       return skinAt(
         side * (53 + 28 * x),
-        1471 + 2.6 * x + (v * (elder ? 18 : who === 'nana' ? 29 : 25) - 8) * arch ** 0.81,
+        1471 + 2.6 * x + (v * (elder ? 18 : who === 'nana' ? 29 : mom ? 23.5 : 25) - 8) * arch ** 0.81,
         z,
       );
     };
     const n = close ? 16 : 9;
     g.surface(n, 3, 'eyes', 0xfff1d9, (u, v) => lens(2 * u - 1, v, 3));
     for (const [radius, depth, color] of [
-      [0.53, 6, 0x522c20],
-      [0.445, 7, 0x24131b],
+      [mom ? 0.57 : 0.53, 6, 0x5a3324],
+      [mom ? 0.46 : 0.445, 7, 0x24131b],
     ]) {
       g.surface(n, 4, ('gaze' + name) as 'gazeL' | 'gazeR', color, (u, v) => {
         const t = u * 2 - 1;
@@ -192,18 +193,18 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 2.65, 3.65);
     if (close && !man)
       g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
-    g.surface(n, 1, 'brows', elder || who === 'paps' ? 0x86716a : who === 'nana' ? 0x925b33 : 0x392219, (u, v) =>
+    g.surface(n, 1, 'brows', elder || who === 'paps' ? 0x86716a : who === 'nana' ? 0x925b33 : mom ? 0x45291f : 0x392219, (u, v) =>
       skinAt(
         side * (24 + 60 * u),
         1525 +
-          Math.sin(u * 3.24) * 9 -
+          Math.sin(u * 3.24) * (mom ? 7 : 9) -
           4 * u +
-          (v - 0.5) * ((man ? 19 : 15) - 8 * u) * Math.sin(u * Math.PI) ** 0.31,
+          (v - 0.5) * ((man ? 19 : mom ? 12 : 15) - (mom ? 6 : 8) * u) * Math.sin(u * Math.PI) ** 0.31,
         4,
       ),
     );
     g.part = 'nose';
-    g.stroke(
+    if (!mom) g.stroke(
       'head',
       0xcf835b,
       [skinAt(4 * side, 1428, 3), skinAt(9 * side, 1430, 3), skinAt(14 * side, 1432, 3)],
@@ -258,7 +259,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   g.part = 'bridge';
   g.stroke(
     'head',
-    0x984723,
+    who === 'mom' ? 0xc77a4e : 0x984723,
     [
       [7, 1463, 116],
       [5, 1450, 124],
@@ -295,7 +296,15 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     1.63,
     4,
   );
-  g.stroke('head', 0xde8d60, [skinAt(-10, 1428, 4), skinAt(0, 1426, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
+  if (who === 'mom') {
+    // A soft shadow under the tip in place of nostrils.
+    g.part = 'nose';
+    g.surface(8, 1, 'head', 0xe0915f, (u, v) => {
+      const a = 2 * u - 1;
+      return skinAt(a * 15, 1425 + 3 * a * a - v * 4.5 * (1 - a * a), 1.6);
+    });
+    g.part = 'mouth';
+  } else g.stroke('head', 0xde8d60, [skinAt(-10, 1428, 4), skinAt(0, 1426, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
   g.stroke('mouth', 0xce7550, [skinAt(-15, 1391, 3), skinAt(0, 1389, 4), skinAt(15, 1391, 3)], 0.98, 0.24, 3);
   if (who === 'nana') spectacles(g, 0x241819, 1.07, true);
   if (who === 'paps') {
@@ -324,7 +333,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
       if (name === 'skull' || name === 'mouth' || name === 'nose') {
         const jaw = 1 - fade(p.getY(i), 1.349, 1.454);
         p.setY(i, p.getY(i) - (who === 'paps' ? 0.009 : 0.017) * jaw);
-        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.17 : 0.105) * jaw));
+        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.03 : -0.05) * jaw));
       }
     }
   }
@@ -356,9 +365,9 @@ export function hair(g: Pattern) {
   for (const side of [-1, 1]) {
     const left = side < 0;
     const start: Point[] = [
-      [18, 1577, 70],
-      [34, 1597, 104],
-      [43, 1635, 97],
+      [16, 1592, 62],
+      [30, 1607, 94],
+      [40, 1637, 93],
       [31, 1634, 46],
       [23, 1620, -67],
       [2, 1544, -143],
@@ -368,8 +377,8 @@ export function hair(g: Pattern) {
     ];
     const arch: Point[] = left
       ? [
-          [1, 1560, 91],
-          [-5, 1576, 138],
+          [-2, 1578, 80],
+          [-6, 1592, 124],
           [-17, 1624, 133],
           [-7, 1654, 68],
           [-9, 1633, -67],
@@ -379,9 +388,9 @@ export function hair(g: Pattern) {
           [-1, 1559, 35],
         ]
       : [
-          [62, 1554, 81],
-          [70, 1571, 106],
-          [92, 1585, 102],
+          [70, 1570, 70],
+          [77, 1583, 94],
+          [94, 1592, 94],
           [82, 1620, 37],
           [60, 1604, -72],
           [-12, 1497, -170],
@@ -392,9 +401,9 @@ export function hair(g: Pattern) {
     const rows: Point[][] = [start, arch];
     const ring = (values: number[][]) => rows.push(values.map(([x, y, z]) => [x * side, y, z]));
     ring([
-      [87, left ? 1496 : 1510, 66],
-      [90, left ? 1497 : 1529, 115],
-      [96, 1550, 124],
+      [88, left ? 1508 : 1524, 62],
+      [92, left ? 1510 : 1540, 106],
+      [98, 1556, 116],
       [116, 1580, 44],
       [112, 1565, -100],
       [-12, 1441, -176],
@@ -428,22 +437,22 @@ export function hair(g: Pattern) {
         [inner - 10 * r, y, z - 50 * r],
       ]);
     };
-    bend(1389, 179, 12, -201);
-    bend(1318, 152, 29, -151);
-    bend(1242, 192, left ? 145 : 49, -177);
-    bend(1171, 164, left ? 166 : 53, -159, 0.93);
-    bend(1110, 148, left ? 155 : 63, -156, 0.76);
-    bend(1061, 165, left ? 144 : 44, -132, 0.4);
+    bend(1389, left ? 182 : 176, 8, -196);
+    bend(1327, left ? 172 : 152, 22, -158);
+    bend(1256, left ? 222 : 196, left ? 112 : 58, -190, 1.08);
+    bend(1196, left ? 212 : 176, left ? 128 : 66, -168, 1);
+    bend(1140, left ? 236 : 194, left ? 118 : 62, -178, 0.86);
+    bend(1096, left ? 205 : 160, left ? 112 : 56, -150, 0.5);
     ring([
-      [164, 1047, 126],
-      [174, 1038, 128],
-      [186, 1046, 126],
-      [164, 1063, 90],
-      [113, 1044, -64],
-      [3, 1019, -129],
-      [2, 1022, -128],
-      [110, 1044, -60],
-      [159, 1063, 89],
+      [left ? 176 : 134, 1086, left ? 104 : 50],
+      [left ? 184 : 142, 1078, left ? 106 : 52],
+      [left ? 194 : 152, 1084, left ? 104 : 50],
+      [left ? 180 : 138, 1096, left ? 76 : 26],
+      [113, 1078, -64],
+      [3, 1056, -132],
+      [2, 1059, -131],
+      [110, 1078, -60],
+      [left ? 172 : 130, 1096, left ? 75 : 25],
     ]);
     const paths = start.map((_, i) => new CatmullRomCurve3(rows.map((r) => new Vector3(...r[i]))));
     const n = g.close ? 42 : 21,
@@ -461,12 +470,12 @@ export function hair(g: Pattern) {
     function wave(p: Vector3): Point {
       const back = 1 - fade(p.z, -120, 18);
       const amp = back * (1 - fade(p.y, 1390, 1580));
-      const t = p.y * 0.03 + side * 0.27;
+      const t = p.y * 0.041 + side * 0.27;
       const lane = p.x * 0.072 + 0.87 * Math.sin(t);
-      const tip = 1 - fade(p.y, 1041, 1148);
+      const tip = 1 - fade(p.y, 1078, 1180);
       return [
-        p.x + amp * (14 * Math.sin(t) + 7 * Math.sin(lane)),
-        p.y + tip * (18 + 26 * Math.sin(lane)),
+        p.x + amp * (15 * Math.sin(t) + 7 * Math.sin(lane)),
+        p.y + tip * (12 + 17 * Math.sin(lane)),
         p.z + amp * (11 * Math.cos(lane) + 14 * Math.sin(t + 0.1)),
       ];
     }
@@ -479,10 +488,10 @@ export function hair(g: Pattern) {
     g.ink = undefined;
     // Sample the same surface on both sides of each tapered line.
     if (g.close)
-      for (const strand of [4, 7, 10, 13, 15, 17]) {
-        for (const edge of [0, 1]) {
+      for (const strand of [2, 5, 7, 9, 11, 13, 15, 17]) {
+        for (const edge of [0]) {
           const k = strand + edge;
-          g.surface(1, n - 2, waves, edge ? 0x71483a : 0x371f19, (u, v, _i, j) => {
+          g.surface(1, n - 2, waves, 0x352019, (u, v, _i, j) => {
             const r = loops[j + 1],
               t = k / cols;
             const center = r.getPoint(t);
@@ -491,7 +500,7 @@ export function hair(g: Pattern) {
             const along = loops[j + 2].getPoint(t).sub(loops[j].getPoint(t));
             const out = r.getTangent(t).cross(along).normalize();
             if (out.dot(center.clone().sub(r.getPoint((t + 0.5) % 1))) < 0) out.negate();
-            const w = (edge ? 2.9 : 1.3) * Math.sin(v * Math.PI) ** 0.45;
+            const w = (strand % 2 ? 2.5 : 1.8) * Math.sin(v * Math.PI) ** 0.45;
             const p = center.addScaledVector(tangent, w).addScaledVector(out, 0.52);
             return wave(p);
           });
