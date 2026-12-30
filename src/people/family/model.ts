@@ -98,7 +98,13 @@ function key(geometry: T.BufferGeometry, index: number) {
         p.setX(i, side * (0.144 + 0.435 * dx + 0.9 * dz));
         p.setZ(
           i,
-          (geometry.userData.shortHair ? -0.007 : who === 'grandma' ? 0.023 : drawn ? EAR : 0.033) -
+          (geometry.userData.shortHair
+            ? -0.007
+            : who === 'grandma' || who === 'nana'
+              ? 0.023
+              : drawn
+                ? EAR
+                : 0.033) -
             0.9 * dx +
             0.435 * dz,
         );
@@ -125,26 +131,9 @@ function key(geometry: T.BufferGeometry, index: number) {
       // The sweep over her forehead stands as far forward as the forehead.
       const sweep =
         drawn && !part ? 0.026 * fade(y, 1.535, 1.565) * (1 - fade(y, 1.565, 1.64)) * fade(z, 0.03, 0.09) : 0;
-      p.setZ(
-        i,
-        z +
-          blend * shift +
-          sweep -
-          (part
-            ? 0
-            : who === 'dad'
-              ? 0.044
-              : who === 'grandma'
-                ? 0.028
-                : drawn
-                  ? 0.08
-                  : profile
-                    ? 0.059
-                    : up
-                      ? 0.016
-                      : 0) *
-            temple,
-      );
+      const tuck = { mom: 0.08, dad: 0.044, grandma: 0.028, nana: 0.032 };
+      const retreat = drawn ? tuck[who] : profile ? 0.059 : up ? 0.016 : 0;
+      p.setZ(i, z + blend * shift + sweep - (part ? 0 : retreat * temple));
     } else if (name === 'skull' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
       p.setY(i, y + jaw * (up ? 0.017 : profile ? 0.009 : 0.001));
@@ -156,7 +145,9 @@ function key(geometry: T.BufferGeometry, index: number) {
         p.setY(
           i,
           y +
-            (who === 'grandma' ? 0.02 : JAW) * (1 - fade(z, -0.04, 0.09)) * (1 - fade(y, 1.345, 1.42)) +
+            (who === 'grandma' || who === 'nana' ? 0.02 : JAW) *
+              (1 - fade(z, -0.04, 0.09)) *
+              (1 - fade(y, 1.345, 1.42)) +
             (who === 'dad' ? 0.019 : 0.006) * (1 - fade(y, 1.342, 1.385)),
         );
         continue;

@@ -23,7 +23,8 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
   for (const side of [-1, 1]) {
     const rim = (t: number): Point => {
       const x = side * ((compact ? 51 : 54) + (compact ? 36 : 46) * signed(Math.cos(t)));
-      return [x, 1469 + (round ? 40 : compact ? 24 : 32) * signed(Math.sin(t)), 147 - 0.002 * x * x];
+      const lift = round ? 14 * fade(Math.abs(x), 63, 100) * fade(Math.sin(t), -0.36, 0.49) : 0;
+      return [x, 1469 + lift + (compact ? 24 : 32) * signed(Math.sin(t)), (round ? 138 : 147) - 0.002 * x * x];
     };
     const n = g.close ? 30 : 16;
     g.surface(
@@ -36,8 +37,8 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
           b = v * Math.PI * 2;
         const [x, y, z] = rim(a);
         return [
-          x + side * (round ? 7 : 3.7) * Math.cos(a) * Math.cos(b),
-          y + (round ? 7 : 3.7) * Math.sin(a) * Math.cos(b),
+          x + side * (round ? 4.8 : 3.7) * Math.cos(a) * Math.cos(b),
+          y + (round ? 4.8 : 3.7) * Math.sin(a) * Math.cos(b),
           z + 3.4 * Math.sin(b),
         ];
       },
@@ -47,7 +48,7 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
       'head',
       frame,
       [
-        [side * (compact ? 87 : 99), 1477, compact ? 132 : 128],
+        [side * (compact ? 87 : 99), 1477, round ? 118 : compact ? 132 : 128],
         [side * 116, 1473, 72],
         [side * 116, 1457, 17],
       ],
@@ -72,8 +73,8 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
     'head',
     frame,
     [
-      [compact ? -16 : -9, 1476, 146],
-      [0, 1479, 147],
+      [compact ? -16 : -9, 1476, round ? 137 : 146],
+      [0, 1479, round ? 138 : 147],
       [compact ? 16 : 9, 1476, 146],
     ],
     3.2,

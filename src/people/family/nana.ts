@@ -34,15 +34,15 @@ function bob(g: Pattern) {
       [121, 1584, -6],
       [137, 1537, -11],
       [151, 1469, -15],
-      [157, 1391, -21],
-      [154, 1332, -17],
-      [128, 1314, -12],
-      [102, 1343, -21],
+      [158, 1391, -21],
+      [151, 1344, -14],
+      [117, 1326, -6],
+      [96, 1355, -14],
     ].map((p) => new T.Vector3(...p)),
   );
   const surface = (u: number, v: number, detail = 0): Point => {
     const p = path.getPoint(v);
-    const a = (2 * u - 1) * (Math.PI - 1.08 * fade(v, 0.195, 0.465)) + Math.PI;
+    const a = (2 * u - 1) * (Math.PI - (1.08 + 0.24 * fade(v, 0.62, 0.99)) * fade(v, 0.195, 0.465)) + Math.PI;
     const radius = p.x + 3 * Math.cos(44 * Math.PI * u + v * 3) + detail;
     const edge = Math.pow(Math.abs(2 * u - 1), 8);
     return [
@@ -64,7 +64,7 @@ function bob(g: Pattern) {
       (u, v) => {
         const [x, y, z] = surface(s > 0 ? 0 : 1, v);
         const a = u * Math.PI * 2,
-          r = 17 * Math.sin(v * Math.PI * 0.97);
+          r = 16 * Math.sin(v * Math.PI);
         return [x + s * r * (0.45 + Math.cos(a)), y, z + r * Math.sin(a)];
       },
       true,
