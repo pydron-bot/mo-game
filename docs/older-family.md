@@ -67,9 +67,9 @@ Each pair below is drawing / close mesh. Front uses skin width at the cheeks div
 
 | Person | Front | Side | Phone triangles | Near triangles |
 | --- | ---: | ---: | ---: | ---: |
-| Ella 15 | 0.62 / 0.62 | 0.94 / 1.01 | 11,996 | 29,960 |
-| Ella 20 | 0.60 / 0.60 | 0.91 / 1.00 | 11,990 | 29,944 |
-| Ella 32 | 0.58 / 0.58 | 0.91 / 1.00 | 11,890 | 29,996 |
+| Ella 15 | 0.62 / 0.62 | 0.94 / 1.01 | 11,988 | 29,902 |
+| Ella 20 | 0.60 / 0.60 | 0.91 / 1.01 | 11,932 | 29,934 |
+| Ella 32 | 0.58 / 0.58 | 0.91 / 1.00 | 11,934 | 29,260 |
 | Mom at all three dates | 0.61 / 0.72 | 0.90 / 1.05 | 11,852 | 29,060 |
 | Dad at all three dates | 0.56 / 0.59 | 0.84 / 0.87 | 10,474–10,982 | 25,106–26,062 |
 
@@ -83,8 +83,14 @@ Drawing on the left of each pair. The comparison aligns the full figures between
 
 | Ella | Shoulders | Upper sleeve | Head depth | Hair across jaw |
 | --- | ---: | ---: | ---: | ---: |
-| 15 | 332 / 335 | 86 / 90 | 275 / 275 | 413 / 420 |
-| 20 | 338 / 342 | 87 / 91 | 279 / 281 | 421 / 427 |
-| 32 | 338 / 342 | 87 / 91 | 279 / 282 | 396 / 396 |
+| 15 | 332 / 335 | 86 / 90 | 276 / 276 | 314 / 314 |
+| 20 | 338 / 342 | 87 / 91 | 281 / 281 | 320 / 320 |
+| 32 | 338 / 342 | 87 / 91 | 281 / 281 | 348 / 348 |
 
-The longer hair sits behind the ears and the bob curls away from the jaw. The book arm now uses the two-bone solver. The free hand hangs alongside the hip instead of disappearing into a pocket. The locks, elbows and shoes still have more angular contours than the paintings. The bags follow the hips without cloth simulation. These are studies only. There is no campaign placement or saved age field in the main Studio project format.
+### Hair and profile
+
+The side part follows the forehead into a sweep above each ear. At 15 and 20 the hair stays close to the cheek, then widens into loose waves near the shoulder. The ends fall at different heights. At 32 the bob turns in under the jaw. Each strand and its ink line share a curve so that the line follows the bends. Extra rings soften the nose tip. Compare the front, three-quarter, side and back views in the three sheets above.
+
+The measurements now check that the longer cuts widen by at least 45 mm below the jaw and that the bob stays above the shoulder. The earlier minimum width at the jaw rewarded the triangular outline. Shoulder, sleeve, profile and triangle limits are unchanged.
+
+The book arm now uses the two-bone solver. The free hand hangs alongside the hip instead of disappearing into a pocket. The locks, elbows and shoes still have more angular contours than the paintings. The bags follow the hips without cloth simulation. These are studies only. There is no campaign placement or saved age field in the main Studio project format.
