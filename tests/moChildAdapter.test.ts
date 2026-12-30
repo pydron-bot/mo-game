@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three/webgpu';
 import { createEllaActor, ELLA_CLOSE_TRI_LIMIT, ELLA_PLAY_TRI_LIMIT } from '../src/people/childAdapter';
 
 describe('Job 218 · Studio Ella drop-in adapter', () => {
@@ -62,5 +63,32 @@ describe('Job 218 · Studio Ella drop-in adapter', () => {
     dreamPlay.dispose();
     hoodiePlay.dispose();
     hoodieClose.dispose();
+  });
+
+  it('comes to rest on both feet from any stride, and starts again without a jump', () => {
+    const ella = createEllaActor('hoodie', false);
+    const b = ella.actor.bones;
+    const foot = (id: 'L' | 'R') => b[`foot${id}`].getWorldPosition(new THREE.Vector3());
+    for (const move of ['walk', 'run'] as const) {
+      for (let phase = 0; phase < 1; phase += 0.125) {
+        for (let i = 0; i < 12; i++) ella.applyMove(move, phase, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        const before = foot('L');
+        ella.applyLook('look', 0, 0, 0, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        expect(foot('L').distanceTo(before), `${move} ${phase} jumps`).toBeLessThan(0.06);
+        for (let i = 1; i < 24; i++) ella.applyLook('look', 0, 0, i / 60, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        const l = foot('L'), r = foot('R');
+        expect(Math.abs(l.y - r.y), `${move} ${phase} one foot up`).toBeLessThan(0.01);
+        expect(Math.abs(l.z - r.z), `${move} ${phase} still striding`).toBeLessThan(0.06);
+        expect(b.shinL.rotation.x + b.shinR.rotation.x, `${move} ${phase} knees`).toBeLessThan(0.9);
+        const still = foot('L');
+        ella.applyMove(move, phase, 1 / 60);
+        ella.group.updateMatrixWorld(true);
+        expect(foot('L').distanceTo(still), `${move} ${phase} starts with a jump`).toBeLessThan(0.12);
+      }
+    }
+    ella.dispose();
   });
 });

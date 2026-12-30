@@ -74,6 +74,8 @@ The single bell and the candles frame the quiet space between the benches. Leave
 
 ## At home
 
+An early study. The house in the game has no altar cabinet, because the real one has none.
+
 <img src="altar.jpg" width="400" alt="Crucifix, La Vang statue, lilies, a rosary and one photograph of Ông ngoại">
 
 Only Ông ngoại’s photograph belongs here. This small faded portrait shows him as a young man. He died when Mom was still a child. His likeness is invented. Bà ngoại, Nana and Paps are alive. Keep their likenesses open for the owner. See [her family](../plan.md#her-family).

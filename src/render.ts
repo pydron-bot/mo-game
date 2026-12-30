@@ -901,8 +901,10 @@ export class MoRenderer {
         const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
         const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
         this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
+      } else if (!moving) {
+        this.ellaHome.applyLook('look', 0, 0, this.elapsedSec, dt);
       } else {
-        this.ellaHome.applyMove(!moving ? 'ready' : speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
+        this.ellaHome.applyMove(speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
       }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
       this.ellaHome.lookUp(inFocus || sitting ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));

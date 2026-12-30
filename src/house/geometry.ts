@@ -101,7 +101,8 @@ export const ELLA_RADIUS = 0.2;
 export function buildFloorBoxes(floor: HouseFloorId): SolidBox[] {
   return HOUSE_DATA[floor].things
     .filter((t) => t.base < 1 && t.top > 0.1)
-    .map((t) => ({ x0: t.min[0], z0: t.min[1], x1: t.max[0], z1: t.max[1] }));
+    .map((t) => t.solid ?? t)
+    .map(({ min, max }) => ({ x0: min[0], z0: min[1], x1: max[0], z1: max[1] }));
 }
 
 /** Christmas trees: she may brush the tips of the lowest branches, never the inside. */
