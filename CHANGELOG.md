@@ -1,5 +1,15 @@
 # Changes
 
+## 0.10.0 · 2026-12-30
+
+Somebody is home.
+
+- **Mom, Dad, Nana and Paps are in the house.** Every day they are somewhere else and do something else: Mom warms her hands on a mug or wraps a present, Dad has a meeting or a stiff neck, Nana stirs her sauce, Paps colors. They look up when Ella comes near, and she walks around them.
+- **She can talk to them.** The camera comes down to the two of them. Ten small talks over the three days, and another line when she comes back. Four of them teach a Vietnamese word for the notebook.
+- **Eight things in the house do something:** the television, the lamps and string lights, the tap and the steamed mirror, the washing machine, the fridge, the snack truck, the fish and her bed. A thin outline shows what can be touched.
+- **Level 1 and Level 2 are drawn anew.** A water puppet stage with a tiled roof, a church across the pond and the moon in the water. Lantern Street has balconies, shutters, awnings, star lanterns and wet stones.
+- One press of E counts once. Held upright, the phone shows the room's name below the buttons.
+
 ## 0.9.0 · 2026-12-30
 
 The house can be walked in properly.

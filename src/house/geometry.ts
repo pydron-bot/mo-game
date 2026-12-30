@@ -115,6 +115,12 @@ const BOXES = { first: buildFloorBoxes('first'), upper: buildFloorBoxes('upper')
 const DISCS = { first: buildFloorDiscs('first'), upper: buildFloorDiscs('upper') };
 const BOUNDS = { minX: 0.25, maxX: 11.98, minZ: 0.25, maxZ: { first: 11.9, upper: 9.5 } } as const;
 
+/** The family at home stands in the way like furniture. `family.ts` puts them here for each day. */
+let people: Record<HouseFloorId, SolidDisc[]> = { first: [], upper: [] };
+export function placePeople(at: Record<HouseFloorId, SolidDisc[]>) {
+  people = at;
+}
+
 /** Push the nearest point `(cx, cz)` of a solid away until `reach` lies between it and `p`. Returns the overlap. */
 function pushOut(p: { x: number; z: number }, cx: number, cz: number, reach: number): number {
   const dx = p.x - cx, dz = p.z - cz;
@@ -147,6 +153,7 @@ function pushRound(p: { x: number; z: number }, floor: HouseFloorId, radius: num
     deepest = Math.max(deepest, out[side] + radius);
   }
   for (const d of DISCS[floor]) deepest = Math.max(deepest, pushOut(p, d.x, d.z, d.r + radius));
+  for (const d of people[floor]) deepest = Math.max(deepest, pushOut(p, d.x, d.z, d.r + radius));
   for (const s of floor === 'first' ? FIRST_COLLIDERS : UPPER_COLLIDERS) {
     const abx = s.bx - s.ax, abz = s.bz - s.az;
     const len2 = abx * abx + abz * abz;

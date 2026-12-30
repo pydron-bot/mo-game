@@ -272,6 +272,24 @@
       pointer-events: auto; display: none; padding: 10px 22px; font-size: 1em; font-weight: 700;
       box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
+    #houseTalk {
+      position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom));
+      width: min(560px, calc(100vw - 28px)); box-sizing: border-box; padding: 12px 18px 13px; display: none;
+      pointer-events: auto; cursor: pointer; text-align: left; font: inherit; color: #f8eed6;
+      background: rgba(18, 12, 9, 0.92); border: 1.5px solid rgba(244, 196, 78, 0.5); border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45); z-index: 25; touch-action: manipulation;
+    }
+    #houseTalk.show { display: block; }
+    #houseTalk .name { color: #f4c44e; font-weight: 700; font-size: 0.85em; }
+    #houseTalk.ella .name { color: #ff9cc4; }
+    #houseTalk .text { margin-top: 3px; font-size: 1.08em; line-height: 1.38; min-height: 2.76em; }
+    #houseTalk .text b { color: #f4c44e; }
+    #houseTalk .more { position: absolute; right: 16px; top: 11px; font-size: 0.78em; opacity: 0.72; }
+    body.house-talking .fe-touch-root, body.house-talking .house-tr { visibility: hidden; }
+    @media (max-width: 560px) {
+      .house-tl { top: calc(max(12px, env(safe-area-inset-top)) + 44px); }
+      #houseToast { top: calc(max(12px, env(safe-area-inset-top)) + 92px) !important; }
+    }
     .house-interact.show { display: inline-flex; align-items: center; gap: 8px; }
   </style>
 </head>
@@ -324,6 +342,7 @@
       <button class="pill" id="btnHouseExit">Title</button>
     </div>
     <button class="pill primary house-interact" id="btnHouseAct">Touch</button>
+    <button id="houseTalk" aria-live="polite"><div class="name"></div><div class="text"></div><div class="more"></div></button>
   </div>
 
   <!-- In-Game HUD -->

@@ -306,6 +306,12 @@ export class MoAudio {
   }
 
   /** Gentle synthesized SFX for Job 226 interactive house objects (zero external files/voices!). */
+  /** One soft wooden note for each line of a talk, a little different for everyone. Never a voice. */
+  talkNote(who: 'ella' | 'mom' | 'dad' | 'nana' | 'paps') {
+    const f = { ella: 659.3, mom: 493.9, nana: 440, dad: 329.6, paps: 246.9 }[who];
+    this.tone('ui', f, f * 1.01, 0.16, 0.045, 'triangle');
+  }
+
   houseSound(id: 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit') {
     if (id === 'tv_click') {
       this.clack(0.032, 0.10, 1750);

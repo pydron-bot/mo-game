@@ -17,6 +17,7 @@ import { isClosedDoor } from './geometry';
 import { paintStretch, roomAt } from './paint';
 import { HOUSE_DATA, type HouseFloorData, type HouseFloorId } from './data';
 import type { HouseTouchState, TouchBox } from './interactions';
+import { FamilyView } from './familyView';
 import { createHouseTouchRig, type HouseTouchRig } from './touchRig';
 import {
   asPiece,
@@ -707,6 +708,7 @@ export class HouseView {
   private lastTvTick = -1;
   private readonly ringMesh: THREE.Mesh;
   private readonly touchRig: HouseTouchRig;
+  readonly family: FamilyView;
   private activeFloor: HouseFloorId = 'first';
   private timeOfDay: 'morning' | 'evening' = 'morning';
 
@@ -797,6 +799,7 @@ export class HouseView {
     this.ellaShadowMesh.rotation.x = -Math.PI / 2;
     this.ellaShadowMesh.name = 'house-ella-shadow';
     this.group.add(this.ellaShadowMesh);
+    this.family = new FamilyView({ first: this.firstGroup, upper: this.upperGroup }, this.ellaShadowMat);
 
     // One large black-framed evening lake painting (no people!) hung on the smooth red dining wall.
     const diningRoom = HOUSE_DATA.first.rooms.find((r) => r.id === 'dining');
@@ -1093,5 +1096,6 @@ export class HouseView {
     this.fridgeMagTex.texture.dispose();
     this.geckoTvTex.texture.dispose();
     this.touchRig.dispose();
+    this.family.dispose();
   }
 }

@@ -29,6 +29,7 @@ import { HouseView } from './house/renderer';
 import { getHouseCameraFocus } from './house/faces';
 import { HOUSE_DATA, type HouseFloorId } from './house/data';
 import type { HouseTouchState, TouchBox } from './house/interactions';
+import { talkView, type HousePersonRow, type TalkLine } from './house/family';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
 
@@ -186,6 +187,7 @@ export class MoRenderer {
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
+  private readonly homeAim = new THREE.Vector3();
   private houseMode = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
   private savedVis = new Map<THREE.Object3D, boolean>();
@@ -827,6 +829,17 @@ export class MoRenderer {
     if (this.edgeLayer) this.edgeLayer.style.display = active ? 'none' : '';
   }
 
+  /** Who is at home. Changes only from one day to the next. */
+  setHouseDay(day: number) {
+    this.houseView.family.setDay(day);
+  }
+
+  /** The conversation that the camera follows, or null. */
+  setHouseTalk(person: HousePersonRow | null, line: TalkLine | null = null) {
+    this.houseTalk = person && line ? { person, line } : null;
+  }
+  private houseTalk: { person: HousePersonRow; line: TalkLine } | null = null;
+
   syncHouse(
     x: number,
     y: number,
@@ -848,26 +861,36 @@ export class MoRenderer {
   ) {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
-    const focus = getHouseCameraFocus(focusItemId ?? (touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : null));
+    const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
+    const view = talk ? talkView(talk.person, x, z, this.camera.aspect) : null;
+    const focus = view
+      ? {
+          floor, ellaX: x, ellaZ: z, lookX: view.look[0], lookY: view.look[1], lookZ: view.look[2],
+          camX: view.camera[0], camY: view.camera[1], camZ: view.camera[2],
+        }
+      : getHouseCameraFocus(focusItemId ?? (touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : null));
     const inFocus = Boolean(focus && focus.floor === floor);
     const sitting = Boolean(touchState?.sittingOnBed && floor === 'upper' && !moving && !inFocus);
     // When camera swings close to a back-facing object, Ella steps cleanly to the side so she never blocks it!
     const drawX = inFocus ? focus!.ellaX : sitting ? 10.22 : x;
     const drawZ = inFocus ? focus!.ellaZ : sitting ? 1.40 : z;
     const drawY = sitting ? 0.21 : y;
-    const drawFX = inFocus ? focus!.lookX - focus!.ellaX : sitting ? -1 : facingX;
-    const drawFZ = inFocus ? focus!.lookZ - focus!.ellaZ : sitting ? 0 : facingZ;
+    const drawFX = talk ? talk.person.at[0] - x : inFocus ? focus!.lookX - focus!.ellaX : sitting ? -1 : facingX;
+    const drawFZ = talk ? talk.person.at[1] - z : inFocus ? focus!.lookZ - focus!.ellaZ : sitting ? 0 : facingZ;
     this.playerGroup.position.set(drawX, drawY, drawZ);
     const turn = Math.atan2(drawFX, drawFZ);
     const left = Math.atan2(Math.sin(turn - this.homeTurn), Math.cos(turn - this.homeTurn));
-    this.homeTurn += left * (dt === 0 || inFocus ? 1 : Math.min(1, dt * 13));
+    this.homeTurn += left * (dt === 0 || (inFocus && !talk) ? 1 : Math.min(1, dt * (talk ? 7 : 13)));
     this.playerGroup.rotation.y = this.homeTurn;
     if (this.ellaHome) {
       this.ellaHome.setCamera(this.camera);
       this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? speed / (speed > 1.7 ? HOME_STRIDE.run : HOME_STRIDE.walk) : 0.3)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
-      if (sitting) {
+      if (talk) {
+        // She faces the person, and looks up at those who stand.
+        this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt);
+      } else if (sitting) {
         this.ellaHome.applyMove('sit', this.idlePhase, dt);
       } else if (lookOverride) {
         const side = THREE.MathUtils.clamp((lookOverride[0] - drawX) * 0.65, -1, 1);
@@ -891,14 +914,17 @@ export class MoRenderer {
     const lookY = inFocus ? focus!.lookY : y + HOME_VIEW.aim;
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
-    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus);
+    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk));
+    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line } : null);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
     this.homeFloor = floor;
-    this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * 8));
-    this.camera.lookAt(lookX, lookY, lookZ);
+    this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * (talk ? 4.5 : 8)));
+    // The look follows like the camera, or the picture would jerk when a talk begins.
+    this.homeAim.lerp(this.tmpV.set(lookX, lookY, lookZ), dt === 0 || focusItemId ? 1 : Math.min(1, dt * (talk ? 5 : 14)));
+    this.camera.lookAt(this.homeAim);
     this.camera.up.set(0, 1, 0);
-    this.houseView.setView(drawX, y, drawZ, camX, camZ, !inFocus);
+    this.houseView.setView(drawX, y, drawZ, camX, camZ, !inFocus || Boolean(talk));
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;

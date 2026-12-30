@@ -53,6 +53,7 @@ import {
   triggerHouseTouch,
   type TouchActionRow,
 } from './house/interactions';
+import { HouseTalk, PERSON_NAME, findNearestPerson, movePeopleIn, type HousePersonRow } from './house/family';
 import { renderHousePanel } from './house/ui';
 
 type ShellMode = 'title' | 'story' | 'memory' | 'house' | 'playing' | 'paused';
@@ -129,6 +130,8 @@ let houseFacingZ = 1;
 let houseFloor: HouseFloorId = 'first';
 let houseNearest: HouseInteractive | null = null;
 let houseNearestTouch: TouchActionRow | null = null;
+let housePerson: HousePersonRow | null = null;
+const houseTalk = new HouseTalk();
 const houseTouchState = createInitialTouchState();
 let houseLookTarget: [number, number, number] | null = null;
 let houseLookTimer = 0;
@@ -216,7 +219,56 @@ function showHouseToast(msg: string) {
   houseToastTimer = 2.4;
 }
 
+const houseTalkEl = document.getElementById('houseTalk')!;
+
+/** Show the line that is being said, or put the box away. */
+function showHouseTalk() {
+  const line = houseTalk.line;
+  houseTalkEl.classList.toggle('show', Boolean(line));
+  document.body.classList.toggle('house-talking', Boolean(line));
+  renderer.setHouseTalk(houseTalk.person, line);
+  if (!line) return;
+  houseTalkEl.classList.toggle('ella', line.who === 'ella');
+  houseTalkEl.querySelector('.name')!.textContent = PERSON_NAME[line.who];
+  const text = houseTalkEl.querySelector('.text')!;
+  text.textContent = '';
+  // Vietnamese words stand between stars and are drawn in gold.
+  line.text.split('*').forEach((part, i) => {
+    if (i % 2 === 0) return text.append(part);
+    const word = document.createElement('b');
+    word.lang = 'vi';
+    word.textContent = part;
+    text.append(word);
+  });
+  const touch = touchForced || activeDevice === 'touch';
+  houseTalkEl.querySelector('.more')!.textContent = `${houseTalk.last ? 'Done' : 'Next'}${touch ? '' : ' (E)'}`;
+  audio.talkNote(line.who);
+  if (line.learn && !shellSave.learnedWords.includes(line.learn)) {
+    shellSave.learnedWords.push(line.learn);
+    persist();
+    showHouseToast('A new word for the notebook');
+  }
+}
+
+function nextHouseLine() {
+  if (!houseTalk.person || houseTalk.seconds < 0.25) return;
+  houseTalk.next();
+  showHouseTalk();
+}
+houseTalkEl.onclick = () => nextHouseLine();
+
+let houseActAt = 0;
 function handleHouseInteract(fingerLocalX = 0) {
+  // A key press arrives as an event and again from the input manager. It counts once.
+  const now = performance.now();
+  if (now - houseActAt < 150) return;
+  houseActAt = now;
+  if (houseTalk.person) return nextHouseLine();
+  if (housePerson) {
+    houseTalk.start(housePerson);
+    showHouseTalk();
+    return;
+  }
   if (houseNearestTouch) {
     const row = houseNearestTouch;
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
@@ -393,7 +445,7 @@ function setShellMode(mode: ShellMode) {
     pending.attack = pending.dash = pending.throwHat = pending.gift = pending.swap = pending.interact = false;
     pending.choose = -1;
   }
-  if (mode !== 'house') { housePanelOpen = false; houseFocusItemId = null; houseReverseView = false; }
+  if (mode !== 'house') { houseTalk.stop(); showHouseTalk(); housePanelOpen = false; houseFocusItemId = null; houseReverseView = false; }
 
   const hasContinue = shellSave.losses > 0 || shellSave.wins > 0 || shellSave.roomStep > 0 || shellSave.storySeen;
   btnTitleContinue.style.display = hasContinue ? 'block' : 'none';
@@ -581,10 +633,14 @@ function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
   if (roomFloor) houseFloor = roomFloor;
   if (x !== undefined) houseX = x;
   if (z !== undefined) houseZ = z;
+  movePeopleIn(shellSave.day);
+  renderer.setHouseDay(shellSave.day);
   const free = nearestFreeSpot(houseX, houseZ, houseFloor);
   houseX = free.x;
   houseZ = free.z;
   houseSpeed = 0;
+  houseTalk.stop();
+  showHouseTalk();
   housePanelOpen = false;
   setShellMode('house');
 }
@@ -715,7 +771,7 @@ window.addEventListener('keydown', (e) => {
     if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); return; }
   }
   if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
-    if (houseNearestTouch || houseNearest) handleHouseInteract();
+    if (houseTalk.person || housePerson || houseNearestTouch || houseNearest) handleHouseInteract();
     return;
   }
   if (shellMode === 'story' || shellMode === 'memory') {
@@ -1056,13 +1112,18 @@ function frame(now: number) {
       const mx = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
       const mz = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
       const moving = Math.hypot(mx, mz) > 0.08;
+      if (houseTalk.person) {
+        houseTalk.seconds += dt;
+        // Walking away ends it, as in life.
+        if (moving && houseTalk.seconds > 0.6) { houseTalk.stop(); showHouseTalk(); }
+      }
       if (moving && houseTouchState.sittingOnBed) houseTouchState.sittingOnBed = false;
       // A light touch walks, a full one trots: 1.2 and 2.4 m/s, what an eight-year-old does indoors.
       const push = Math.min(1, Math.hypot(mx, mz));
       const wanted = !moving ? 0 : push < 0.6 ? 1.2 : 2.4;
       houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * 11);
       let walked = 0;
-      if (moving) {
+      if (moving && !houseTalk.person) {
         const len = Math.hypot(mx, mz);
         const from = { x: houseX, z: houseZ };
         const at = moveInHouse(houseX, houseZ, (mx / len) * houseSpeed * dt, (mz / len) * houseSpeed * dt, houseFloor);
@@ -1078,6 +1139,11 @@ function frame(now: number) {
       houseY = st.y;
       houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65);
       houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+      const thing = Math.min(
+        houseNearestTouch ? Math.hypot(houseNearestTouch.spot[0] - houseX, houseNearestTouch.spot[1] - houseZ) : Infinity,
+        houseNearest ? Math.hypot(houseNearest.x - houseX, houseNearest.z - houseZ) : Infinity,
+      );
+      housePerson = Math.abs(houseY) > 0.3 ? null : findNearestPerson(houseX, houseZ, houseFloor, shellSave.day, thing, houseFacingX, houseFacingZ);
       const roomName = roomAtPoint(houseX, houseZ, houseFloor);
       const lap = scooterLap.observe(roomName, dt);
       if (lap.finished && (shellSave.bestScooterLap === 0 || lap.timeSec < shellSave.bestScooterLap)) {
@@ -1085,16 +1151,16 @@ function frame(now: number) {
         persist();
       }
       houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
-      const labelTarget = houseNearestTouch
+      const labelTarget = houseTalk.person ? null : housePerson ? PERSON_NAME[housePerson.who] : houseNearestTouch
         ? (houseNearestTouch.id === 'bed_ella' && houseTouchState.sittingOnBed ? 'Dream' : houseNearestTouch.label)
         : houseNearest?.label;
       btnHouseAct.classList.toggle('show', Boolean(labelTarget));
       if (labelTarget) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? labelTarget : `${labelTarget} (E)`;
-      if (snap.interactPressed && (houseNearestTouch || houseNearest)) handleHouseInteract();
+      if (snap.interactPressed && (houseTalk.person || housePerson || houseNearestTouch || houseNearest)) handleHouseInteract();
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor,
-        houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
-        shellSave.learnedWords, houseTouchState, houseNearestTouch?.box ?? null, houseLookTarget,
+        housePerson ? null : houseNearest?.x ?? null, housePerson ? null : houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
+        shellSave.learnedWords, houseTouchState, housePerson ? null : houseNearestTouch?.box ?? null, houseLookTarget,
       );
     } else {
       renderer.syncHouse(
@@ -1188,6 +1254,7 @@ requestAnimationFrame(frame);
   openHouse: (floor: HouseFloorId = 'first', x = 9.8, z = 3.2) => openHouse(floor, x, z),
   houseMoveTo: (floor: HouseFloorId, x: number, z: number) => {
     houseFloor = floor; houseX = x; houseZ = z; houseY = 0;
+    housePerson = findNearestPerson(x, z, floor, shellSave.day);
     houseNearestTouch = findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65);
     houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
     renderer.syncHouse(
@@ -1195,6 +1262,13 @@ requestAnimationFrame(frame);
       null, false, shellSave.learnedWords, houseTouchState, houseNearestTouch?.box ?? null, houseLookTarget,
     );
   },
+  /** Another day at home, for checks. */
+  houseSetDay: (day: 1 | 2 | 3) => {
+    shellSave.day = day;
+    movePeopleIn(day);
+    renderer.setHouseDay(day);
+  },
+  houseTalkNow: () => { houseActAt = 0; handleHouseInteract(); return houseTalk.line; },
   houseTriggerTouch: (id?: string, fingerLocalX = 0) => {
     if (id) {
       const r = triggerHouseTouch(houseTouchState, id, fingerLocalX);
