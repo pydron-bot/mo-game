@@ -305,6 +305,34 @@ export class MoAudio {
     this.tone('ui', 554.37, 554.37, 0.16, 0.05, 'triangle');
   }
 
+  /** Gentle synthesized SFX for Job 226 interactive house objects (zero external files/voices!). */
+  houseSound(id: 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit') {
+    if (id === 'tv_click') {
+      this.clack(0.032, 0.10, 1750);
+      this.tone('ui', 420, 620, 0.08, 0.05, 'triangle');
+    } else if (id === 'lamp_click') {
+      this.clack(0.025, 0.11, 2200);
+    } else if (id === 'water_tap') {
+      this.clack(0.18, 0.09, 2600);
+      this.tone('sfx', 540, 660, 0.10, 0.04, 'sine');
+    } else if (id === 'washer_hum') {
+      this.tone('sfx', 110, 148, 0.34, 0.085, 'sine');
+      this.clack(0.12, 0.06, 680);
+    } else if (id === 'fridge_open') {
+      this.clack(0.045, 0.09, 520);
+      this.tone('ui', 320, 480, 0.11, 0.045, 'triangle');
+    } else if (id === 'truck_bell') {
+      this.tone('ui', 1046.5, 1046.5, 0.28, 0.09, 'sine');
+      this.tone('ui', 2093, 2093, 0.22, 0.045, 'sine');
+    } else if (id === 'fish_splash') {
+      this.tone('ui', 360, 740, 0.09, 0.065, 'sine');
+      this.clack(0.05, 0.06, 1850);
+    } else if (id === 'bed_sit') {
+      this.tone('sfx', 140, 92, 0.14, 0.08, 'sine');
+      this.clack(0.05, 0.04, 460);
+    }
+  }
+
   wake(won: boolean) {
     if (won) {
       this.tone('ui', 392, 523, 0.35, 0.085, 'sine');

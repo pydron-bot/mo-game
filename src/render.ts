@@ -28,6 +28,7 @@ import { createMirrorGirlActor, type MirrorGirlActorHandle } from './people/mirr
 import { HouseView } from './house/renderer';
 import { getHouseCameraFocus } from './house/faces';
 import { HOUSE_DATA, type HouseFloorId } from './house/data';
+import type { HouseTouchState, TouchBox } from './house/interactions';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
 
@@ -871,17 +872,22 @@ export class MoRenderer {
     focusItemId: string | null = null,
     reverseView = false,
     learnedWords: readonly string[] = ['dep'],
+    touchState?: HouseTouchState,
+    activeTouchBox: TouchBox | null = null,
+    lookOverride: [number, number, number] | null = null,
   ) {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
-    const focus = getHouseCameraFocus(focusItemId);
+    const focus = getHouseCameraFocus(focusItemId ?? (touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : null));
     const inFocus = Boolean(focus && focus.floor === floor);
+    const sitting = Boolean(touchState?.sittingOnBed && floor === 'upper' && !moving && !inFocus);
     // When camera swings close to a back-facing object, Ella steps cleanly to the side so she never blocks it!
-    const drawX = inFocus ? focus!.ellaX : x;
-    const drawZ = inFocus ? focus!.ellaZ : z;
-    const drawFX = inFocus ? focus!.lookX - focus!.ellaX : facingX;
-    const drawFZ = inFocus ? focus!.lookZ - focus!.ellaZ : facingZ;
-    this.playerGroup.position.set(drawX, y, drawZ);
+    const drawX = inFocus ? focus!.ellaX : sitting ? 10.22 : x;
+    const drawZ = inFocus ? focus!.ellaZ : sitting ? 1.40 : z;
+    const drawY = sitting ? 0.21 : y;
+    const drawFX = inFocus ? focus!.lookX - focus!.ellaX : sitting ? -1 : facingX;
+    const drawFZ = inFocus ? focus!.lookZ - focus!.ellaZ : sitting ? 0 : facingZ;
+    this.playerGroup.position.set(drawX, drawY, drawZ);
     const turn = Math.atan2(drawFX, drawFZ);
     const left = Math.atan2(Math.sin(turn - this.homeTurn), Math.cos(turn - this.homeTurn));
     this.homeTurn += left * (dt === 0 || inFocus ? 1 : Math.min(1, dt * 13));
@@ -891,7 +897,13 @@ export class MoRenderer {
       this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? speed / (speed > 1.7 ? HOME_STRIDE.run : HOME_STRIDE.walk) : 0.3)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
-      if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
+      if (sitting) {
+        this.ellaHome.applyMove('sit', this.idlePhase, dt);
+      } else if (lookOverride) {
+        const side = THREE.MathUtils.clamp((lookOverride[0] - drawX) * 0.65, -1, 1);
+        const height = THREE.MathUtils.clamp((lookOverride[1] - drawY) * 0.45, -0.3, 0.85);
+        this.ellaHome.applyLook('look', side, height, this.elapsedSec, dt);
+      } else if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
         const tx = inFocus ? focus!.lookX : nearestX!;
         const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
         const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
@@ -900,7 +912,7 @@ export class MoRenderer {
         this.ellaHome.applyMove(!moving ? 'ready' : speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
       }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
-      this.ellaHome.lookUp(inFocus ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
+      this.ellaHome.lookUp(inFocus || sitting ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
     }
     const camX = inFocus ? focus!.camX : x;
     const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : HOME_VIEW.up);
@@ -909,7 +921,7 @@ export class MoRenderer {
     const lookY = inFocus ? focus!.lookY : y + HOME_VIEW.aim;
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
-    this.houseView.sync(drawX, y, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY);
+    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
     this.homeFloor = floor;
@@ -929,6 +941,10 @@ export class MoRenderer {
 
   setSideView(v: boolean) {
     this.sideView = v;
+  }
+
+  drawHouseMirrorStroke(u0: number, v0: number, u1: number, v1: number) {
+    this.houseView.drawMirrorStroke(u0, v0, u1, v1);
   }
 
   resize(w: number, h: number) {

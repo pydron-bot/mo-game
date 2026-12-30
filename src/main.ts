@@ -45,7 +45,14 @@ import { MEMORY_BY_ID, OPENING_STORY_BEATS, SpoonRhythmTracker, type StoryBeatDe
 import { TutorialTracker, type InputDeviceKind } from './shell/tutorial';
 import { findLineById, resolveMemoryLine, uiText, type ResolvedDialogueLine } from './shell/words';
 import { type HouseFloorId, type HouseInteractive } from './house/data';
-import { ScooterLapTracker, findNearestInteractive, moveInHouse, nearestFreeSpot, roomAtPoint, updateStairFloor } from './house/geometry';
+import { ScooterLapTracker, findNearestInteractive, moveInHouse, nearestFreeSpot, roomAtPoint, updateStairFloor, wallBetween } from './house/geometry';
+import {
+  createInitialTouchState,
+  findNearestTouchRow,
+  stepHouseTouchState,
+  triggerHouseTouch,
+  type TouchActionRow,
+} from './house/interactions';
 import { renderHousePanel } from './house/ui';
 
 type ShellMode = 'title' | 'story' | 'memory' | 'house' | 'playing' | 'paused';
@@ -121,6 +128,11 @@ let houseFacingX = 0;
 let houseFacingZ = 1;
 let houseFloor: HouseFloorId = 'first';
 let houseNearest: HouseInteractive | null = null;
+let houseNearestTouch: TouchActionRow | null = null;
+const houseTouchState = createInitialTouchState();
+let houseLookTarget: [number, number, number] | null = null;
+let houseLookTimer = 0;
+let houseToastTimer = 0;
 let housePanelOpen = false;
 let houseFocusItemId: string | null = null;
 let houseReverseView = false;
@@ -195,6 +207,32 @@ const btnHouseNotebook = document.getElementById('btnHouseNotebook')!;
 const btnHouseBed = document.getElementById('btnHouseBed')!;
 const btnHouseExit = document.getElementById('btnHouseExit')!;
 const btnHouseAct = document.getElementById('btnHouseAct')!;
+const houseToastEl = document.getElementById('houseToast');
+
+function showHouseToast(msg: string) {
+  if (!houseToastEl || !msg) return;
+  houseToastEl.textContent = msg;
+  houseToastEl.style.opacity = '1';
+  houseToastTimer = 2.4;
+}
+
+function handleHouseInteract(fingerLocalX = 0) {
+  if (houseNearestTouch) {
+    const row = houseNearestTouch;
+    const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
+    if (res.sound) audio.houseSound(res.sound);
+    houseLookTarget = row.lookAt;
+    houseLookTimer = 1.1;
+    if (res.toast) showHouseToast(res.toast);
+    if (res.startDream) { startDream(true); return; }
+    if (res.openMirrorDraw) {
+      const mItem = findNearestInteractive(10.05, 4.7, 'upper', 2.0);
+      if (mItem) openHousePanel(mItem);
+    }
+    return;
+  }
+  if (houseNearest) openHousePanel(houseNearest);
+}
 
 const storyScreen = document.getElementById('storyScreen')!;
 const storyCap = document.getElementById('storyCap')!;
@@ -589,6 +627,7 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
     onChooseToy: (toy) => { shellSave.chosenToy = toy; persist(); },
     onSaveHatPaint: (url) => { shellSave.hatPaintDataUrl = url; persist(); },
     onBeatTap: () => audio.spoonTap(true),
+    onMirrorStroke: (u0, v0, u1, v1) => renderer.drawHouseMirrorStroke(u0, v0, u1, v1),
     onClose: () => { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); },
   });
   const closeBtn = document.createElement('button');
@@ -615,7 +654,7 @@ btnHouseTime.onclick = () => {
 btnHouseNotebook.onclick = () => openHousePanel('notebook');
 btnHouseBed.onclick = () => startDream(true);
 btnHouseExit.onclick = () => setShellMode('title');
-btnHouseAct.onclick = () => { if (houseNearest) openHousePanel(houseNearest); };
+btnHouseAct.onclick = () => handleHouseInteract();
 btnTitleSettings.onclick = () => optsDrawer.classList.toggle('show');
 btnTitleStory.onclick = () => openStory(true);
 btnStoryTap.onclick = () => advanceStory();
@@ -676,7 +715,7 @@ window.addEventListener('keydown', (e) => {
     if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); return; }
   }
   if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
-    if (houseNearest) openHousePanel(houseNearest);
+    if (houseNearestTouch || houseNearest) handleHouseInteract();
     return;
   }
   if (shellMode === 'story' || shellMode === 'memory') {
@@ -1002,12 +1041,22 @@ function frame(now: number) {
   }
 
   if (shellMode === 'house') {
+    if (houseToastTimer > 0) {
+      houseToastTimer = Math.max(0, houseToastTimer - dt);
+      if (houseToastTimer === 0 && houseToastEl) houseToastEl.style.opacity = '0';
+    }
+    if (houseLookTimer > 0) {
+      houseLookTimer = Math.max(0, houseLookTimer - dt);
+      if (houseLookTimer === 0) houseLookTarget = null;
+    }
+    stepHouseTouchState(houseTouchState, dt);
     if (!housePanelOpen) {
       const snap = inputMgr.poll(dt);
       const gp = sampleGamepad();
       const mx = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
       const mz = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
       const moving = Math.hypot(mx, mz) > 0.08;
+      if (moving && houseTouchState.sittingOnBed) houseTouchState.sittingOnBed = false;
       // A light touch walks, a full one trots: 1.2 and 2.4 m/s, what an eight-year-old does indoors.
       const push = Math.min(1, Math.hypot(mx, mz));
       const wanted = !moving ? 0 : push < 0.6 ? 1.2 : 2.4;
@@ -1027,6 +1076,7 @@ function frame(now: number) {
       const st = updateStairFloor(houseX, houseZ, houseFloor);
       houseFloor = st.floor;
       houseY = st.y;
+      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65);
       houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
       const roomName = roomAtPoint(houseX, houseZ, houseFloor);
       const lap = scooterLap.observe(roomName, dt);
@@ -1035,12 +1085,23 @@ function frame(now: number) {
         persist();
       }
       houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
-      btnHouseAct.classList.toggle('show', Boolean(houseNearest));
-      if (houseNearest) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? houseNearest.label : `${houseNearest.label} (E)`;
-      if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
+      const labelTarget = houseNearestTouch
+        ? (houseNearestTouch.id === 'bed_ella' && houseTouchState.sittingOnBed ? 'Dream' : houseNearestTouch.label)
+        : houseNearest?.label;
+      btnHouseAct.classList.toggle('show', Boolean(labelTarget));
+      if (labelTarget) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? labelTarget : `${labelTarget} (E)`;
+      if (snap.interactPressed && (houseNearestTouch || houseNearest)) handleHouseInteract();
+      renderer.syncHouse(
+        houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor,
+        houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
+        shellSave.learnedWords, houseTouchState, houseNearestTouch?.box ?? null, houseLookTarget,
+      );
     } else {
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
+      renderer.syncHouse(
+        houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor,
+        houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
+        shellSave.learnedWords, houseTouchState, null, houseLookTarget,
+      );
     }
     frames++;
     requestAnimationFrame(frame);
@@ -1127,9 +1188,24 @@ requestAnimationFrame(frame);
   openHouse: (floor: HouseFloorId = 'first', x = 9.8, z = 3.2) => openHouse(floor, x, z),
   houseMoveTo: (floor: HouseFloorId, x: number, z: number) => {
     houseFloor = floor; houseX = x; houseZ = z; houseY = 0;
+    houseNearestTouch = findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65);
     houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
-    renderer.syncHouse(houseX, houseY, houseZ, 0, 1, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
+    renderer.syncHouse(
+      houseX, houseY, houseZ, 0, 1, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0,
+      null, false, shellSave.learnedWords, houseTouchState, houseNearestTouch?.box ?? null, houseLookTarget,
+    );
   },
+  houseTriggerTouch: (id?: string, fingerLocalX = 0) => {
+    if (id) {
+      const r = triggerHouseTouch(houseTouchState, id, fingerLocalX);
+      if (r.sound) audio.houseSound(r.sound);
+      if (r.toast) showHouseToast(r.toast);
+      return r;
+    }
+    handleHouseInteract(fingerLocalX);
+    return { ...houseTouchState, counts: { ...houseTouchState.counts } };
+  },
+  houseTouchState: () => ({ ...houseTouchState, lamps: { ...houseTouchState.lamps }, counts: { ...houseTouchState.counts } }),
   houseOpenNotebook: () => openHousePanel('notebook'),
   houseOpenMirror: () => {
     const it = findNearestInteractive(10.05, 4.7, 'upper', 2.0);

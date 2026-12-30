@@ -36,6 +36,7 @@ export interface HousePanelContext {
   onChooseToy: (toy: string) => void;
   onSaveHatPaint: (dataUrl: string) => void;
   onBeatTap: () => void;
+  onMirrorStroke?: (u0: number, v0: number, u1: number, v1: number) => void;
   onClose: () => void;
 }
 
@@ -145,7 +146,14 @@ export function renderHousePanel(
       return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
     };
     canvas.onpointerdown = (e) => { drawing = true; pts = [getPt(e)]; canvas.setPointerCapture(e.pointerId); paintMirror(); };
-    canvas.onpointermove = (e) => { if (!drawing) return; pts.push(getPt(e)); paintMirror(); };
+    canvas.onpointermove = (e) => {
+      if (!drawing) return;
+      const p = getPt(e);
+      const prev = pts[pts.length - 1];
+      if (prev) ctx.onMirrorStroke?.(prev[0], prev[1], p[0], p[1]);
+      pts.push(p);
+      paintMirror();
+    };
     canvas.onpointerup = () => {
       if (!drawing) return;
       drawing = false;
