@@ -128,7 +128,7 @@ export function createMom(close = false) {
       m.color.setScalar(0.19);
     } else {
       knitMask(g);
-      applyBandedRimShader(m, light, { wear: { value: 0 }, shadowEdge: 0.066 });
+      applyBandedRimShader(m, light, { wear: { value: 0 } });
       m.colorNode = mix(vec3(1), texture(fabric, uv()).rgb, attribute('knit', 'float'));
     }
     const mesh = new T.SkinnedMesh(g, m);

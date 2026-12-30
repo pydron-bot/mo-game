@@ -105,8 +105,14 @@ try {
     if (mode === 'crowd') await save('crowd');
   }
   for (const [name, duration] of Object.entries(actions)) {
-    for (const phase of [0, 0.29, 0.5 - 1 / (60 * duration), 0.5])
-      await page.evaluate((a) => window.study.draw('scene', ...a), [phase * duration, name]);
+    // Look, walk and breathe return to centre halfway through the loop.
+    const peak = duration * (['look', 'walk', 'breathe'].includes(name) ? 0.25 : 0.5);
+    await page.evaluate(async ([action, end]) => {
+      for (const time of [0, end / 2, end - 1 / 60, end]) {
+        await new Promise(requestAnimationFrame);
+        await window.study.draw('scene', time, action);
+      }
+    }, [name, peak]);
     await save(name);
   }
   assert.equal(await page.evaluate(() => window.study.compiled()), 0);
