@@ -28,6 +28,8 @@ import {
 } from 'three/tsl';
 import { createChild, type Outfit } from './child/model';
 import { upwardGlance } from './child/gestures';
+import { createInteractions, type Interaction } from './child/interactions';
+import { createRide } from './child/ride';
 import { performer } from './child/perform';
 import { durations, type Action } from './child/score';
 import type { Move } from './moves';
@@ -150,6 +152,11 @@ export interface EllaActorHandle {
   applyMove(move: Move | 'sit', progress: number, dt: number, beat?: number): void;
   applyLook(mode: 'look' | 'talk', side: number, height: number, elapsed: number, dt: number): void;
   applyScooter(lean: number, speed: number, jumpY: number, dt: number): void;
+  /** Studio's real hand/reach moves (`src/people/child/interactions.ts`): palm/finger lands on `world`. */
+  beginHand(move: Interaction, world: T.Vector3): void;
+  stepHand(dt: number, world?: T.Vector3, travel?: number): void;
+  cancelHand(): void;
+  readonly handActive: Interaction | null;
   setCamera(camera: T.Camera | null): void;
   /** Chin, eyes and brows up toward a camera above her, 0 to 1. Call it after `applyMove`, every frame. */
   lookUp(amount: number): void;
@@ -195,6 +202,8 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
   }
 
   const perf = performer(actor);
+  const homeRide = outfit === 'hoodie' ? createRide(actor) : undefined;
+  const hand = createInteractions(actor, homeRide);
   const gearMesh = actor.group.getObjectByName('Hat and staff') as T.Object3D | undefined;
   const mats = new Set<T.Material>();
   actor.group.traverse((o) => {
@@ -353,6 +362,7 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       else actor.motion.reset();
     },
     applyScooter(lean, speed, jumpY, dt) {
+      if (hand.active) hand.cancel();
       const enteredScooter = !inScooter;
       if (enteredScooter) {
         inScooter = true;
@@ -401,6 +411,25 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
         clampScooterCloth(braking);
       }
     },
+    beginHand(move, world) {
+      inScooter = false;
+      modeBlend = 0;
+      hand.begin(move, world);
+    },
+    stepHand(dt, world, travel = 0) {
+      if (!hand.active) return;
+      hand.step(Math.min(0.05, Math.max(0, dt)), world, travel);
+    },
+    cancelHand() {
+      if (hand.active) {
+        snapshotBones();
+        modeBlend = 0.12;
+        hand.cancel();
+      }
+    },
+    get handActive() {
+      return hand.active;
+    },
     setCamera(camera) {
       activeCamera = camera;
       actor.group.userData.activeCamera = activeCamera;
@@ -421,6 +450,7 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
     },
     dispose() {
       if (!hasBuiltInFull) inkMesh?.geometry.dispose();
+      homeRide?.dispose();
       actor.dispose();
     },
   };

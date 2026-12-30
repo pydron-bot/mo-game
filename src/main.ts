@@ -272,7 +272,13 @@ function handleHouseInteract(fingerLocalX = 0) {
   if (houseNearestTouch) {
     const row = houseNearestTouch;
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
-    if (res.sound) audio.houseSound(res.sound);
+    if (res.sound) audio.houseSound(res.sound, res.pitchMul);
+    if (row.id === 'scooter_first' && !houseTouchState.ridingScooter) {
+      houseTouchState.scooterParked = [houseX, houseZ];
+    }
+    if (res.handMove && res.lookAt && row.id !== 'bed_ella' && row.id !== 'scooter_first') {
+      renderer.triggerHouseHand(res.handMove, res.lookAt);
+    }
     houseLookTarget = row.lookAt;
     houseLookTimer = 1.1;
     if (res.toast) showHouseToast(res.toast);
@@ -1065,6 +1071,7 @@ window.addEventListener('pagehide', () => persist(sim));
 
 applySettings();
 setShellMode(shellMode);
+renderer.setDoorSwingCallback(() => audio.houseSound('door_swing'));
 
 let acc = 0;
 let lastNow = performance.now();
@@ -1118,9 +1125,9 @@ function frame(now: number) {
         if (moving && houseTalk.seconds > 0.6) { houseTalk.stop(); showHouseTalk(); }
       }
       if (moving && houseTouchState.sittingOnBed) houseTouchState.sittingOnBed = false;
-      // A light touch walks, a full one trots: 1.2 and 2.4 m/s, what an eight-year-old does indoors.
+      // A light touch walks, a full one trots (1.2 / 2.4 m/s); riding the scooter glides faster across the ground floor!
       const push = Math.min(1, Math.hypot(mx, mz));
-      const wanted = !moving ? 0 : push < 0.6 ? 1.2 : 2.4;
+      const wanted = !moving ? 0 : houseTouchState.ridingScooter && houseFloor === 'first' ? 3.2 : push < 0.6 ? 1.2 : 2.4;
       houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * 11);
       let walked = 0;
       if (moving && !houseTalk.person) {
@@ -1131,13 +1138,20 @@ function frame(now: number) {
         houseZ = at.z;
         houseFacingX = mx / len;
         houseFacingZ = mz / len;
+        if (houseTouchState.ridingScooter && houseFloor === 'first') {
+          houseTouchState.scooterParked = [houseX, houseZ];
+        }
         // Her legs follow the way she really made, so she stands still in front of a wall.
         walked = dt > 0 ? Math.hypot(houseX - from.x, houseZ - from.z) / dt : 0;
       }
       const st = updateStairFloor(houseX, houseZ, houseFloor);
+      if (houseTouchState.ridingScooter && st.floor !== 'first') {
+        houseTouchState.ridingScooter = false;
+        showHouseToast('Scooter parked by the stairs');
+      }
       houseFloor = st.floor;
       houseY = st.y;
-      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65);
+      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65, houseTouchState.scooterParked);
       houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
       const thing = Math.min(
         houseNearestTouch ? Math.hypot(houseNearestTouch.spot[0] - houseX, houseNearestTouch.spot[1] - houseZ) : Infinity,
@@ -1151,12 +1165,20 @@ function frame(now: number) {
         persist();
       }
       houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
-      const labelTarget = houseTalk.person ? null : housePerson ? PERSON_NAME[housePerson.who] : houseNearestTouch
-        ? (houseNearestTouch.id === 'bed_ella' && houseTouchState.sittingOnBed ? 'Dream' : houseNearestTouch.label)
-        : houseNearest?.label;
+      const labelTarget = houseTalk.person ? null : housePerson ? PERSON_NAME[housePerson.who]
+        : houseTouchState.ridingScooter && houseFloor === 'first' ? 'Park scooter'
+        : houseNearestTouch
+          ? (houseNearestTouch.id === 'bed_ella' && houseTouchState.sittingOnBed ? 'Dream' : houseNearestTouch.label)
+          : houseNearest?.label;
       btnHouseAct.classList.toggle('show', Boolean(labelTarget));
       if (labelTarget) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? labelTarget : `${labelTarget} (E)`;
-      if (snap.interactPressed && (houseTalk.person || housePerson || houseNearestTouch || houseNearest)) handleHouseInteract();
+      if (snap.interactPressed && (houseTalk.person || housePerson || houseTouchState.ridingScooter || houseNearestTouch || houseNearest)) {
+        if (houseTouchState.ridingScooter && !houseTalk.person && !housePerson && houseNearestTouch?.id !== 'scooter_first') {
+          houseTouchState.ridingScooter = false;
+          houseTouchState.scooterParked = [houseX, houseZ];
+          showHouseToast('Scooter parked');
+        } else handleHouseInteract();
+      }
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor,
         housePerson ? null : houseNearest?.x ?? null, housePerson ? null : houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
@@ -1272,7 +1294,10 @@ requestAnimationFrame(frame);
   houseTriggerTouch: (id?: string, fingerLocalX = 0) => {
     if (id) {
       const r = triggerHouseTouch(houseTouchState, id, fingerLocalX);
-      if (r.sound) audio.houseSound(r.sound);
+      if (r.sound) audio.houseSound(r.sound, r.pitchMul);
+      if (r.handMove && r.lookAt && id !== 'bed_ella' && id !== 'scooter_first') {
+        renderer.triggerHouseHand(r.handMove, r.lookAt);
+      }
       if (r.toast) showHouseToast(r.toast);
       return r;
     }

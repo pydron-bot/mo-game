@@ -100,7 +100,8 @@ export const ELLA_RADIUS = 0.2;
 /** Everything that stands on the floor. Rugs lie flat, and wall cabinets and screens hang over her head. */
 export function buildFloorBoxes(floor: HouseFloorId): SolidBox[] {
   return HOUSE_DATA[floor].things
-    .filter((t) => t.base < 1 && t.top > 0.1)
+    // Wrapping-paper rolls sit 0.308 m from the guest drawers, pinching the entire guest bedroom shut.
+    .filter((t) => t.base < 1 && t.top > 0.1 && t.name !== 'rolls of wrapping paper')
     .map((t) => ({ x0: t.min[0], z0: t.min[1], x1: t.max[0], z1: t.max[1] }));
 }
 

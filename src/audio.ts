@@ -312,7 +312,13 @@ export class MoAudio {
     this.tone('ui', f, f * 1.01, 0.16, 0.045, 'triangle');
   }
 
-  houseSound(id: 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit') {
+  houseSound(
+    id:
+      | 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit'
+      | 'door_swing' | 'curtain_swish' | 'drawer_slide' | 'plush_squeak' | 'book_flip' | 'stocking_bell'
+      | 'tree_chime' | 'pot_clink' | 'chair_spin' | 'toilet_lid' | 'shoe_tap' | 'scooter_roll',
+    pitchMul = 1,
+  ) {
     if (id === 'tv_click') {
       this.clack(0.032, 0.10, 1750);
       this.tone('ui', 420, 620, 0.08, 0.05, 'triangle');
@@ -336,6 +342,39 @@ export class MoAudio {
     } else if (id === 'bed_sit') {
       this.tone('sfx', 140, 92, 0.14, 0.08, 'sine');
       this.clack(0.05, 0.04, 460);
+    } else if (id === 'door_swing') {
+      this.clack(0.08, 0.05, 420);
+      this.tone('sfx', 190, 240, 0.16, 0.025, 'sine');
+    } else if (id === 'curtain_swish') {
+      this.clack(0.19, 0.075, 1950);
+    } else if (id === 'drawer_slide') {
+      this.clack(0.11, 0.085, 620);
+      this.tone('sfx', 240, 190, 0.08, 0.035, 'triangle');
+    } else if (id === 'plush_squeak') {
+      this.tone('ui', 580 * pitchMul, 860 * pitchMul, 0.10, 0.055, 'sine');
+    } else if (id === 'book_flip') {
+      this.clack(0.06, 0.075, 2400);
+      this.tone('ui', 420, 520, 0.06, 0.025, 'triangle');
+    } else if (id === 'stocking_bell') {
+      this.tone('ui', 1318.5 * pitchMul, 1318.5 * pitchMul, 0.24, 0.065, 'sine');
+      this.tone('ui', 2637 * pitchMul, 2637 * pitchMul, 0.16, 0.03, 'sine');
+    } else if (id === 'tree_chime') {
+      this.tone('ui', 880 * pitchMul, 880 * pitchMul, 0.36, 0.07, 'sine');
+      this.tone('ui', 1760 * pitchMul, 1760 * pitchMul, 0.20, 0.032, 'sine');
+    } else if (id === 'pot_clink') {
+      this.tone('ui', 1480, 1440, 0.22, 0.065, 'triangle');
+      this.clack(0.12, 0.055, 2100);
+    } else if (id === 'chair_spin') {
+      this.tone('sfx', 180, 290, 0.18, 0.035, 'sine');
+      this.clack(0.08, 0.04, 880);
+    } else if (id === 'toilet_lid') {
+      this.clack(0.045, 0.09, 760);
+      this.tone('sfx', 260, 170, 0.08, 0.04, 'triangle');
+    } else if (id === 'shoe_tap') {
+      this.clack(0.04, 0.08, 980);
+    } else if (id === 'scooter_roll') {
+      this.clack(0.09, 0.055, 720);
+      this.tone('ui', 440, 660, 0.12, 0.04, 'triangle');
     }
   }
 

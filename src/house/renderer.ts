@@ -332,9 +332,8 @@ function buildFloorMesh(
           } else if (closed) {
             put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#ebe7e0');
             put(o.to - 0.16, o.to - 0.1, 0.96, 1.02, '#c9b27a', false, undefined, th + 0.07);
-          } else {
-            put(o.from + 0.03, o.from + 0.14, 0.02, doorH, '#ede8df');
           }
+          // Walkable interior doors are animated swinging leaves inside `touchRig.ts` (`b2Solid*`).
         }
         over(() => put(o.from, o.to, doorH, ceil, wCol));
       }
@@ -979,6 +978,7 @@ export class HouseView {
     touchState?: HouseTouchState,
     activeTouchBox: TouchBox | null = null,
     openView = true,
+    onDoorSwing?: () => void,
   ) {
     this.activeFloor = floor;
     this.firstGroup.visible = floor === 'first';
@@ -1038,7 +1038,7 @@ export class HouseView {
     }
 
     if (touchState) {
-      this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, openView);
+      this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, openView, onDoorSwing);
     }
   }
 

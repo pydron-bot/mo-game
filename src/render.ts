@@ -19,6 +19,7 @@ import {
 } from 'fresnel-engine';
 import { fx, silhouetteRimFeature, toNodeMaterial } from 'fresnel-engine/webgpu';
 import { createEllaActor, type EllaActorHandle } from './people/childAdapter';
+import type { Interaction } from './people/child/interactions';
 import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
@@ -188,6 +189,10 @@ export class MoRenderer {
   private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
   private readonly homeAim = new THREE.Vector3();
+  private homeHandTimer = 0;
+  private readonly homeHandTarget = new THREE.Vector3();
+  private homeScooterTravel = 0;
+  private onDoorSwing?: () => void;
   private houseMode = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
   private savedVis = new Map<THREE.Object3D, boolean>();
@@ -840,6 +845,17 @@ export class MoRenderer {
   }
   private houseTalk: { person: HousePersonRow; line: TalkLine } | null = null;
 
+  setDoorSwingCallback(fn: () => void) {
+    this.onDoorSwing = fn;
+  }
+
+  triggerHouseHand(move: Interaction, world: [number, number, number]) {
+    if (!this.ellaHome) return;
+    this.homeHandTarget.set(world[0], world[1], world[2]);
+    this.homeHandTimer = move === 'trace' ? 1.8 : move === 'hug' || move === 'toss' ? 1.25 : 0.95;
+    this.ellaHome.beginHand(move, this.homeHandTarget);
+  }
+
   syncHouse(
     x: number,
     y: number,
@@ -861,6 +877,8 @@ export class MoRenderer {
   ) {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
+    const nearWasher = Boolean(touchState && touchState.washerMode !== 'off' && floor === 'first' && Math.hypot(x - 1.38, z - 4.82) < 1.45);
+    const autoFocus = touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : nearWasher ? 'laundry_washer' : null;
     const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
     const view = talk ? talkView(talk.person, x, z, this.camera.aspect) : null;
     const focus = view
@@ -868,9 +886,10 @@ export class MoRenderer {
           floor, ellaX: x, ellaZ: z, lookX: view.look[0], lookY: view.look[1], lookZ: view.look[2],
           camX: view.camera[0], camY: view.camera[1], camZ: view.camera[2],
         }
-      : getHouseCameraFocus(focusItemId ?? (touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : null));
+      : getHouseCameraFocus(focusItemId ?? autoFocus);
     const inFocus = Boolean(focus && focus.floor === floor);
     const sitting = Boolean(touchState?.sittingOnBed && floor === 'upper' && !moving && !inFocus);
+    const riding = Boolean(touchState?.ridingScooter && floor === 'first' && !inFocus && !sitting);
     // When camera swings close to a back-facing object, Ella steps cleanly to the side so she never blocks it!
     const drawX = inFocus ? focus!.ellaX : sitting ? 10.22 : x;
     const drawZ = inFocus ? focus!.ellaZ : sitting ? 1.40 : z;
@@ -887,25 +906,41 @@ export class MoRenderer {
       this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? speed / (speed > 1.7 ? HOME_STRIDE.run : HOME_STRIDE.walk) : 0.3)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
-      if (talk) {
-        // She faces the person, and looks up at those who stand.
-        this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt);
-      } else if (sitting) {
-        this.ellaHome.applyMove('sit', this.idlePhase, dt);
-      } else if (lookOverride) {
-        const side = THREE.MathUtils.clamp((lookOverride[0] - drawX) * 0.65, -1, 1);
-        const height = THREE.MathUtils.clamp((lookOverride[1] - drawY) * 0.45, -0.3, 0.85);
-        this.ellaHome.applyLook('look', side, height, this.elapsedSec, dt);
-      } else if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
-        const tx = inFocus ? focus!.lookX : nearestX!;
-        const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
-        const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
-        this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
+      if (moving && this.homeHandTimer > 0 && !riding && this.ellaHome.handActive !== 'scooter') {
+        this.homeHandTimer = 0;
+        this.ellaHome.cancelHand();
+      }
+      if (riding) {
+        this.homeScooterTravel += speed * dt;
+        this.homeHandTarget.set(drawX + drawFX * 0.32, 0.78, drawZ + drawFZ * 0.32);
+        if (this.ellaHome.handActive !== 'scooter') this.ellaHome.beginHand('scooter', this.homeHandTarget);
+        this.ellaHome.stepHand(dt, this.homeHandTarget, this.homeScooterTravel);
+      } else if (this.homeHandTimer > 0 && this.ellaHome.handActive && !talk && !sitting) {
+        if (this.ellaHome.handActive === 'scooter') this.ellaHome.cancelHand();
+        this.homeHandTimer = Math.max(0, this.homeHandTimer - dt);
+        this.ellaHome.stepHand(dt, this.homeHandTarget);
+        if (this.homeHandTimer === 0) this.ellaHome.cancelHand();
       } else {
-        this.ellaHome.applyMove(!moving ? 'ready' : speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
+        if (this.ellaHome.handActive) this.ellaHome.cancelHand();
+        if (talk) {
+          this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt);
+        } else if (sitting) {
+          this.ellaHome.applyMove('sit', this.idlePhase, dt);
+        } else if (lookOverride) {
+          const side = THREE.MathUtils.clamp((lookOverride[0] - drawX) * 0.65, -1, 1);
+          const height = THREE.MathUtils.clamp((lookOverride[1] - drawY) * 0.45, -0.3, 0.85);
+          this.ellaHome.applyLook('look', side, height, this.elapsedSec, dt);
+        } else if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
+          const tx = inFocus ? focus!.lookX : nearestX!;
+          const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
+          const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
+          this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
+        } else {
+          this.ellaHome.applyMove(!moving ? 'ready' : speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
+        }
       }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
-      this.ellaHome.lookUp(inFocus || sitting ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
+      this.ellaHome.lookUp(inFocus || sitting || riding || this.homeHandTimer > 0 ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
     }
     const camX = inFocus ? focus!.camX : x;
     const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : HOME_VIEW.up);
@@ -914,7 +949,7 @@ export class MoRenderer {
     const lookY = inFocus ? focus!.lookY : y + HOME_VIEW.aim;
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
-    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk));
+    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk), this.onDoorSwing);
     this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line } : null);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;

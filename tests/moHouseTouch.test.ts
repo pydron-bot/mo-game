@@ -44,15 +44,15 @@ describe('Job 226 Batch 1 · data-driven house touch interactions', () => {
 
   it('keeps every standing spot free and reachable by walking from the kitchen', () => {
     const places = reachablePlaces();
+    const bad: string[] = [];
     for (const row of HOUSE_TOUCH_ROWS) {
-      expect(isFreeSpot(row.spot[0], row.spot[1], row.floor), `${row.id} spot blocked`).toBe(true);
-      const near = findNearestTouchRow(row.spot[0], row.spot[1], row.floor, wallBetween, 1.65);
-      expect(near, `${row.id} unreachable from own spot`).not.toBeNull();
-      const canWalk = places.some(
-        (p) => p.floor === row.floor && Math.hypot(p.x - row.spot[0], p.z - row.spot[1]) <= 0.45 && !wallBetween(p.x, p.z, row.spot[0], row.spot[1], row.floor),
-      );
-      expect(canWalk, `${row.id} unreachable walking from kitchen`).toBe(true);
+      if (!isFreeSpot(row.spot[0], row.spot[1], row.floor)) bad.push(`${row.id}:blocked`);
+      else if (!findNearestTouchRow(row.spot[0], row.spot[1], row.floor, wallBetween, 1.65)) bad.push(`${row.id}:no-nearest`);
+      else if (!places.some((p) => p.floor === row.floor && Math.hypot(p.x - row.spot[0], p.z - row.spot[1]) <= 0.45 && !wallBetween(p.x, p.z, row.spot[0], row.spot[1], row.floor))) {
+        bad.push(`${row.id}:unreachable`);
+      }
     }
+    expect(bad).toEqual([]);
   });
 
   it('triggers every Batch-1 thing synchronously with toggles and 3rd-time surprises', () => {
@@ -116,5 +116,63 @@ describe('Job 226 Batch 1 · data-driven house touch interactions', () => {
     expect(b1.startDream).toBeUndefined();
     const b2 = triggerHouseTouch(st, 'bed_ella');
     expect(b2.startDream).toBe(true);
+  });
+
+  it('triggers every Batch-2 thing with hand moves, plush cycle, chair spin, chimes & scooter toggle', () => {
+    const st = createInitialTouchState();
+
+    // Every row has a valid Studio handMove
+    for (const row of HOUSE_TOUCH_ROWS) {
+      expect(row.handMove.length).toBeGreaterThan(0);
+    }
+
+    // Curtains & drawers
+    expect(triggerHouseTouch(st, 'curtain_table').handMove).toBe('pull');
+    expect(st.curtains.table).toBe(true);
+    expect(triggerHouseTouch(st, 'curtain_ella').handled).toBe(true);
+    expect(st.curtains.ella).toBe(true);
+    triggerHouseTouch(st, 'drawer_parents');
+    triggerHouseTouch(st, 'drawer_ella');
+    triggerHouseTouch(st, 'drawer_guest');
+    triggerHouseTouch(st, 'cupboard_laundry');
+    expect(st.drawers).toEqual({ parents: true, ella: true, guest: true, laundry: true });
+
+    // Plush cycle: hug -> toss -> put back
+    expect(triggerHouseTouch(st, 'plush_dumpling').handMove).toBe('hug');
+    expect(st.plush.dumpling).toBe('hug');
+    expect(triggerHouseTouch(st, 'plush_dumpling').handMove).toBe('toss');
+    expect(st.plush.dumpling).toBe('tossed');
+    expect(triggerHouseTouch(st, 'plush_dumpling').handMove).toBe('pickup');
+    expect(st.plush.dumpling).toBe('home');
+
+    // Books, stockings, ringing trees, pot lid
+    triggerHouseTouch(st, 'books_living');
+    triggerHouseTouch(st, 'books_upperhall');
+    expect(st.booksOut).toEqual({ living: true, upperhall: true });
+    triggerHouseTouch(st, 'stockings_living');
+    expect(st.stockingWave).toBeGreaterThan(1);
+    expect(triggerHouseTouch(st, 'tree_dining').sound).toBe('tree_chime');
+    expect(st.treeTimers.tree_dining).toBeGreaterThan(1);
+    triggerHouseTouch(st, 'pot_kitchen');
+    expect(st.potLidOpen).toBe(true);
+
+    // Spinning office chairs
+    triggerHouseTouch(st, 'chair_table_l');
+    triggerHouseTouch(st, 'chair_table_r');
+    stepHouseTouchState(st, 0.2);
+    expect(st.chairSpin.left).toBeGreaterThan(0.5);
+    expect(st.chairSpin.right).toBeLessThan(-0.5);
+
+    // Toilet lids, shoe rack, scooter
+    triggerHouseTouch(st, 'toilet_down');
+    triggerHouseTouch(st, 'toilet_up');
+    triggerHouseTouch(st, 'toilet_hallbath');
+    expect(st.toiletOpen).toEqual({ down: true, up: true, hallbath: true });
+    triggerHouseTouch(st, 'shoes_laundry');
+    expect(st.shoesTidy).toBe(false);
+    triggerHouseTouch(st, 'scooter_first');
+    expect(st.ridingScooter).toBe(true);
+    triggerHouseTouch(st, 'scooter_first');
+    expect(st.ridingScooter).toBe(false);
   });
 });

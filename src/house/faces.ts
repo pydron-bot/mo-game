@@ -96,6 +96,20 @@ export const HOUSE_BACK_FOCUS: Record<string, HouseCameraFocus> = {
     ellaZ: 3.35,
     face: 'back',
   },
+  /** Side-angle peek inside laundry room so the spinning front-loader drum is never viewed edge-on! */
+  laundry_washer: {
+    id: 'laundry_washer',
+    floor: 'first',
+    lookX: 0.98,
+    lookY: 0.48,
+    lookZ: 4.70,
+    camX: 1.78,
+    camY: 0.90,
+    camZ: 5.26,
+    ellaX: 1.44,
+    ellaZ: 4.30,
+    face: 'right',
+  },
 };
 
 export function findHouseThing(floor: HouseFloorId, name: string): HouseThing | undefined {
