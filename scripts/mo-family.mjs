@@ -2,7 +2,7 @@ import { createServer } from 'vite';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+
 import assert from 'node:assert/strict';
 const { launchGpuBrowser } = await import(
   pathToFileURL(resolve(process.argv[2], 'scripts/headless-gpu.mjs')).href
@@ -65,14 +65,7 @@ try {
     differences.every((n) => n > 0.025),
     'repeated turn frames',
   );
-  const source = process.env.FAMILY_SHEET;
-  await page.locator('input').setInputFiles(
-    source || {
-      name: 'family.jpg',
-      mimeType: 'image/jpeg',
-      buffer: execFileSync('git', ['show', 'ecd106d1:docs/art/family.jpg']),
-    },
-  );
+  await page.locator('#pairs').tap();
   await page.waitForFunction(() => window.study.loaded() && document.querySelector('p').dataset.ready === 'pairs');
   await save('pairs');
   await page.locator('#lines').tap();

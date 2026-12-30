@@ -132,3 +132,22 @@ it.each([true, false])(
     }
   },
 );
+
+it('keeps both feet planted for the bench and different cushion heights', () => {
+  const m = createMom();
+  try {
+    const b = m.bones;
+    const feet = [b.footL, b.footR];
+    const ankles = feet.map((foot) => foot.getWorldPosition(new T.Vector3()).y);
+    for (const height of [0.415, 0.45, 0.48]) {
+      for (const t of [0, 0.625, 1.875]) {
+        m.pose('sit', t, height);
+        expect(b.thighL.getWorldPosition(new T.Vector3()).y).toBeCloseTo(height + 0.072, 5);
+        feet.forEach((foot, i) => expect(foot.getWorldPosition(new T.Vector3()).y).toBeCloseTo(ankles[i], 5));
+      }
+    }
+    expect(() => m.pose('sit', 0, NaN)).toThrow(RangeError);
+  } finally {
+    m.dispose();
+  }
+});

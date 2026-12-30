@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import type { Mother } from './model';
 
-// Normalized 200 x 200 crops of the illustrated family sheet ecd106d1.
+// Normalized 200 x 200 crops of the illustrated family sheet 2da6e2eb.
 // Left/right are page directions in the frontal drawing. Coordinates are
 // hand picked once. A turn changes the projected mesh points, never the targets.
 const targets = [

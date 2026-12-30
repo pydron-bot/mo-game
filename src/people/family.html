@@ -37,8 +37,7 @@
       margin: 0 auto;
     }
     button,
-    select,
-    label {
+    select {
       border: 1px solid #d3bbae;
       border-radius: 10px;
       color: inherit;
@@ -52,14 +51,8 @@
       color: white;
     }
     button:focus-visible,
-    label:focus-within {
+    select:focus-visible {
       outline: 3px solid #27737a;
-    }
-    label input {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
     }
     p {
       margin: 12px;
@@ -70,7 +63,6 @@
     <h1>Mom</h1>
     <button id="pairs">Portraits</button><button id="turn">Turn</button><button id="scene">With Ella</button
     ><button id="lines" aria-pressed="false">Contours</button>
-    <label>Load drawing<input type="file" accept="image/jpeg,image/png" /></label>
     <select aria-label="Movement"></select>
   </header>
   <main>

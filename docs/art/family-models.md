@@ -5,18 +5,16 @@
 From the game checkout, use the engine pinned in package.json. Run `npm run engine`, `npm ci` and `npm run dev`. Open [/src/people/family.html](../../src/people/family.html) on the dev server. Add `?phone&webgl` to inspect the play mesh with WebGL 2.
 
 - **Turn** shows eight separate renders of the same rig from left profile to right profile.
-- **Load drawing** opens the family's illustrated model sheet locally. Use the version below for these crop coordinates. **Contours** draws the same cyan guides on both sides of each pair. Look at the jawline, eyes, clip and smile. The small profile comes from the full-length figure. The six pairs show front, three quarters, profile, looking up, reverse profile and back. The sheet has three independent face drawings. The fourth pair repeats the three-quarter drawing and the fifth mirrors the profile for proportions. The barrette stays on its own side of the model.
-- **With Ella** plays the selected motion. The two rigs share a floor and a metre scale. Mom stands about 1.66 m tall and Ella about 1.28 m. The seated pose assumes a 35 cm drop at the hips. No furniture is loaded.
+- **Portraits** automatically opens the approved sheet in `docs/art/family.jpg` (2da6e2eb). Open `/src/people/family.html?pairs` to go straight to this view. **Contours** draws the same cyan guides on both sides of each pair. Look at the jawline, eyes, clip and smile. The small profile comes from the full-length figure. The six pairs show front, three quarters, profile, looking up, reverse profile and back. The sheet has three independent face drawings. The fourth pair repeats the three-quarter drawing and the fifth mirrors the profile for proportions. The barrette stays on its own side of the model.
+- **With Ella** plays the selected motion. The two rigs share a floor and a metre scale. Mom stands about 1.66 m tall and Ella about 1.28 m. The seated pose uses the dining bench top from `docs/house.json`. The isolated study leaves the furniture out so the feet and hem stay visible. When calling `mom.pose('sit', seconds, seatTop)`, pass the seat surface height in metres above the floor. The highest point of a chair can be its backrest.
 
 ```sh
-git fetch origin feat/family-studies
-git show ecd106d1:docs/art/family.jpg > /tmp/family.jpg
 npm test -- tests/moMom.test.ts
 ROADMAP_SHOTS=/tmp/mom-close node scripts/mo-family.mjs "$ENGINE"
 ROADMAP_SHOTS=/tmp/mom-play node scripts/mo-family.mjs "$ENGINE" --webgl --phone
 ```
 
-Set `ENGINE` to a Fresnel checkout containing the headless browser helper. The script reads the sheet from the fetched commit, or from `FAMILY_SHEET` if set. It writes local snapshots of the comparisons, eight views, each action and the four-person load check. That check uses two extra, independent play instances of Mom alongside Mom and Ella. It counts drawn triangles and draws against an empty frame and watches for pipeline creation after warm-up. A software browser can check rendering and workload but cannot predict device frame rates.
+Set `ENGINE` to a Fresnel checkout containing the headless browser helper. It writes local snapshots of the comparisons, eight views, each action and the four-person load check. That check uses two extra, independent play instances of Mom alongside Mom and Ella. It counts drawn triangles and draws against an empty frame and watches for pipeline creation after warm-up. A software browser can check rendering and workload but cannot predict device frame rates.
 
 ## Reading the contour check
 

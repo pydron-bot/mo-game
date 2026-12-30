@@ -4,6 +4,10 @@ import { createMom } from './model';
 import { measureFace } from './fit';
 import { actions, type Action } from './movement';
 
+import house from '../../../docs/house.json';
+const bench = house.first.things.find((t) => t.name === 'dark bench');
+if (!bench) throw Error('Missing seat for the family study');
+const seatTop = bench.top;
 const params = new URLSearchParams(location.search);
 const renderer = new T.WebGPURenderer({ antialias: true, forceWebGL: params.has('webgl') });
 const close = !params.has('phone');
@@ -59,11 +63,11 @@ let lastTick = -1,
 function advance(move: Action, u: number) {
   const tick = Math.round(u * 60);
   if (lastMove !== move || lastTick < 0 || tick < lastTick || tick - lastTick > 6) {
-    mom.pose(move, tick / 60);
+    mom.pose(move, tick / 60, seatTop);
     mom.motion.reset();
   } else {
     for (let j = lastTick + 1; j <= tick; j++) {
-      mom.pose(move, j / 60);
+      mom.pose(move, j / 60, seatTop);
       mom.motion.step(1 / 60);
     }
   }
@@ -99,7 +103,7 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
       for (const [i, actor] of extras.entries()) {
         actor.group.position.x = i === 0 ? -0.953 : 0.985;
         actor.group.rotation.y = i === 0 ? 0.42 : -0.37;
-        actor.pose(move, u + i * 0.47);
+        actor.pose(move, u + i * 0.47, seatTop);
         if (!u) actor.motion.reset();
         else actor.motion.step(1 / 60);
       }
@@ -134,19 +138,14 @@ async function draw(mode = 'pairs', u = 0, move: Action = 'mug') {
     if (!turn) {
       ctx.fillStyle = '#fff4e4';
       ctx.fillRect(x, y, w, h);
-      if (sketch.naturalWidth) {
-        ctx.save();
-        if (i === 4) {
-          ctx.translate(2 * x + w, 0);
-          ctx.scale(-1, 1);
-        }
-        ctx.drawImage(sketch, cx - sw / 2, sy, sw, sw, x, y, w, h);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#643d32';
-        ctx.font = '22px system-ui';
-        ctx.fillText('Load family.jpg', x + 24, y + h / 2);
+
+      ctx.save();
+      if (i === 4) {
+        ctx.translate(2 * x + w, 0);
+        ctx.scale(-1, 1);
       }
+      ctx.drawImage(sketch, cx - sw / 2, sy, sw, sw, x, y, w, h);
+      ctx.restore();
     }
     ctx.drawImage(renderer.domElement, x + (turn ? 0 : w), y);
     if (!turn && i < 5) samples.push(measure(i));
@@ -197,9 +196,7 @@ async function show(mode: string) {
     document.getElementById(id)!.setAttribute('aria-pressed', String(mode === id));
   status.textContent =
     mode === 'pairs'
-      ? sketch.naturalWidth
-        ? 'Front · three quarters · profile · up · reverse · back. The tilt repeats the three-quarter drawing. The reverse mirrors the profile. Blue marks the drawing, gold marks the model.'
-        : 'Choose family.jpg for the drawing and fixed contours.'
+      ? 'Front · three quarters · profile · up · reverse · back. The tilt repeats the three-quarter drawing. The reverse mirrors the profile. Blue marks the drawing, gold marks the model.'
       : mode === 'scene'
         ? 'Ella and Mom at the same scale. Choose a movement above.'
         : 'One rig from −90° to +90°.';
@@ -219,20 +216,10 @@ document.getElementById('lines')!.onclick = (e) => {
   (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(line));
   show('pairs');
 };
-document.querySelector('input')!.onchange = async (e) => {
-  const file = (e.currentTarget as HTMLInputElement).files?.[0];
-  if (!file) return;
-  const url = URL.createObjectURL(file);
-  try {
-    sketch.src = url;
-    await sketch.decode();
-    show('pairs');
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-};
+sketch.src = new URL('../../../docs/art/family.jpg', import.meta.url).href;
+await sketch.decode();
 await draw(extras.length ? 'crowd' : 'scene', 0, 'mug');
-await show('turn');
+await show(params.has('pairs') ? 'pairs' : 'turn');
 if (params.has('check')) {
   const backend = renderer.backend as unknown as {
     isWebGPUBackend?: boolean;
