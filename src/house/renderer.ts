@@ -10,6 +10,7 @@
  *   - Glowing gold ring highlights the nearest interactive thing within touch reach
  */
 import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId, type HouseThing } from './data';
 import { faceDir, normalizeFaces } from './faces';
 import {
@@ -105,6 +106,17 @@ interface FoldingWall {
   z: number;
   x0: number;
   x1: number;
+  floor: HouseFloorId;
+  curOpacity: number;
+}
+
+interface OccluderItem {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshLambertNodeMaterial;
+  cx: number;
+  cz: number;
+  hx: number;
+  hz: number;
   floor: HouseFloorId;
   curOpacity: number;
 }
@@ -525,6 +537,7 @@ function buildFloorMesh(
     glow: THREE.Material;
   },
   foldList: FoldingWall[],
+  occluders: OccluderItem[],
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = `house-floor-${floor}`;
@@ -622,10 +635,10 @@ function buildFloorMesh(
         put(o.from, o.to, 0.9, 0.97, '#3a2320', false, staticBatch);
       } else if (o.kind === 'window') {
         put(o.from, o.to, 0, 0.78, wCol);
-        // Window sash frame + center mullion
-        put(o.from, o.to, 0.75, 0.81, '#e8e2d8', false, staticBatch);
+        // Window sash frame + center mullion move cleanly with their wall batch (no stray posts!).
+        put(o.from, o.to, 0.75, 0.81, '#e8e2d8');
         put(o.from, o.to, 0.78, 2.02, '#a7cce2', true);
-        put((o.from + o.to) * 0.5 - 0.02, (o.from + o.to) * 0.5 + 0.02, 0.78, 2.02, '#f2eee8', false, staticBatch);
+        put((o.from + o.to) * 0.5 - 0.02, (o.from + o.to) * 0.5 + 0.02, 0.78, 2.02, '#f2eee8');
         put(o.from, o.to, 2.02, ceil, wCol);
         // Warm string fairy lights draped across exterior-side bay windows!
         if (floor === 'first' && o.to - o.from > 1.2) {
@@ -641,13 +654,13 @@ function buildFloorMesh(
           }
         }
       } else if (o.kind === 'glassdoor' || o.kind === 'sidelight') {
-        put(o.from, o.from + 0.05, 0.02, doorH, '#e8e2d8', false, staticBatch);
-        put(o.to - 0.05, o.to, 0.02, doorH, '#e8e2d8', false, staticBatch);
+        put(o.from, o.from + 0.05, 0.02, doorH, '#e8e2d8');
+        put(o.to - 0.05, o.to, 0.02, doorH, '#e8e2d8');
         put(o.from, o.to, 0.02, doorH, '#b8d7ea', true);
         put(o.from, o.to, doorH, ceil, wCol);
       } else if (o.kind === 'lockeddoor') {
-        // Storage room door stays completely plain and unremarkable!
-        put(o.from, o.to, 0.02, doorH, '#ebe7e0', false, staticBatch);
+        // Storage room door stays completely plain and unremarkable, fading cleanly with its wall.
+        put(o.from, o.to, 0.02, doorH, '#ebe7e0');
         put(o.from, o.to, doorH, ceil, wCol);
       } else if (o.kind === 'garagedoor') {
         put(o.from, o.to, 0.02, 2.1, '#f0ede7');
@@ -656,18 +669,18 @@ function buildFloorMesh(
       } else if (o.kind === 'slidingdoor') {
         put(o.from, o.to, doorH, ceil, wCol);
       } else {
-        // Framed doors with crisp casing trim & brass handle; front entry gets paneled red door!
+        // Framed doors fade cleanly as a whole unit with their wall — ZERO stray door posts standing alone!
         if (o.kind === 'door') {
-          put(o.from - 0.04, o.from + 0.04, 0, doorH + 0.06, '#e8e2d8', false, staticBatch);
-          put(o.to - 0.04, o.to + 0.04, 0, doorH + 0.06, '#e8e2d8', false, staticBatch);
-          put(o.from - 0.04, o.to + 0.04, doorH, doorH + 0.07, '#e8e2d8', false, staticBatch);
+          put(o.from - 0.04, o.from + 0.04, 0, doorH + 0.06, '#e8e2d8');
+          put(o.to - 0.04, o.to + 0.04, 0, doorH + 0.06, '#e8e2d8');
+          put(o.from - 0.04, o.to + 0.04, doorH, doorH + 0.07, '#e8e2d8');
           if (isFrontEntryWall) {
-            put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#a4232c', false, staticBatch);
-            put(o.from + 0.14, o.to - 0.14, 0.20, 0.86, '#871a22', false, staticBatch);
-            put(o.from + 0.14, o.to - 0.14, 1.06, 1.82, '#871a22', false, staticBatch);
-            put(o.to - 0.20, o.to - 0.12, 0.96, 1.04, '#e2be68', false, staticBatch);
+            put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#a4232c');
+            put(o.from + 0.14, o.to - 0.14, 0.20, 0.86, '#871a22');
+            put(o.from + 0.14, o.to - 0.14, 1.06, 1.82, '#871a22');
+            put(o.to - 0.20, o.to - 0.12, 0.96, 1.04, '#e2be68');
           } else {
-            put(o.from + 0.03, o.from + 0.14, 0.02, doorH, '#ede8df', false, staticBatch);
+            put(o.from + 0.03, o.from + 0.14, 0.02, doorH, '#ede8df');
           }
         }
         put(o.from, o.to, doorH, ceil, wCol);
@@ -718,8 +731,36 @@ function buildFloorMesh(
   }
 
   // Measured furniture (`things`) oriented strictly by `docs/house.json` `faces`!
+  // Tall items that can sit between low `HOME_VIEW` camera and Ella (`fridge`, `television`, `television cabinet`)
+  // get their own whole-piece fade material so they fade smoothly out of sight instead of slicing hollow!
   for (const t of data.things) {
-    pushThing(staticBatch, stoneBatch, glowBatch, t);
+    const tn = t.name.toLowerCase();
+    const isOccluder = tn === 'fridge' || tn === 'television' || tn.includes('television cabinet');
+    if (isOccluder) {
+      const ob = newBatch();
+      pushThing(ob, stoneBatch, glowBatch, t);
+      const oMat = new THREE.MeshLambertNodeMaterial({
+        vertexColors: true,
+        side: THREE.FrontSide,
+        transparent: true,
+        opacity: 1,
+        depthWrite: true,
+      });
+      const oMesh = finalizeBatch(ob, oMat, `house-occ-${floor}-${t.room}-${tn.replace(/\s+/g, '-')}`);
+      group.add(oMesh);
+      occluders.push({
+        mesh: oMesh,
+        mat: oMat,
+        cx: (t.min[0] + t.max[0]) * 0.5,
+        cz: (t.min[1] + t.max[1]) * 0.5,
+        hx: (t.max[0] - t.min[0]) * 0.5,
+        hz: (t.max[1] - t.min[1]) * 0.5,
+        floor,
+        curOpacity: 1,
+      });
+    } else {
+      pushThing(staticBatch, stoneBatch, glowBatch, t);
+    }
   }
 
   // Layered branched Christmas trees (`trees` — NO plain cones!) with warm fairy lights, ornaments & gifts!
@@ -757,6 +798,28 @@ function buildFloorMesh(
       const top = st.landing.height + ((S - st.landing.height) * (i + 1)) / k;
       pushBox(carpetBatch, st.upper.max[0] - dx * (i + 0.5), top - 0.15, (st.upper.min[1] + st.upper.max[1]) * 0.5, dx, 0.3, st.upper.max[1] - st.upper.min[1], '#ffffff');
     }
+    // Close sky gap under & beside the stairs with solid subfloor + warm plaster bulkhead!
+    pushBox(staticBatch, 6.4, -0.025, 4.9, 13.4, 0.04, 10.6, '#d9d0c2');
+    pushBox(
+      staticBatch,
+      (st.upper.min[0] + st.upper.max[0]) * 0.5,
+      st.landing.height * 0.5,
+      (st.upper.min[1] + st.upper.max[1]) * 0.5,
+      st.upper.max[0] - st.upper.min[0],
+      st.landing.height,
+      st.upper.max[1] - st.upper.min[1],
+      '#e6dfd4',
+    );
+    pushBox(
+      staticBatch,
+      (st.landing.min[0] + st.landing.max[0]) * 0.5,
+      st.landing.height * 0.5,
+      (st.landing.min[1] + st.landing.max[1]) * 0.5,
+      ww,
+      st.landing.height,
+      st.landing.max[1] - st.landing.min[1],
+      '#e6dfd4',
+    );
 
     // Outside porch, driveway, herb bed, textured frosty lawns (wide enough that edges never show!), wooden privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
@@ -785,6 +848,11 @@ function buildFloorMesh(
     pushGeo(staticBatch, trunk, '#4e3c32', _m);
   }
 
+  if (floor === 'upper') {
+    // Solid floor backing under stairwell void so sky never peeks through from upstairs!
+    pushBox(staticBatch, 6.4, -0.06, 4.9, 13.6, 0.06, 10.6, '#3a3430');
+  }
+
   group.add(finalizeBatch(staticBatch, mats.solid, `house-static-${floor}`));
   if (woodBatch.idx.length > 0) group.add(finalizeBatch(woodBatch, mats.wood, `house-wood-${floor}`));
   if (carpetBatch.idx.length > 0) group.add(finalizeBatch(carpetBatch, mats.carpet, `house-carpet-${floor}`));
@@ -811,6 +879,10 @@ export class HouseView {
   readonly firstGroup: THREE.Group;
   readonly upperGroup: THREE.Group;
   private readonly foldWalls: FoldingWall[] = [];
+  private readonly occluders: OccluderItem[] = [];
+  private readonly viewElla = uniform(new THREE.Vector3());
+  private readonly viewToCamera = uniform(new THREE.Vector2(0, 1));
+  private readonly viewOpen = uniform(0);
   private readonly dimVeils: RoomDimVeil[] = [];
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
   private readonly woodMat: THREE.MeshLambertNodeMaterial;
@@ -848,6 +920,7 @@ export class HouseView {
     this.skyTex = createSkyBackdropTexture();
 
     // Zero polygonOffset stippling — clean geometric separations eliminate corner shimmer!
+    // Whole walls & occluders fade cleanly to 0 instead of hollow maskNode slicing (`401b1d14`).
     this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
     this.woodMat = new THREE.MeshLambertNodeMaterial({ map: this.woodTex, side: THREE.FrontSide });
     this.carpetMat = new THREE.MeshLambertNodeMaterial({ map: this.carpetTex, side: THREE.FrontSide });
@@ -870,8 +943,8 @@ export class HouseView {
     };
 
     // Lights are owned and retuned by `MoRenderer` (reusing the 3 scene lights avoids 3↔5 light shader recompiles).
-    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls);
-    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls);
+    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls, this.occluders);
+    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls, this.occluders);
     this.upperGroup.visible = false;
     this.group.add(this.firstGroup, this.upperGroup);
 
@@ -1045,6 +1118,35 @@ export class HouseView {
     pipIM.instanceMatrix.needsUpdate = true;
   }
 
+  /** Where Ella stands and where the camera is. Fades occluding whole TV/fridge meshes cleanly so Ella is always seen! */
+  setView(ellaX: number, ellaY: number, ellaZ: number, camX: number, camZ: number, open: boolean) {
+    this.viewElla.value.set(ellaX, ellaY, ellaZ);
+    const vx = camX - ellaX;
+    const vz = camZ - ellaZ;
+    const vLen = Math.hypot(vx, vz) || 1;
+    const dx = vx / vLen;
+    const dz = vz / vLen;
+    this.viewToCamera.value.set(dx, dz);
+    this.viewOpen.value = open ? 1 : 0;
+
+    for (const oc of this.occluders) {
+      if (oc.floor !== this.activeFloor) continue;
+      let target = 1.0;
+      if (open) {
+        const ox = oc.cx - ellaX;
+        const oz = oc.cz - ellaZ;
+        const along = ox * dx + oz * dz;
+        const perp = Math.abs(-ox * dz + oz * dx);
+        if (along > 0.12 && along < vLen && perp < Math.max(oc.hx, oc.hz) + 0.65) {
+          target = 0.12;
+        }
+      }
+      oc.curOpacity += (target - oc.curOpacity) * 0.25;
+      oc.mat.opacity = oc.curOpacity;
+      oc.mesh.visible = oc.curOpacity > 0.08;
+    }
+  }
+
   get floor(): HouseFloorId {
     return this.activeFloor;
   }
@@ -1065,6 +1167,7 @@ export class HouseView {
     this.glassMat.dispose();
     this.dimMat.dispose();
     for (const fw of this.foldWalls) fw.mat.dispose();
+    for (const oc of this.occluders) oc.mat.dispose();
     this.woodTex.dispose();
     this.carpetTex.dispose();
     this.tileTex.dispose();

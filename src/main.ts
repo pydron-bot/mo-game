@@ -944,7 +944,7 @@ function frame(now: number) {
       }
       houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
       btnHouseAct.classList.toggle('show', Boolean(houseNearest));
-      if (houseNearest) btnHouseAct.textContent = `${houseNearest.label} (E)`;
+      if (houseNearest) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? houseNearest.label : `${houseNearest.label} (E)`;
       if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
       renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     } else {

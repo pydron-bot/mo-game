@@ -1,8 +1,15 @@
 # Job 222 · Home Second Look (`feat/j222-home-2`)
 
-Branch: `feat/j222-home-2` (based on `mo-game` `0.5.0` @ `a0c0ac7`). Strictly preserves every room outline, wall, door, and furniture placement/`faces` from `docs/house.json`; locked storage room stays plain and unremarkable.
+Branch: `feat/j222-home-2` (based on `mo-game` `0.5.0` @ `a0c0ac7`, merged `0.5.1` @ `8c1f440` keeping `HOME_VIEW` `up: 2.35, back: 4.8, aim: 0.8`, black pants, shorter blinks, and `lookUp`). Strictly preserves every room outline, wall, door, and furniture placement/`faces` from `docs/house.json`; locked storage room stays plain and unremarkable.
 
 ## What Changed
+
+- **Merged `0.5.1` (`8c1f440`) & answered all `401b1d14` additions:**
+  - Kept `HOME_VIEW` (`up: 2.35, back: 4.8, aim: 0.8` — not raised).
+  - Replaced hollow `maskNode` slicing with **whole-piece wall + door-casing fade** (door casings, frames, red front entry door & window mullions moved into `wallBatch` so zero slim door posts ever stand alone!).
+  - Tall sightline occluders (`fridge`, `television`, `television cabinet`) now render as independent fadeable meshes inside `HouseView.setView(...)` — fading smoothly to `0.12` when strictly between the camera and Ella so she is always seen with zero hollow cut boxes or speckles.
+  - Closed sky gaps under & beside the stairs with a solid subfloor slab, plaster under-stair bulkhead, and upper stairwell backing.
+  - Removed `"(E)"` suffix from the house action prompt when on touch (`btnHouseAct`).
 
 - **Repeating procedural `CanvasTexture` surfaces (`src/house/textures.ts`, headless-safe 1×1 `DataTexture` fallback):**
   - Honey-oak wood plank floor (`living`, `dining`, `hall`, `backhall`, `table`).
@@ -25,17 +32,15 @@ Branch: `feat/j222-home-2` (based on `mo-game` `0.5.0` @ `a0c0ac7`). Strictly pr
 
 | Image | Backend | Viewport | Draws | Tris | Mats | `compiledAfterStart` | Frame | Size | Errors |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `j222-living-morning-webgpu.jpg` | WebGPU | 1280×720 | 60 | 64,487 | 43 | 0 | 16.70 ms | 119 KB | 0 |
-| `j222-living-evening-webgpu.jpg` | WebGPU | 1280×720 | 60 | 64,487 | 43 | 0 | 16.67 ms | 114 KB | 0 |
-| `j222-kitchen-surfaces-webgpu.jpg` | WebGPU | 1280×720 | 66 | 64,441 | 43 | 0 | 16.66 ms | 127 KB | 0 |
-| `j222-upper-carpet-phone-webgl.jpg` | WebGL 2 | 844×390 | 61 | 28,770 | 43 | 0 | 16.79 ms | 39 KB | 0 |
+| `j222-living-morning-webgpu.jpg` | WebGPU | 1280×720 | 56 | 64,091 | 43 | 0 | 16.71 ms | 73 KB | 0 |
+| `j222-living-evening-webgpu.jpg` | WebGPU | 1280×720 | 56 | 64,091 | 43 | 0 | 16.67 ms | 68 KB | 0 |
+| `j222-kitchen-surfaces-webgpu.jpg` | WebGPU | 1280×720 | 62 | 63,957 | 43 | 0 | 16.67 ms | 89 KB | 0 |
+| `j222-upper-carpet-phone-webgl.jpg` | WebGL 2 | 844×390 | 54 | 28,390 | 43 | 0 | 16.81 ms | 30 KB | 0 |
 
-`typecheck`: 0 · `build`: 6.12 s · `vitest` (`moHouse`, `moHouseFaces`): 2/2 files, 7/7 PASS.
+`typecheck`: 0 · `build`: 6.91 s · `vitest` (`moHouse`, `moHouseFaces`): 2/2 files, 7/7 PASS.
 
 ## Visual Notes (Honest)
 
-- Fixed two issues caught in the first capture pass before committing:
-  1. Hardcoded red wainscoting panels overwrote Ella's gold bedroom accent wall (`#c79a3d`) — fixed to derive panel shades from `r.accent.color`.
-  2. Toggling `depthWrite` mid-play caused `compiledAfterStart: 1` on WebGPU — kept `depthWrite: true` constant with a prewarmed probe mesh, bringing all 4 captures to `compiledAfterStart: 0`.
-- Notice in `j222-kitchen-surfaces-webgpu.jpg`, the wooden privacy fence is visible beyond the backyard when looking north from the living room; the small window sill / doorway frames sit cleanly with zero corner stippling.
-- In `j222-upper-carpet-phone-webgl.jpg`, the pink `ella` bedroom accent wall shows warm gold `#c79a3d` wainscoting while the locked storage door on the far left stays completely plain.
+- Fixed all `401b1d14` additions cleanly: zero hollow cut boxes, zero floating door posts, zero sky peeking under/beside the stairs, `HOME_VIEW` (`y = 2.35`) preserved, and `"Go to bed (Start dream)"` omits `"(E)"` on touch.
+- Note: in `j222-living-morning-webgpu.jpg` / `j222-living-evening-webgpu.jpg`, the capture script placed Ella at `(3.6, 2.2)` inside the soft no-collider `rainbow dumpling` spot (walkable decor per `docs/house.json`); stepping left/right puts her beside it clearly.
+- Note: the two tall backyard pines peek faintly above the far north living-room wall at `HOME_VIEW` elevation.

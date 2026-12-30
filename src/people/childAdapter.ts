@@ -148,6 +148,8 @@ export interface EllaActorHandle {
   readonly materialCount: number;
   applyMove(move: Move | 'sit', progress: number, dt: number, beat?: number): void;
   applyScooter(lean: number, speed: number, jumpY: number, dt: number): void;
+  /** Chin, eyes and brows up toward a camera above her, 0 to 1. Call it after `applyMove`, every frame. */
+  lookUp(amount: number): void;
   paintHat(tex: T.Texture): void;
   setViewportHeight(h: number): void;
   dispose(): void;
@@ -299,6 +301,13 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       } else {
         actor.motion.step(Math.min(1 / 45, dt));
       }
+    },
+    lookUp(amount) {
+      const b = actor.bones;
+      b.head.rotation.x -= 0.1 * amount;
+      b.gazeL.rotation.x -= 0.03 * amount;
+      b.gazeR.rotation.x -= 0.03 * amount;
+      b.brows.position.y += 0.005 * amount;
     },
     paintHat(tex) {
       actor.paintHat(tex);
