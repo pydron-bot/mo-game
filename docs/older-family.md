@@ -67,10 +67,24 @@ Each pair below is drawing / close mesh. Front uses skin width at the cheeks div
 
 | Person | Front | Side | Phone triangles | Near triangles |
 | --- | ---: | ---: | ---: | ---: |
-| Ella 15 | 0.62 / 0.62 | 0.94 / 0.96 | 11,880 | 29,862 |
-| Ella 20 | 0.60 / 0.60 | 0.91 / 0.96 | 11,928 | 29,786 |
-| Ella 32 | 0.58 / 0.58 | 0.91 / 0.92 | 11,976 | 27,754 |
+| Ella 15 | 0.62 / 0.62 | 0.94 / 1.01 | 11,996 | 29,960 |
+| Ella 20 | 0.60 / 0.60 | 0.91 / 1.00 | 11,990 | 29,944 |
+| Ella 32 | 0.58 / 0.58 | 0.91 / 1.00 | 11,890 | 29,996 |
 | Mom at all three dates | 0.61 / 0.72 | 0.90 / 1.05 | 11,852 | 29,060 |
-| Dad at all three dates | 0.56 / 0.59 | 0.84 / 0.87 | 10,162–10,982 | 24,626–26,062 |
+| Dad at all three dates | 0.56 / 0.59 | 0.84 / 0.87 | 10,474–10,982 | 25,106–26,062 |
 
-Ink and props are included. The step from eight to fifteen is most apparent in the length of the legs and reduced head size relative to height. The warmer brown reads as a change in light beside the darker eight-year-old hair. The profile overlay still shows a shorter forehead-to-nose projection and a smaller wave at the back of the head than in the drawing. Age is a selector in the study. There is no campaign placement or saved age field in the main Studio project format.
+Ink and props are included. The step from eight to fifteen is most apparent in the length of the legs and reduced head size relative to height. The first estimates above used the small profile portraits. The second fitting follows the full figures and the lead's corrected 275–285 mm profile target. Mom and Dad keep the same heads. Dad's crew neck and half zip now slope over the shoulder.
+
+### Whole-figure fitting
+
+[15, red sweater](art/ella-fit-15.jpg) · [20, denim shirt](art/ella-fit-20.jpg) · [32, knit cardigan](art/ella-fit-32.jpg)
+
+Drawing on the left of each pair. The comparison aligns the full figures between the crown and the shoe sole. The portrait row uses the chin and crown separately. The table reports phone / near dimensions in mm, including the scale for age 15. The shoulder and sleeve samples are the garment rings at 1,199 and 1,100 mm in rig coordinates. The hair sample spans the jaw from 1,296 to 1,395 mm.
+
+| Ella | Shoulders | Upper sleeve | Head depth | Hair across jaw |
+| --- | ---: | ---: | ---: | ---: |
+| 15 | 332 / 335 | 86 / 90 | 275 / 275 | 413 / 420 |
+| 20 | 338 / 342 | 87 / 91 | 279 / 281 | 421 / 427 |
+| 32 | 338 / 342 | 87 / 91 | 279 / 282 | 396 / 396 |
+
+The longer hair sits behind the ears and the bob curls away from the jaw. The book arm now uses the two-bone solver. The free hand hangs alongside the hip instead of disappearing into a pocket. The locks, elbows and shoes still have more angular contours than the paintings. The bags follow the hips without cloth simulation. These are studies only. There is no campaign placement or saved age field in the main Studio project format.
