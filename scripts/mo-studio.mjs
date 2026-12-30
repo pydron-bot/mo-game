@@ -39,7 +39,7 @@ try {
   console.log(await page.locator('[role=status]').textContent());
   await shot('desk');
   assert.equal(await page.locator('h1').textContent(), 'Moon Pond');
-  assert.equal(await page.locator('#kind option').count(), 7);
+  assert.equal(await page.locator('#kind option').count(), 8);
   const waves = page
     .locator('summary')
     .filter({ hasText: /^Waves/ })
@@ -156,8 +156,52 @@ try {
   await shot('memory');
   await page.tap('#next');
   await page.waitForFunction(() => document.querySelector('#stage h1')?.textContent === 'Bedtime.');
+  await page.tap('header a');
+  await page.waitForURL('**/index.html*');
+  await page.waitForSelector('#kind option', { state: 'attached' });
+  await select('mo-family');
+  await page.setViewportSize({ width: 390, height: 756 });
+  await page.waitForSelector('.family canvas');
+  const visit = page.getByLabel('Visit', { exact: true });
+  assert.equal(await visit.locator('option').count(), 10);
+  const plan = page.locator('.family canvas');
+  await plan.scrollIntoViewIfNeeded();
+  await shot('family');
+  const pos = await plan.boundingBox();
+  await plan.tap({ position: { x: pos.width / 2, y: 2 } });
+  await page.waitForSelector('.family .error');
+  const x = page.getByLabel('X · m'),
+    z = page.getByLabel('Z · m');
+  const initialX = Number(await x.inputValue()),
+    initialZ = Number(await z.inputValue());
+  await plan.tap({ position: { x: ((initialX + 0.1) * pos.width) / 12.4, y: (initialZ * pos.height) / 12.4 } });
+  assert.notEqual(Number(await x.inputValue()), initialX);
+  await page.getByLabel('Line 1 text').fill('A new greeting');
+  await page.getByLabel('Everyday move').selectOption('laugh');
+  await page.tap('#play');
+  await page.waitForURL('**/play.html*');
+  await page.waitForSelector('footer.rehearsal #hit:enabled', { timeout: 65000 });
+  assert.equal(await page.locator('header output').getAttribute('data-backend'), backend);
+  assert.match(await page.locator('#note').textContent(), /A new greeting/);
+  await shot('visit');
+  for (let i = 0; i < 3; i++) await page.tap('#hit');
+  await page.waitForSelector('#note small');
+  await shot('visit-word');
+  await page.tap('#hit');
+  assert.equal(await page.locator('output').textContent(), 'Return');
+  await page.tap('#dash');
+  assert.match(await page.locator('#note').textContent(), /A new greeting/);
+  await page.tap('header a');
+  await page.waitForURL('**/index.html*');
+  assert.equal(await page.getByLabel('Everyday move').inputValue(), 'laugh');
+  await visit.selectOption('5');
+  await page.setViewportSize({ width: 1150, height: 750 });
+  await shot('family-wide');
+  await page.tap('#play');
+  await page.waitForSelector('footer.rehearsal #hit:enabled', { timeout: 65000 });
+  await shot('visit-upstairs');
   assert.deepEqual(errors, []);
-  console.log('Seven kinds, save, undo, redo, export, import, words and Play');
+  console.log('Eight kinds, family rehearsal, save, undo, redo, export, import, words and Play');
 } finally {
   await browser?.close();
   await server.close();

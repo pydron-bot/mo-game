@@ -6,6 +6,7 @@ import {
   peopleOn,
   PERSON_NAME,
   TALK_REACH,
+  talkView,
   type HousePersonRow,
   type HouseMove,
 } from '../house/family';
@@ -96,6 +97,47 @@ function walk() {
   return places;
 }
 
+// The game camera adapts to the two people. Prefer a mark that keeps both
+// faces clear of tall furniture and inside the frame in either orientation.
+function framing(p: HousePersonRow, spot: Spot, rows: HousePersonRow[]) {
+  let penalty = 0;
+  for (const aspect of [0.5, 1.6]) {
+    const {
+      camera: [cx, cy, cz],
+      look: [mx, , mz],
+    } = talkView(p, spot.x, spot.z, aspect, rows);
+    const ux = mx - cx,
+      uz = mz - cz;
+    for (const [x, z, y] of [
+      [spot.x, spot.z, 0.93],
+      [...p.at, p.seat === undefined ? 1.5 : 1.1],
+    ]) {
+      const dx = x - cx,
+        dz = z - cz;
+      const depth = dx * ux + dz * uz;
+      const lateral = Math.abs(dx * uz - dz * ux);
+      // 42 degree vertical field of view and head clearance.
+      penalty += Math.max(0, (lateral + 0.24 * Math.hypot(ux, uz)) / Math.max(0.01, depth) - 0.38 * aspect) * 18;
+      for (const thing of HOUSE_DATA[spot.floor].things) {
+        if (thing.top < Math.min(y, cy) || thing.base > Math.max(y, cy)) continue;
+        const tx = (thing.min[0] + thing.max[0]) / 2 - cx,
+          tz = (thing.min[1] + thing.max[1]) / 2 - cz;
+        const t = (tx * dx + tz * dz) / (dx * dx + dz * dz);
+        if (t <= 0 || t >= 1) continue;
+        const height = cy + (y - cy) * t;
+        if (height < thing.base || height > thing.top) continue;
+        const pad = 0.12;
+        if (
+          Math.abs(tx - dx * t) < (thing.max[0] - thing.min[0]) / 2 + pad &&
+          Math.abs(tz - dz * t) < (thing.max[1] - thing.min[1]) / 2 + pad
+        )
+          penalty += 3;
+      }
+    }
+  }
+  return penalty;
+}
+
 export function approaches(day: number, all: HousePersonRow[]) {
   const rows = peopleOn(day, all);
   const key = JSON.stringify(rows.map((p) => [p.who, p.floor, p.at, p.seat, p.brings, p.yaw]));
@@ -118,7 +160,7 @@ export function approaches(day: number, all: HousePersonRow[]) {
     const items = new Set<string>(),
       touches = new Set<string>(),
       visits = new Map<string, Spot>(),
-      scores = new Map<string, number>();
+      candidates = new Map<string, { spot: Spot; score: number; person: HousePersonRow }>();
     for (const { spot, near, item, touch } of places) {
       const { x, z, floor } = spot;
       for (const p of rows) {
@@ -133,17 +175,24 @@ export function approaches(day: number, all: HousePersonRow[]) {
         const a = met.at[0] - x,
           b = met.at[1] - z;
         const score =
-          Math.abs(Math.hypot(a, b) - 1.15) +
+          Math.abs(d - 0.86) +
           Math.abs(b) * 0.35 +
           (met.busy || met.seat !== undefined ? 0.68 : 0.1) * (a * Math.sin(met.yaw) + b * Math.cos(met.yaw));
-        if (score < (scores.get(met.who) ?? Infinity)) {
-          scores.set(met.who, score);
-          visits.set(met.who, spot);
-        }
+        const sector = met.who + '/' + Math.round((Math.atan2(a, b) * 4) / Math.PI);
+        if (score < (candidates.get(sector)?.score ?? Infinity))
+          candidates.set(sector, { spot, score, person: met });
       }
       if ((item || touch) && !findNearestPerson(x, z, floor, day, near, 0, 0, rows)) {
         if (item) items.add(item);
         if (touch) touches.add(touch);
+      }
+    }
+    const scores = new Map<string, number>();
+    for (const { person, spot, score } of candidates.values()) {
+      const cost = score + framing(person, spot, rows);
+      if (cost < (scores.get(person.who) ?? Infinity)) {
+        scores.set(person.who, cost);
+        visits.set(person.who, spot);
       }
     }
     for (const p of rows)

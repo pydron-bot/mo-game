@@ -15,9 +15,9 @@ Open the local URL the script prints. Keep using the same address and port to se
 
 The first visit creates a versioned copy of the bundled Mơ data and opens its entry level, Moon Pond. Later visits resume your saved project. After updating the game, choose **New from game** to save any valid pending edit and open a separate copy of the updated defaults. Switch back with **Project**. A failed validation keeps you in the current document. Use **Open** for a Studio ZIP.
 
-Mơ 0.9 includes nine room definitions, 25 room pieces, four enemies, two weapons, 14 gifts, one vocabulary and dialogue collection and four opening beats. The demo uses a subset of those rooms. The room pieces are gameplay elements such as Timber Jetty and road obstacles.
+Mơ 0.10 includes nine room definitions, 25 room pieces, four enemies, two weapons, 14 gifts, one vocabulary and dialogue collection, four opening beats and ten family visits over three days. The demo uses a subset of those rooms. The room pieces are gameplay elements such as Timber Jetty and road obstacles.
 
-**Play here** rehearses a single document. The simulation still assembles a whole room with its built-in layout rules. To check changed obstacles and pickups, play the individual piece. Empty wave lists use the game's own encounters. The Chapel and Laughing Pavilion enter their choice states and the rehearsal has no campaign choice screens. Scene rehearsal covers text and rhythm. Editing a furnished house, directing a family performance, changing the campaign order and publishing project edits back into the game are outside this page.
+**Play here** rehearses a single document. The simulation still assembles a whole room with its built-in layout rules. To check changed obstacles and pickups, play the individual piece. Empty wave lists use the game's own encounters. The Chapel and Laughing Pavilion enter their choice states and the rehearsal has no campaign choice screens. Scene rehearsal covers text and rhythm. Editing a furnished house, changing the campaign order and publishing project edits back into the game are outside this page.
 
 ## Try an edit
 
@@ -25,6 +25,15 @@ Mơ 0.9 includes nine room definitions, 25 room pieces, four enemies, two weapon
 2. Choose **Words**. Expand a dialogue line to see Vietnamese, English and the word being learned. Under **Scene**, select an opening beat, change the reply and play from that beat. A rhythm beat uses the spoon timing. Older projects have an **Add opening scenes** button.
 3. **Save** checks the edited document and the game together. A missing enemy or dialogue link prevents the save. Fix the field or use **Undo** to discard the unsaved edit. After saving, Undo and Redo operate on project history.
 4. Use **Export** before moving to another device. **Open** checks the archive and creates a separate copy if the project ID is already present. Use the project selector to switch copies.
+
+## Rehearse a visit
+
+1. Choose **Family**. Use **Add family** in an older project to bring in the visits. This keeps its dictionary and skips teaching links to words that no longer match.
+2. Pick Mom on day one. Tap open floor to move her, or enter X and Z in metres and press **Place at X, Z**. The floor selector changes the view. The tap sets the room. Use a **Sit** button for a seat and tap open floor to stand up again. Changing posture clears incompatible gestures.
+3. The mint marker shows the selected person and their facing direction. Gold shows a spot where Ella can start the talk. Studio walks the house in 10 cm steps on both floors. An invalid placement leaves the earlier one in place. Every person and usable object must stay reachable, and over 93% of the original accessible floor must remain.
+4. Change the everyday move or give the speaker a gesture on one line. Try typing `Here is *nước*.` and choosing the matching entry under **Teach a word**. Keep an Ella line and a separate **On return** reply. Each line takes up to 92 characters.
+5. Choose **Play here**, then **Next**. The game draws the visit with its own conversation camera. **Visit again** shows the shorter return reply. **Restart** starts the first conversation over.
+6. Changing a day swaps visits if that person already has a place on the new day. Mom and Dad appear every day. Inviting Nana or Paps copies a visit including its location, so make room there first. Save before trying another variation to keep an undo point.
 
 ## Designers
 
