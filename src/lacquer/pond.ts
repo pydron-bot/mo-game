@@ -298,6 +298,7 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const group = new T.Group();
   const pondGroup = new T.Group();
   const propsGroup = new T.Group();
+  propsGroup.name = 'mo-piece-props';
   group.add(pondGroup, propsGroup);
 
   const skyTex = createSkyTexture();

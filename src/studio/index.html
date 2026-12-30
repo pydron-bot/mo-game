@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Mơ · Fresnel Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./studio.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><i>Mơ</i> Fresnel Studio</div>
+      <nav>
+        <button id="open">Open</button><input type="file" id="file" accept=".zip" hidden />
+        <button id="export">Export</button>
+        <button hidden id="designers">Designers</button><button id="play" disabled>▶ Play here</button>
+      </nav>
+    </header>
+    <main>
+      <aside>
+        <div id="project-row">
+          <label>Project<select id="project"></select></label>
+          <button id="new-game" title="Create a separate project from the current game data">New from game</button>
+        </div>
+        <label>Collection<select id="kind"></select></label>
+        <label class="document-row">Document<select id="doc"></select></label>
+        <button id="opening" hidden>Add opening scenes</button>
+        <div id="library"></div>
+      </aside>
+      <article>
+        <div class="toolbar">
+          <h1></h1>
+          <nav><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save</button></nav>
+        </div>
+        <p role="status" aria-live="polite"></p>
+        <form id="fields"></form>
+      </article>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
