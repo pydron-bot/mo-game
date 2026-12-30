@@ -7,9 +7,10 @@ import { Pattern, fade, type Point, type Binding } from '../child/pattern';
 import { oval, skin, torso } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
-export type Relative = 'grandma' | 'dad' | 'nana';
+export type Relative = 'grandma' | 'dad' | 'nana' | 'paps';
 export const relatives = {
   nana: { label: 'Nana', scale: 0.985, moves: { hips: 3.5, stir: 3.5 } },
+  paps: { label: 'Paps', scale: 1.024, moves: { sign: 3.5, color: 3.5 } },
   dad: { label: 'Dad', scale: 1.084, moves: { neck: 3.5 } },
   grandma: { label: 'Grandma', scale: 0.93, moves: { fold: 3.5, cheek: 3.5 } },
 };
@@ -223,7 +224,7 @@ export function relativeOutfit(who: Relative, close: boolean) {
   const g = new Pattern(close);
   const granny = who === 'grandma';
   if (who === 'nana') nana(g);
-  else if (!granny) hoodie(g);
+  else if (!granny) hoodie(g, who === 'paps');
   else {
     bob(g);
     g.part = 'neck';
@@ -330,7 +331,7 @@ export function relativeOutfit(who: Relative, close: boolean) {
     oval(g, 'lowerArmL', 0x332425, [191, 807, 0], [59, 24, 62]);
     oval(g, 'lowerArmL', 0xeac999, [238, 810, 19], [12, 22, 21], 10, 6);
   }
-  const pants = granny ? 0x352f30 : 0x394766;
+  const pants = granny ? 0x352f30 : who === 'paps' ? 0x403839 : 0x394766;
   for (const s of [-1, 1]) {
     const k = s > 0 ? 'L' : 'R';
     const leg: Binding = ([, y]) => [`shin${k}`, `thigh${k}`, fade(y, 391, 496)];

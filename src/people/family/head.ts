@@ -1,3 +1,4 @@
+import { beard } from './paps';
 import { spectacles } from './relatives';
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { Pattern, fade, type Binding, type Point } from '../child/pattern';
@@ -51,7 +52,7 @@ function skinAt(x: number, y: number, z = 0): Point {
 }
 export function portrait(close: boolean, who: 'mom' | import('./relatives').Relative = 'mom') {
   const elder = who === 'grandma',
-    man = who === 'dad';
+    man = who === 'dad' || who === 'paps';
   const g = new Pattern(close);
   g.part = 'skull';
   g.ink = 'skull';
@@ -124,7 +125,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 2.65, 3.65);
     if (close && !man)
       g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
-    g.surface(n, 1, 'brows', elder ? 0x86716a : who === 'nana' ? 0x925b33 : 0x392219, (u, v) =>
+    g.surface(n, 1, 'brows', elder || who === 'paps' ? 0x86716a : who === 'nana' ? 0x925b33 : 0x392219, (u, v) =>
       skinAt(
         side * (24 + 60 * u),
         1525 +
@@ -230,7 +231,10 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   g.stroke('head', 0xde8d60, [skinAt(-10, 1428, 4), skinAt(0, 1426, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
   g.stroke('mouth', 0xce7550, [skinAt(-15, 1391, 3), skinAt(0, 1389, 4), skinAt(15, 1391, 3)], 0.98, 0.24, 3);
   if (who === 'nana') spectacles(g, 0x241819, 1.07, true);
-  if (man) spectacles(g, 0x221b1d, 0.48);
+  if (who === 'paps') {
+    beard(g);
+    spectacles(g, 0x382021, 0.67);
+  } else if (man) spectacles(g, 0x221b1d, 0.48);
   if (elder) spectacles(g, 0x482721);
   const geo = g.geometry();
   const { color, position: p } = geo.attributes;
@@ -246,13 +250,14 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   }
   if (man) {
     geo.userData.shortHair = true;
+
     for (let i = 0; i < p.count; i++) {
       const name = geo.userData.parts[i];
       if (name === 'frames') p.setY(i, p.getY(i) + 0.009);
       if (name === 'skull' || name === 'mouth' || name === 'nose') {
         const jaw = 1 - fade(p.getY(i), 1.349, 1.454);
-        p.setY(i, p.getY(i) - 0.017 * jaw);
-        p.setX(i, p.getX(i) * (1 + 0.105 * jaw));
+        p.setY(i, p.getY(i) - (who === 'paps' ? 0.009 : 0.017) * jaw);
+        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.17 : 0.105) * jaw));
       }
     }
   }

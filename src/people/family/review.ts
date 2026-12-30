@@ -11,6 +11,9 @@ if (!bench) throw Error('Missing seat for the family study');
 const seatTop = bench.top;
 const stove = house.first.things.find((t) => t.name === 'stove');
 if (!stove) throw Error('Missing stove for the family study');
+const table = house.first.things.find((t) => t.name.startsWith('family table'));
+if (!table) throw Error('Missing family table');
+const surface = new T.Vector3(0, table.top, 0);
 const cooker = new T.Vector3(0, stove.top, 0);
 const params = new URLSearchParams(location.search);
 const renderer = new T.WebGPURenderer({ antialias: true, forceWebGL: params.has('webgl') });
@@ -57,67 +60,82 @@ let generation = 0,
   start = 0,
   raf = 0;
 const args =
-  person === 'nana'
+  person === 'paps'
     ? [
-        [137, 668, 83, 0.25, 0, 0.16],
-        [644, 675, 223, 0.39, -0.095, 0.22],
-        [292, 669, 84, 1.5707963267948966, 0, 0],
-        [644, 675, 223, 0.39, -0.29, 0.22],
-        [292, 669, 84, -1.5707963267948966, 0, 0],
-        [445, 669, 87, 3.141592653589793, 0, 0],
+        [138, 985, 80, 0.19, 0, 0.06],
+        [641, 985, 219, 0.34, -0.04, 0.11],
+        [294, 985, 80, 1.5707963267948966, 0, 0],
+        [641, 985, 219, 0.34, -0.26, 0.11],
+        [294, 985, 80, -1.5707963267948966, 0, 0],
+        [443, 985, 83, 3.141592653589793, 0, 0],
       ]
-    : person === 'dad'
+    : person === 'nana'
       ? [
-          [142, 322, 75, 0.22, 0, 0.24],
-          [640, 320, 225, -0.12, 0, 0.236],
-          [303, 320, 77, 1.5707963267948966, 0, 0],
-          [640, 320, 225, -0.12, -0.24, 0.236],
-          [303, 320, 77, -1.5707963267948966, 0, 0],
-          [446, 322, 80, 3.141592653589793, 0, 0],
+          [137, 668, 83, 0.25, 0, 0.16],
+          [644, 675, 223, 0.39, -0.095, 0.22],
+          [292, 669, 84, 1.5707963267948966, 0, 0],
+          [644, 675, 223, 0.39, -0.29, 0.22],
+          [292, 669, 84, -1.5707963267948966, 0, 0],
+          [445, 669, 87, 3.141592653589793, 0, 0],
         ]
-      : grandma
+      : person === 'dad'
         ? [
-            [128, 1297, 78, 0, 0, 0],
-            [635, 1291, 213, 0.18, 0, 0],
-            [281, 1296, 80, Math.PI / 2, 0, 0],
-            [635, 1291, 213, 0.18, -0.24, 0],
-            [281, 1296, 80, -Math.PI / 2, 0, 0],
-            [432, 1296, 87, Math.PI, 0, 0],
+            [142, 322, 75, 0.22, 0, 0.24],
+            [640, 320, 225, -0.12, 0, 0.236],
+            [303, 320, 77, 1.5707963267948966, 0, 0],
+            [640, 320, 225, -0.12, -0.24, 0.236],
+            [303, 320, 77, -1.5707963267948966, 0, 0],
+            [446, 322, 80, 3.141592653589793, 0, 0],
           ]
-        : [
-            [886, 1294, 208, 0, 0, 0],
-            [635, 13, 242, 0.465, -0.153, 0.19],
-            [320, 4, 86, Math.PI / 2, 0, 0],
-            [635, 13, 242, 0.465, -0.31, 0.19],
-            [320, 4, 86, -Math.PI / 2, 0, 0],
-            [454, 3, 122, Math.PI, 0, 0],
-          ];
+        : grandma
+          ? [
+              [128, 1297, 78, 0, 0, 0],
+              [635, 1291, 213, 0.18, 0, 0],
+              [281, 1296, 80, Math.PI / 2, 0, 0],
+              [635, 1291, 213, 0.18, -0.24, 0],
+              [281, 1296, 80, -Math.PI / 2, 0, 0],
+              [432, 1296, 87, Math.PI, 0, 0],
+            ]
+          : [
+              [886, 1294, 208, 0, 0, 0],
+              [635, 13, 242, 0.465, -0.153, 0.19],
+              [320, 4, 86, Math.PI / 2, 0, 0],
+              [635, 13, 242, 0.465, -0.31, 0.19],
+              [320, 4, 86, -Math.PI / 2, 0, 0],
+              [454, 3, 122, Math.PI, 0, 0],
+            ];
 const measure = measureFace(actor, cam);
 const samples: ReturnType<typeof measure>[] = [];
 const trace =
-  person === 'nana'
+  person === 'paps'
     ? [
-        'M46 117 Q88 171 129 159 Q161 145 154 95 M93 129 Q118 139 139 123',
-        'M67 118 Q78 170 129 173 Q177 164 171 102 M104 142 Q131 147 151 132',
-        'M99 116 Q128 154 163 153 L170 128 L179 111 L169 105',
+        'M53 118 Q72 172 132 166 Q163 155 165 108 M93 135 Q117 144 139 130',
+        'M56 125 Q90 179 128 178 Q164 177 160 101 M96 134 Q116 141 145 127',
+        'M98 110 Q124 163 168 155 L170 132 L182 115 L172 90',
       ]
-    : person === 'dad'
+    : person === 'nana'
       ? [
-          'M62 129 Q102 209 148 161 L154 114 M92 142 Q118 146 137 134',
-          'M62 128 Q102 217 146 160 Q160 144 157 95 M96 151 Q116 156 135 136',
-          'M102 126 Q128 163 164 153 L169 135 L184 117 L170 103',
+          'M46 117 Q88 171 129 159 Q161 145 154 95 M93 129 Q118 139 139 123',
+          'M67 118 Q78 170 129 173 Q177 164 171 102 M104 142 Q131 147 151 132',
+          'M99 116 Q128 154 163 153 L170 128 L179 111 L169 105',
         ]
-      : grandma
+      : person === 'dad'
         ? [
-            'M44 116 Q57 162 100 161 Q146 160 154 115 M74 132 Q100 145 126 132',
-            'M49 116 Q67 168 109 161 Q155 158 162 111 M82 136 Q108 145 131 134',
-            'M110 125 Q133 155 160 158 Q165 141 177 113 L165 98',
+            'M62 129 Q102 209 148 161 L154 114 M92 142 Q118 146 137 134',
+            'M62 128 Q102 217 146 160 Q160 144 157 95 M96 151 Q116 156 135 136',
+            'M102 126 Q128 163 164 153 L169 135 L184 117 L170 103',
           ]
-        : [
-            'M43 117 Q61 155 93 160 Q135 161 145 112 M51 94 Q66 81 81 94 M110 93 Q124 80 140 92 M76 127 Q96 140 121 127',
-            'M73 118 Q97 145 130 146 Q174 140 164 72 M93 95 Q105 80 120 92 M140 85 Q153 70 161 82 M121 120 Q141 128 155 116',
-            'M124 130 Q148 156 169 155 Q172 144 172 134 L176 123 L188 114 L176 102 Q179 59 157 38 M143 94 Q155 80 166 92',
-          ];
+        : grandma
+          ? [
+              'M44 116 Q57 162 100 161 Q146 160 154 115 M74 132 Q100 145 126 132',
+              'M49 116 Q67 168 109 161 Q155 158 162 111 M82 136 Q108 145 131 134',
+              'M110 125 Q133 155 160 158 Q165 141 177 113 L165 98',
+            ]
+          : [
+              'M43 117 Q61 155 93 160 Q135 161 145 112 M51 94 Q66 81 81 94 M110 93 Q124 80 140 92 M76 127 Q96 140 121 127',
+              'M73 118 Q97 145 130 146 Q174 140 164 72 M93 95 Q105 80 120 92 M140 85 Q153 70 161 82 M121 120 Q141 128 155 116',
+              'M124 130 Q148 156 169 155 Q172 144 172 134 L176 123 L188 114 L176 102 Q179 59 157 38 M143 94 Q155 80 166 92',
+            ];
 function setFraming(width: number, center: number, aspect = 1) {
   cam.left = -width / 2;
   cam.right = width / 2;
@@ -130,11 +148,11 @@ let lastTick = -1,
 function advance(move: Action, u: number) {
   const tick = Math.round(u * 60);
   if (lastMove !== move || lastTick < 0 || tick < lastTick || tick - lastTick > 6) {
-    actor.pose(move, tick / 60, seatTop, move === 'stir' ? cooker : undefined);
+    actor.pose(move, tick / 60, seatTop, move === 'stir' ? cooker : move === 'color' ? surface : undefined);
     actor.motion.reset();
   } else {
     for (let j = lastTick + 1; j <= tick; j++) {
-      actor.pose(move, j / 60, seatTop, move === 'stir' ? cooker : undefined);
+      actor.pose(move, j / 60, seatTop, move === 'stir' ? cooker : move === 'color' ? surface : undefined);
       actor.motion.step(1 / 60);
     }
   }
@@ -170,7 +188,7 @@ async function draw(mode = 'pairs', u = 0, move: Action = initial) {
       for (const [i, actor] of extras.entries()) {
         actor.group.position.x = i === 0 ? -0.953 : 0.985;
         actor.group.rotation.y = i === 0 ? 0.42 : -0.37;
-        actor.pose(move, u + i * 0.47, seatTop, move === 'stir' ? cooker : undefined);
+        actor.pose(move, u + i * 0.47, seatTop, move === 'stir' ? cooker : move === 'color' ? surface : undefined);
         if (!u) actor.motion.reset();
         else actor.motion.step(1 / 60);
       }
@@ -192,7 +210,13 @@ async function draw(mode = 'pairs', u = 0, move: Action = initial) {
     // to the turn, and the body and face always move together.
     const shift = turn ? 0 : [-0.008, 0.041, 0.011, 0.045, -0.011, 0][i];
     actor.group.position.x = shift;
-    if (person === 'nana') {
+    if (person === 'paps') {
+      actor.group.position.x = turn ? 0 : [0.018, 0.012, -0.005, 0.014, 0.005, 0][i];
+      setFraming(
+        (turn ? 0.41 : [0.395, 0.375, 0.398, 0.375, 0.398, 0.411][i]) * relatives.paps.scale,
+        (turn ? 1.47 : [1.465, 1.471, 1.476, 1.491, 1.476, 1.479][i]) * relatives.paps.scale,
+      );
+    } else if (person === 'nana') {
       actor.group.position.x = turn ? 0 : [0.016, 0.019, 0.006, 0.019, -0.006, 0][i];
       setFraming(
         (turn ? 0.41 : [0.401, 0.38, 0.414, 0.38, 0.414, 0.408][i]) * relatives.nana.scale,

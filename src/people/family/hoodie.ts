@@ -1,3 +1,4 @@
+import { silver } from './paps';
 import * as T from 'three/webgpu';
 import { type Pattern, fade, type Point } from '../child/pattern';
 import { torso, skin } from './rig';
@@ -79,10 +80,11 @@ function tousled(g: Pattern) {
   g.ink = undefined;
 }
 
-export function hoodie(g: Pattern) {
-  tousled(g);
-  const fleece = 0x947e73,
-    hem = 0x746159;
+export function hoodie(g: Pattern, navy = false) {
+  if (navy) silver(g);
+  else tousled(g);
+  const fleece = navy ? 0x404353 : 0x947e73,
+    hem = navy ? 0x30313e : 0x746159;
   g.part = 'neck';
   g.loft(
     'neck',
@@ -153,7 +155,7 @@ export function hoodie(g: Pattern) {
   }
   g.outline = false;
   g.part = 'pouch';
-  g.surface(10, 5, torso, 0x8e756b, (u, v) => {
+  g.surface(10, 5, torso, navy ? 0x41414e : 0x8e756b, (u, v) => {
     const x = (2 * u - 1) * (77 + v * 54);
     return [x, 957 - 135 * v, 129 - 0.0022 * x * x];
   });

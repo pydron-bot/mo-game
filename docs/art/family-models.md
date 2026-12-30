@@ -77,3 +77,14 @@ ROADMAP_SHOTS=/tmp/nana-play node scripts/mo-family.mjs "$ENGINE" --person=nana 
 ```
 
 Use `createFamily('nana', close)`. For `pose('stir', seconds, seatTop, surface)` only the height in `surface.y` is used. Pass the stove top in metres above the character's floor. The page reads the stove height from the house data. The pot and spoon in `props` appear for stirring. If the room supplies its own cookware, hide the study meshes after posing. Warm up with **stir** to include both meshes in the pipeline check. The five draws and triangle counts include these props. The test measures the right palm against the spoon over one complete revolution.
+
+## Paps
+
+Choose **Paps** in the family viewer or open `/src/people/family.html?person=paps&pairs`. This uses the approved fourth row with the slim dark hoodie, silver sweep, glasses and goatee. Compare the unposed **Turn** to the individually framed drawings. As with the others, the raised head uses the existing three-quarter drawing and the reverse view mirrors the profile.
+
+```sh
+ROADMAP_SHOTS=/tmp/paps node scripts/mo-family.mjs "$ENGINE" --person=paps
+ROADMAP_SHOTS=/tmp/paps-play node scripts/mo-family.mjs "$ENGINE" --person=paps --phone --webgl
+```
+
+Use `createFamily('paps', close)` and inspect `sign.jpg` and `color.jpg`. The hand sign leaves the thumb, index and little finger out. `pose('color', seconds, seatTop, surface)` takes the seat height in metres and the height of the tabletop from `surface.y`, both relative to the floor. The page reads both from the house data. Warm up with **color**. The table with its drawing and the pencil are the two meshes in `props`. The pencil moves over the study drawing. It does not save marks or change the room.
