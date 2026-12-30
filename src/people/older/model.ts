@@ -5,6 +5,7 @@ import { inkMesh, makeShell } from '../child/ink';
 import { gestures } from '../child/gestures';
 import { createFamily } from '../family/model';
 import { familyRig } from '../family/rig';
+import { reachTo } from '../family/reach';
 import { animate } from '../family/movement';
 import { locks, paint, portrait, type Year, type Expression } from './portrait';
 import { wardrobe } from './wardrobe';
@@ -40,9 +41,9 @@ function daughter(year: Year, close: boolean) {
     const base = atlas ? atlas.rgb : attribute('color', 'vec3');
     Object.assign(material, {
       emissiveNode: base.mul(
-        smoothstep(0.055, 0.15, normalView.z.abs())
-          .mul(face ? 0.765 : 0.45)
-          .add(0.065),
+        smoothstep(0.035, face ? 0.54 : 0.87, normalView.z.abs())
+          .mul(face ? 0.68 : 0.51)
+          .add(face ? 0.16 : 0.025),
       ),
     });
     if (atlas) material.colorNode = base.mul(0.19);
@@ -67,11 +68,11 @@ function daughter(year: Year, close: boolean) {
   const parts = [body.geometry, head.geometry];
   const propGroup = new T.Group();
   const notebook = new T.Mesh(
-    new T.BoxGeometry(0.244, 0.016, 0.181),
+    new T.BoxGeometry(0.26, 0.034, 0.193),
     new T.MeshLambertMaterial({ color: 0x29465a }),
   );
   const paper = new T.Mesh(
-    new T.BoxGeometry(0.234, 0.017, 0.17),
+    new T.BoxGeometry(0.246, 0.035, 0.181),
     new T.MeshLambertMaterial({ color: 0xfff0ce }),
   );
   const pencil = new T.Mesh(
@@ -86,7 +87,12 @@ function daughter(year: Year, close: boolean) {
   group.add(propGroup);
   const meshes = [body, head, notebook, paper, pencil, nib];
   const solid = meshes.reduce((n, m) => n + m.geometry.index!.count / 3, 0);
-  const edge = inkMesh(body, makeShell(parts, (close ? 30000 : 12000) - solid));
+  const shell = makeShell(parts, (close ? 30000 : 12000) - solid);
+  // The small full-body view needs a legible hem and shoe edge.
+  const ink = shell.attributes.inkWidth;
+  for (let i = 0; i < ink.count; i++)
+    if (shell.attributes.position.getY(i) < 1.275) ink.setX(i, ink.getX(i) * 1.54);
+  const edge = inkMesh(body, shell);
   group.add(edge);
   const acting = gestures(rig);
   const sample = animate(rig, acting, group, notebook);
@@ -112,8 +118,12 @@ function daughter(year: Year, close: boolean) {
       carry = move === 'carry';
     sample(draw ? 'sit' : carry ? 'stand' : (move as 'stand' | 'walk' | 'sit'), time, 0.45 / scale);
     // Keep the right wrist clear of the bag while stepping.
+    if (move === 'stand' || move === 'walk' || carry) {
+      b.upperArmL.rotation.z = 0.004;
+      b.upperArmR.rotation.z = -0.004;
+    }
     if (year !== 32 && (move === 'stand' || move === 'walk')) {
-      b.upperArmR.rotation.z -= 0.16;
+      b.upperArmR.rotation.z -= 0.105;
       b.lowerArmR.rotation.x += 0.1;
     }
     propGroup.visible = draw || carry;
@@ -121,19 +131,34 @@ function daughter(year: Year, close: boolean) {
     notebook.rotation.set(0, 0, 0);
     paper.rotation.set(0, 0, 0);
     if (carry) {
-      notebook.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 0.12, 'ZXY');
-      notebook.position.set(-0.047, 1.046, 0.126);
+      notebook.rotation.set(Math.PI / 2, 0, Math.PI / 2 + 0.12, 'ZXY');
+      notebook.position.set(-0.054, 1.008, 0.109);
       paper.position.copy(notebook.position);
       paper.rotation.copy(notebook.rotation);
       paper.position.z -= 0.002;
       paper.position.y += 0.009;
-      pencil.position.set(0.057, 1.033, 0.168);
+      pencil.position.set(0.066, 1.061, 0.188);
       pencil.rotation.z = -0.34;
       group.updateMatrixWorld(true);
-      b.upperArmR.rotation.x = -0.42;
-      b.lowerArmR.rotation.z = 1.45;
-      reach('R', group.localToWorld(point.set(-0.018, 0.98, 0.197)));
+      // Aim the elbow outside the book, with the forearm crossing its cover.
+      reachTo(
+        b.upperArmR,
+        b.lowerArmR,
+        b.handR,
+        group.localToWorld(point.set(0.005, 1.018, 0.182)),
+        new T.Vector3(-0.92, -0.71, 0.1),
+      );
       b.handR.rotation.z = 0.27;
+      if (year !== 15) {
+        reachTo(
+          b.upperArmL,
+          b.lowerArmL,
+          b.handL,
+          group.localToWorld(point.set(0.136, 0.861, 0.05)),
+          new T.Vector3(0.215, -0.48, -0.88),
+        );
+        b.handL.rotation.x = 0.39;
+      }
       acting.detail({ grip: 0.65 });
     }
     if (draw) {

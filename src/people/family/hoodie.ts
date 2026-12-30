@@ -1,7 +1,7 @@
 import { silver } from './paps';
 import { cropped } from './dad';
 import * as T from 'three/webgpu';
-import { type Pattern, fade, type Point } from '../child/pattern';
+import { type Section, type Pattern, fade, type Point } from '../child/pattern';
 import { torso, skin } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
@@ -102,8 +102,18 @@ export function hoodie(g: Pattern, navy = false, neck?: 'crew' | 'zip') {
       ([, y]) => [`lowerArm${k}`, `upperArm${k}`, fade(y, 957, 1054)],
       fleece,
       [
-        [1263, 23, 32, s * 133],
-        [1224, 64, 73, s * 151],
+        ...(neck
+          ? ([
+              [1253, 0, 0, s * 118],
+              [1243, 31, 39, s * 132],
+              [1227, 43, 50, s * 145],
+              [1204, 52, 62, s * 153],
+              [1178, 58, 67, s * 162],
+            ] as Section[])
+          : ([
+              [1263, 23, 32, s * 133],
+              [1224, 64, 73, s * 151],
+            ] as Section[])),
         [1115, 58, 68, s * 175],
         [1021, 57, 59, s * 180],
         [975, 65, 71, s * 186],

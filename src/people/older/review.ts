@@ -175,13 +175,14 @@ function show(mode: string) {
         ctx.drawImage(canvas, j * 2 * size, 0, size, size, (j * 2 + 1) * size, 0, size, size);
       ctx.globalAlpha = 1;
     }
-    const top = i ? dy : [482, 826, 1180][row],
-      len = i ? 384 : [342, 352, 356][row];
+    const top = i ? dy : [492, 834, 1190][row],
+      len = i ? 384 : [314, 324, 336][row];
     for (const [k, a] of yaw.entries()) {
       const left = i === 0 ? [10, 129, 245, 348][k] : i === 1 ? [32, 166][k] : [541, 681][k];
       const width = i ? 134 : 112;
       if (left !== undefined) {
-        const w = (width / len) * size * 1.4;
+        const h = i ? size * 1.4 : (size * 1.5) / 1.08;
+        const w = (width / len) * h;
         ctx.drawImage(
           img,
           left,
@@ -189,9 +190,9 @@ function show(mode: string) {
           width,
           len,
           Math.round(size * (k + 0.25) - w / 2),
-          size * 1.05,
+          size * 1.75 - h / 2,
           w,
-          size * 1.4,
+          h,
         );
       } else if (k === 2) {
         outfitSketch(ctx, who, year, size * k, size, size / 2);
