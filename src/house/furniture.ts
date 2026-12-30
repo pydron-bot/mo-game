@@ -13,6 +13,7 @@ import * as THREE from 'three/webgpu';
 import type { HouseFloorData, HouseThing } from './data';
 import { faceDir, normalizeFaces } from './faces';
 import { pushExtraRoomThing } from './furnitureRooms';
+import { pushOwnPiece } from './pieces';
 
 export interface GeoBatch {
   pos: number[];
@@ -293,56 +294,6 @@ export function pushShakerDoor(
   }
 }
 
-/** Child-sized (~1.0 m across) fluffy pastel rainbow dumpling — 2 arms, 2 legs, NOT an octopus! */
-function pushRainbowDumpling(batch: GeoBatch, t: HouseThing) {
-  const cx = (t.min[0] + t.max[0]) * 0.5;
-  const cz = (t.min[1] + t.max[1]) * 0.5;
-  const face = normalizeFaces(t.faces)[0] ?? 'front';
-  const dir = faceDir(face);
-  const tx = -dir.dz;
-  const tz = dir.dx;
-  const baseY = t.base;
-
-  const bands: Array<[number, number, number, string]> = [
-    [0.20, 0.46, 0.34, '#f8b8d0'],
-    [0.34, 0.48, 0.30, '#ffd2a8'],
-    [0.48, 0.45, 0.28, '#fff0a8'],
-    [0.62, 0.39, 0.26, '#bce8c8'],
-    [0.75, 0.31, 0.22, '#b8dcfa'],
-    [0.86, 0.20, 0.18, '#d6c2f4'],
-  ];
-  for (const [dy, r, h, col] of bands) {
-    const g = new THREE.SphereGeometry(r, 16, 12);
-    _m.compose(_p.set(cx, baseY + dy, cz), _q.identity(), _s.set(1.06, (h / (r * 2)) * 1.4, 1.0));
-    pushGeo(batch, g, col, _m);
-  }
-  _s.set(1, 1, 1);
-
-  for (const side of [-1, 1]) {
-    const arm = new THREE.CapsuleGeometry(0.088, 0.38, 6, 10);
-    _q.setFromEuler(new THREE.Euler(0.65, 0, side * -0.35));
-    _m.compose(_p.set(cx + tx * side * 0.49 + dir.dx * 0.14, baseY + 0.36, cz + tz * side * 0.49 + dir.dz * 0.14), _q, _s);
-    pushGeo(batch, arm, side < 0 ? '#ffd2a8' : '#b8dcfa', _m);
-  }
-  for (const side of [-1, 1]) {
-    const leg = new THREE.CapsuleGeometry(0.095, 0.42, 6, 10);
-    _q.setFromEuler(new THREE.Euler(1.18, 0, side * -0.10));
-    _m.compose(_p.set(cx + tx * side * 0.20 + dir.dx * 0.40, baseY - 0.04, cz + tz * side * 0.20 + dir.dz * 0.40), _q, _s);
-    pushGeo(batch, leg, side < 0 ? '#f4a4c4' : '#c6b4f0', _m);
-    const foot = new THREE.SphereGeometry(0.105, 10, 8);
-    _m.compose(_p.set(cx + tx * side * 0.22 + dir.dx * 0.56, baseY - 0.22, cz + tz * side * 0.22 + dir.dz * 0.56), _q.identity(), _s.set(0.95, 0.72, 1.15));
-    pushGeo(batch, foot, side < 0 ? '#ffd2a8' : '#bce8c8', _m);
-  }
-  _q.identity();
-  _s.set(1, 1, 1);
-
-  for (const side of [-1, 1]) {
-    pushRoundedBox(batch, cx + tx * side * 0.14 + dir.dx * 0.44, baseY + 0.56, cz + tz * side * 0.14 + dir.dz * 0.44, 0.048, 0.058, 0.030, 0.012, '#2b1e24', 0, 1);
-    pushRoundedBox(batch, cx + tx * side * 0.22 + dir.dx * 0.42, baseY + 0.48, cz + tz * side * 0.22 + dir.dz * 0.42, 0.072, 0.038, 0.025, 0.012, '#f28eb0', 0, 1);
-  }
-  pushRoundedBox(batch, cx + dir.dx * 0.455, baseY + 0.48, cz + dir.dz * 0.455, 0.088, 0.026, 0.024, 0.010, '#8c4c5c', 0, 1);
-}
-
 /**
  * Rich layered evergreen Christmas tree with fine drooping multi-fork branch sprays
  * (NO flat boards and NO solid cones!). Preserves exact `docs/house.json` positions & colors.
@@ -606,10 +557,7 @@ export function pushPlush(
 /** Real handcrafted furniture (`things`) oriented strictly by `docs/house.json` `faces`! */
 export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch: GeoBatch, t: HouseThing) {
   const name = t.name.toLowerCase();
-  if (name.includes('dumpling')) {
-    pushRainbowDumpling(batch, t);
-    return;
-  }
+  if (pushOwnPiece(batch, glowBatch, t)) return;
 
   const cx = (t.min[0] + t.max[0]) * 0.5;
   const cz = (t.min[1] + t.max[1]) * 0.5;
@@ -726,14 +674,15 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
       pushRoundedBox(batch, cx + 0.85, t.base + 0.60, cz + 0.01, 0.31, 0.27, 0.12, 0.048, '#9eb4c8', -0.28, 2, -0.16);
     } else {
       // Side chaise / long-seat sofa (`faces: "left"` = -x) — open front edge so rainbow dumpling legs drape cleanly!
-      pushRoundedBox(batch, cx + sx * 0.35, t.base + 0.46, cz, 0.19, 0.68, sz, 0.055, '#5a5a60', 0, 2);
+      // The back ends halfway: the front half is an open lounge seat, wide enough for the dumpling.
+      pushRoundedBox(batch, cx + sx * 0.35, t.base + 0.46, cz - sz * 0.25, 0.19, 0.68, sz * 0.5, 0.055, '#5a5a60', 0, 2);
       // 2 long-seat plump cushions with subtle stitched crease gap
       const cushCount = 2;
       const cushD = sz / cushCount;
       for (let i = 0; i < cushCount; i++) {
         const uz = cz - sz * 0.5 + (i + 0.5) * cushD;
-        pushRoundedBox(batch, cx - 0.06, seatTop - 0.09, uz, sx - 0.22, 0.17, cushD - 0.025, 0.052, '#6f6f76', 0, 2);
-        pushRoundedBox(batch, cx + sx * 0.19, t.base + 0.62, uz, 0.19, 0.36, cushD - 0.032, 0.058, '#66666d', 0, 2, 0, 0.14);
+        pushRoundedBox(batch, i ? cx : cx - 0.06, seatTop - 0.09, uz, i ? sx - 0.02 : sx - 0.22, 0.17, cushD - 0.025, 0.052, '#6f6f76', 0, 2);
+        if (!i) pushRoundedBox(batch, cx + sx * 0.19, t.base + 0.62, uz, 0.19, 0.36, cushD - 0.032, 0.058, '#66666d', 0, 2, 0, 0.14);
       }
       void f;
       pushRoundedBox(batch, cx + 0.04, t.base + 0.59, cz - 0.42, 0.12, 0.27, 0.30, 0.046, '#e56c9c', 0.25, 2, 0, 0.18);
@@ -803,29 +752,6 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
     return;
   }
 
-  if (t.room === 'living' && name.includes('television cabinet')) {
-    // Low feet, rounded wood top, 3 shaker patterned doors facing `back` (`-z`), finished back facing `+z`
-    const legH = 0.08;
-    for (const lx of [-0.45, 0.45]) for (const lz of [-0.38, 0.38]) {
-      pushCyl(batch, cx + lx * sx, t.base + legH * 0.5, cz + lz * sz, 0.028, 0.022, legH, '#665c54', 8);
-    }
-    pushRoundedBox(batch, cx, t.base + legH + (h - legH - 0.04) * 0.5, cz, sx, h - legH - 0.04, sz, 0.018, t.color, 0, 2);
-    pushRoundedBox(batch, cx, t.top - 0.024, cz, sx + 0.04, 0.048, sz + 0.04, 0.014, '#b8b0a4', 0, 2);
-    const f = face ?? 'back';
-    for (const u of [-0.44, 0, 0.44]) {
-      pushShakerDoor(batch, t, f, u, t.base + legH + (h - legH) * 0.46, 0.39, h - legH - 0.14, '#d2cbc0', '#bfb8ac', '#6d665e', '#d8b65c', 'knob', 0, 0.02);
-      // Decorative panel seam on opposite side (street view)
-      pushFacePanel(batch, t, opp[f], u, t.base + legH + (h - legH) * 0.46, 0.40, h - legH - 0.18, 0.014, '#928b83', 0.008);
-    }
-    // 3 small framed abstract pictures standing on top (no faces/words!)
-    for (const [fx, col] of [[-0.45, '#e8c8c0'], [0.0, '#c8dce8'], [0.44, '#e0dac0']] as const) {
-      pushRoundedBox(batch, cx + fx, t.top + 0.12, cz + 0.04, 0.18, 0.24, 0.032, 0.008, '#4c382e', 0, 1);
-      pushBox(batch, cx + fx, t.top + 0.12, cz + 0.022, 0.13, 0.18, 0.012, col);
-      pushBox(batch, cx + fx, t.top + 0.09, cz + 0.015, 0.08, 0.07, 0.008, '#8a9ca8');
-    }
-    return;
-  }
-
   if (t.room === 'living' && name === 'television') {
     const f = face ?? 'back';
     pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.016, '#1c1d22', 0, 2);
@@ -848,8 +774,8 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
     for (const side of [-1, 1]) {
       pushCyl(glowBatch, cx + side * sx * 0.34, 0.56, cz + sz * 0.52, 0.062, 0.062, 0.045, '#ffe89c', 10, Math.PI / 2);
       for (const wz of [-0.30, 0.32]) {
-        pushCyl(batch, cx + side * (sx * 0.46), 0.18, cz + wz * sz, 0.18, 0.18, 0.11, '#24242a', 14, 0, 0, Math.PI / 2);
-        pushCyl(batch, cx + side * (sx * 0.46), 0.18, cz + wz * sz, 0.10, 0.10, 0.125, cream, 12, 0, 0, Math.PI / 2);
+        pushCyl(batch, cx + side * (sx * 0.46), 0.18, cz + wz * sz, 0.18, 0.18, 0.11, '#fbf7f2', 16, 0, 0, Math.PI / 2);
+        pushCyl(batch, cx + side * (sx * 0.46), 0.18, cz + wz * sz, 0.085, 0.085, 0.125, '#e8487c', 12, 0, 0, Math.PI / 2);
       }
     }
     // Serving window recessed on the RIGHT side (`+x`) + counter shelf + rounded striped awning!
@@ -858,23 +784,6 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
     for (let i = 0; i < 6; i++) {
       const az = cz - 0.14 + ((i - 2.5) * sz * 0.58) / 6;
       pushRoundedBox(batch, cx + sx * 0.59, 1.24, az, 0.25, 0.055, (sz * 0.58) / 6.0, 0.018, i % 2 === 0 ? stripe : cream, 0, 1, 0, -0.35);
-    }
-    return;
-  }
-
-  if (t.room === 'living' && name.includes('fish tanks')) {
-    pushRoundedBox(batch, cx, 0.34, cz, sx * 0.96, 0.68, sz * 0.96, 0.018, '#543626', 0, 2);
-    for (const u of [-0.22, 0.22]) {
-      pushShakerDoor(batch, t, face ?? 'front', u, 0.34, sx * 0.40, 0.52, '#644230', '#4d3224', '#2c1c14', '#d8b65c', 'knob', u < 0 ? 0.12 : -0.12);
-    }
-    // Stacked black-rimmed aquariums with lit cyan water, pebbles & tiny fish
-    for (const [ty, th, waterCol] of [[0.84, 0.28, '#4ba8d8'], [1.16, 0.24, '#62bae6']] as const) {
-      pushRoundedBox(batch, cx, ty, cz, sx * 0.92, th + 0.04, sz * 0.84, 0.012, '#22242a', 0, 1);
-      pushBox(glowBatch, cx, ty, cz, sx * 0.86, th - 0.02, sz * 0.86, waterCol);
-      pushBox(batch, cx, ty - th * 0.40, cz, sx * 0.86, 0.035, sz * 0.80, '#a89a84');
-      for (const fx of [-0.20, 0.05, 0.24]) {
-        pushBox(batch, cx + fx, ty + 0.02, cz + sz * 0.42, 0.052, 0.030, 0.020, fx > 0 ? '#ff9848' : '#f6d24c');
-      }
     }
     return;
   }

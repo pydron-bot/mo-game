@@ -79,8 +79,8 @@ export const HOUSE_BACK_FOCUS: Record<string, HouseCameraFocus> = {
     camX: 2.558,
     camY: 1.76,
     camZ: 1.58,
-    ellaX: 1.52,
-    ellaZ: 3.25,
+    ellaX: 1.18,
+    ellaZ: 3.0,
     face: 'back',
   },
   plant_table: {
@@ -94,6 +94,20 @@ export const HOUSE_BACK_FOCUS: Record<string, HouseCameraFocus> = {
     camZ: 1.95,
     ellaX: 7.05,
     ellaZ: 3.35,
+    face: 'back',
+  },
+  /** The corner with the red chair stands against the front wall, so one sees it from the hall. */
+  tree_upperhall: {
+    id: 'tree_upperhall',
+    floor: 'upper',
+    lookX: 5.12,
+    lookY: 1.16,
+    lookZ: 5.0,
+    camX: 6.02,
+    camY: 1.62,
+    camZ: 2.96,
+    ellaX: 5.86,
+    ellaZ: 4.12,
     face: 'back',
   },
   /** Side-angle peek inside laundry room so the spinning front-loader drum is never viewed edge-on! */

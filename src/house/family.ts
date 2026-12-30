@@ -12,7 +12,7 @@ import { placePeople, wallBetween, type SolidDisc } from './geometry';
 
 export type HousePersonId = 'mom' | 'dad' | 'nana' | 'paps';
 export type HouseDay = 1 | 2 | 3;
-export type HouseMove = 'mug' | 'sit' | 'type' | 'stir' | 'color' | 'hips' | 'sign' | 'neck' | 'breathe' | 'laugh';
+export type HouseMove = 'mug' | 'sit' | 'stir' | 'color' | 'hips' | 'sign' | 'neck' | 'breathe' | 'laugh';
 
 export interface TalkLine {
   who: HousePersonId | 'ella';
@@ -62,7 +62,7 @@ export const HOUSE_PEOPLE: readonly HousePersonRow[] = campaign?.family ?? [
     again: { who: 'mom', text: 'Not yet. Soup can tell when you’re in a hurry.' },
   },
   {
-    who: 'dad', day: 1, floor: 'first', room: 'table', at: [7.69, 0.79], yaw: -RIGHT, move: 'type', seat: 0.47,
+    who: 'dad', day: 1, floor: 'first', room: 'table', at: [6.17, 0.79], yaw: RIGHT, move: 'sit', seat: 0.47,
     lines: [
       { who: 'dad', text: 'I told Grandma on the phone that I opened a window. She laughed for a whole minute.' },
       { who: 'ella', text: 'What did you say?' },
@@ -95,7 +95,7 @@ export const HOUSE_PEOPLE: readonly HousePersonRow[] = campaign?.family ?? [
     again: { who: 'paps', text: 'I saved you the good pencil. The one that isn’t chewed.' },
   },
   {
-    who: 'dad', day: 2, floor: 'first', room: 'table', at: [7.69, 0.79], yaw: -RIGHT, move: 'type', seat: 0.47,
+    who: 'dad', day: 2, floor: 'first', room: 'table', at: [6.17, 0.79], yaw: RIGHT, move: 'sit', seat: 0.47,
     lines: [
       { who: 'dad', text: 'Six meetings today. Five of them could have been a drawing.' },
       { who: 'ella', text: 'I can draw you one.' },
@@ -105,7 +105,7 @@ export const HOUSE_PEOPLE: readonly HousePersonRow[] = campaign?.family ?? [
     again: { who: 'dad', text: 'I’ll stay awake tonight. Tell your mother I said it. No, don’t.' },
   },
   {
-    who: 'mom', day: 2, floor: 'first', room: 'table', at: [6.17, 0.79], yaw: RIGHT, move: 'type', seat: 0.47,
+    who: 'mom', day: 2, floor: 'upper', room: 'guest', at: [9.95, 6.6], yaw: -0.4, move: 'breathe',
     lines: [
       { who: 'mom', text: 'Hold this end for me? No tape on the pretty side. Grandma keeps the paper.' },
       { who: 'ella', text: 'It has to be this one. *Hồng.* Pink.', learn: 'hong' },
@@ -136,7 +136,7 @@ export const HOUSE_PEOPLE: readonly HousePersonRow[] = campaign?.family ?? [
     again: { who: 'dad', text: 'Who won, in the end? The snowman? Don’t tell me.' },
   },
   {
-    who: 'nana', day: 3, floor: 'first', room: 'living', at: [2.36, 2.62], yaw: -0.25, move: 'hips',
+    who: 'nana', day: 3, floor: 'first', room: 'living', at: [2.36, 2.34], yaw: -0.25, move: 'hips',
     lines: [
       { who: 'nana', text: 'Paps has put that star on three times, and it still leans.' },
       { who: 'ella', text: 'It’s straight. The floor leans.' },
@@ -146,7 +146,7 @@ export const HOUSE_PEOPLE: readonly HousePersonRow[] = campaign?.family ?? [
     again: { who: 'nana', text: 'There’s spaghetti left. There is always spaghetti left.' },
   },
   {
-    who: 'paps', day: 3, floor: 'first', room: 'living', at: [1.45, 2.66], yaw: 0.25, move: 'sign',
+    who: 'paps', day: 3, floor: 'first', room: 'living', at: [1.45, 2.5], yaw: 0.25, move: 'sign',
     lines: [
       { who: 'paps', text: 'Thumb, first finger, little finger. You know this one.' },
       { who: 'ella', text: 'I love you!' },

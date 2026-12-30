@@ -28,8 +28,10 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     if (soft) {
       // Reserve a fifth of the paint for the moving lights. Keep the rest
       // diffuse and bright even when she turns her back to the key.
+      // The ink draws the edge. The paint only dips a little there: its smooth normals turn away
+      // inside the face from beyond the profile, and a dark edge would lie across her cheek.
       const edge = normalView.z.abs();
-      const emissiveNode = attribute('color', 'vec3').mul(smoothstep(0.055, 0.15, edge).mul(0.765).add(0.065));
+      const emissiveNode = attribute('color', 'vec3').mul(smoothstep(0, 0.3, edge).mul(0.09).add(0.74));
       Object.assign(material, { emissiveNode });
       material.color.setScalar(0.19);
     } else applyBandedRimShader(material, light, { wear: { value: 0 }, ...{ shadowEdge: 0.066 } });

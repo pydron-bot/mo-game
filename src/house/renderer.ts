@@ -34,6 +34,7 @@ import {
   pushRoundedBox,
   type GeoBatch,
 } from './furniture';
+import { pushOwnTree, pushQuietCornerWall, pushStairFrontWall } from './pieces';
 import {
   createCarpetTexture,
   createEveningLakePaintingTexture,
@@ -410,6 +411,8 @@ function buildFloorMesh(
         pushBox(wallBatch, nx, ny, pz - 0.128, 0.08, 0.08, 0.008, col);
       }
     }
+    if (floor === 'upper' && isHoriz && Math.abs(pz - 5.373) < 0.05 && px > 4.4 && qx < 6.4) pushQuietCornerWall(wallBatch, pz);
+    if (floor === 'first' && isHoriz && Math.abs(pz - 5.361) < 0.05 && px < 7 && qx > 7) pushStairFrontWall(wallBatch, pz);
     if (floor === 'upper' && isHoriz && Math.abs(pz - 3.055) < 0.05 && px > 9.2 && qx > 11.5) {
       // Ella's ribbon board hangs on her south fading wall — fades cleanly with it!
       const rb = data.things.find((thR) => thR.room === 'ella' && thR.name.includes('ribbon board'));
@@ -482,7 +485,7 @@ function buildFloorMesh(
   for (const t of data.trees) {
     const baseY = t.room === 'stairs' ? landingH : 0;
     const push = () => {
-      pushBranchedTree(staticBatch, glowBatch, t.at[0], baseY, t.at[1], t.height, t.color);
+      if (!pushOwnTree(staticBatch, glowBatch, t)) pushBranchedTree(staticBatch, glowBatch, t.at[0], baseY, t.at[1], t.height, t.color);
       pushShadowQuad(aoBatch, t.at[0], baseY + 0.015, t.at[1], t.height * 0.72, t.height * 0.72);
     };
     const landing = HOUSE_DATA.first.stairs.landing;
