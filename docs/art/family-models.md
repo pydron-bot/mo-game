@@ -119,3 +119,11 @@ points, a straight hairline with rounded temples, sideburns to the middle of the
 `STATURE` in [rig.ts](../../src/people/family/rig.ts) holds the heights in feet and inches, and `sizeOf` turns them into the size of the figure, measured from the floor to the top of the hair. Dad's fine points stand a little above that. Grandma's height is a guess.
 
 The engine's `solveTwoBone` measures an arm in the units of the drawing and does not know the size of the figure. Use `reachTo` in [reach.ts](../../src/people/family/reach.ts) for a hand that has to meet a point in the world. Furniture in a scene keeps its own size beside a person of any height.
+
+## Ears, noses and the side view
+
+- `ear` in [head.ts](../../src/people/family/head.ts) draws one ear for all five: wide and round at the top, narrow at the lobe, a rolled rim around a shallow bowl. Outwards in the front view becomes backwards in the side view, so its width shows from both.
+- The face material darkens what it sees edge on, by the normals of the front view. Ears and the middle of the face therefore carry fixed normals. Without them a dark smear runs down the ear in profile.
+- Dad's and Paps's profiles are traced between the pixels of the sheet, and `rowsOf` gives their nose, lips and chin rows of their own. A tip of the nose level with the eyes means that a trace sits at the wrong height: it belongs below the lens.
+- From the side an eye is short and stays behind the lens. The brow ends before the hair.
+- Check the hand picked points in [fit.ts](../../src/people/family/fit.ts) on the drawing before shaping a face after them. Dad's chin point lay on his cheek, and his chin had been lifted to meet it.

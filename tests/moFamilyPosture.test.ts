@@ -71,3 +71,27 @@ it('reaches a point with an arm of any size', () => {
     dispose();
   }
 });
+
+it('keeps the tip of the nose between eyes and mouth, and a real ear in the side view', () => {
+  for (const who of ['mom', 'grandma', 'dad', 'nana', 'paps'] as Person[]) {
+    const actor = createFamily(who, true),
+      { position } = actor.portrait.geometry.attributes,
+      side = actor.portrait.geometry.morphAttributes.position![1],
+      parts = actor.portrait.geometry.userData.parts as string[];
+    let tip = new T.Vector3(0, 0, -1);
+    const ears = { earL: [9, -9, 9, -9], earR: [9, -9, 9, -9] };
+    for (let i = 0; i < position.count; i++) {
+      const v = new T.Vector3().fromBufferAttribute(position, i);
+      v.add(new T.Vector3().fromBufferAttribute(side, i));
+      if (parts[i] === 'skull' && v.y > 1.412 && v.y < 1.48 && v.z > tip.z) tip = v;
+      const e = ears[parts[i] as 'earL' | 'earR'];
+      if (e) e.splice(0, 4, Math.min(e[0], v.z), Math.max(e[1], v.z), Math.min(e[2], v.y), Math.max(e[3], v.y));
+    }
+    expect(tip.y, who).toBeGreaterThan(1.42);
+    expect(tip.y, who).toBeLessThan(1.456);
+    const wide = Math.max(ears.earL[1] - ears.earL[0], ears.earR[1] - ears.earR[0]),
+      tall = ears.earL[3] - ears.earL[2];
+    expect(wide / tall, who).toBeGreaterThan(0.6);
+    actor.dispose();
+  }
+});

@@ -106,6 +106,10 @@ const rows = [
   1606, 1592, 1552, 1504, 1478, 1463, 1454, 1446, 1439, 1433, 1427, 1422, 1417, 1411, 1404, 1397, 1390, 1380, 1369,
   1357, 1348, 1343.4, 1342,
 ];
+// The small pointed noses and the lips of the two men need rows of their own.
+const fine = [1450, 1442, 1436, 1430, 1424.5, 1419, 1414, 1407, 1400, 1393.5, 1385, 1363, 1352.5, 1345.5];
+const rowsOf = (who: string, close: boolean) =>
+  who === 'dad' || who === 'paps' ? [...rows, ...(close ? fine : fine.slice(1, 7))].sort((a, b) => b - a) : rows;
 // Her profile, height and depth in millimetres, taken point by point from the drawing.
 const momLine: number[][] = [
   [1562.1, 128.5],
@@ -154,38 +158,43 @@ function trace(
 }
 const line = {
   mom: momLine,
-  paps: trace(294, 985, 80, 398, 1476, -5 / 1.024, [
-    [1006, 318],
-    [1009, 319],
-    [1012, 320],
-    [1014, 320],
-    [1016, 320],
-    [1018, 321],
-    [1020, 321],
-    [1022, 322],
-    [1023, 323],
-    [1024, 324],
-    [1025, 326],
-    [1027, 327],
-    [1029, 326],
-    [1030, 326],
-    [1031, 324],
-    [1032, 324],
-    [1034, 324],
-    [1035, 324],
-    [1037, 323],
-    [1039, 324],
-    [1040, 324],
-    [1042, 323],
-    [1044, 323],
-    [1045, 324],
-    [1047, 324],
-    [1048, 324],
-    [1050, 323],
-    [1051, 322],
-    [1052, 321],
-    [1053, 320],
-  ]),
+  // Height and depth in millimetres. His nose, mouth and chin stand at the heights of the model's own features.
+  paps: [
+    [1555.1, 114.8],
+    [1540.4, 124.8],
+    [1525.7, 130.8],
+    [1511.0, 134.7],
+    [1496.3, 137.2],
+    [1481.6, 139.7],
+    [1466.9, 143.2],
+    [1457.1, 148.7],
+    [1452.2, 154.2],
+    [1447.3, 159.6],
+    [1442.4, 164.6],
+    [1438.9, 167.1],
+    [1435.6, 168.1],
+    [1432.4, 167.1],
+    [1429.2, 164.6],
+    [1426.4, 160.6],
+    [1423.6, 155.1],
+    [1421.2, 151.7],
+    [1417.2, 153.7],
+    [1411.2, 155.6],
+    [1405.2, 155.1],
+    [1399.2, 151.7],
+    [1394.2, 150.7],
+    [1389.1, 152.7],
+    [1381.6, 149.7],
+    [1376.6, 148.7],
+    [1369.0, 151.2],
+    [1359.0, 152.2],
+    [1348.9, 151.2],
+    [1341.4, 148.2],
+    [1336.3, 143.7],
+    [1332.3, 137.7],
+    [1328.8, 129.3],
+    [1326.3, 116.8],
+  ],
   nana: trace(292, 669, 84, 414, 1468, 6 / 0.985, [
     [692, 316],
     [694, 317],
@@ -217,34 +226,48 @@ const line = {
     [734, 319],
     [735, 318],
   ]),
+  // Between pixels, so the small tip, the lips and the round chin keep their shape.
   dad: trace(303, 320, 77, 404, 1484, 5 / 1.084, [
-    [343, 326],
-    [345, 325],
-    [347, 325],
-    [349, 326],
+    [343, 324.8],
+    [344, 324.4],
+    [346, 325],
+    [348, 325.7],
+    [350, 326.5],
     [352, 327],
-    [354, 328],
+    [354, 327.5],
     [356, 328],
-    [358, 328],
-    [360, 328],
-    [362, 329],
-    [364, 331],
-    [366, 334],
+    [358, 328.4],
+    [360, 328.9],
+    [362, 329.8],
+    [363.5, 330.7],
+    [365, 331.9],
+    [366, 333],
     [367, 334],
-    [368, 335],
-    [369, 335],
-    [370, 334],
-    [371, 334],
-    [372, 332],
-    [374, 332],
-    [376, 332],
-    [377, 332],
-    [378, 331],
-    [380, 332],
-    [382, 331],
-    [386, 331],
-    [388, 330],
-    [389, 329],
+    [368, 334.7],
+    [368.7, 334.8],
+    [369.5, 334.6],
+    [370.3, 333.8],
+    [371, 333],
+    [371.6, 332.3],
+    [372.3, 331.7],
+    [373, 331.6],
+    [374, 331.9],
+    [375, 332.1],
+    [376, 331.8],
+    [376.8, 331.4],
+    [377.6, 331.1],
+    [378.5, 331.2],
+    [379.5, 331.3],
+    [380.5, 331],
+    [381.5, 330.5],
+    [382.5, 330.5],
+    [383.5, 330.7],
+    [385, 330.8],
+    [386, 330.5],
+    [386.8, 329.9],
+    [387.4, 328.9],
+    [387.9, 327.4],
+    [388.3, 325],
   ]),
   grandma: trace(281, 1296, 80, 402, 1474, 6 / 0.93, [
     [1318, 308],
@@ -324,26 +347,85 @@ function skinOn(rings: number[][], x: number, y: number, z: number): Point {
   const [_, r, d, c] = a.map((v, j) => v + (b[j] - v) * t);
   return [x, y, surface(x, y, r, d, c) + z];
 }
+// An ear: wide and round at the top, leaning back, narrow at the lobe, with a rolled rim around a shallow bowl.
+// Outwards in the front view becomes backwards in the side view.
+function ear(g: Pattern, side: number, height: number, tall: number, tone: number, bowl: number) {
+  const n = g.close ? 24 : 10;
+  const at = (turn: number, k: number, z: number, inner = 0): Point => {
+    const a = turn * Math.PI * 2 * side,
+      up = Math.cos(a),
+      low = Math.max(0, -up);
+    return [
+      side * (109 + inner + k * ((20 - 7 * low ** 1.4) * Math.sin(a) * side + 3 * Math.max(0, up) - 7 * low * low)),
+      height + inner * 3 + k * tall * up,
+      z,
+    ];
+  };
+  const rings = g.close
+    ? [
+        [0.02, 11],
+        [0.78, 13],
+        [0.96, 19],
+        [1, 25],
+        [0.95, 30],
+        [0.84, 31.5],
+        [0.72, 29],
+      ]
+    : [
+        [0.02, 11],
+        [0.98, 20],
+        [0.92, 31],
+        [0.7, 29],
+      ];
+  const last = rings.length - 1,
+    [edge, depth] = rings[last];
+  g.ink = 'ear';
+  g.surface(n, last, 'head', tone, (u, _v, _i, j) => at(u, rings[j][0], rings[j][1], j === last ? 1.2 : 0), true);
+  g.ink = undefined;
+  const dish = g.close
+    ? [
+        [edge, depth],
+        [0.56, 25],
+        [0.3, 23.5],
+        [0.01, 23],
+      ]
+    : [
+        [edge, depth],
+        [0.01, 24],
+      ];
+  g.surface(n, dish.length - 1, 'head', bowl, (u, _v, _i, j) => at(u, dish[j][0], dish[j][1], 1.2), true);
+  // The fold runs from the front over the top and down the back, in one soft arc.
+  if (g.close)
+    g.stroke(
+      'head',
+      0xb5663f,
+      Array.from({ length: 9 }, (_, i) => at((side > 0 ? -0.09 + i * 0.062 : -0.09 + i * 0.062), 0.66, 29.5, 1.2)),
+      1.1,
+      0.35,
+      4,
+    );
+}
 export function portrait(close: boolean, who: 'mom' | import('./relatives').Relative = 'mom') {
   const elder = who === 'grandma',
     man = who === 'dad' || who === 'paps';
   const dad = who === 'dad';
   const complexion = dad ? 0xffc29c : skin;
-  const shape = ringsOf(who);
+  const shape = ringsOf(who),
+    levels = rowsOf(who, close);
   const skinAt = (x: number, y: number, z = 0) => skinOn(shape, x, y, z);
   const g = new Pattern(close);
   g.part = 'skull';
   g.ink = 'skull';
   g.surface(
     close ? 52 : 24,
-    rows.length - 1,
+    levels.length - 1,
     'head',
     complexion,
     (u, v, i, j) => {
       const y =
           who === 'dad'
-            ? rows[j] + 11 * fade(rows[j], 1540, 1606) - 17 * (1 - fade(rows[j], 1342, 1400))
-            : rows[j],
+            ? levels[j] + 11 * fade(levels[j], 1540, 1606) - 17 * (1 - fade(levels[j], 1342, 1400))
+            : levels[j],
         [r, d, c] = [1, 2, 3].map((k) => at(shape, y, k)),
         s = (u - 0.5) * Math.PI * 2,
         t = s - 0.5 * Math.sin(s),
@@ -358,24 +440,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   for (const side of [-1, 1]) {
     const name = side > 0 ? 'L' : 'R';
     g.part = 'ear' + name;
-    g.ink = 'ear';
-    oval(g, 'head', complexion, [109 * side, 1432, 25], [20, man ? 35 : 29, 17], close ? 13 : 8);
-    g.ink = undefined;
-    oval(g, 'head', 0xdc895b, [117 * side, 1434, 36], [10, 15, 7], 7, 4);
-    g.stroke(
-      'head',
-      0xb96744,
-      [
-        [side * 112, 1433, 43],
-        [side * 121, 1437, 43],
-        [side * 126, 1431, 42],
-        [side * 120, 1424, 44],
-        [side * 121, 1419, 44],
-      ],
-      1.4,
-      0.4,
-      3,
-    );
+    ear(g, side, dad ? 1439 : 1433, dad ? 36 : man ? 38 : 31, complexion, dad ? 0xeba57c : 0xe08f5f);
     if (!man)
       oval(
         g,
@@ -548,14 +613,25 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   } else if (man) spectacles(g, 0x221b1d, 0.48, false, true);
   if (elder) spectacles(g, 0x482721);
   const geo = g.geometry();
-  const { color, position: p } = geo.attributes;
+  const { color, position: p, normal } = geo.attributes;
+  // The face darkens where it is seen edge on, by the normals of the front view. An ear turns to the side view as
+  // a whole and the middle of the face becomes its outline there, so both keep a normal that is never edge on.
+  for (let i = 0; i < p.count; i++) {
+    const part: string = geo.userData.parts[i];
+    if (part.startsWith('ear')) normal.setXYZ(i, Math.sign(p.getX(i)) * Math.SQRT1_2, 0, Math.SQRT1_2);
+    else if (part === 'skull' && p.getZ(i) > 0.05 && Math.abs(normal.getX(i)) < 0.2) {
+      const x = 0.2 * (p.getX(i) < 0 ? -1 : 1),
+        k = Math.sqrt(0.96) / (Math.hypot(normal.getY(i), normal.getZ(i)) || 1);
+      normal.setXYZ(i, x, normal.getY(i) * k, normal.getZ(i) * k);
+    }
+  }
   const bell = (v: number) => Math.exp(-v * v);
   for (let i = 0; i < p.count; i++) {
     if (geo.userData.parts[i] !== 'skull' || p.getZ(i) < 0) continue;
     const x = Math.abs(p.getX(i)),
       y = p.getY(i);
     const blush = bell((x - 0.071) / 0.039) * bell((y - 1.436) / 0.023);
-    const bridge = bell((x - 0.013) / 0.009) * bell((y - 1.44) / 0.021);
+    const bridge = (dad ? 0.25 : 1) * bell((x - 0.013) / 0.009) * bell((y - 1.44) / 0.021);
     const shade = 0.105 * blush + 0.13 * bridge + 0.11 * bell((y - 1.427) / 0.006) * bell(x / 0.016);
     color.setXYZ(i, color.getX(i), color.getY(i) * (1 - shade), color.getZ(i) * (1 - shade * 0.72));
   }
@@ -571,7 +647,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
           p.setX(i, p.getX(i) * (name === 'frames' ? 0.94 : 0.905));
         // Round in from the back of the head to the nape.
         if (name === 'skull' && p.getZ(i) < 0)
-          p.setZ(i, p.getZ(i) * (0.78 + 0.22 * fade(p.getY(i), 1.37, 1.5)));
+          p.setZ(i, p.getZ(i) * (0.32 + 0.68 * fade(p.getY(i), 1.385, 1.535)));
         if (name === 'frames') p.setY(i, p.getY(i) + 0.003);
         continue;
       }

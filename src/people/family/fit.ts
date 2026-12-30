@@ -16,7 +16,8 @@ const points = {
   mouth: ['mouth', 0, 1397, 125],
   chin: ['skull', 0, 1342, 68],
   stud: ['earR', -109, 1405, 49],
-  ear: ['earR', -112, 1432, 42],
+  // The middle of the bowl, which stays in the middle of the ear at every angle.
+  ear: ['earR', -110, 1436, 23],
 } as const;
 type Label = keyof typeof points;
 
@@ -80,7 +81,7 @@ export function measureFace(mom: Mother, cam: T.Camera) {
                 chin: [118, 183],
                 ear: [62, 133],
               },
-              { left: [155, 110], nose: [183, 124], mouth: [170, 143], chin: [161, 160], ear: [97, 128] },
+              { left: [155, 110], nose: [183, 124], mouth: [170, 143], chin: [157, 180], ear: [97, 128] },
             ]
           : mom.who === 'grandma'
             ? [

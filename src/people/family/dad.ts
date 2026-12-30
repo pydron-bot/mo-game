@@ -1,3 +1,4 @@
+import { Vector3, type BufferGeometry } from 'three/webgpu';
 import { type Pattern, fade, type Point } from '../child/pattern';
 
 const deg = Math.PI / 180;
@@ -14,10 +15,10 @@ const EDGE = [
   [58, 1456],
   [63, 1440],
   [69, 1450],
-  [73, 1476],
-  [86, 1472],
-  [92, 1430],
-  [106, 1404],
+  [73, 1461],
+  [84, 1457],
+  [90, 1421],
+  [100, 1404],
   [140, 1398],
   [180, 1396],
 ];
@@ -47,13 +48,25 @@ function crop(a: number, s: number, out = 0): Point {
   // Close to the skull at the nape and in front of the ear.
   const neck = 1 - fade(h, 1380, 1545),
     r = 109 - 13 * neck,
-    d = 128 - (turn > 90 ? 40 : 16) * neck + (turn > 90 ? 6 * (1 - neck) : 0);
+    // Behind the ears the hair runs in towards the neck.
+    nape = fade(turn, 90, 150) * (1 - fade(h, 1380, 1472)),
+    d = 128 - (turn > 90 ? 40 : 16) * neck + (turn > 90 ? 6 * (1 - neck) : 0) - 42 * nape;
   // In front the hair follows the broad temples of the face, not a plain ellipse.
   const x = Math.sin(a * deg),
     round = Math.cos(a * deg),
     z = round > 0 ? Math.max(round, (1 - Math.abs(x) ** 2.3) ** 0.49) : round;
   const lift = out / 100;
   return [x * wide * r * (1 + lift), h + out * 0.7 * (1 - Math.min(1, s)), z * wide * d * (1 + lift) - 4 - 8 * neck];
+}
+/** The points at the sides show on the outline only. Lit like the hair under them they leave no dark spots on it. */
+export function blend(geometry: BufferGeometry) {
+  const { position: p, normal } = geometry.attributes,
+    n = new Vector3();
+  for (let i = 0; i < p.count; i++) {
+    if (geometry.userData.parts[i] !== 'tuft' || p.getY(i) > 1.605) continue;
+    n.set(p.getX(i), 0.4 * (p.getY(i) - 1.5), p.getZ(i)).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
 }
 /** Dad's hair after the owner's picture: cropped at the sides, a soft flat top, fine points along the outline. */
 export function cropped(g: Pattern) {

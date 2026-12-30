@@ -1,3 +1,4 @@
+import { blend } from './dad';
 import { personal, artProps } from './paps';
 import { cookProps, kitchen, plaid } from './nana';
 import { drawstrings } from './hoodie';
@@ -60,7 +61,7 @@ function knitMask(geometry: T.BufferGeometry) {
 // together. Side views open up the near eye and tuck the far lid into the cheek.
 // Of the side view: how far the jaw climbs towards the ear, and how far forward the ear sits.
 const JAW = 0.028;
-const EAR = 0.012;
+const EAR = 0.024;
 function key(geometry: T.BufferGeometry, index: number) {
   const side = index === 1 || index === 3 ? -1 : 1,
     profile = index === 1 || index === 2,
@@ -79,7 +80,7 @@ function key(geometry: T.BufferGeometry, index: number) {
         // The near rim turns back toward the temple. Keep its inside edge
         // clear of the cheek so the complete lens surrounds the eye.
         if (near) p.setX(i, side * (0.066 + Math.abs(x) * 0.61));
-        p.setZ(i, 0.145 + (z - 0.147) * 0.91 - 0.028 * fade(Math.abs(x), 0.012, 0.101));
+        p.setZ(i, (who === 'dad' || who === 'paps' ? 0.138 : 0.145) + (z - 0.147) * 0.91 - 0.028 * fade(Math.abs(x), 0.012, 0.101));
       } else if (profile && z > 0.105) p.setZ(i, 0.129 + (z - 0.127) * 0.8);
     } else if (name === 'bridge') {
       p.setZ(i, z + (up ? 0.021 : -0.016));
@@ -88,24 +89,31 @@ function key(geometry: T.BufferGeometry, index: number) {
       p.setX(i, x + (profile ? (near ? 0.023 : -0.006) * Math.sign(x) : delta * 0.075 * Math.sign(x)));
       p.setZ(i, z + (profile ? (near ? -0.19 * delta - 0.008 : -0.004) : 0.002));
       p.setY(i, y + (up ? -0.004 : 0));
+      // From the side an eye is short. It stays behind the lens, and the brow ends before the hair.
+      if (drawn && near && (who === 'dad' || who === 'paps')) {
+        const brow = y > 1.5;
+        p.setZ(i, brow ? 0.112 + (p.getZ(i) - 0.112) * 0.78 : 0.113 + (p.getZ(i) - 0.108) * 0.5);
+      }
     } else if (name.startsWith('ear')) {
       // Rotate the bowl, fold and stud as a unit. Sliding only the rim
       // makes a black slit halfway through the turn.
       if (profile && near) {
-        const dx = x * side - 0.109,
+        const dx = x * side - (who === 'dad' ? 0.099 : 0.109),
           dz = z - 0.025;
-        if (drawn) p.setY(i, y + 0.006);
+        if (drawn) p.setY(i, y + (who === 'dad' ? -0.012 : 0.006));
         p.setX(i, side * (0.144 + 0.435 * dx + 0.9 * dz));
         p.setZ(
           i,
           (geometry.userData.shortHair
-            ? -0.007
+            ? who === 'dad'
+              ? 0.001
+              : -0.007
             : who === 'grandma' || who === 'nana'
               ? 0.023
               : drawn
                 ? EAR
                 : 0.033) -
-            0.9 * dx +
+            (drawn ? 1.3 : 0.9) * dx +
             0.435 * dz,
         );
       } else {
@@ -146,10 +154,10 @@ function key(geometry: T.BufferGeometry, index: number) {
         // At the base of the square chin the last two rings turn back
         // underneath. Keep the lower beard edge on the same arc.
         const chin =
-          who === 'dad'
-            ? 0.018 * fade(z, 0.025, 0.066) * (1 - fade(z, 0.074, 0.097)) * (1 - fade(y, 1.34, 1.368))
-            : who === 'paps'
-              ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
+          who === 'paps'
+            ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
+            : who === 'dad'
+              ? 0.012 * (1 - fade(y, 1.3262, 1.329))
               : 0;
         p.setZ(i, z + front * profileAt(x, y, who) + chin);
         // The chin is round, and the jaw climbs from it to the ear in one arc.
@@ -159,7 +167,7 @@ function key(geometry: T.BufferGeometry, index: number) {
             (who === 'grandma' || who === 'nana' ? 0.02 : JAW) *
               (1 - fade(z, -0.04, 0.09)) *
               (1 - fade(y, 1.345, 1.42)) +
-            (who === 'dad' ? 0.015 : 0.006) * (1 - fade(y, 1.342, 1.385)),
+            (who === 'dad' ? 0 : who === 'paps' ? 0.014 : 0.006) * (1 - fade(y, 1.342, 1.385)),
         );
         continue;
       }
@@ -194,8 +202,9 @@ function key(geometry: T.BufferGeometry, index: number) {
       }
       if (name === 'mouth' && drawn) {
         // From the side one sees half a smile. It runs back over the cheek to its corner.
-        const back = near ? 0.03 * Math.min(1, Math.abs(x) / 0.038) ** 1.05 : 0;
-        const nz = z - back;
+        const back = near ? (who === 'dad' ? 0.02 : 0.03) * Math.min(1, Math.abs(x) / 0.038) ** 1.05 : 0;
+        // At the very front the line ends on the lips and does not stick out in front of them.
+        const nz = z - back - (who === 'dad' ? 0.005 * (1 - fade(Math.abs(x), 0.004, 0.014)) : 0);
         p.setZ(i, nz + profileAt(x, y, who));
         if (back > 0.001) p.setX(i, side * (halfWidth(y, nz, who) + 0.0035));
         continue;
@@ -305,6 +314,7 @@ export function createFamily(who: Person, close = false) {
   };
   // Her neck leans back with the head, and the throat comes forward under the chin.
   const lean = (g: T.BufferGeometry) => {
+    if (who === 'dad') blend(g);
     const p = g.attributes.position,
       reach = { mom: 0.004, grandma: 0.004, nana: 0.004, dad: -0.012, paps: 0.004 }[who];
     for (let i = 0; i < p.count; i++) {
