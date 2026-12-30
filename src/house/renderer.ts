@@ -342,6 +342,11 @@ function buildFloorMesh(
       pushPlush(wallBatch, px + 0.14, 1.80, 1.06, 0.056, '#d4c0e4', 'bear', Math.PI / 2);
       pushPlush(wallBatch, px + 0.14, 1.80, 1.38, 0.054, '#bce4c8', 'bunny', Math.PI / 2);
     }
+    if (floor === 'upper' && isHoriz && Math.abs(pz - 3.809) < 0.05 && px > 9.2 && qx > 11.5) {
+      // Hall bathroom mirror mounted above sink cabinet — fades cleanly with north partition wall!
+      pushRoundedBox(wallBatch, 10.04, 1.44, pz + 0.09, 0.88, 0.72, 0.032, 0.012, '#dce2e8', 0, 1);
+      pushBox(wallBatch, 10.04, 1.44, pz + 0.105, 0.78, 0.62, 0.016, '#c6d8e4');
+    }
     if (floor === 'upper' && isHoriz && Math.abs(pz - 7.618) < 0.05 && px < 0.5 && qx > 5.0) {
       // Parents' bath wide mirror, 4 frosted globe lamps, blank tiny paper notes & red velvet bow garland (fades with south wall!)
       pushRoundedBox(wallBatch, 2.21, 1.46, pz - 0.10, 1.72, 0.88, 0.036, 0.012, '#dce2e8', 0, 1);

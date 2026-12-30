@@ -15,6 +15,7 @@ import {
   pushCyl,
   pushFacePanel,
   pushGeo,
+  pushGarland,
   pushRoundedBox,
   pushShakerDoor,
   type GeoBatch,
@@ -238,7 +239,140 @@ export function pushExtraRoomThing(
     return true;
   }
 
-  // Note: avoid unused imports warnings until Batches 3-6 land
+  // ---------------- HALL BATHROOM (`hallbath`) ----------------
+  if (t.room === 'hallbath' && name === 'sink cabinet') {
+    pushVanityWithSinks(batch, stoneBatch, t, 'front', 1);
+    return true;
+  }
+
+  if (t.room === 'hallbath' && name === 'tub') {
+    pushHollowTub(batch, t, 'left');
+    return true;
+  }
+
+  // ---------------- PARENTS' ROOM (`parents`) ----------------
+  if (t.room === 'parents' && name === 'bed') {
+    const legH = 0.08;
+    for (const lx of [-0.46, 0.46]) for (const lz of [-0.45, 0.45]) {
+      pushCyl(batch, cx + lx * sx, t.base + legH * 0.5, cz + lz * sz, 0.036, 0.028, legH, '#3f383a', 8);
+    }
+    pushRoundedBox(batch, cx, t.base + legH + 0.11, cz, sx, 0.22, sz, 0.032, '#4f4648', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.14, cz + 0.02, sx - 0.06, 0.26, sz - 0.06, 0.065, '#faf6f0', 0, 1);
+    // Cozy taupe/cream folded quilt over lower 70% (`+z`) + crisp rolled top sheet cuff
+    pushRoundedBox(batch, cx, t.top - 0.05, cz + sz * 0.15, sx + 0.04, 0.18, sz * 0.70, 0.06, '#d9d0c4', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.01, cz - sz * 0.17, sx + 0.02, 0.10, 0.18, 0.04, '#f8f5ef', 0, 1);
+    // 4 plump pillows resting near headboard (`-z`)
+    for (const [pxOff, pzOff, col] of [[-0.42, -0.34, '#fffdf9'], [0.42, -0.34, '#fffdf9'], [-0.36, -0.22, '#cfc6bc'], [0.36, -0.22, '#cfc6bc']] as const) {
+      pushRoundedBox(batch, cx + pxOff, t.top + 0.07, cz + pzOff * sz, 0.62, 0.15, 0.34, 0.06, col, 0, 1, 0.22);
+    }
+    return true;
+  }
+
+  if (t.room === 'parents' && name.includes('tall headboard')) {
+    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.055, '#51474a', 0, 2);
+    // Vertical tufted channel bolsters
+    for (let i = 0; i < 6; i++) {
+      const ux = t.min[0] + ((i + 0.5) / 6) * sx;
+      pushRoundedBox(batch, ux, t.base + 0.88, cz + sz * 0.44, sx / 6 - 0.025, 0.92, 0.08, 0.032, '#5c5255', 0, 1);
+    }
+    // Delicate garland of green boughs & red bows draped over the high headboard
+    pushGarland(batch, t.min[0] + 0.12, cz + sz * 0.52, t.max[0] - 0.12, cz + sz * 0.52, t.top - 0.06, 0.05, false);
+    return true;
+  }
+
+  if (t.room === 'parents' && name.startsWith('nightstand')) {
+    const legH = 0.08;
+    for (const lx of [-0.40, 0.40]) for (const lz of [-0.40, 0.40]) {
+      pushCyl(batch, cx + lx * sx, t.base + legH * 0.5, cz + lz * sz, 0.024, 0.018, legH, '#888c92', 8);
+    }
+    pushRoundedBox(batch, cx, t.base + legH + (h - legH - 0.03) * 0.5, cz, sx, h - legH - 0.03, sz, 0.016, '#b9bcc2', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.018, cz, sx + 0.025, 0.036, sz + 0.025, 0.012, '#cfd3d8', 0, 1);
+    for (const dy of [-0.11, 0.11]) {
+      pushShakerDoor(batch, t, 'front', 0, t.base + legH + (h - legH) * 0.46 + dy, sx * 0.82, 0.19, '#d6dce2', '#c8ced6', '#7a8088', '#e0be6c', 'knob');
+    }
+    // Glowing golden bedside lamp
+    pushCyl(batch, cx, t.top + 0.09, cz, 0.048, 0.064, 0.18, '#c8b27c', 10);
+    pushCyl(glowBatch, cx, t.top + 0.25, cz, 0.082, 0.118, 0.18, '#fff0c0', 12);
+    return true;
+  }
+
+  if (t.room === 'parents' && name === 'chest of drawers') {
+    pushBox(batch, cx, t.base + 0.04, cz, sx - 0.04, 0.08, sz - 0.04, '#8b857c');
+    pushRoundedBox(batch, cx, t.base + 0.08 + (h - 0.12) * 0.5, cz, sx, h - 0.12, sz, 0.016, '#b9b3a8', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.02, cz, sx + 0.025, 0.04, sz + 0.025, 0.012, '#cbc5ba', 0, 1);
+    for (let r = 0; r < 4; r++) {
+      pushShakerDoor(batch, t, 'right', 0, t.base + 0.22 + r * 0.23, sz * 0.86, 0.20, '#d8dfe4', '#c9cfd4', '#868078', '#e0be6c', 'knob', -0.14);
+      pushFacePanel(batch, t, 'right', 0.14, t.base + 0.22 + r * 0.23, 0.026, 0.026, 0.024, '#e0be6c', 0.025, 0.008);
+    }
+    return true;
+  }
+
+  if (t.room === 'parents' && name.includes('dressing table')) {
+    // Vanity desk on 4 slender legs + two slim drawers + sculpted heart-shaped silver mirror!
+    for (const lx of [-0.42, 0.42]) for (const lz of [-0.44, 0.44]) {
+      pushCyl(batch, cx + lx * sx, t.base + (h - 0.14) * 0.5, cz + lz * sz, 0.022, 0.016, h - 0.14, '#b8bcc2', 8);
+    }
+    pushRoundedBox(batch, cx, t.top - 0.075, cz, sx, 0.13, sz, 0.016, '#cfd3d8', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.016, cz, sx + 0.03, 0.032, sz + 0.03, 0.012, '#dfe3e8', 0, 1);
+    for (const s of [-1, 1]) {
+      pushShakerDoor(batch, t, 'right', s * sz * 0.23, t.top - 0.075, sz * 0.40, 0.09, '#e0e4e8', '#cfd4da', '#8e949c', '#e0be6c', 'knob');
+    }
+    // Heart-shaped mirror (`2 rounded upper lobes + angled diamond lower tip` against west wall `-x`)
+    const mx = t.min[0] + 0.055;
+    const my = t.top + 0.34;
+    for (const s of [-1, 1]) {
+      const lobe = new THREE.CylinderGeometry(0.14, 0.14, 0.032, 14);
+      lobe.rotateZ(Math.PI / 2);
+      pushGeo(batch, lobe, '#dce2e8', new THREE.Matrix4().makeTranslation(mx, my + 0.11, cz + s * 0.11));
+      const gLobe = new THREE.CylinderGeometry(0.11, 0.11, 0.036, 14);
+      gLobe.rotateZ(Math.PI / 2);
+      pushGeo(batch, gLobe, '#c4d6e4', new THREE.Matrix4().makeTranslation(mx + 0.008, my + 0.11, cz + s * 0.11));
+    }
+    pushRoundedBox(batch, mx, my - 0.03, cz, 0.034, 0.28, 0.28, 0.012, '#dce2e8', 0, 1, Math.PI * 0.25);
+    pushBox(batch, mx + 0.010, my - 0.03, cz, 0.034, 0.21, 0.21, '#c4d6e4', 0);
+    // Tiny cushioned vanity stool
+    pushCyl(batch, cx + 0.32, 0.22, cz, 0.14, 0.14, 0.40, '#e8e4dc', 12);
+    return true;
+  }
+
+  if (t.room === 'parents' && name.includes('photographs')) {
+    pushBox(batch, cx, t.base + 0.04, cz, sx - 0.04, 0.08, sz - 0.04, '#7d766e');
+    pushRoundedBox(batch, cx, t.base + 0.08 + (h - 0.12) * 0.5, cz, sx, h - 0.12, sz, 0.016, '#a39c94', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.02, cz, sx + 0.03, 0.04, sz + 0.03, 0.012, '#b8b0a6', 0, 1);
+    for (let r = 0; r < 2; r++) for (let cIdx = 0; cIdx < 3; cIdx++) {
+      pushShakerDoor(batch, t, 'left', (cIdx - 1) * (sz * 0.30), t.base + 0.28 + r * 0.30, sz * 0.27, 0.26, '#c2bbb2', '#b0a9a0', '#706a62', '#d8b65c', 'knob');
+    }
+    // Two tiny blank framed sepia photo cards standing upright on top (zero faces/words!)
+    for (const pz of [-0.34, 0.26]) {
+      pushRoundedBox(batch, cx + 0.04, t.top + 0.11, cz + pz, 0.03, 0.20, 0.16, 0.008, '#4c382c', 0, 1);
+      pushBox(batch, cx + 0.022, t.top + 0.11, cz + pz, 0.012, 0.15, 0.12, '#d8c4a4');
+    }
+    return true;
+  }
+
+  if (t.room === 'parents' && name.includes('television cabinet')) {
+    const legH = 0.08;
+    for (const lx of [-0.46, 0.46]) for (const lz of [-0.38, 0.38]) {
+      pushCyl(batch, cx + lx * sx, t.base + legH * 0.5, cz + lz * sz, 0.028, 0.022, legH, '#665c54', 8);
+    }
+    pushRoundedBox(batch, cx, t.base + legH + (h - legH - 0.04) * 0.5, cz, sx, h - legH - 0.04, sz, 0.018, '#a39c94', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.022, cz, sx + 0.03, 0.044, sz + 0.03, 0.012, '#b8b0a6', 0, 1);
+    for (let i = 0; i < 4; i++) {
+      const u = ((i + 0.5) / 4 - 0.5) * (sx - 0.08);
+      pushShakerDoor(batch, t, 'back', u, t.base + legH + (h - legH) * 0.46, sx / 4 - 0.05, h - legH - 0.14, '#c8c2b8', '#b8b0a6', '#6d665e', '#d8b65c', 'knob');
+      pushFacePanel(batch, t, 'front', u, t.base + legH + (h - legH) * 0.46, sx / 4 - 0.06, h - legH - 0.18, 0.014, '#928b83', 0.008);
+    }
+    return true;
+  }
+
+  if (t.room === 'parents' && name === 'television') {
+    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.014, '#1b1c22', 0, 1);
+    pushFacePanel(batch, t, 'back', 0, t.base + h * 0.52, sx * 0.90, h * 0.82, 0.016, '#283644', 0.010);
+    pushFacePanel(batch, t, 'front', 0, t.base + h * 0.48, sx * 0.58, h * 0.38, 0.018, '#2d3038', 0.008);
+    return true;
+  }
+
+  // Note: avoid unused imports warnings until Batches 4-6 land
   void glowBatch;
   void asPiece;
   return false;
