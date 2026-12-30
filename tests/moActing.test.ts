@@ -19,3 +19,22 @@ it('chooses a new camera when a wall crosses a sightline', () => {
   expect(Math.abs(x)).toBeLessThan(0.01);
   expect(Math.abs(shoot(0.3).camera[0])).toBeGreaterThan(0.3);
 });
+
+import { checkTake, openingTake, performanceAt } from '../src/acting/take';
+import { sceneDocument } from '../src/studio/scenes';
+import { OPENING_STORY_BEATS } from '../src/shell/story';
+it('seeks both actors and the Director camera independently of playback history', () => {
+  for (const beat of OPENING_STORY_BEATS) {
+    const take = beat.take!;
+    checkTake(take);
+    const a = performanceAt(take, 1);
+    performanceAt(take, 3.8);
+    expect(performanceAt(take, 1)).toEqual(a);
+    expect(performanceAt(take, 0).camera.z).toBeGreaterThan(a.camera.z);
+  }
+  const scene = openingTake('memory');
+  expect(performanceAt(scene, 4.6).child.key.gesture).toBe('touch');
+  expect(performanceAt(scene, 4.6).adult.key.gesture).toBe('touch');
+  scene.actors[0].keys[1].time = 0;
+  expect(() => sceneDocument.check({ ...OPENING_STORY_BEATS[2], take: scene })).toThrow();
+});

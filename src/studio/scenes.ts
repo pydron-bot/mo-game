@@ -1,3 +1,4 @@
+import { checkTake } from '../acting/take';
 import type { ProjectDocumentKind } from 'fresnel-engine/experimental';
 import { OPENING_STORY_BEATS, type StoryBeatDef } from '../shell/story';
 import type { WordsDoc } from '../schema';
@@ -11,6 +12,7 @@ export const sceneDocument: ProjectDocumentKind = {
   check(data) {
     const beat = data as StoryBeatDef;
     if (!beat || !OPENING_STORY_BEATS.some((s) => s.kind === beat.kind)) throw Error('Unknown story scene');
+    if(beat.take!==undefined)checkTake(beat.take);
     for (const field of ['id', 'caption', 'subline'] as const) {
       if (typeof beat[field] !== 'string' || !beat[field].trim()) throw Error('Complete the scene ' + field);
     }
