@@ -96,7 +96,7 @@ export function openingTake(kind: Scene): Take {
   const child = (t: number, g: Gesture, l: Look = 'partner', w = '') =>
     key(t, childX, bedtime ? 0 : memory ? 34 : 54, g, l, w);
   const adult = (t: number, g: Gesture, l: Look = 'partner', w = '') =>
-    key(t, adultX, memory ? -38 : -56, g, l, w);
+    key(t, adultX, memory ? -38 : phone ? -14 : -56, g, l, w);
   const ella: PerformanceKey[] = bedtime
     ? [child(0, 'bed', 'hands'), child(1.45, 'echo', 'hands'), child(3, 'bed', 'away')]
     : memory
@@ -123,7 +123,7 @@ export function openingTake(kind: Scene): Take {
         adult(6, 'smile'),
       ]
     : phone
-      ? [adult(0, 'wave', 'camera'), adult(1.7, 'smile', 'camera', 'Hello!')]
+      ? [adult(0, 'wave', 'partner'), adult(1.7, 'smile', 'partner', 'Hello!')]
       : [adult(0, 'reach', 'hands'), adult(1.3, 'listen', 'away', 'And the other two?'), adult(2.7, 'rest')];
   function lens(time: number, x: number, z: number, targetY: number, fov: number): DirectorCameraKey {
     return { time, x, y: 1.33, z, targetX: 0, targetY, targetZ: 0, fov, ease: 'smooth' };

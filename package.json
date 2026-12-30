@@ -1,10 +1,10 @@
 {
   "name": "mo-game",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "type": "module",
   "description": "Mơ: a rogue-lite in a dream, built on Fresnel Engine.",
-  "engineCommit": "afe999b3a49e961e07c5925c5405e2eea543564f",
+  "engineCommit": "a78da0f8f0819cb6c932c849be57ef800ab04f5b",
   "scripts": {
     "engine": "node scripts/engine.mjs",
     "ship": "node scripts/ship.mjs",

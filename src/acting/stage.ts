@@ -97,7 +97,7 @@ export function createStage() {
     set.letter.visible = kind === 'table';
     set.screen.visible = kind === 'phone';
     set.screen.position.set(f.adult.x, 0, f.adult.z);
-    adult.group.scale.setScalar(scales[adult === mom ? 'mom' : 'grandma'] * (set.screen.visible ? 0.55 : 1));
+    adult.group.scale.setScalar(scales[adult === mom ? 'mom' : 'grandma'] * (set.screen.visible ? 1.25 : 1));
     const lens = calm ? performanceAt(take, 0).camera : f.camera;
     camera.fov = lens.fov;
     const extra = Math.max(0, 1 / camera.aspect - 1) * 0.63;
@@ -133,7 +133,27 @@ export function createStage() {
       adult.pose(f.adult.key.gesture === 'smile' ? 'laugh' : 'breathe', t);
       direct(adult, f.adult, t + 0.7, false);
       if (set.screen.visible) {
-        adult.group.position.y = 0.755;
+        // Pin the portrait to the screen regardless of the actor's height.
+        const head = adult.bones.head.getWorldPosition(local);
+        adult.group.position.y += 1.29 - head.y;
+        adult.group.position.x += f.adult.x - 0.048 - head.x;
+        adult.group.position.z += f.adult.z - head.z;
+        adult.group.updateMatrixWorld(true);
+        if (f.adult.key.gesture === 'wave') {
+          const lift = T.MathUtils.smoothstep(f.adult.elapsed, 0, 0.35);
+          // Fold the elbow under the wrist to fit the call's narrow frame.
+          const { upperArmL, lowerArmL, handL } = adult.bones;
+          const wrist = goal.set(
+            f.adult.x + 0.158 + 0.015 * Math.sin(t * 9),
+            0.98 + lift * 0.303,
+            f.adult.z + 0.22,
+          );
+          reachTo(upperArmL, lowerArmL, handL, wrist, local.set(-0.2, -1, 0.08));
+          setWorldQuat(
+            adult.bones.handL,
+            new T.Quaternion().setFromEuler(new T.Euler(0, 0, Math.PI + 0.3 * Math.sin(t * 9))),
+          );
+        }
         adult.group.updateMatrixWorld(true);
       }
     }
@@ -147,9 +167,9 @@ export function createStage() {
       const tapping = f.adult.key.gesture === 'spoon';
       const handoff = take.actors[1].keys.find((key) => key.gesture === 'touch')?.time;
       const rest = handoff === undefined ? 0 : T.MathUtils.smoothstep(t, handoff - 0.34, handoff);
-      set.spoon.rotation.z = T.MathUtils.lerp(tapping ? -0.32 + beat * 0.13 : -0.22, -Math.PI / 2, rest);
+      set.spoon.rotation.z = T.MathUtils.lerp(tapping ? -1.04 - beat * 0.12 : -1.1, -Math.PI / 2, rest);
       set.spoon.position
-        .set(0.1, tapping ? 0.989 + 0.075 * (1 - beat) : 0.989, 0.266)
+        .set(0.045, tapping ? 0.989 + 0.045 * (1 - beat) : 0.989, 0.358)
         .lerp(local.set(-0.104, 0.998, 0.398), rest);
       set.spoon.updateMatrixWorld(true);
       if (rest < 1) reach(adult, 'R', set.spoon.localToWorld(goal.set(0, 0.205, 0)));

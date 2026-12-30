@@ -125,3 +125,47 @@ it('keeps both faces and pot in frame and the calm camera stationary', () => {
     stage.dispose();
   }
 });
+
+it('keeps the spoon and Grandma’s gripping hand below her mouth throughout the rhythm', () => {
+  const stage = createStage(),
+    take = openingTake('memory');
+  try {
+    const camera = new T.PerspectiveCamera(42, 1.35, 0.01, 50);
+    for (let step = 0; step <= 88; step++) {
+      for (const pulse of [0, 1]) {
+        const { adult, spoon } = stage.sample('memory', take, step / 20, 0, camera, pulse);
+        const mouth = adult.bones.mouth.getWorldPosition(new T.Vector3()).project(camera);
+        for (const point of [spoon.localToWorld(new T.Vector3(0, 0.3, 0)), palm(adult, 'R')]) {
+          expect(point.project(camera).y).toBeLessThan(mouth.y - 0.09);
+        }
+      }
+    }
+  } finally {
+    stage.dispose();
+  }
+});
+
+it('frames a chest-up call and keeps the wave within the handset', () => {
+  const stage = createStage(),
+    take = openingTake('phone');
+  try {
+    const camera = new T.PerspectiveCamera(42, 1.35, 0.01, 50);
+    for (const t of [0, 0.4, 0.7, 1, 1.2, 1.5, 2.6, 4]) {
+      const { adult } = stage.sample('phone', take, t, 0, camera);
+      const at = performanceAt(take, t).adult;
+      const position = (bone: T.Object3D) => bone.getWorldPosition(new T.Vector3());
+      const left = new T.Vector3(at.x - 0.395, 1.19, -0.32).project(camera).x;
+      const right = new T.Vector3(at.x + 0.395, 1.19, -0.32).project(camera).x;
+      expect(position(adult.bones.head).y).toBeCloseTo(1.29);
+      expect(position(adult.bones.root).y).toBeLessThan(0.75);
+      for (const b of [adult.bones.lowerArmL, adult.bones.handL, adult.bones.head]) {
+        const x = position(b).project(camera).x;
+        expect(x).toBeGreaterThan(left);
+        expect(x).toBeLessThan(right);
+      }
+      if (t > 0.35 && t < 1.7) expect(palm(adult, 'L').y).toBeGreaterThan(1.23);
+    }
+  } finally {
+    stage.dispose();
+  }
+});
