@@ -45,7 +45,7 @@ export function pose(a: Younger, move: Move | 'rest', seconds: number, mood?: Mo
   let lean = 0.02 * stride,
     look = 0;
   if (seated) {
-    b.hips.position.y = a.close ? 0.064 : 0.062;
+    b.hips.position.y = a.close ? 0.0665 : 0.0645;
     lean = move === 'clap' ? 0.07 + 0.04 * sin(3 * t - 0.45) : 0.04 + 0.03 * sin(t - 0.38);
     if (move === 'look') {
       b.head.rotation.y = 0.83 * stride;

@@ -48,8 +48,8 @@ For preloading, include the toddler's visible crayon during warm-up, as in `revi
 
 | Figure | Standing height | Phone triangles | Close triangles |
 | --- | ---: | ---: | ---: |
-| Baby | 70 cm | 8,268 | 18,850 |
-| Toddler | 86 cm | 8,918 | 19,784 |
+| Baby | 70 cm | 8,660 | 21,014 |
+| Toddler | 86 cm | 8,998 | 23,994 |
 
 Totals include ink and the toddler's drawing prop. Both use the child skeleton hierarchy with separate proportions in
 `src/people/younger/rig.ts`. The curls follow a gravity correction driven by the current pose.

@@ -263,7 +263,10 @@ function shapes(head: T.Object3D, body: T.SkinnedMesh, face: T.SkinnedMesh, shel
 }
 export const createMom = (close = false) => createFamily('mom', close);
 export type Person = 'mom' | Relative;
-export function createFamily(who: Person, close = false) {
+export function createFamily(who: Person, close = false, clothes?: {
+  neck?: 'crew' | 'zip';
+  fabric?: [number, number];
+}) {
   const profile = who === 'mom' ? undefined : relatives[who];
   const scale = profile?.scale ?? sizeOf('mom');
   const actor = familyRig(),
@@ -275,7 +278,7 @@ export function createFamily(who: Person, close = false) {
   const strings =
     who === 'paps' || who === 'dad' || who === 'nana' ? drawstrings(actor, group, who === 'nana') : undefined;
   const light = createStylizedRimController(0, 0, 1),
-    fabric = who === 'nana' ? plaid() : knit();
+    fabric = who === 'nana' ? plaid() : knit(...(clothes?.fabric ?? []));
   const attach = (name: string, g: T.BufferGeometry, soft: boolean) => {
     // Face and hair are two meshes, and both follow the measured profile.
     if (hasProfile(who)) g.userData.profile = who;
@@ -327,7 +330,7 @@ export function createFamily(who: Person, close = false) {
   };
   const body = attach(
       who === 'mom' ? 'Winter knit' : who,
-      lean(who === 'mom' ? outfit(close) : relativeOutfit(who, close)),
+      lean(who === 'mom' ? outfit(close) : relativeOutfit(who, close, clothes?.neck)),
       false,
     ),
     head = attach('Portrait', portrait(close, who), true);

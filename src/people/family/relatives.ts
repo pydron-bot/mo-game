@@ -262,11 +262,11 @@ function bob(g: Pattern) {
   }
 }
 
-export function relativeOutfit(who: Relative, close: boolean) {
+export function relativeOutfit(who: Relative, close: boolean, neck?: 'crew' | 'zip') {
   const g = new Pattern(close);
   const granny = who === 'grandma';
   if (who === 'nana') nana(g);
-  else if (!granny) hoodie(g, who === 'paps');
+  else if (!granny) hoodie(g, who === 'paps', neck);
   else {
     bob(g);
     sweptWave(g);

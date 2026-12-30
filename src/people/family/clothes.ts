@@ -7,12 +7,12 @@ import { hair } from './head';
 // The front of the sweater from cuff height to shoulder, once over its height and repeated around her:
 // brick red, a cream band of flowers across the chest and one above the cuffs, rows of dots between them.
 export const KNIT = { from: 0.76, height: 0.54, around: 9.2 };
-export function knit() {
+export function knit(base = 0x96342f, thread = 0xf7d9b4) {
   const w = 128,
     h = 512,
     data = new Uint8Array(w * h * 4);
-  const wool = new T.Color(0x96342f),
-    flax = new T.Color(0xf7d9b4);
+  const wool = new T.Color(base),
+    flax = new T.Color(thread);
   const cell = (v: number) => v - Math.round(v);
   const wide = 1000 / KNIT.around;
   for (let j = 0; j < h; j++)
