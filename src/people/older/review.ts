@@ -1,3 +1,4 @@
+import { cheeks, outline, jaw, landmarks } from './fit';
 import { createYounger } from '../younger/model';
 import { pose as youngerPose } from '../younger/movement';
 import { outfitSketch } from './swatches';
@@ -69,6 +70,12 @@ let view = 'turn';
 function show(mode: string) {
   cancelAnimationFrame(raf);
   view = mode;
+  const fitting = ['fit', 'trace', 'recognition', 'edge'].includes(mode);
+  if (fitting) {
+    age.value = '20';
+    person.value = 'ella';
+    move.value = 'stand';
+  }
   const year = +age.value as Year,
     who = person.value as Who;
   const row = years.indexOf(year),
@@ -90,7 +97,106 @@ function show(mode: string) {
       ? (faces[year].height / 1000) * actor.group.scale.y
       : (i === 1 ? 0.311 : 0.331) * actor.group.scale.y;
   const crown = i === 2 ? 1.658 * actor.group.scale.y : height;
-  if (mode === 'years') {
+  if (fitting) {
+    const w = close ? 416 : 288,
+      paper = sketches[0];
+    const caption = (s: string, x: number, y: number) => {
+      ctx.fillStyle = '#532d24';
+      ctx.textAlign = 'center';
+      ctx.font = '600 ' + Math.round(w * 0.044) + 'px system-ui';
+      ctx.fillText(s, x, y);
+    };
+    actor.pose('stand', 0, mood.value as Expression);
+    // Eliminate the idle lean for the orthographic registration.
+    actor.head.skeleton.pose();
+    actor.group.updateMatrixWorld(true);
+    if (mode === 'edge') {
+      canvas.width = 4 * w;
+      canvas.height = w;
+      actor.group.position.x = 0.565;
+      frame(4 * w, w, 0.4, 1.45, 0);
+      actor.group.position.x = 0;
+      caption('20   /   Right edge of a wide frame', w, w * 0.52);
+    } else if (mode === 'recognition') {
+      canvas.width = 3 * w;
+      canvas.height = 2 * w + 80;
+      ctx.fillStyle = '#ffeddb';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (const [j, model] of [base[0], actor].entries()) {
+        actor.group.visible = !!j;
+        base[0].group.visible = !j;
+        for (const [k, a] of yaw.slice(0, 3).entries()) {
+          const x = k * w,
+            y = j * (w + 40);
+          frame(w, w, j ? 0.384 : 0.408, j ? 1.46 : 1.129, a, x, y);
+          caption(j ? '20 years' : '8 years', x + w / 2, y + w + 24);
+        }
+      }
+    } else {
+      canvas.width = 4 * w;
+      canvas.height = 2 * (w + 40);
+      ctx.fillStyle = '#ffeddb';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // The sheet supplies a back view only after profile. Show it with
+      // its real angle rather than pretending it is a second side drawing.
+      for (const [k, [cx, cy, h, a]] of [
+        [562, 860, 169, 0],
+        [196.5, 834, 56, -0.71],
+        [298, 835, 55, -Math.PI / 2],
+        [399, 834, 55, (-3 * Math.PI) / 4],
+      ].entries()) {
+        const size = h * 1.37,
+          x = (k % 2) * 2 * w,
+          y = Math.floor(k / 2) * (w + 40);
+        ctx.drawImage(paper, cx - size / 2, cy + (h - size) / 2, size, size, x, y, w, w);
+        frame(w, w, 0.28 * 1.37, 1.46, a, x + w, y);
+        if (mode === 'trace') {
+          ctx.save();
+          ctx.globalAlpha = 0.5;
+          if (k === 1) ctx.drawImage(canvas, x, y, w, w, x + w, y, w, w);
+          if (k === 0 || k === 2) {
+            ctx.translate(x + 1.5 * w, y + w / 2);
+            const mm = w / (220 * 1.37);
+            ctx.scale(mm, mm);
+            ctx.translate(0, -110);
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = '#007c79';
+            ctx.fillStyle = '#bd183d';
+            for (const path of k === 0
+              ? [cheeks, cheeks.map(([d, r]) => [d, -r])]
+              : [outline, jaw.map(([r, d]) => [d, r])]) {
+              ctx.beginPath();
+              for (const [d, r] of path) ctx.lineTo(r, d);
+              ctx.stroke();
+            }
+            for (const [name, [r, d]] of Object.entries(landmarks)) {
+              if (name.startsWith('side') !== (k === 2)) continue;
+              ctx.beginPath();
+              ctx.arc(r, d, 1.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+        caption(
+          k === 3 ? 'Drawing · back (180°)' : 'Drawing · ' + ['front', 'three quarters', 'profile'][k],
+          x + w / 2,
+          y + w + 25,
+        );
+        caption(
+          k === 3
+            ? 'Model · 135°'
+            : mode === 'fit'
+              ? 'Model · 20 years'
+              : k === 1
+                ? 'Half-strength drawing'
+                : 'Trace · 50%',
+          x + 1.5 * w,
+          y + w + 25,
+        );
+      }
+    }
+  } else if (mode === 'years') {
     // All ages use the same scale and ground line. Render separately so each side
     // view has the same camera distance and doesn't overlap its neighbours.
     const w = close ? 300 : 190,

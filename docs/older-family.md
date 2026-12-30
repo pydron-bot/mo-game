@@ -1,6 +1,8 @@
 # Ella and her parents over time
 
 These studies stay outside the story. The ages refer to Ella. Use [Ella](art/ella-older.png) and [her parents](art/parents-older.png) as the two reference sheets.
+See the [new face study](age-twenty.md) for the current model at twenty. The original measurements and whole-figure sheets below document the earlier pass.
+
 
 ## Measurements before modeling
 
@@ -68,7 +70,7 @@ Each pair below is drawing / close mesh. Front uses skin width at the cheeks div
 | Person | Front | Side | Phone triangles | Near triangles |
 | --- | ---: | ---: | ---: | ---: |
 | Ella 15 | 0.62 / 0.62 | 0.94 / 1.01 | 11,988 | 29,902 |
-| Ella 20 | 0.60 / 0.60 | 0.91 / 1.01 | 11,932 | 29,934 |
+| Ella 20 | 0.60 / 0.60 | 0.91 / 1.01 | 11,996 | 29,950 |
 | Ella 32 | 0.58 / 0.58 | 0.91 / 1.00 | 11,934 | 29,260 |
 | Mom at all three dates | 0.61 / 0.72 | 0.90 / 1.05 | 11,852 | 29,060 |
 | Dad at all three dates | 0.56 / 0.59 | 0.84 / 0.87 | 10,474–10,982 | 25,106–26,062 |
@@ -84,7 +86,7 @@ Drawing on the left of each pair. The comparison aligns the full figures between
 | Ella | Shoulders | Upper sleeve | Head depth | Hair across jaw |
 | --- | ---: | ---: | ---: | ---: |
 | 15 | 332 / 335 | 86 / 90 | 276 / 276 | 314 / 314 |
-| 20 | 338 / 342 | 87 / 91 | 281 / 281 | 320 / 320 |
+| 20 | 338 / 342 | 87 / 91 | 283 / 283 | 320 / 320 |
 | 32 | 338 / 342 | 87 / 91 | 281 / 281 | 348 / 348 |
 
 ### Hair and profile
