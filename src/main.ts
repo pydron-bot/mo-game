@@ -638,7 +638,9 @@ function renderWakeUpConfirmModal() {
     shellSave = resetDreamForWakeUp(shellSave);
     lastSavedStep = -1;
     persist();
-    openHouse('upper', 10.1, 2.2);
+    renderer.beginDreamPassage('toHouse', [sim.state.px, 0.9, sim.state.pz], () => {
+      openHouse('upper', 10.1, 2.2);
+    });
   });
   mk(uiText('stayInDream', vi), false, () => renderPauseModal());
 }
@@ -662,7 +664,7 @@ function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
 
 function openHousePanel(item: HouseInteractive | 'notebook') {
   if (item !== 'notebook' && item.kind === 'bed') {
-    startDream(true);
+    renderer.beginDreamPassage('toDream', [houseX, 0.9, houseZ], () => startDream(true));
     return;
   }
   if (item !== 'notebook' && item.kind === 'memory') {
@@ -723,7 +725,7 @@ btnHouseTime.onclick = () => {
   btnHouseTime.textContent = houseTimeOfDay === 'morning' ? 'Evening' : 'Morning';
 };
 btnHouseNotebook.onclick = () => openHousePanel('notebook');
-btnHouseBed.onclick = () => startDream(true);
+btnHouseBed.onclick = () => renderer.beginDreamPassage('toDream', [houseX, 0.9, houseZ], () => startDream(true));
 btnHouseExit.onclick = () => setShellMode('title');
 btnHouseAct.onclick = () => handleHouseInteract();
 btnTitleSettings.onclick = () => optsDrawer.classList.toggle('show');
@@ -1463,4 +1465,22 @@ requestAnimationFrame(frame);
   }),
   triggerWake: () => { sim.state.hp = 1; sim.state.hurtInvuln = 0; sim.state.losses++; sim.state.lastWakeSource = 'roll_call'; sim.state.phase = 'woke_lost'; lastPhase = 'woke_lost'; renderModalIfNeeded(); syncHUD(); },
   triggerWin: () => { sim.state.wins++; sim.state.phase = 'woke_won'; lastPhase = 'woke_won'; renderModalIfNeeded(); syncHUD(); },
+  dreamMagic: () => renderer.dreamMagicStats(),
+  spawnPaperBoat: (x = 0, z = -1.2) => renderer.spawnPaperBoatForTest(x, z),
+  beatOneEnemy: () => {
+    if (sim.state.enemies.length > 0) sim.state.enemies.shift();
+  },
+  previewPassage: (dir: 'toDream' | 'toHouse', progress = 0.42) => {
+    if (dir === 'toDream') {
+      renderer.beginDreamPassage('toDream', [houseX, 0.9, houseZ], () => {
+        startDream(true);
+        renderer.setPassageProgressForTest(progress);
+      });
+    } else {
+      renderer.beginDreamPassage('toHouse', [sim.state.px, 0.9, sim.state.pz], () => {
+        openHouse('upper', 10.1, 2.2);
+        renderer.setPassageProgressForTest(progress);
+      });
+    }
+  },
 };

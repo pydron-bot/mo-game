@@ -33,6 +33,7 @@ import type { HouseTouchState, TouchBox } from './house/interactions';
 import { talkView, type HousePersonRow, type TalkLine } from './house/family';
 import { wallBetween } from './house/geometry';
 import { TwoLights } from './people/lights/model';
+import { DreamMagic } from './dreamMagic';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
 
@@ -200,6 +201,8 @@ export class MoRenderer {
   private houseMode = false;
   /** Her little sister and Grandpa, as lights. They keep her company and are never part of a fight. */
   private readonly lights = new TwoLights();
+  /** Living crayon drawings, folding paper boats, and wet-ink dream passage (Job 241). */
+  private readonly dreamMagic: DreamMagic;
   /** Seconds in a new room of the dream in which they still walk in with her. */
   private lightsArrive = 0;
   private lightsClock = 0;
@@ -610,11 +613,14 @@ export class MoRenderer {
     this.scene.add(this.mirrorGirl.group);
     this.river = new MotorbikeRiverEnv(false);
     this.scene.add(this.river.group);
+    const isPhone = innerHeight < 500 || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+    this.dreamMagic = new DreamMagic(isPhone, innerWidth, innerHeight);
+    this.scene.add(this.dreamMagic.group);
     this.dreamOnlyObjects = this.scene.children.filter(
       (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.market.group && c !== this.giantKitchen.group && c !== this.mirrorEnv.group && c !== this.river.group && this.playerGroup !== c && c !== this.camera && !(c as THREE.Light).isLight,
     );
     this.scene.add(this.lights.group);
-    this.materialCount += 1;
+    this.materialCount += 4;
   }
 
   static async create(
@@ -687,7 +693,7 @@ export class MoRenderer {
     };
     const origCounts: Array<[THREE.InstancedMesh, number]> = [];
     const idMat = new THREE.Matrix4().makeTranslation(0, 0.5, 0);
-    for (const im of [this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM, this.rippleIM, this.noticeLinesIM, this.hpBgIM, this.hpFillIM]) {
+    for (const im of [this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM, this.rippleIM, this.noticeLinesIM, this.hpBgIM, this.hpFillIM, this.dreamMagic.paperBoats.mesh]) {
       if (!im) continue;
       origCounts.push([im, im.count]);
       im.count = 1;
@@ -745,6 +751,8 @@ export class MoRenderer {
       { id: 1, x: 0, z: -1, baseZ: -1, speed: 5, halfLen: 0.9, halfWidth: 0.4, partOffsetZ: 0, hitCooldown: 0 },
     ]);
     if (this.lacquer) this.lacquer.setPondVisible(true);
+    this.dreamMagic.prepareForWarmup();
+    await this.dreamMagic.warmComposite(this.pipeline.renderer, this.scene, this.camera, this.lights.group);
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
@@ -767,6 +775,7 @@ export class MoRenderer {
     this.giantKitchen.setVisible(false);
     this.mirrorEnv.setVisible(false);
     this.river.setVisible(false);
+    this.dreamMagic.clearAfterWarmup();
 
     for (const [o, v] of restoredVis) o.visible = v;
     for (const [im, c] of origCounts) im.count = c;
@@ -825,7 +834,10 @@ export class MoRenderer {
     if (this.houseMode === active) return;
     this.houseMode = active;
     this.houseView.setVisible(active);
-    this.lights.motion.shown = 0;
+    if (!this.dreamMagic.isPassageActive()) {
+      this.lights.motion.shown = 0;
+    }
+    if (active) this.dreamMagic.clearBoats();
     if (this.ellaDream) this.ellaDream.group.visible = !active;
     if (this.ellaHome) this.ellaHome.group.visible = active;
     if (active) {
@@ -1003,16 +1015,21 @@ export class MoRenderer {
     this.camera.lookAt(this.homeAim);
     this.camera.up.set(0, 1, 0);
     this.houseView.setView(drawX, y, drawZ, camX, camZ, !inFocus || Boolean(talk));
-    this.pipeline.render(dt);
+    if (this.dreamMagic.isPassageActive()) {
+      this.lights.motion.shown = 1;
+      this.dreamMagic.renderPassageFrame(this.pipeline.renderer, this.scene, this.camera, this.lights.group, dt);
+    } else {
+      this.pipeline.render(dt);
+    }
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
     this.lastTris = st.triangles;
   }
 
-  /** At home they come when it gets dark. */
+  /** At home they come when it gets dark (or stay visible right through a dream passage). */
   private lightsAtHome(dt: number, x: number, y: number, z: number, facingX: number, facingZ: number, floor: HouseFloorId, near: TouchBox | null, quiet: boolean, hide: boolean) {
-    const evening = this.houseView.getTimeOfDay() === 'evening';
-    this.lights.sync(dt, evening && !hide, {
+    const evening = this.houseView.getTimeOfDay() === 'evening' || this.dreamMagic.isPassageActive();
+    this.lights.sync(dt, evening && (!hide || this.dreamMagic.isPassageActive()), {
       x, y, z, facingX, facingZ, quiet, calm: this.calmMode,
       near: near ? [(near.min[0] + near.max[0]) / 2, near.top, (near.min[1] + near.max[1]) / 2] : null,
       free: (ax, az, bx, bz) => !wallBetween(ax, az, bx, bz, floor),
@@ -1026,7 +1043,9 @@ export class MoRenderer {
     if (state.time < this.lightsClock) this.lightsArrive = 1.6;
     else this.lightsArrive = Math.max(0, this.lightsArrive - (state.time - this.lightsClock));
     this.lightsClock = state.time;
-    const here = !this.titleMode && (this.lightsArrive > 0.7 || state.roomCleared || state.phase !== 'playing');
+    const passage = this.dreamMagic.isPassageActive();
+    const here = passage || (!this.titleMode && (this.lightsArrive > 0.7 || state.roomCleared || state.phase !== 'playing'));
+    if (passage) this.lights.motion.shown = 1;
     this.lights.sync(dt, here, { x: state.px, y, z: state.pz, facingX: state.facingX, facingZ: state.facingZ, calm: this.calmMode, quiet: state.phase === 'woke_lost' }, 1.6);
     this.greet(here);
   }
@@ -1056,6 +1075,7 @@ export class MoRenderer {
 
   resize(w: number, h: number) {
     this.ellaDream?.setViewportHeight(h);
+    this.dreamMagic.resize(w, h);
     this.pipeline.resize(w, h);
   }
 
@@ -1723,13 +1743,38 @@ export class MoRenderer {
       this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
       this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
     }
+    this.dreamMagic.setVisible(!this.titleMode && !this.houseMode);
+    if (!this.titleMode && !this.houseMode) {
+      this.dreamMagic.updateDream(dt, `${state.roomStep}:${state.currentRoom}`, state.roomHalfW, state.roomHalfH, state.enemies);
+    }
     this.lightsInDream(dt, state, this.playerGroup.position.y);
-    this.pipeline.render(dt);
+    if (this.dreamMagic.isPassageActive()) {
+      this.lights.motion.shown = 1;
+      this.dreamMagic.renderPassageFrame(this.pipeline.renderer, this.scene, this.camera, this.lights.group, dt);
+    } else {
+      this.pipeline.render(dt);
+    }
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
     this.lastTris = st.triangles;
 
     return this.overheadCam.getVisibleBounds(0.6);
+  }
+
+  beginDreamPassage(direction: 'toDream' | 'toHouse', originWorld: readonly [number, number, number], onFlip: () => void) {
+    this.dreamMagic.beginPassage(direction, originWorld, onFlip);
+  }
+
+  setPassageProgressForTest(p: number) {
+    this.dreamMagic.setPassageProgressForTest(p);
+  }
+
+  spawnPaperBoatForTest(x: number, z: number) {
+    this.dreamMagic.spawnPaperBoat(x, z, Math.random() * 10);
+  }
+
+  dreamMagicStats() {
+    return this.dreamMagic.stats();
   }
 
   setRevealForTest(t01: number, roomKey?: string) {
@@ -1774,6 +1819,7 @@ export class MoRenderer {
     this.mirrorEnv.dispose();
     this.mirrorGirl.dispose();
     this.river.dispose();
+    this.dreamMagic.dispose();
     this.lights.dispose();
     this.pipeline.dispose();
   }
