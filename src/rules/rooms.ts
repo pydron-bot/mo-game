@@ -35,6 +35,11 @@ export const DEMO_ROOM_ORDER: readonly RoomKind[] = [
   'mirror_stage',
 ] as const;
 
+/** Guard against resuming into empty/non-demo rooms (e.g. morning_market or giant_kitchen). */
+export function isDemoRoomOrder(order: readonly RoomKind[] | undefined): order is readonly RoomKind[] {
+  return Array.isArray(order) && order.length > 0 && order.every((r) => DEMO_ROOM_ORDER.includes(r));
+}
+
 /** What the corner of the screen says. The chapel is a rest, so it is not counted as a level. */
 export function roomTag(order: readonly RoomKind[], step: number): string {
   const room = order[step];

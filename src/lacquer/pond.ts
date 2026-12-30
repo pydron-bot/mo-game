@@ -1,13 +1,17 @@
 /**
- * Standalone Vietnamese lacquer (sơn mài) pond & room-piece visuals (`examples/mo/lacquer/pond.ts`).
+ * Standalone Vietnamese lacquer (sơn mài) pond & room-piece visuals (`src/lacquer/pond.ts`).
  * ZERO imports from `../rules` or game logic — accepts plain `LacquerPieceSpec[]` data so this entire
- * folder can move straight into Fresnel Engine (`src/`) as a reusable artistic effect package later!
+ * folder can move straight into Fresnel Engine (`src/`) as a reusable artistic effect package later.
  *
- * Updates (Job 205 b follow-up + Job 207 a):
- *  - Scales cleanly for both `44 × 28 m` (`water_puppet_stage`) and `22 × 15 m` (`mirror_stage`).
- *  - Lifts pond water & stone curb brightness one step so silhouettes pop on phones.
- *  - Airy painted tree crowns (larger leaves, open sky gaps, dark branches showing) — ZERO tree blocking church!
- *  - Pre-allocated frustum-culled piece prop pool so off-screen room pieces are NOT drawn (0 compiles mid-play!).
+ * Job 225 · Level 1 (`water_puppet_stage`) overhaul matched to `docs/art/stage-a.jpg`:
+ *  - All static architecture & flora merged by material with soft baked vertex shade (AO).
+ *  - Layered sky w/ moon halo, distant misty treeline & drifting eggshell clouds (no flat wall/stripe).
+ *  - Sculpted 3-bay thủy đình pavilion w/ raised terracotta tile ribs, ridge beam & flared eaves.
+ *  - Detailed Phát Diệm stone church (arched door/windows, buttresses, belfry + bell) on a mossy islet.
+ *  - Gnarled overhanging trees, layered banana plants, mossy shoreline shrubs & wispy reeds.
+ *  - Near-third framing: notched lily pads + 3D pale-ivory water-lily blooms & buds (center stays calm!).
+ *  - Sculpted floating paper oil-lamp blossoms with concentric golden ripples.
+ *  - Merged draws + instanced prop pools keep 18-trouble fights comfortably below 90 draws & 60 fps.
  */
 import * as T from 'three/webgpu';
 import { abs, color, cos, float, mix, positionWorld, sin, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
@@ -45,9 +49,7 @@ export interface LacquerEnv {
   readonly waterMat: T.MeshBasicNodeMaterial;
   setReveal(t01: number): void;
   setPondVisible(visible: boolean): void;
-  /** Resize floor/curbs/sky/pavilion/church cleanly whenever room bounds change (`44×28`, `40×26`, `22×15`). */
   setRoomSize(halfW: number, halfH: number): void;
-  /** Update visible frustum-culled room piece props without allocating or compiling mid-play. */
   setProps(props: readonly LacquerPieceSpec[], pondVisible: boolean): void;
   update(time: number, camX: number, camera?: T.Camera): void;
   dispose(): void;
@@ -59,6 +61,232 @@ const MAX_PIECE_REEDS = 12;
 const MAX_PIECE_TREES = 4;
 const MAX_PIECE_FIRES = 6;
 const MAX_PIECE_LILIES = 10;
+
+// ---- Local pure-geometry batching & baked vertex AO helpers (zero external deps) ----
+
+function setWhiteColor(geo: T.BufferGeometry): T.BufferGeometry {
+  const n = geo.attributes.position.count;
+  const cols = new Float32Array(n * 3);
+  cols.fill(1);
+  geo.setAttribute('color', new T.BufferAttribute(cols, 3));
+  return geo;
+}
+
+function makeGeo(
+  src: T.BufferGeometry,
+  m: T.Matrix4,
+  opts?: {
+    tint?: [number, number, number];
+    aoBottomY?: number;
+    aoTopY?: number;
+    aoBottom?: number;
+    aoTop?: number;
+    uvRect?: [number, number, number, number];
+  },
+): T.BufferGeometry {
+  const g = src.index ? src.toNonIndexed() : src.clone();
+  g.applyMatrix4(m);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const pos = g.attributes.position;
+  const n = pos.count;
+  if (!g.attributes.uv) {
+    g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2));
+  } else if (opts?.uvRect) {
+    const [u0, v0, u1, v1] = opts.uvRect;
+    const uvs = g.attributes.uv;
+    for (let i = 0; i < n; i++) {
+      uvs.setXY(i, u0 + uvs.getX(i) * (u1 - u0), v0 + uvs.getY(i) * (v1 - v0));
+    }
+  }
+  const cols = new Float32Array(n * 3);
+  const tr = opts?.tint?.[0] ?? 1;
+  const tg = opts?.tint?.[1] ?? 1;
+  const tb = opts?.tint?.[2] ?? 1;
+  const hasAO = opts?.aoBottomY !== undefined && opts?.aoTopY !== undefined;
+  const y0 = opts?.aoBottomY ?? 0;
+  const span = Math.max(0.001, (opts?.aoTopY ?? 1) - y0);
+  const a0 = opts?.aoBottom ?? 0.62;
+  const a1 = opts?.aoTop ?? 1.0;
+  for (let i = 0; i < n; i++) {
+    const shade = hasAO ? a0 + (a1 - a0) * Math.max(0, Math.min(1, (pos.getY(i) - y0) / span)) : 1;
+    cols[i * 3] = tr * shade;
+    cols[i * 3 + 1] = tg * shade;
+    cols[i * 3 + 2] = tb * shade;
+  }
+  g.setAttribute('color', new T.BufferAttribute(cols, 3));
+  return g;
+}
+
+function mergeGeos(geos: T.BufferGeometry[]): T.BufferGeometry {
+  let total = 0;
+  for (const g of geos) total += g.attributes.position.count;
+  const pos = new Float32Array(total * 3);
+  const nrm = new Float32Array(total * 3);
+  const uvArr = new Float32Array(total * 2);
+  const col = new Float32Array(total * 3);
+  let off = 0;
+  for (const g of geos) {
+    const count = g.attributes.position.count;
+    pos.set(g.attributes.position.array as Float32Array, off * 3);
+    nrm.set(g.attributes.normal.array as Float32Array, off * 3);
+    uvArr.set(g.attributes.uv.array as Float32Array, off * 2);
+    col.set(g.attributes.color.array as Float32Array, off * 3);
+    off += count;
+    g.dispose();
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new T.BufferAttribute(nrm, 3));
+  out.setAttribute('uv', new T.BufferAttribute(uvArr, 2));
+  out.setAttribute('color', new T.BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+
+const _m4 = new T.Matrix4();
+const _q = new T.Quaternion();
+const _e = new T.Euler();
+const _p = new T.Vector3();
+const _s = new T.Vector3();
+
+function matTRS(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): T.Matrix4 {
+  _e.set(rx, ry, rz);
+  _q.setFromEuler(_e);
+  _p.set(x, y, z);
+  _s.set(sx, sy, sz);
+  return _m4.compose(_p, _q, _s).clone();
+}
+
+function addCurvedLimb(
+  out: T.BufferGeometry[],
+  pts: Array<[number, number, number]>,
+  rStart: number,
+  rEnd: number,
+  radialSegs = 6,
+) {
+  const up = new T.Vector3(0, 1, 0);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const t0 = i / (pts.length - 1);
+    const t1 = (i + 1) / (pts.length - 1);
+    const a = new T.Vector3(...pts[i]);
+    const b = new T.Vector3(...pts[i + 1]);
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    if (len < 0.01) continue;
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const r0 = rStart + (rEnd - rStart) * t0;
+    const r1 = rStart + (rEnd - rStart) * t1;
+    const seg = new T.CylinderGeometry(r1, r0, len * 1.06, radialSegs, 1);
+    const q = new T.Quaternion().setFromUnitVectors(up, dir.normalize());
+    const m = new T.Matrix4().compose(mid, q, new T.Vector3(1, 1, 1));
+    out.push(makeGeo(seg, m, { aoBottomY: 0, aoTopY: 4.5, aoBottom: 0.56, aoTop: 1.0 }));
+    seg.dispose();
+  }
+}
+
+/** Gently cupped notched lily pad geometry with baked center-to-rim olive gradient. */
+function pushNotchedPad(out: T.BufferGeometry[], cx: number, cz: number, radius: number, rot: number) {
+  const segs = 14;
+  const g = new T.CircleGeometry(radius, segs, 0.22, Math.PI * 1.84);
+  g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i);
+    const vz = pos.getZ(i);
+    const r = Math.hypot(vx, vz) / Math.max(0.01, radius);
+    pos.setY(i, r * r * 0.025);
+  }
+  const ni = g.index ? g.toNonIndexed() : g.clone();
+  g.dispose();
+  ni.rotateY(rot);
+  ni.translate(cx, 0.015, cz);
+  ni.computeVertexNormals();
+  const p2 = ni.attributes.position;
+  const n = p2.count;
+  const cols = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = Math.min(1, Math.hypot(p2.getX(i) - cx, p2.getZ(i) - cz) / Math.max(0.01, radius));
+    // Deep olive-lacquer core warming to muted aged sage-olive rim (exact stage-a.jpg palette!)
+    cols[i * 3] = 0.032 + r * 0.044;
+    cols[i * 3 + 1] = 0.044 + r * 0.056;
+    cols[i * 3 + 2] = 0.020 + r * 0.024;
+  }
+  ni.setAttribute('color', new T.BufferAttribute(cols, 3));
+  out.push(ni);
+}
+
+/** 3D pale-ivory blooming water lily (or closed bud) on a slender curved stem (stage-a.jpg corners!). */
+function pushWaterLily(out: T.BufferGeometry[], cx: number, cz: number, scale: number, open: boolean) {
+  const stemH = (open ? 0.24 : 0.44) * scale;
+  const stem = new T.CylinderGeometry(0.022 * scale, 0.032 * scale, stemH, 5);
+  out.push(makeGeo(stem, matTRS(cx, stemH * 0.5, cz, 0, 0, open ? 0.08 : -0.10), { tint: [0.07, 0.09, 0.04] }));
+  stem.dispose();
+
+  const petalBase = new T.ConeGeometry(0.075 * scale, 0.24 * scale, 4);
+  petalBase.scale(1.0, 1.0, 0.34);
+  petalBase.translate(0, 0.12 * scale, 0);
+
+  if (open) {
+    // Outer ring (7 spread pale-ivory petals matching stage-a.jpg!)
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const m = matTRS(cx, stemH - 0.02 * scale, cz, 0, a, 0).multiply(matTRS(0, 0, 0.04 * scale, 1.06, 0, 0));
+      out.push(makeGeo(petalBase, m, { tint: [0.58, 0.52, 0.38] }));
+    }
+    // Inner ring (6 cupped warm ivory petals)
+    for (let i = 0; i < 6; i++) {
+      const a = ((i + 0.5) / 6) * Math.PI * 2;
+      const m = matTRS(cx, stemH, cz, 0, a, 0).multiply(matTRS(0, 0, 0.025 * scale, 0.62, 0, 0, 0.82, 0.86, 0.82));
+      out.push(makeGeo(petalBase, m, { tint: [0.78, 0.72, 0.56] }));
+    }
+    // Warm golden stamen center
+    const core = new T.SphereGeometry(0.055 * scale, 7, 5);
+    out.push(makeGeo(core, matTRS(cx, stemH + 0.04 * scale, cz, 0, 0, 0, 1.0, 0.65, 1.0), { tint: [0.80, 0.56, 0.14] }));
+    core.dispose();
+  } else {
+    // Closed upright pointed bud (warm ivory tip, sage base)
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const m = matTRS(cx, stemH - 0.04 * scale, cz, 0, a, -0.05).multiply(matTRS(0, 0, 0.01 * scale, 0.22, 0, 0, 0.85, 0.95, 0.85));
+      out.push(makeGeo(petalBase, m, { tint: [0.66, 0.59, 0.44] }));
+    }
+  }
+  petalBase.dispose();
+}
+
+/** Curved horizontal/tilted foliage spray plane (breaks flat billboard look!). */
+function makeArchedCard(w: number, h: number, bend: number): T.BufferGeometry {
+  const g = new T.PlaneGeometry(w, h, 3, 2);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) / Math.max(0.01, w * 0.5);
+    const y = pos.getY(i) / Math.max(0.01, h * 0.5);
+    pos.setZ(i, -(x * x * 0.65 + Math.max(0, y) * 0.35) * bend);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Delicate floating paper oil-lamp blossom (saucer + 6 curved cream-gold petals + inner flame). */
+function pushOilLantern(out: T.BufferGeometry[], x: number, z: number) {
+  const saucer = new T.CylinderGeometry(0.18, 0.13, 0.045, 8);
+  out.push(makeGeo(saucer, matTRS(x, 0.025, z), { tint: [0.46, 0.32, 0.16] }));
+  saucer.dispose();
+
+  const pet = new T.ConeGeometry(0.06, 0.16, 4);
+  pet.scale(1, 1, 0.35);
+  pet.translate(0, 0.075, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const m = matTRS(x, 0.04, z, 0, a, 0).multiply(matTRS(0, 0, 0.08, 0.92, 0, 0));
+    out.push(makeGeo(pet, m, { tint: [0.96, 0.84, 0.56] }));
+  }
+  pet.dispose();
+
+  const flame = new T.ConeGeometry(0.068, 0.21, 7);
+  out.push(makeGeo(flame, matTRS(x, 0.16, z), { tint: [1.0, 0.94, 0.72] }));
+  flame.dispose();
+}
 
 export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerEnv {
   const group = new T.Group();
@@ -83,70 +311,92 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const uCamX: N = uniform(0);
   const arrival = createLacquerArrival(1.0, Math.hypot(initialHalfW, initialHalfH) + 2.5);
 
-  // ---- 15 shared materials (stays <= 40 budget together with moGirl + school enemies + FX!) ----
+  // Floating oil-lamp positions (visible in wide shot AND key gameplay mid-sides!)
+  const floatLanterns: Array<[number, number]> = [
+    [-9.2, -5.2],
+    [-4.8, 1.8],
+    [2.8, -7.8],
+    [5.8, -1.6],
+    [3.8, 2.5],
+  ];
+  const fireCoords: Array<[number, number]> = [
+    [-12.5, -5.0], [-9.2, 6.2], [11.8, -7.8], [9.6, 6.8],
+  ];
+
+  // ---- 16 shared materials (unchanged material budget!) ----
   const waterMat = new T.MeshBasicNodeMaterial();
   const q: N = uv();
   const wp: N = positionWorld;
   const { revealGold, revealColor, arrivalGoldRim } = arrival.sample(wp);
 
-  const waveA: N = sin(wp.z.mul(1.85).add(uTime.mul(1.0)).add(wp.x.mul(0.32))).mul(0.016);
-  const waveB: N = cos(wp.x.mul(1.25).sub(uTime.mul(0.82)).add(wp.z.mul(0.42))).mul(0.015);
+  const waveA: N = sin(wp.z.mul(1.75).add(uTime.mul(0.95)).add(wp.x.mul(0.30))).mul(0.014);
+  const waveB: N = cos(wp.x.mul(1.22).sub(uTime.mul(0.78)).add(wp.z.mul(0.40))).mul(0.013);
   const goldSample: N = texture(goldTex, q.mul(vec2(5.2, 4.0)).add(vec2(waveA, waveB))).rgb;
 
-  // Rich lacquer water: darker toward near viewer (`q.y -> 0`), horizontal painterly brush marks!
-  const edgeFade: N = smoothstep(0.58, 1.0, abs(q.x.sub(0.5)).mul(2.0).max(abs(q.y.sub(0.5)).mul(2.0)));
-  const frontDark: N = smoothstep(0.05, 0.88, q.y);
-  const brushA: N = sin(wp.z.mul(4.2).add(sin(wp.x.mul(0.55)).mul(2.1))).mul(0.5).add(0.5);
-  const brushB: N = cos(wp.z.mul(9.6).sub(wp.x.mul(0.9)).add(uTime.mul(0.18))).mul(0.5).add(0.5);
-  const brushMask: N = brushA.mul(0.58).add(brushB.mul(0.42));
-  const jadeDeep: N = mix(color(0x0d140f), color(0x233326), frontDark);
-  const jadeLit: N = mix(color(0x162119), color(0x324434), frontDark);
-  const jade: N = mix(mix(jadeDeep, jadeLit, brushMask.mul(0.68)), color(0x0c110d), edgeFade.mul(0.85));
+  // Calm mid-toned olive-jade lacquer water: Ella's pink/blue & trouble silhouettes read first!
+  const edgeFade: N = smoothstep(0.62, 1.0, abs(q.x.sub(0.5)).mul(2.0).max(abs(q.y.sub(0.5)).mul(2.0)));
+  const frontDark: N = smoothstep(0.04, 0.84, q.y);
+  const brushA: N = sin(wp.z.mul(3.9).add(sin(wp.x.mul(0.52)).mul(2.0))).mul(0.5).add(0.5);
+  const brushB: N = cos(wp.z.mul(9.2).sub(wp.x.mul(0.85)).add(uTime.mul(0.16))).mul(0.5).add(0.5);
+  const brushMask: N = brushA.mul(0.56).add(brushB.mul(0.44));
+  const jadeDeep: N = mix(color(0x131d15), color(0x283a2b), frontDark);
+  const jadeLit: N = mix(color(0x1b291e), color(0x364a38), frontDark);
+  // Subtle contact shade right along the far north shoreline (soft baked AO look)
+  const northAO: N = smoothstep(0.88, 1.0, q.y);
+  const jade: N = mix(
+    mix(mix(jadeDeep, jadeLit, brushMask.mul(0.60)), color(0x0d140e), edgeFade.mul(0.78)),
+    color(0x0c120d),
+    northAO.mul(0.55),
+  );
 
-  // Silver-white broken-stroke moon path (finer & shorter strokes near camera!)
-  const mpCenter: N = float(0.64).add(uCamX.mul(0.008));
-  const mpU1: N = q.x.sub(mpCenter).mul(1.75).add(0.5).add(sin(wp.z.mul(1.4).add(uTime.mul(0.42))).mul(0.008));
+  // Very subtle lacquer gold-dust polish flecks (never confetti streaks!)
+  const fleckCell: N = sin(wp.x.mul(19.3).add(sin(wp.z.mul(14.7)).mul(5.2))).mul(cos(wp.z.mul(17.1).sub(wp.x.mul(8.9))));
+  const goldDust: N = smoothstep(0.978, 0.998, fleckCell).mul(0.045);
+
+  // Warm eggshell-ivory broken-stroke moon path straight beneath the moon
+  const mpCenter: N = float(0.635).add(uCamX.mul(0.008));
+  const mpU1: N = q.x.sub(mpCenter).mul(1.85).add(0.5).add(sin(wp.z.mul(1.35).add(uTime.mul(0.40))).mul(0.007));
   const mpV1: N = q.y;
-  const mpU2: N = q.x.sub(mpCenter).mul(2.15).add(0.5).add(cos(wp.z.mul(2.4).sub(uTime.mul(0.3))).mul(0.009));
-  const mpV2: N = q.y.sub(uTime.mul(0.006)).mod(1.0);
+  const mpU2: N = q.x.sub(mpCenter).mul(2.25).add(0.5).add(cos(wp.z.mul(2.3).sub(uTime.mul(0.28))).mul(0.008));
+  const mpV2: N = q.y.sub(uTime.mul(0.005)).mod(1.0);
   const mp1: N = texture(moonPathTex, vec2(mpU1, mpV1));
   const mp2: N = texture(moonPathTex, vec2(mpU2, mpV2));
-  const moonStrokes: N = mp1.rgb.mul(mp1.a).add(mp2.rgb.mul(mp2.a).mul(0.28)).mul(0.92);
+  const moonStrokes: N = mp1.rgb.mul(mp1.a).add(mp2.rgb.mul(mp2.a).mul(0.30)).mul(0.96);
 
-  const fireCoords: Array<[number, number]> = [
-    [-12.5, -5.0], [-9.2, 6.2], [11.8, -7.8], [9.6, 6.8],
-  ];
-  const floatLanterns: Array<[number, number]> = [
-    [-8.6, -4.8], [2.4, -7.6], [6.2, -1.8],
-  ];
   let fireGlow: N = float(0);
   for (const [fx, fz] of fireCoords) {
-    const fd: N = wp.xz.sub(vec2(fx, fz)).mul(vec2(2.8, 0.85)).length();
-    fireGlow = fireGlow.add(smoothstep(1.15, 0.0, fd).mul(0.30));
+    const fd: N = wp.xz.sub(vec2(fx, fz)).mul(vec2(2.6, 0.85)).length();
+    fireGlow = fireGlow.add(smoothstep(1.2, 0.0, fd).mul(0.28));
   }
-  // Delicate concentric golden ripples & soft glow around the 3 floating paper lanterns (matches stage-a.jpg!)
-  for (const [lx, lz] of floatLanterns) {
+  // Delicate concentric golden ripples & soft candlelight halos around floating oil-lamp blossoms
+  for (let i = 0; i < floatLanterns.length; i++) {
+    const [lx, lz] = floatLanterns[i];
+    const phase = i * 0.42;
     const ld: N = wp.xz.sub(vec2(lx, lz)).length();
-    const lGlow: N = smoothstep(1.85, 0.0, ld).mul(0.36);
-    const lRing: N = smoothstep(0.055, 0.0, abs(ld.sub(0.55).sub(sin(uTime.mul(0.75)).mul(0.05)))).mul(0.28)
-      .add(smoothstep(0.045, 0.0, abs(ld.sub(1.05).sub(cos(uTime.mul(0.65)).mul(0.07)))).mul(0.16));
-    fireGlow = fireGlow.add(lGlow).add(lRing);
+    const lGlow: N = smoothstep(2.1, 0.0, ld).mul(0.36);
+    const r1: N = smoothstep(0.048, 0.0, abs(ld.sub(0.56).sub(sin(uTime.mul(0.75).add(phase)).mul(0.05)))).mul(0.32);
+    const r2: N = smoothstep(0.040, 0.0, abs(ld.sub(1.04).sub(cos(uTime.mul(0.62).add(phase)).mul(0.06)))).mul(0.18);
+    fireGlow = fireGlow.add(lGlow).add(r1).add(r2);
   }
-  // Warm interior light from the puppet house spilling through its bamboo blinds cleanly right below the bays!
-  const pavGlowX: N = smoothstep(3.6, 0.5, abs(wp.x.add(3.4)));
-  const pavGlowZ: N = smoothstep(0.72, 0.99, q.y).mul(smoothstep(1.0, 0.86, q.y));
-  const pavRip: N = sin(wp.z.mul(14.0).add(uTime.mul(1.15)).add(sin(wp.x.mul(1.9)).mul(1.2))).mul(0.5).add(0.5);
-  const pavWarmLight: N = pavGlowX.mul(pavGlowZ).mul(pavRip.mul(0.45).add(0.55)).mul(0.28);
 
-  // Thin drifting moonlit mist veil near the far shore (lifts flat brown/green depth!).
-  const mistBand: N = smoothstep(0.58, 0.97, q.y);
-  const mistWisp: N = sin(wp.x.mul(0.24).add(uTime.mul(0.16))).mul(cos(wp.z.mul(0.32).sub(uTime.mul(0.10)))).mul(0.5).add(0.5);
-  const mistColor: N = color(0x4c5a52);
-  const mistAmt: N = mistBand.mul(mistWisp.mul(0.5).add(0.5)).mul(0.26);
+  // Warm interior light from the puppet house spilling gently across rippled jade right below the bays
+  const pavGlowX: N = smoothstep(3.8, 0.5, abs(wp.x.add(3.4)));
+  const pavGlowZ: N = smoothstep(0.70, 0.99, q.y).mul(smoothstep(1.0, 0.85, q.y));
+  const pavRip: N = sin(wp.z.mul(14.0).add(uTime.mul(1.1)).add(sin(wp.x.mul(1.8)).mul(1.1))).mul(0.5).add(0.5);
+  const pavWarmLight: N = pavGlowX.mul(pavGlowZ).mul(pavRip.mul(0.42).add(0.58)).mul(0.30);
+
+  // Soft drifting moonlit mist veil smoothing the far shoreline into the sky (no hard stripe!)
+  const mistBand: N = smoothstep(0.62, 0.99, q.y);
+  const mistWisp: N = sin(wp.x.mul(0.22).add(uTime.mul(0.14))).mul(cos(wp.z.mul(0.30).sub(uTime.mul(0.09)))).mul(0.5).add(0.5);
+  const mistAmt: N = mistBand.mul(mistWisp.mul(0.45).add(0.55)).mul(0.28);
 
   const lacquerBase: N = mix(
-    jade.add(moonStrokes).add(color(0xdfb04f).mul(fireGlow)).add(color(0xea9842).mul(pavWarmLight)),
-    mistColor,
+    jade
+      .add(color(0xd8b058).mul(goldDust))
+      .add(moonStrokes)
+      .add(color(0xe3b454).mul(fireGlow))
+      .add(color(0xe89a46).mul(pavWarmLight)),
+    color(0x4f5a50),
     mistAmt,
   );
   waterMat.colorNode = mix(
@@ -161,55 +411,53 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const skyMat = new T.MeshBasicNodeMaterial();
   skyMat.colorNode = texture(skyTex, uv()).rgb;
 
-  // Smooth anti-aliased round moon billboard shader (never oval or stepped on phones!)
   const moonMat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const mDist: N = uv().sub(vec2(0.5, 0.5)).length();
-  const mMask: N = smoothstep(0.495, 0.468, mDist);
-  moonMat.colorNode = texture(eggshellTex, uv().mul(1.25)).rgb.mul(color(0xf8efd6));
-  moonMat.opacityNode = mMask;
+  moonMat.colorNode = texture(eggshellTex, uv().mul(1.18)).rgb.mul(color(0xfbf2d8));
+  moonMat.opacityNode = smoothstep(0.495, 0.468, mDist);
 
-  const cloudMat = new T.MeshBasicNodeMaterial({ transparent: true, opacity: 0.90, depthWrite: false });
+  const cloudMat = new T.MeshBasicNodeMaterial({ transparent: true, opacity: 0.92, depthWrite: false });
   const cSample: N = texture(cloudTex, uv());
   cloudMat.colorNode = cSample.rgb;
-  cloudMat.opacityNode = cSample.a.mul(0.88);
+  cloudMat.opacityNode = cSample.a.mul(0.90);
 
-  const rimMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.58, metalness: 0.14 });
+  const rimMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.56, metalness: 0.16, vertexColors: true });
   rimMat.colorNode = texture(curbTex, uv()).rgb;
 
-  const pavBambooMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.70 });
+  const pavBambooMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.72, vertexColors: true });
   pavBambooMat.colorNode = texture(bambooTex, uv()).rgb;
 
-  const pavRedMat = new T.MeshStandardNodeMaterial({ color: 0x943624, roughness: 0.44, metalness: 0.08 });
+  const pavRedMat = new T.MeshStandardNodeMaterial({ color: 0x9b3724, roughness: 0.44, metalness: 0.08, vertexColors: true });
 
-  const roofTileMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.58 });
+  const roofTileMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.56, vertexColors: true });
   roofTileMat.colorNode = texture(tileTex, uv()).rgb;
 
-  const stoneMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.74 });
-  stoneMat.colorNode = texture(eggshellTex, uv().mul(2.2)).rgb.mul(color(0xc9c0ae));
+  const stoneMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.72, vertexColors: true });
+  stoneMat.colorNode = texture(eggshellTex, uv().mul(2.1)).rgb.mul(color(0xd0c6b2));
 
-  const darkWoodMat = new T.MeshStandardNodeMaterial({ color: 0x261c14, roughness: 0.78 });
+  const darkWoodMat = new T.MeshStandardNodeMaterial({ color: 0x261c14, roughness: 0.76, vertexColors: true });
 
-  // Soft-edged painted foliage (no harsh stepped alpha cutout on phones!).
-  const foliageMat = new T.MeshBasicNodeMaterial({ transparent: true, alphaTest: 0.08, side: T.DoubleSide, depthWrite: false });
+  const foliageMat = new T.MeshBasicNodeMaterial({ transparent: true, alphaTest: 0.10, side: T.DoubleSide, depthWrite: false });
   const fSample: N = texture(foliageTex, uv());
   foliageMat.colorNode = fSample.rgb;
   foliageMat.opacityNode = fSample.a;
 
-  const padMat = new T.MeshStandardNodeMaterial({ color: 0x3b4831, roughness: 0.54, side: T.DoubleSide });
-  // Textured mossy bank / footpath replacing flat brown far-shore strip (reuses stoneMat slot count? Wait: 16 lacquer -> check total 39 <= 40!).
-  const shoreBankMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.86 });
+  // Shared vertex-colored pad/water-lily material matched to waterMat's lacquer exposure (zero light washout!)
+  const padMat = new T.MeshBasicNodeMaterial({ color: 0xffffff, side: T.DoubleSide, vertexColors: true });
+
+  const shoreBankMat = new T.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.88, vertexColors: true });
   shoreBankMat.colorNode = texture(shoreBankTex, uv()).rgb;
 
-  const flameMat = new T.MeshBasicNodeMaterial({ color: 0xffd578, transparent: true, opacity: 0.96, depthWrite: false });
+  const flameMat = new T.MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, depthWrite: false, vertexColors: true });
 
   const reflMat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
-  const rRip: N = sin(wp.z.mul(14.0).add(uTime.mul(1.6))).mul(0.014);
-  const rLine: N = smoothstep(0.18, 0.72, sin(wp.z.mul(21.0).add(sin(wp.x.mul(2.2)).mul(2.2)).sub(uTime.mul(1.2))).mul(0.5).add(0.5));
+  const rRip: N = sin(wp.z.mul(13.0).add(uTime.mul(1.4))).mul(0.011);
+  const rLine: N = smoothstep(0.06, 0.56, sin(wp.z.mul(20.0).add(sin(wp.x.mul(2.1)).mul(1.8)).sub(uTime.mul(1.1))).mul(0.5).add(0.5));
   const rSample: N = texture(reflTex, vec2(uv().x.add(rRip), uv().y));
   reflMat.colorNode = rSample.rgb;
-  reflMat.opacityNode = rSample.a.mul(rLine).mul(0.70);
+  reflMat.opacityNode = rSample.a.mul(rLine.mul(0.75).add(0.25)).mul(0.90);
 
-  // ---- Non-pond plain black lacquer floor with gold lines ----
+  // ---- Non-pond fallback floor ----
   const otherFloor = new T.Mesh(new T.PlaneGeometry(1, 1), otherFloorMat);
   otherFloor.rotation.x = -Math.PI / 2;
   otherFloor.position.y = -0.025;
@@ -222,440 +470,530 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   pond.position.y = -0.025;
   pondGroup.add(pond);
 
-  // ---- Slim lifted stone + eggshell pond curb (4 frustum-culled edges!) ----
-  const curbGeo = new T.BoxGeometry(1, 0.28, 1);
-  const curbEdges = [0, 1, 2, 3].map(() => {
-    const m = new T.Mesh(curbGeo, rimMat);
-    pondGroup.add(m);
-    return m;
-  });
-
-  // ---- Smooth black sky backdrop, moon & drifting cloud ribbons ----
-  const skyBackdrop = new T.Mesh(new T.PlaneGeometry(96, 28), skyMat);
+  // ---- Sky backdrop + round eggshell moon + 5 instanced drifting clouds (3 draws total!) ----
+  const skyBackdrop = new T.Mesh(new T.PlaneGeometry(116, 30), skyMat);
   pondGroup.add(skyBackdrop);
 
-  // Camera-facing billboard quad so the moon stays 100% ROUND everywhere on screen!
-  const moon = new T.Mesh(new T.PlaneGeometry(3.05, 3.05), moonMat);
+  const moon = new T.Mesh(new T.PlaneGeometry(3.2, 3.2), moonMat);
   pondGroup.add(moon);
 
-  const cloudGeo = new T.PlaneGeometry(1, 1);
-  const cloudBaseX = [-4.2, 1.5, 13.0];
-  const cloudMeshes: T.Mesh[] = [0, 1, 2].map(() => {
-    const c = new T.Mesh(cloudGeo, cloudMat);
-    pondGroup.add(c);
-    return c;
-  });
+  const cloudIM = new T.InstancedMesh(new T.PlaneGeometry(1, 1), cloudMat, 5);
+  cloudIM.frustumCulled = false;
+  pondGroup.add(cloudIM);
+  const cloudDefs: Array<{ x: number; y: number; z: number; w: number; h: number; spd: number; amp: number }> = [];
 
-  // ---- Thủy đình water puppet pavilion ----
-  const pav = new T.Group();
-  const bayW = 2.05;
-  const pavH = 1.95;
+  // Container for merged static room meshes (rebuilt ONLY on room-size change, 0 runtime allocations!)
+  const staticGroup = new T.Group();
+  pondGroup.add(staticGroup);
+  let staticGeos: T.BufferGeometry[] = [];
+  const clearStatic = () => {
+    while (staticGroup.children.length > 0) staticGroup.remove(staticGroup.children[0]);
+    for (const g of staticGeos) g.dispose();
+    staticGeos = [];
+  };
+
+  // ---- Instanced prop pools for dynamic room pieces (ZERO per-piece meshes / compiles!) ----
   const tmpM = new T.Object3D();
-  const screenIM = new T.InstancedMesh(new T.PlaneGeometry(bayW - 0.16, pavH), pavBambooMat, 3);
-  [-bayW, 0, bayW].forEach((bx, i) => {
-    tmpM.position.set(bx, pavH * 0.5 + 0.08, 0.02);
-    tmpM.rotation.set(0, 0, 0);
-    tmpM.scale.set(1, 1, 1);
-    tmpM.updateMatrix();
-    screenIM.setMatrixAt(i, tmpM.matrix);
-  });
-  screenIM.instanceMatrix.needsUpdate = true;
-  pav.add(screenIM);
+  const pieceBlockGeo = setWhiteColor(new T.BoxGeometry(1, 1, 1));
+  const pieceBlocksWoodIM = new T.InstancedMesh(pieceBlockGeo, darkWoodMat, MAX_PIECE_BLOCKS);
+  const pieceBlocksRimIM = new T.InstancedMesh(pieceBlockGeo, rimMat, MAX_PIECE_BLOCKS);
+  const pieceBlocksRedIM = new T.InstancedMesh(pieceBlockGeo, pavRedMat, MAX_PIECE_BLOCKS);
+  const pieceStoneGeo = setWhiteColor(new T.CylinderGeometry(0.5, 0.56, 0.14, 8));
+  const pieceStonesIM = new T.InstancedMesh(pieceStoneGeo, stoneMat, MAX_PIECE_STONES);
 
-  const pillarIM = new T.InstancedMesh(new T.BoxGeometry(0.18, pavH + 0.12, 0.20), pavRedMat, 4);
-  [-bayW * 1.5, -bayW * 0.5, bayW * 0.5, bayW * 1.5].forEach((px, i) => {
-    tmpM.position.set(px, pavH * 0.5 + 0.06, 0.06);
-    tmpM.rotation.set(0, 0, 0);
-    tmpM.scale.set(1, 1, 1);
-    tmpM.updateMatrix();
-    pillarIM.setMatrixAt(i, tmpM.matrix);
-  });
-  pillarIM.instanceMatrix.needsUpdate = true;
-  pav.add(pillarIM);
-
-  const pavRoofFront = new T.Mesh(new T.BoxGeometry(bayW * 3 + 0.72, 0.12, 1.45), roofTileMat);
-  pavRoofFront.position.set(0, pavH + 0.42, 0.42);
-  pavRoofFront.rotation.x = 0.46;
-  const pavRoofBack = new T.Mesh(new T.BoxGeometry(bayW * 3 + 0.72, 0.12, 1.45), roofTileMat);
-  pavRoofBack.position.set(0, pavH + 0.42, -0.62);
-  pavRoofBack.rotation.x = -0.46;
-  pav.add(pavRoofFront, pavRoofBack);
-  pondGroup.add(pav);
-
-  const pavReflGeo = new T.PlaneGeometry(6.6, 3.2);
-  const prUv = pavReflGeo.attributes.uv;
-  for (let i = 0; i < prUv.count; i++) prUv.setX(i, prUv.getX(i) * 0.5);
-  const pavRefl = new T.Mesh(pavReflGeo, reflMat);
-  pavRefl.rotation.x = -Math.PI / 2;
-  pondGroup.add(pavRefl);
-
-  // ---- Small upright Phát Diệm stone church & bell tower (COMPLETELY CLEAR of trees!) ----
-  const church = new T.Group();
-  church.scale.setScalar(0.74);
-  church.rotation.y = -0.20;
-  const nave = new T.Mesh(new T.BoxGeometry(3.0, 1.75, 4.4), stoneMat);
-  nave.position.y = 0.87;
-  const gableShape = new T.Shape();
-  gableShape.moveTo(-1.5, 0); gableShape.lineTo(1.5, 0); gableShape.lineTo(0, 1.15); gableShape.closePath();
-  const gableGeo = new T.ExtrudeGeometry(gableShape, { depth: 4.4, bevelEnabled: false });
-  gableGeo.translate(0, 1.75, -2.2);
-  const gableBody = new T.Mesh(gableGeo, stoneMat);
-  const cRoofGeo = new T.BoxGeometry(2.05, 0.12, 4.7);
-  const cRoofL = new T.Mesh(cRoofGeo, roofTileMat); cRoofL.position.set(-0.88, 2.26, 0); cRoofL.rotation.z = 0.65;
-  const cRoofR = new T.Mesh(cRoofGeo, roofTileMat); cRoofR.position.set(0.88, 2.26, 0); cRoofR.rotation.z = -0.65;
-  const door = new T.Mesh(new T.PlaneGeometry(0.62, 1.0), darkWoodMat); door.position.set(0, 0.50, 2.215);
-  const oculus = new T.Mesh(new T.CircleGeometry(0.20, 14), darkWoodMat); oculus.position.set(0, 1.94, 2.215);
-  const tower = new T.Mesh(new T.BoxGeometry(1.12, 3.85, 1.12), stoneMat); tower.position.set(1.58, 1.92, -0.75);
-  const belfry = new T.Mesh(new T.PlaneGeometry(0.52, 0.78), darkWoodMat); belfry.position.set(1.58, 3.16, -0.18);
-  const towerCap = new T.Mesh(new T.ConeGeometry(0.90, 0.52, 4), stoneMat); towerCap.rotation.y = Math.PI / 4; towerCap.position.set(1.58, 4.08, -0.75);
-  const crossV = new T.Mesh(new T.BoxGeometry(0.11, 0.80, 0.11), stoneMat); crossV.position.set(1.58, 4.68, -0.75);
-  const crossH = new T.Mesh(new T.BoxGeometry(0.52, 0.11, 0.11), stoneMat); crossH.position.set(1.58, 4.82, -0.75);
-  church.add(nave, gableBody, cRoofL, cRoofR, door, oculus, tower, belfry, towerCap, crossV, crossH);
-  pondGroup.add(church);
-
-  // Continuous textured mossy shoreline bank + footpath + low walls + grass tufts + small distant warm lights!
-  const churchBank = new T.Mesh(new T.BoxGeometry(64, 0.34, 6.2), shoreBankMat);
-  pondGroup.add(churchBank);
-
-  const farWallIM = new T.InstancedMesh(new T.BoxGeometry(1.0, 0.42, 0.32), rimMat, 6);
-  pondGroup.add(farWallIM);
-  const farReedIM = new T.InstancedMesh(new T.PlaneGeometry(1.0, 1.0), foliageMat, 14);
-  const frUv = farReedIM.geometry.attributes.uv;
-  for (let i = 0; i < frUv.count; i++) frUv.setY(i, frUv.getY(i) * 0.5);
-  pondGroup.add(farReedIM);
-  const farLightIM = new T.InstancedMesh(new T.SphereGeometry(0.11, 8, 8), flameMat, 6);
-  pondGroup.add(farLightIM);
-
-  const chReflGeo = new T.PlaneGeometry(4.8, 4.6);
-  const crUv = chReflGeo.attributes.uv;
-  for (let i = 0; i < crUv.count; i++) crUv.setX(i, 0.5 + crUv.getX(i) * 0.5);
-  const chRefl = new T.Mesh(chReflGeo, reflMat);
-  chRefl.rotation.x = -Math.PI / 2;
-  pondGroup.add(chRefl);
-
-  // ---- Airy painted shoreline trees (ZERO tree card blocking the church at X ∈ [4..15]!) ----
-  const leafCardGeo = new T.PlaneGeometry(1, 1);
-  const lcUv = leafCardGeo.attributes.uv;
-  for (let i = 0; i < lcUv.count; i++) lcUv.setY(i, 0.5 + lcUv.getY(i) * 0.5);
-
-  const bananaGeo = new T.PlaneGeometry(1, 1);
-  const bUv = bananaGeo.attributes.uv;
-  for (let i = 0; i < bUv.count; i++) bUv.setY(i, bUv.getY(i) * 0.5);
-
-  const branchGeo = new T.CylinderGeometry(0.06, 0.17, 1.0, 6);
-  const branchMeshes: T.Mesh[] = [];
-  const leafMeshes: T.Mesh[] = [];
-  // Keep right-shore tree well right of the church (`x >= 16.2` on 44m, `x >= 12.6` on 22m)!
-  for (let i = 0; i < 6; i++) {
-    const b = new T.Mesh(branchGeo, darkWoodMat);
-    pondGroup.add(b);
-    branchMeshes.push(b);
-    const l = new T.Mesh(leafCardGeo, foliageMat);
-    pondGroup.add(l);
-    leafMeshes.push(l);
+  const reedQuadGeo = makeArchedCard(1, 1, 0.12);
+  const rqUv = reedQuadGeo.attributes.uv;
+  for (let i = 0; i < rqUv.count; i++) {
+    rqUv.setXY(i, 0.5 + rqUv.getX(i) * 0.5, rqUv.getY(i) * 0.5);
   }
-  const bananaMeshes: T.Mesh[] = [0, 1].map(() => {
-    const bm = new T.Mesh(bananaGeo, foliageMat);
-    pondGroup.add(bm);
-    return bm;
-  });
+  const pieceReedsIM = new T.InstancedMesh(reedQuadGeo, foliageMat, MAX_PIECE_REEDS);
 
-  // Reflections of trees across the pond water (reuses reflMat — 0 extra materials!).
-  const treeReflIM = new T.InstancedMesh(new T.PlaneGeometry(3.6, 2.2), reflMat, 6);
-  pondGroup.add(treeReflIM);
+  const pieceTreeCrownGeo = makeArchedCard(4.6, 2.9, 0.35);
+  const ptUv = pieceTreeCrownGeo.attributes.uv;
+  for (let i = 0; i < ptUv.count; i++) {
+    ptUv.setXY(i, ptUv.getX(i) * 0.5, 0.5 + ptUv.getY(i) * 0.5);
+  }
+  const pieceTreeTrunkGeo = setWhiteColor(new T.CylinderGeometry(0.08, 0.20, 2.7, 6));
+  const pieceTreesCrownIM = new T.InstancedMesh(pieceTreeCrownGeo, foliageMat, MAX_PIECE_TREES);
+  const pieceTreesTrunkIM = new T.InstancedMesh(pieceTreeTrunkGeo, darkWoodMat, MAX_PIECE_TREES);
 
-  // Ambient lily pads across the pond (24 pads in 1 InstancedMesh draw!).
-  const padGeo = new T.CircleGeometry(0.56, 14, 0.18, Math.PI * 1.88);
-  const padIM = new T.InstancedMesh(padGeo, padMat, 24);
-  pondGroup.add(padIM);
+  const pieceFireGeo = setWhiteColor(new T.ConeGeometry(0.11, 0.32, 9));
+  const pieceFiresIM = new T.InstancedMesh(pieceFireGeo, flameMat, MAX_PIECE_FIRES);
+  const pieceLilyGeo = setWhiteColor(new T.CircleGeometry(0.56, 14, 0.20, Math.PI * 1.85));
+  pieceLilyGeo.rotateX(-Math.PI / 2);
+  const pieceLiliesIM = new T.InstancedMesh(pieceLilyGeo, padMat, MAX_PIECE_LILIES);
 
-  const flameGeo = new T.ConeGeometry(0.09, 0.28, 10);
-  const flameIM = new T.InstancedMesh(flameGeo, flameMat, fireCoords.length);
-  pondGroup.add(flameIM);
+  for (const im of [
+    pieceBlocksWoodIM, pieceBlocksRimIM, pieceBlocksRedIM, pieceStonesIM,
+    pieceReedsIM, pieceTreesCrownIM, pieceTreesTrunkIM, pieceFiresIM, pieceLiliesIM,
+  ]) {
+    im.count = 0;
+    im.visible = false;
+    im.frustumCulled = false;
+    propsGroup.add(im);
+  }
 
-  // 3 floating round paper lanterns on the pond surface (reuses flameMat — 0 extra materials!).
-  const lanternIM = new T.InstancedMesh(new T.SphereGeometry(0.18, 12, 10), flameMat, floatLanterns.length);
-  pondGroup.add(lanternIM);
+  let curHalfW = -1;
+  let curHalfH = -1;
 
-  // ---- Pre-allocated frustum-culled room piece prop pools (ZERO runtime allocations/compiles!) ----
-  const pieceBlockGeo = new T.BoxGeometry(1, 1, 1);
-  const pieceBlocks = Array.from({ length: MAX_PIECE_BLOCKS }, () => {
-    const m = new T.Mesh(pieceBlockGeo, rimMat);
-    m.visible = false;
-    propsGroup.add(m);
-    return m;
-  });
-  const pieceStoneGeo = new T.CylinderGeometry(0.5, 0.56, 0.14, 8);
-  const pieceStones = Array.from({ length: MAX_PIECE_STONES }, () => {
-    const m = new T.Mesh(pieceStoneGeo, stoneMat);
-    m.visible = false;
-    propsGroup.add(m);
-    return m;
-  });
-  const pieceReeds = Array.from({ length: MAX_PIECE_REEDS }, () => {
-    const m = new T.Mesh(bananaGeo, foliageMat);
-    m.visible = false;
-    propsGroup.add(m);
-    return m;
-  });
-  const pieceTrees = Array.from({ length: MAX_PIECE_TREES }, () => {
-    const g = new T.Group();
-    const trunk = new T.Mesh(branchGeo, darkWoodMat);
-    trunk.position.set(0, 1.3, 0);
-    trunk.scale.set(1.0, 2.6, 1.0);
-    trunk.rotation.z = -0.18;
-    const crown = new T.Mesh(leafCardGeo, foliageMat);
-    crown.position.set(0.25, 2.75, 0.05);
-    crown.scale.set(4.4, 2.7, 1);
-    crown.rotation.x = -0.18;
-    const bank = new T.Mesh(new T.CylinderGeometry(1.1, 1.35, 0.24, 10), rimMat);
-    bank.position.set(0, 0.06, 0);
-    g.add(bank, trunk, crown);
-    g.visible = false;
-    propsGroup.add(g);
-    return g;
-  });
-  const pieceFires = Array.from({ length: MAX_PIECE_FIRES }, () => {
-    const m = new T.Mesh(flameGeo, flameMat);
-    m.visible = false;
-    propsGroup.add(m);
-    return m;
-  });
-  const pieceLilies = Array.from({ length: MAX_PIECE_LILIES }, () => {
-    const m = new T.Mesh(padGeo, padMat);
-    m.rotation.x = -Math.PI / 2;
-    m.visible = false;
-    propsGroup.add(m);
-    return m;
-  });
+  function buildStaticPondWorld(hw: number, hh: number) {
+    clearStatic();
+    const isWide = hw > 15;
+    const pavX = isWide ? -3.4 : -1.8;
+    const chX = isWide ? 7.8 : 6.4;
+    const chZ = -hh - 3.65;
 
-  let curHalfH = initialHalfH;
-  function setRoomSize(hw: number, hh: number) {
-    curHalfH = hh;
-    arrival.setRadius(Math.hypot(hw, hh) + 2.5);
-    otherFloor.scale.set(hw * 2 + 1.2, hh * 2 + 1.2, 1);
-    pond.scale.set(hw * 2 + 1.0, hh * 2 + 1.0, 1);
+    const rimParts: T.BufferGeometry[] = [];
+    const bambooParts: T.BufferGeometry[] = [];
+    const redParts: T.BufferGeometry[] = [];
+    const roofParts: T.BufferGeometry[] = [];
+    const stoneParts: T.BufferGeometry[] = [];
+    const woodParts: T.BufferGeometry[] = [];
+    const bankParts: T.BufferGeometry[] = [];
+    const foliageParts: T.BufferGeometry[] = [];
+    const reflParts: T.BufferGeometry[] = [];
+    const padParts: T.BufferGeometry[] = [];
+    const flameParts: T.BufferGeometry[] = [];
 
-    const curbW = 0.48;
-    const specs: Array<[number, number, number, number]> = [
+    const unitBox = new T.BoxGeometry(1, 1, 1);
+    const unitPlane = new T.PlaneGeometry(1, 1);
+
+    // 1. Gold-flecked stone pond curb framing all 4 edges (bevelled upper lip + baked bottom AO)
+    const curbW = 0.56;
+    const curbDefs: Array<[number, number, number, number]> = [
       [0, -hh - curbW * 0.5, hw * 2 + curbW * 2, curbW],
       [0, hh + curbW * 0.5, hw * 2 + curbW * 2, curbW],
       [-hw - curbW * 0.5, 0, curbW, hh * 2],
       [hw + curbW * 0.5, 0, curbW, hh * 2],
     ];
-    curbEdges.forEach((m, i) => {
-      const [cx, cz, sx, sz] = specs[i];
-      m.position.set(cx, 0.07, cz);
-      m.scale.set(sx, 1, sz);
-    });
+    for (const [cx, cz, sx, sz] of curbDefs) {
+      rimParts.push(makeGeo(unitBox, matTRS(cx, 0.08, cz, 0, 0, 0, sx, 0.30, sz), { aoBottomY: -0.08, aoTopY: 0.24, aoBottom: 0.55, aoTop: 1.0 }));
+      rimParts.push(makeGeo(unitBox, matTRS(cx, 0.24, cz, 0, 0, 0, sx + 0.06, 0.05, sz + 0.06), { tint: [1.05, 0.98, 0.88] }));
+    }
 
-    const isWide = hw > 15;
-    skyBackdrop.position.set(0, 4.2, -hh - 9.2);
-    moon.position.set(isWide ? 5.0 : 4.2, isWide ? 3.55 : 3.5, -hh - 7.4);
-    moon.scale.setScalar(0.86);
+    // 2. Thủy đình water puppet pavilion (3 bamboo bays, carved fascia, ridge beam, tile ribs, flared eaves!)
+    const bayW = 2.12;
+    const pavH = 2.02;
+    const pz = -hh - 0.52;
+    // Recessed bamboo bays + dark interior backing strip for depth
+    for (const bx of [-bayW, 0, bayW]) {
+      bambooParts.push(makeGeo(unitPlane, matTRS(pavX + bx, pavH * 0.5 + 0.12, pz + 0.01, 0, 0, 0, bayW - 0.16, pavH - 0.08, 1), { aoBottomY: 0.0, aoTopY: pavH, aoBottom: 0.78, aoTop: 0.96 }));
+    }
+    woodParts.push(makeGeo(unitBox, matTRS(pavX, pavH * 0.5 + 0.10, pz - 0.06, 0, 0, 0, bayW * 3 + 0.35, pavH + 0.08, 0.12), { aoBottomY: 0, aoTopY: pavH, aoBottom: 0.48, aoTop: 0.85 }));
+    // 4 vermilion pillars w/ base plinths + lower sill + upper lintel beam + eave brackets
+    for (const px of [-bayW * 1.5, -bayW * 0.5, bayW * 0.5, bayW * 1.5]) {
+      redParts.push(makeGeo(unitBox, matTRS(pavX + px, pavH * 0.5 + 0.10, pz + 0.06, 0, 0, 0, 0.20, pavH + 0.16, 0.22), { aoBottomY: 0, aoTopY: pavH, aoBottom: 0.60, aoTop: 1.0 }));
+      woodParts.push(makeGeo(unitBox, matTRS(pavX + px, 0.06, pz + 0.06, 0, 0, 0, 0.30, 0.16, 0.30), { tint: [0.85, 0.78, 0.72] }));
+    }
+    redParts.push(makeGeo(unitBox, matTRS(pavX, pavH + 0.12, pz + 0.07, 0, 0, 0, bayW * 3 + 0.48, 0.14, 0.26), { aoBottomY: pavH, aoTopY: pavH + 0.2, aoBottom: 0.72, aoTop: 0.98 }));
+    woodParts.push(makeGeo(unitBox, matTRS(pavX, 0.07, pz + 0.03, 0, 0, 0, bayW * 3 + 0.44, 0.11, 0.28)));
+    // Dark shadow soffit under overhanging eaves
+    const roofW = bayW * 3 + 1.06;
+    woodParts.push(makeGeo(unitBox, matTRS(pavX, pavH + 0.19, pz + 0.38, 0, 0, 0, roofW - 0.18, 0.08, 0.95), { tint: [0.55, 0.48, 0.42] }));
+    // Sculpted double-pitched terracotta roof + raised vertical tile rib strips + ridge beam & upturned ends
+    roofParts.push(makeGeo(unitBox, matTRS(pavX, pavH + 0.52, pz + 0.52, 0.48, 0, 0, roofW, 0.12, 1.62), { aoBottomY: pavH + 0.1, aoTopY: pavH + 1.0, aoBottom: 0.78, aoTop: 1.04 }));
+    roofParts.push(makeGeo(unitBox, matTRS(pavX, pavH + 0.52, pz - 0.52, -0.48, 0, 0, roofW, 0.12, 1.62), { aoBottomY: pavH + 0.1, aoTopY: pavH + 1.0, aoBottom: 0.65, aoTop: 0.92 }));
+    // Raised tile ridge courses along the front slope for crisp light catch!
+    for (let ri = -7; ri <= 7; ri++) {
+      const rx = pavX + ri * (roofW / 15.6);
+      roofParts.push(makeGeo(unitBox, matTRS(rx, pavH + 0.58, pz + 0.53, 0.48, 0, 0, 0.06, 0.06, 1.60), { tint: [0.92, 0.88, 0.82] }));
+    }
+    // Horizontal terracotta ridge beam + subtly flared corner eave caps
+    const ridgeGeo = new T.CylinderGeometry(0.11, 0.11, roofW + 0.12, 8);
+    roofParts.push(makeGeo(ridgeGeo, matTRS(pavX, pavH + 0.92, pz, 0, 0, Math.PI / 2), { tint: [1.04, 0.92, 0.82] }));
+    ridgeGeo.dispose();
+    for (const side of [-1, 1]) {
+      roofParts.push(makeGeo(unitBox, matTRS(pavX + side * (roofW * 0.5 + 0.04), pavH + 0.99, pz, 0, 0, side * 0.36, 0.32, 0.14, 0.24), { tint: [1.05, 0.90, 0.78] }));
+      // Gently upturned front eave tips
+      roofParts.push(makeGeo(unitBox, matTRS(pavX + side * (roofW * 0.5 + 0.06), pavH + 0.26, pz + 1.15, 0.22, 0, side * 0.28, 0.36, 0.10, 0.34), { tint: [1.02, 0.88, 0.76] }));
+    }
 
-    const cPos: Array<[number, number, number, number]> = isWide
-      ? [[-4.8, 3.65, 5.2, 0.90], [0.6, 3.15, 3.3, 0.64], [10.6, 3.5, 4.0, 0.74]]
-      : [[-2.4, 3.5, 4.4, 0.85], [0.8, 3.05, 2.9, 0.58], [8.8, 3.4, 3.4, 0.66]];
-    cPos.forEach(([x, y, w, h], i) => {
-      cloudBaseX[i] = x;
-      cloudMeshes[i].position.set(x, y, -hh - 7.1);
-      cloudMeshes[i].scale.set(w, h, 1);
-    });
+    // Pavilion reflection (left half of reflTex, crisp above water surface!)
+    const pavReflG = makeGeo(unitPlane, matTRS(pavX, -0.002, -hh + 1.95, -Math.PI / 2, 0, 0, 7.6, 4.1, 1), { uvRect: [0, 0, 0.5, 1] });
+    reflParts.push(pavReflG);
 
-    const pavX = isWide ? -3.4 : -1.8;
-    pav.position.set(pavX, 0.04, -hh - 0.55);
-    pavRefl.position.set(pavX, -0.006, -hh + 1.55);
+    // 3. Detailed Phát Diệm stone church & bell tower — POSITIVE rotY shows 4 arched side nave windows just like stage-a.jpg!
+    const chM = matTRS(chX, 0.14, chZ, 0, 0.50, 0, isWide ? 0.72 : 0.62, isWide ? 0.72 : 0.62, isWide ? 0.72 : 0.62);
+    const addCh = (target: T.BufferGeometry[], g: T.BufferGeometry, lx: number, ly: number, lz: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, tint?: [number, number, number]) => {
+      const m = chM.clone().multiply(matTRS(lx, ly, lz, rx, ry, rz, sx, sy, sz));
+      target.push(makeGeo(g, m, { tint, aoBottomY: 0.0, aoTopY: 3.8, aoBottom: 0.70, aoTop: 1.0 }));
+    };
+    // Nave body + corner pilasters + stepped cornice + stone base plinth
+    addCh(stoneParts, unitBox, 0, 0.96, 0, 0, 0, 0, 3.05, 1.92, 4.9);
+    addCh(stoneParts, unitBox, 0, 0.08, 0, 0, 0, 0, 3.24, 0.24, 5.1, [0.82, 0.79, 0.72]);
+    for (const cx of [-1.48, 1.48]) {
+      for (const cz of [-2.35, -0.8, 0.8, 2.38]) {
+        addCh(stoneParts, unitBox, cx, 0.98, cz, 0, 0, 0, 0.26, 1.96, 0.26, [0.96, 0.94, 0.88]);
+      }
+    }
+    // Gable triangle + cornice edges
+    const gableShape = new T.Shape();
+    gableShape.moveTo(-1.54, 0); gableShape.lineTo(1.54, 0); gableShape.lineTo(0, 1.24); gableShape.closePath();
+    const gableGeo = new T.ExtrudeGeometry(gableShape, { depth: 4.9, bevelEnabled: false });
+    gableGeo.translate(0, 1.92, -2.45);
+    addCh(stoneParts, gableGeo, 0, 0, 0);
+    gableGeo.dispose();
+    // Pitched terracotta roof + ridge beam
+    addCh(roofParts, unitBox, -0.92, 2.48, 0, 0, 0, 0.68, 2.28, 0.14, 5.25);
+    addCh(roofParts, unitBox, 0.92, 2.48, 0, 0, 0, -0.68, 2.28, 0.14, 5.25);
+    const chRidge = new T.CylinderGeometry(0.10, 0.10, 5.32, 6);
+    addCh(roofParts, chRidge, 0, 3.20, 0, Math.PI / 2, 0, 0, 1, 1, 1, [1.05, 0.92, 0.82]);
+    chRidge.dispose();
+    // Recessed arched oak front doorway + stone surround + steps + circular gable oculus
+    addCh(stoneParts, unitBox, 0, 0.60, 2.48, 0, 0, 0, 1.05, 1.20, 0.12, [0.96, 0.94, 0.90]);
+    const archDisc = new T.CircleGeometry(0.38, 12, 0, Math.PI);
+    addCh(woodParts, unitBox, 0, 0.44, 2.55, 0, 0, 0, 0.72, 0.88, 0.08, [0.85, 0.78, 0.72]);
+    addCh(woodParts, archDisc, 0, 0.88, 2.59, 0, 0, 0, 0.95, 0.95, 1);
+    const oculusG = new T.CircleGeometry(0.24, 14);
+    addCh(woodParts, oculusG, 0, 2.38, 2.50, 0, 0, 0, 1, 1, 1);
+    oculusG.dispose();
+    addCh(stoneParts, unitBox, 0, 0.05, 2.75, 0, 0, 0, 1.48, 0.14, 0.56, [0.88, 0.84, 0.78]);
+    // 4 arched dark side nave windows with stone sills (left side wall faces camera!)
+    for (const wz of [-1.58, -0.52, 0.54, 1.56]) {
+      addCh(woodParts, unitBox, -1.55, 0.96, wz, 0, 0, 0, 0.08, 0.68, 0.40);
+      addCh(woodParts, archDisc, -1.59, 1.30, wz, 0, -Math.PI / 2, 0, 0.52, 0.52, 1);
+      addCh(stoneParts, unitBox, -1.56, 0.59, wz, 0, 0, 0, 0.14, 0.10, 0.54, [0.98, 0.95, 0.88]);
+    }
+    archDisc.dispose();
+    // Square bell tower with cornice band, arched belfry openings, bronze bell silhouette, cap & cross
+    addCh(stoneParts, unitBox, 1.65, 2.15, -1.05, 0, 0, 0, 1.24, 4.30, 1.24);
+    addCh(stoneParts, unitBox, 1.65, 2.72, -1.05, 0, 0, 0, 1.42, 0.16, 1.42, [0.92, 0.89, 0.82]);
+    addCh(stoneParts, unitBox, 1.65, 4.28, -1.05, 0, 0, 0, 1.40, 0.18, 1.40, [0.92, 0.89, 0.82]);
+    // Belfry opening front & left face
+    addCh(woodParts, unitBox, 1.65, 3.45, -0.41, 0, 0, 0, 0.58, 0.92, 0.08);
+    addCh(woodParts, unitBox, 1.01, 3.45, -1.05, 0, 0, 0, 0.08, 0.92, 0.58);
+    // Bronze bell silhouette hung inside the belfry
+    const bellG = new T.CylinderGeometry(0.14, 0.28, 0.44, 8);
+    addCh(rimParts, bellG, 1.65, 3.42, -0.42, 0, 0, 0, 1, 1, 1, [1.22, 0.98, 0.56]);
+    bellG.dispose();
+    const capG = new T.ConeGeometry(0.98, 0.62, 4);
+    addCh(stoneParts, capG, 1.65, 4.65, -1.05, 0, Math.PI / 4, 0, 1, 1, 1, [0.96, 0.93, 0.86]);
+    capG.dispose();
+    // Crisp upright Catholic stone cross (architectural landmark, never a weapon or target)
+    addCh(stoneParts, unitBox, 1.65, 5.36, -1.05, 0, 0, 0, 0.12, 0.92, 0.12, [1.04, 1.02, 0.96]);
+    addCh(stoneParts, unitBox, 1.65, 5.52, -1.05, 0, 0, 0, 0.58, 0.12, 0.12, [1.04, 1.02, 0.96]);
 
-    // Church cleanly grounded on the continuous dark shoreline bank (FULL tower + cross visible, ZERO tree in front!)
-    const chX = isWide ? 8.2 : 6.8;
-    const chZ = -hh - 2.9;
-    church.scale.setScalar(0.56);
-    church.position.set(chX, 0.02, chZ);
-    churchBank.position.set(0, -0.04, -hh - 3.3);
-    chRefl.position.set(chX - 0.2, -0.006, -hh + 2.0);
+    // Church reflection (right half of reflTex, crisp & unobstructed!)
+    reflParts.push(makeGeo(unitPlane, matTRS(chX - 0.10, -0.002, -hh + 2.35, -Math.PI / 2, 0, 0, 5.8, 5.2, 1), { uvRect: [0.5, 0, 1, 1] }));
 
-    // Shoreline trees placed STRICTLY left of pavilion / far left / far right — wide clear window around church!
-    const treeDefs: Array<[number, number, number, number, number]> = isWide
+    // 4. Sculpted mossy church islet + undulating far bank KEPT STRICTLY NORTH of pond curb (never buries reflections!)
+    const isletG = new T.CylinderGeometry(3.8, 4.5, 0.36, 14);
+    bankParts.push(makeGeo(isletG, matTRS(chX, -0.04, chZ - 0.15, 0, 0, 0, 1.15, 1.0, 0.62), { aoBottomY: -0.25, aoTopY: 0.22, aoBottom: 0.50, aoTop: 1.0 }));
+    isletG.dispose();
+    // Overlapping soft mossy shoreline berms strictly north of z = -hh - 0.58!
+    const bermG = new T.CylinderGeometry(4.8, 5.8, 0.36, 12);
+    for (let bx = -hw - 8; bx <= hw + 8; bx += 7.2) {
+      const bz = -hh - 4.35 - Math.sin(bx * 0.14) * 0.75;
+      bankParts.push(makeGeo(bermG, matTRS(bx, -0.08, bz, 0, 0, 0, 1.25, 0.92, 0.60), { aoBottomY: -0.28, aoTopY: 0.14, aoBottom: 0.45, aoTop: 0.95 }));
+    }
+    bermG.dispose();
+
+    // 5. Lush mossy shoreline shrubs & wispy reeds blending bank into water (atlas quadrants!)
+    const shrubCard = makeArchedCard(1, 1, 0.26);
+    const bushSpots: Array<[number, number, number, number]> = isWide
       ? [
-          [-15.8, -hh - 1.2, -0.25, 5.4, 3.1],
-          [-9.6, -hh - 1.8, -0.15, 4.8, 2.8],
-          [-21.2, -hh - 0.6, -0.30, 4.8, 2.8],
-          [16.8, -hh - 1.4, 0.22, 5.0, 2.9], // far right of church!
-          [21.4, -hh - 0.5, 0.28, 4.6, 2.7],
-          [-19.2, -hh - 2.2, -0.20, 4.4, 2.5],
+          [-18.8, -hh - 1.6, 5.8, 3.1], [-13.6, -hh - 2.1, 5.4, 2.9], [-9.2, -hh - 1.9, 4.6, 2.6],
+          [1.6, -hh - 2.4, 4.8, 2.6], [4.2, -hh - 2.9, 4.2, 2.4], // stops clear of church!
+          [13.4, -hh - 2.6, 5.2, 2.8], [17.8, -hh - 1.8, 5.8, 3.2], [22.0, -hh - 1.2, 5.4, 3.0],
         ]
       : [
-          [-10.6, -hh - 0.9, -0.26, 4.6, 2.7],
-          [-7.2, -hh - 2.2, -0.12, 4.2, 2.5],
-          [-11.8, -2.5, -0.30, 4.2, 2.4],
-          [12.4, -hh - 0.6, 0.22, 4.4, 2.6], // clear of church!
-          [12.9, -2.0, 0.30, 4.0, 2.3],
-          [-11.2, 4.0, -0.22, 3.8, 2.2],
+          [-11.2, -hh - 1.6, 4.6, 2.6], [-7.2, -hh - 2.0, 4.4, 2.4], [1.8, -hh - 2.2, 3.8, 2.2],
+          [11.2, -hh - 1.8, 4.4, 2.5], [13.8, -hh - 1.2, 4.2, 2.4],
         ];
-    treeDefs.forEach(([tx, tz, lean, cw, ch], i) => {
-      branchMeshes[i].position.set(tx, 1.25, tz);
-      branchMeshes[i].rotation.set(0, 0, lean);
-      branchMeshes[i].scale.set(0.95, 2.5, 0.95);
-      leafMeshes[i].position.set(tx - lean * 1.3, 2.72, tz + 0.12);
-      leafMeshes[i].rotation.set(-0.18, lean * 0.3, 0);
-      leafMeshes[i].scale.set(cw, ch, 1);
-    });
-
-    bananaMeshes[0].position.set(pavX - 3.9, 1.24, -hh - 0.5);
-    bananaMeshes[0].scale.set(2.6, 2.4, 1);
-    bananaMeshes[1].position.set(pavX + 4.0, 1.32, -hh - 0.5);
-    bananaMeshes[1].scale.set(2.8, 2.55, 1);
-
-    // Populate far-shore low walls, grass/reed clusters, and tiny distant warm shore lights
-    const wallSpecs: Array<[number, number, number]> = isWide
-      ? [[-12.8, -hh - 1.5, 3.2], [-8.8, -hh - 2.3, 2.4], [2.4, -hh - 1.8, 3.8], [13.2, -hh - 1.6, 3.2], [18.5, -hh - 2.0, 2.8], [-19.0, -hh - 1.8, 2.6]]
-      : [[-8.5, -hh - 1.4, 2.6], [-5.2, -hh - 2.1, 2.1], [2.2, -hh - 1.6, 2.8], [10.4, -hh - 1.5, 2.4], [12.5, -hh - 2.0, 2.0], [-11.5, -hh - 1.7, 2.0]];
-    wallSpecs.forEach(([wx, wz, wl], i) => {
-      tmpM.position.set(wx, 0.24, wz);
-      tmpM.rotation.set(0, (i % 2 === 0 ? 0.04 : -0.05), 0);
-      tmpM.scale.set(wl, 0.8 + (i % 3) * 0.2, 1);
-      tmpM.updateMatrix();
-      farWallIM.setMatrixAt(i, tmpM.matrix);
-    });
-    farWallIM.instanceMatrix.needsUpdate = true;
-
-    for (let i = 0; i < 14; i++) {
-      const rx = -hw + 2.2 + (i / 13) * (hw * 2 - 4.4);
-      const rz = -hh - (0.65 + (i % 3) * 0.55);
-      // Leave clear space right in front of the church doorway!
-      const nearChurch = Math.abs(rx - chX) < 1.8;
-      tmpM.position.set(rx, nearChurch ? -4 : 0.42 + (i % 2) * 0.14, rz);
-      tmpM.rotation.set(0, (i % 2 === 0 ? 0.08 : -0.08), 0);
-      tmpM.scale.set(1.4 + (i % 3) * 0.35, 0.72 + (i % 2) * 0.22, 1);
-      tmpM.updateMatrix();
-      farReedIM.setMatrixAt(i, tmpM.matrix);
+    for (const [bx, bz, bw, bh] of bushSpots) {
+      foliageParts.push(makeGeo(shrubCard, matTRS(bx, bh * 0.42, bz, -0.10, (bx % 3) * 0.08, 0, bw, bh, 1), { uvRect: [0.5, 0.5, 1, 1] }));
+      foliageParts.push(makeGeo(shrubCard, matTRS(bx + 0.35, bh * 0.36, bz - 0.55, -0.06, 0.22, 0, bw * 0.92, bh * 0.88, 1), { uvRect: [0.5, 0.5, 1, 1] }));
     }
-    farReedIM.instanceMatrix.needsUpdate = true;
+    shrubCard.dispose();
 
-    const lampXs = isWide ? [-15.2, -10.4, 2.8, 5.2, 11.4, 16.0] : [-9.2, -5.8, 2.0, 4.4, 9.6, 12.0];
-    lampXs.forEach((lx, i) => {
-      tmpM.position.set(lx, 0.55 + (i % 2) * 0.18, -hh - 2.2 - (i % 2) * 0.45);
-      tmpM.rotation.set(0, 0, 0);
-      tmpM.scale.setScalar(1.0);
-      tmpM.updateMatrix();
-      farLightIM.setMatrixAt(i, tmpM.matrix);
-    });
-    farLightIM.instanceMatrix.needsUpdate = true;
+    // Banana plants flanking both sides of the thủy đình pavilion (crossed arched frond fans!)
+    const bananaCard = makeArchedCard(1, 1, 0.32);
+    for (const [bx, sc, ry] of [
+      [pavX - 4.15, 2.95, 0.22],
+      [pavX + 4.25, 3.15, -0.24],
+    ] as Array<[number, number, number]>) {
+      foliageParts.push(makeGeo(bananaCard, matTRS(bx, sc * 0.48, -hh - 0.65, -0.08, ry, 0, sc * 1.12, sc, 1), { uvRect: [0, 0, 0.5, 0.5] }));
+      foliageParts.push(makeGeo(bananaCard, matTRS(bx, sc * 0.45, -hh - 0.82, -0.14, ry + 0.72, 0, sc * 0.96, sc * 0.92, 1), { uvRect: [0, 0, 0.5, 0.5] }));
+    }
+    bananaCard.dispose();
 
-    treeDefs.forEach(([tx, tz, , cw], i) => {
-      tmpM.position.set(tx, -0.008, -hh + 1.45 + (i % 2) * 0.6);
-      tmpM.rotation.set(-Math.PI / 2, 0, 0);
-      tmpM.scale.set(cw * 0.22, 0.75, 1);
-      tmpM.updateMatrix();
-      treeReflIM.setMatrixAt(i, tmpM.matrix);
-      void tz;
-    });
-    treeReflIM.instanceMatrix.needsUpdate = true;
+    // Wispy shoreline reeds along far bank & side margins
+    const reedCard = makeArchedCard(1, 1, 0.14);
+    const reedCount = isWide ? 22 : 12;
+    for (let i = 0; i < reedCount; i++) {
+      const rx = -hw + 1.4 + (i / (reedCount - 1)) * (hw * 2 - 2.8);
+      if (Math.abs(rx - chX) < 2.2) continue; // keep church steps clear!
+      const rz = -hh - (0.35 + (i % 3) * 0.42);
+      const rw = 1.65 + (i % 3) * 0.45;
+      const rh = 0.85 + (i % 2) * 0.35;
+      foliageParts.push(makeGeo(reedCard, matTRS(rx, rh * 0.42, rz, -0.08, (i % 2 === 0 ? 0.18 : -0.18), 0, rw, rh, 1), { uvRect: [0.5, 0, 1, 0.5] }));
+    }
+    // Corner reeds framing near-left and near-right edges (matches stage-a.jpg!)
+    for (const [rx, rz, rw, rh, ry] of [
+      [-hw + 1.1, hh - 1.1, 2.5, 1.35, 0.45],
+      [-hw + 2.6, hh - 0.7, 2.0, 1.15, 0.20],
+      [hw - 1.1, hh - 1.2, 2.4, 1.30, -0.45],
+      [hw - 2.8, hh - 0.8, 1.9, 1.10, -0.22],
+      [-hw + 0.8, 3.2, 2.1, 1.15, 1.25],
+      [hw - 0.8, 3.5, 2.1, 1.15, -1.25],
+    ] as Array<[number, number, number, number, number]>) {
+      foliageParts.push(makeGeo(reedCard, matTRS(rx, rh * 0.42, rz, 0, ry, 0, rw, rh, 1), { uvRect: [0.5, 0, 1, 0.5] }));
+    }
+    reedCard.dispose();
 
+    // 6. Magnificent gnarled overhanging trees (sweeping upper-left hero tree + far-right church framing!)
+    const canopyCard = makeArchedCard(1, 1, 0.46);
+    const addSprayCluster = (cx: number, cy: number, cz: number, cw: number, ch: number, yaw = 0) => {
+      foliageParts.push(makeGeo(canopyCard, matTRS(cx, cy, cz, -0.14, yaw, 0.04, cw, ch, 1), { uvRect: [0, 0.5, 0.5, 1] }));
+      foliageParts.push(makeGeo(canopyCard, matTRS(cx + 0.22, cy - 0.12, cz - 0.32, -0.22, yaw + 0.62, -0.06, cw * 0.90, ch * 0.88, 1), { uvRect: [0, 0.5, 0.5, 1] }));
+    };
+
+    if (isWide) {
+      // Sweeping gnarled hero tree anchoring the upper-left corner (matching stage-a.jpg!)
+      addCurvedLimb(woodParts, [[-17.6, 0.0, -hh - 1.2], [-16.6, 1.8, -hh - 0.9], [-14.2, 3.3, -hh - 0.2], [-11.4, 4.3, -hh + 0.8]], 0.34, 0.10, 7);
+      addCurvedLimb(woodParts, [[-16.2, 2.1, -hh - 0.8], [-15.2, 3.8, -hh - 0.5], [-13.4, 5.1, -hh + 0.2]], 0.22, 0.07, 6);
+      addCurvedLimb(woodParts, [[-14.2, 3.3, -hh - 0.2], [-12.2, 3.4, -hh + 1.2]], 0.14, 0.05, 5);
+      addSprayCluster(-14.6, 4.55, -hh - 0.2, 6.8, 3.9, 0.18);
+      addSprayCluster(-11.2, 4.05, -hh + 0.65, 5.8, 3.4, -0.12);
+      addSprayCluster(-18.2, 3.75, -hh - 0.7, 6.4, 3.7, 0.32);
+
+      // Mid-left graceful shoreline tree behind the banana plant
+      addCurvedLimb(woodParts, [[-10.8, 0.0, -hh - 2.3], [-10.3, 1.9, -hh - 2.1], [-9.2, 3.3, -hh - 1.7]], 0.22, 0.07, 6);
+      addSprayCluster(-9.6, 3.65, -hh - 1.6, 5.0, 3.0, 0.08);
+
+      // Low shoreline tree tucked cleanly LEFT of the moon halo (leaves ENTIRE moon unobstructed!)
+      addCurvedLimb(woodParts, [[1.8, 0.0, -hh - 3.4], [2.0, 1.35, -hh - 3.2], [2.4, 2.25, -hh - 2.9]], 0.14, 0.05, 5);
+      addSprayCluster(2.1, 2.48, -hh - 2.9, 3.6, 2.1, -0.14);
+
+      addCurvedLimb(woodParts, [[15.8, 0.0, -hh - 1.6], [14.9, 2.0, -hh - 1.2], [13.5, 3.4, -hh - 0.6]], 0.24, 0.07, 6);
+      addCurvedLimb(woodParts, [[20.8, 0.0, -hh - 0.9], [19.6, 2.2, -hh - 0.5], [17.8, 3.8, -hh + 0.2]], 0.28, 0.08, 6);
+      addSprayCluster(15.2, 3.65, -hh - 0.8, 5.6, 3.2, -0.22);
+      addSprayCluster(19.2, 4.15, -hh - 0.2, 6.2, 3.5, 0.15);
+
+      // Subtle low overhanging left-side bough accent visible in the outer edge of wide views
+      addCurvedLimb(woodParts, [[-21.2, 0.0, -hh + 2.4], [-20.0, 2.0, -hh + 2.6], [-18.2, 3.2, -hh + 2.9]], 0.20, 0.06, 5);
+      addSprayCluster(-18.6, 3.35, -hh + 2.8, 4.6, 2.6, 0.45);
+    } else {
+      addCurvedLimb(woodParts, [[-10.4, 0.0, -hh - 0.9], [-9.4, 1.8, -hh - 0.6], [-7.8, 3.1, -hh + 0.2]], 0.22, 0.07, 6);
+      addSprayCluster(-8.8, 3.45, -hh - 0.2, 5.4, 3.1, 0.15);
+      addCurvedLimb(woodParts, [[11.8, 0.0, -hh - 0.8], [10.8, 1.9, -hh - 0.4], [9.6, 3.0, -hh + 0.2]], 0.22, 0.07, 6);
+      addSprayCluster(10.8, 3.35, -hh - 0.2, 5.0, 2.9, -0.18);
+    }
+    canopyCard.dispose();
+
+    // 7. Rich near-third & perimeter lily pads + 3D pale-ivory water-lily blooms & buds (center stays calm!)
     const padSpots: Array<[number, number, number]> = [
-      [-hw + 2.2, hh - 1.8, 1.0], [-hw + 3.8, hh - 1.4, 0.72], [-hw + 1.8, hh - 3.4, 0.76],
-      [hw - 2.2, hh - 1.8, 1.04], [hw - 3.8, hh - 1.4, 0.74], [hw - 1.9, hh - 3.5, 0.68],
-      [-hw + 2.2, -hh + 1.8, 0.88], [-hw + 3.6, -hh + 1.4, 0.68], [hw - 2.3, -hh + 1.8, 0.82],
-      [hw - 4.0, -hh + 1.5, 0.65], [-hw + 4.4, -hh + 2.2, 0.60], [hw - 4.6, hh - 2.2, 0.62],
-      [-7.8, -hh + 1.5, 0.85], [-6.2, -hh + 2.1, 0.56], [-11.5, -2.2, 0.78], [-10.2, -1.6, 0.52],
-      [7.4, -hh + 2.4, 0.74], [11.8, -3.4, 0.86], [13.0, -2.9, 0.54], [-5.4, 4.2, 0.64],
-      [-4.3, 4.8, 0.48], [6.8, 3.6, 0.72], [8.1, 4.1, 0.52], [0.9, -hh + 1.9, 0.62],
+      // Perimeter bottom corners (iconic stage-a.jpg foreground!)
+      [-hw + 2.2, hh - 1.7, 0.92], [-hw + 3.9, hh - 1.3, 0.66], [-hw + 1.9, hh - 3.3, 0.72],
+      [-hw + 4.9, hh - 2.3, 0.56], [-hw + 2.7, hh - 4.7, 0.54],
+      [hw - 2.2, hh - 1.7, 0.95], [hw - 3.8, hh - 1.3, 0.68], [hw - 1.9, hh - 3.4, 0.70],
+      [hw - 5.1, hh - 2.4, 0.58], [hw - 2.8, hh - 4.6, 0.52],
+      // Perimeter top corners
+      [-hw + 2.3, -hh + 1.7, 0.86], [-hw + 3.8, -hh + 1.4, 0.64],
+      [hw - 2.4, -hh + 1.7, 0.80], [hw - 4.1, -hh + 1.5, 0.60],
+      // Side edges
+      [-hw + 2.6, 1.8, 0.76], [-hw + 3.8, 2.6, 0.54], [hw - 2.5, 2.1, 0.74], [hw - 3.9, 2.8, 0.52],
+      // Gameplay-visible near-third side framing (strictly outside center fighting court |x| >= 3.8!)
+      [-5.6, 3.1, 0.74], [-4.5, 3.7, 0.52], [-6.6, 2.6, 0.56], [-4.9, 2.2, 0.44],
+      [5.5, 3.0, 0.78], [4.4, 3.6, 0.54], [6.5, 2.4, 0.58], [4.8, 2.0, 0.42],
+      [-7.8, -hh + 1.6, 0.80], [-6.3, -hh + 2.3, 0.54], [7.2, -hh + 2.2, 0.72],
+      [-10.8, -2.0, 0.74], [11.6, -3.2, 0.82],
+      // Soft far-edge accents near title/wide bottom
+      [-5.8, 5.4, 0.66], [5.8, 5.2, 0.68], [-2.8, 4.9, 0.44], [3.1, 4.8, 0.42],
     ];
-    padSpots.forEach(([px, pz, sc], i) => {
-      tmpM.position.set(px, 0.014, pz);
-      tmpM.rotation.set(-Math.PI / 2, 0, px * 0.5);
-      tmpM.scale.setScalar(sc);
-      tmpM.updateMatrix();
-      padIM.setMatrixAt(i, tmpM.matrix);
-    });
-    padIM.instanceMatrix.needsUpdate = true;
-    padIM.computeBoundingSphere();
+    for (const [px, pz, r] of padSpots) {
+      pushNotchedPad(padParts, px, pz, r, px * 0.65 + pz * 0.35);
+    }
 
-    // Update ambient shore fires proportionally to room size
+    // 3D pale-ivory blooming water lilies & pointed closed buds (matching stage-a.jpg!)
+    const lilyBlooms: Array<[number, number, number, boolean]> = [
+      // Foreground bottom-left & bottom-right corners
+      [-hw + 2.3, hh - 1.6, 1.35, true],
+      [-hw + 3.6, hh - 1.9, 1.15, false],
+      [hw - 2.3, hh - 1.6, 1.45, true],
+      [hw - 3.7, hh - 2.0, 1.18, false],
+      // Gameplay-visible near-third side framing (left & right lower edges, never blocking fighting!)
+      [-5.7, 3.0, 1.18, true],
+      [-4.6, 3.6, 0.96, false],
+      [5.6, 2.9, 1.24, true],
+      [4.5, 3.5, 1.02, false],
+      // Soft accents further along the pond sides
+      [-10.9, -1.9, 1.08, true],
+      [11.7, -3.1, 1.04, true],
+      [-5.9, 5.3, 1.12, false],
+      [5.9, 5.1, 1.18, true],
+    ];
+    for (const [lx, lz, sc, open] of lilyBlooms) {
+      pushWaterLily(padParts, lx, lz, sc, open);
+    }
+
+    // 8. Delicate floating paper oil-lamp blossoms (all lamps share saucer+petals+flame!)
+    for (const [lx, lz] of floatLanterns) {
+      pushOilLantern(flameParts, lx * (isWide ? 1 : 0.62), lz * (isWide ? 1 : 0.65));
+    }
     const sx = isWide ? 1 : 0.64;
-    fireCoords.forEach(([fx, fz], i) => {
-      tmpM.position.set(fx * sx, 0.14, fz * sx);
-      tmpM.rotation.set(0, 0, 0);
-      tmpM.scale.set(1, 1, 1);
-      tmpM.updateMatrix();
-      flameIM.setMatrixAt(i, tmpM.matrix);
-    });
-    flameIM.instanceMatrix.needsUpdate = true;
-    flameIM.computeBoundingSphere();
+    for (const [fx, fz] of fireCoords) {
+      pushOilLantern(flameParts, fx * sx, fz * sx);
+    }
 
-    floatLanterns.forEach(([lx, lz], i) => {
-      tmpM.position.set(lx * (isWide ? 1 : 0.62), 0.14, lz * (isWide ? 1 : 0.65));
+    unitBox.dispose();
+    unitPlane.dispose();
+
+    const addMerged = (parts: T.BufferGeometry[], mat: T.Material) => {
+      if (!parts.length) return;
+      const mg = mergeGeos(parts);
+      staticGeos.push(mg);
+      const mesh = new T.Mesh(mg, mat);
+      staticGroup.add(mesh);
+    };
+    addMerged(rimParts, rimMat);
+    addMerged(bambooParts, pavBambooMat);
+    addMerged(redParts, pavRedMat);
+    addMerged(roofParts, roofTileMat);
+    addMerged(stoneParts, stoneMat);
+    addMerged(woodParts, darkWoodMat);
+    addMerged(bankParts, shoreBankMat);
+    addMerged(foliageParts, foliageMat);
+    addMerged(reflParts, reflMat);
+    addMerged(padParts, padMat);
+    addMerged(flameParts, flameMat);
+
+    // Update sky, moon & instanced cloud ribbon positions (moon clear & high!)
+    skyBackdrop.position.set(0, 4.4, -hh - 9.4);
+    moon.position.set(isWide ? 5.6 : 4.2, isWide ? 4.35 : 3.85, -hh - 7.6);
+    moon.scale.setScalar(0.92);
+
+    cloudDefs.length = 0;
+    const cSpecs = isWide
+      ? [
+          { x: -6.4, y: 4.35, z: -hh - 7.2, w: 6.4, h: 1.55, spd: 0.055, amp: 0.55 },
+          { x: -0.6, y: 3.65, z: -hh - 7.1, w: 5.0, h: 1.25, spd: 0.045, amp: 0.42 },
+          { x: 2.2, y: 4.75, z: -hh - 7.3, w: 4.2, h: 1.05, spd: 0.062, amp: 0.38 },
+          { x: 13.4, y: 4.75, z: -hh - 7.2, w: 5.0, h: 1.22, spd: 0.048, amp: 0.42 },
+          { x: 16.8, y: 4.15, z: -hh - 7.35, w: 4.2, h: 1.02, spd: 0.040, amp: 0.35 },
+        ]
+      : [
+          { x: -3.2, y: 3.8, z: -hh - 7.2, w: 4.8, h: 0.88, spd: 0.055, amp: 0.42 },
+          { x: 0.6, y: 3.25, z: -hh - 7.1, w: 3.4, h: 0.64, spd: 0.045, amp: 0.32 },
+          { x: 2.2, y: 4.1, z: -hh - 7.3, w: 3.1, h: 0.58, spd: 0.06, amp: 0.28 },
+          { x: 8.6, y: 3.55, z: -hh - 7.2, w: 3.8, h: 0.70, spd: 0.048, amp: 0.35 },
+          { x: 11.4, y: 4.15, z: -hh - 7.35, w: 3.0, h: 0.56, spd: 0.04, amp: 0.25 },
+        ];
+    for (const c of cSpecs) cloudDefs.push(c);
+    cloudIM.count = cloudDefs.length;
+    updateClouds(0);
+  }
+
+  function updateClouds(time: number) {
+    for (let i = 0; i < cloudDefs.length; i++) {
+      const c = cloudDefs[i];
+      tmpM.position.set(c.x + Math.sin(time * c.spd + i * 1.3) * c.amp, c.y, c.z);
       tmpM.rotation.set(0, 0, 0);
-      tmpM.scale.set(1.0, 0.85, 1.0);
+      tmpM.scale.set(c.w, c.h, 1);
       tmpM.updateMatrix();
-      lanternIM.setMatrixAt(i, tmpM.matrix);
-    });
-    lanternIM.instanceMatrix.needsUpdate = true;
-    lanternIM.computeBoundingSphere();
+      cloudIM.setMatrixAt(i, tmpM.matrix);
+    }
+    cloudIM.instanceMatrix.needsUpdate = true;
+  }
+
+  function setRoomSize(hw: number, hh: number) {
+    if (hw === curHalfW && hh === curHalfH) return;
+    curHalfW = hw;
+    curHalfH = hh;
+    arrival.setRadius(Math.hypot(hw, hh) + 2.5);
+    otherFloor.scale.set(hw * 2 + 1.2, hh * 2 + 1.2, 1);
+    pond.scale.set(hw * 2 + 1.0, hh * 2 + 1.0, 1);
+    buildStaticPondWorld(hw, hh);
   }
 
   setRoomSize(initialHalfW, initialHalfH);
 
   function setProps(props: readonly LacquerPieceSpec[], pondVisible: boolean) {
-    let bi = 0;
+    let bw = 0;
+    let br = 0;
+    let bd = 0;
     let si = 0;
     let ri = 0;
     let ti = 0;
     let fi = 0;
     let li = 0;
+    const pushBlock = (im: T.InstancedMesh, idx: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+      tmpM.position.set(x, y, z);
+      tmpM.rotation.set(0, 0, 0);
+      tmpM.scale.set(sx, sy, sz);
+      tmpM.updateMatrix();
+      im.setMatrixAt(idx, tmpM.matrix);
+    };
+
     for (const p of props) {
-      if ((p.kind === 'jetty' || p.kind === 'pavilion_apron' || p.kind === 'sunken_wall' || p.kind === 'bridge_pier' || p.kind === 'crate' || p.kind === 'chalk_stand' || p.kind === 'spice_rack') && bi < MAX_PIECE_BLOCKS) {
-        const m = pieceBlocks[bi++];
-        m.visible = true;
+      if (p.kind === 'jetty' || p.kind === 'pavilion_apron' || p.kind === 'sunken_wall' || p.kind === 'bridge_pier' || p.kind === 'crate' || p.kind === 'chalk_stand' || p.kind === 'spice_rack') {
         const h = p.kind === 'jetty' || p.kind === 'pavilion_apron' ? 0.18 : p.kind === 'sunken_wall' ? 0.28 : 0.48;
-        m.material = p.kind === 'jetty' ? darkWoodMat : p.kind === 'bridge_pier' || p.kind === 'sunken_wall' ? rimMat : darkWoodMat;
-        m.position.set(p.x, h * 0.5, p.z);
-        m.scale.set(p.w, h, p.h);
-      } else if (p.kind === 'lantern_gate' && bi + 1 < MAX_PIECE_BLOCKS) {
-        const m1 = pieceBlocks[bi++];
-        const m2 = pieceBlocks[bi++];
-        m1.visible = m2.visible = true;
-        m1.material = m2.material = pavRedMat;
-        m1.position.set(p.x - 3.2, 1.15, p.z); m1.scale.set(0.55, 2.3, 0.55);
-        m2.position.set(p.x + 3.2, 1.15, p.z); m2.scale.set(0.55, 2.3, 0.55);
+        if (p.kind === 'bridge_pier' || p.kind === 'sunken_wall') {
+          if (br < MAX_PIECE_BLOCKS) pushBlock(pieceBlocksRimIM, br++, p.x, h * 0.5, p.z, p.w, h, p.h);
+        } else if (bw < MAX_PIECE_BLOCKS) {
+          pushBlock(pieceBlocksWoodIM, bw++, p.x, h * 0.5, p.z, p.w, h, p.h);
+        }
+      } else if (p.kind === 'lantern_gate' && bd + 1 < MAX_PIECE_BLOCKS) {
+        pushBlock(pieceBlocksRedIM, bd++, p.x - 3.2, 1.15, p.z, 0.55, 2.3, 0.55);
+        pushBlock(pieceBlocksRedIM, bd++, p.x + 3.2, 1.15, p.z, 0.55, 2.3, 0.55);
       } else if (p.kind === 'stepping_stones' && si < MAX_PIECE_STONES) {
-        const m = pieceStones[si++];
-        m.visible = true;
-        m.position.set(p.x, 0.02, p.z);
-        m.scale.set(p.w, 1, p.h);
+        tmpM.position.set(p.x, 0.02, p.z);
+        tmpM.rotation.set(0, 0, 0);
+        tmpM.scale.set(p.w, 1, p.h);
+        tmpM.updateMatrix();
+        pieceStonesIM.setMatrixAt(si++, tmpM.matrix);
       } else if (p.kind === 'reeds' && ri < MAX_PIECE_REEDS && pondVisible) {
-        const m = pieceReeds[ri++];
-        m.visible = true;
-        m.position.set(p.x, 0.72, p.z);
-        m.scale.set(p.w * 0.9, p.h * 1.15, 1);
+        tmpM.position.set(p.x, 0.58, p.z);
+        tmpM.rotation.set(0, (ri % 2 === 0 ? 0.18 : -0.18), 0);
+        tmpM.scale.set(p.w * 0.95, p.h * 1.05, 1);
+        tmpM.updateMatrix();
+        pieceReedsIM.setMatrixAt(ri++, tmpM.matrix);
       } else if (p.kind === 'tree_bank' && ti < MAX_PIECE_TREES && pondVisible) {
-        // Keep tall painted trees strictly along the north far bank so they never block Ella from the south camera.
         if (p.z <= -curHalfH + 2.5) {
-          const g = pieceTrees[ti++];
-          g.visible = true;
-          g.position.set(p.x, 0, Math.min(p.z, -curHalfH - 0.6));
+          const tz = Math.min(p.z, -curHalfH - 0.6);
+          tmpM.position.set(p.x, 1.35, tz);
+          tmpM.rotation.set(0, 0, -0.18);
+          tmpM.scale.set(1, 1, 1);
+          tmpM.updateMatrix();
+          pieceTreesTrunkIM.setMatrixAt(ti, tmpM.matrix);
+          tmpM.position.set(p.x + 0.25, 2.75, tz + 0.05);
+          tmpM.rotation.set(-0.18, 0, 0);
+          tmpM.scale.set(1, 1, 1);
+          tmpM.updateMatrix();
+          pieceTreesCrownIM.setMatrixAt(ti, tmpM.matrix);
+          ti++;
         }
       } else if (p.kind === 'shore_fire' && fi < MAX_PIECE_FIRES) {
-        const m = pieceFires[fi++];
-        m.visible = true;
-        m.position.set(p.x, 0.16, p.z);
-        m.scale.setScalar(1.1);
+        tmpM.position.set(p.x, 0.16, p.z);
+        tmpM.rotation.set(0, 0, 0);
+        tmpM.scale.setScalar(1.0);
+        tmpM.updateMatrix();
+        pieceFiresIM.setMatrixAt(fi++, tmpM.matrix);
       } else if (p.kind === 'lily_cove' && li + 2 < MAX_PIECE_LILIES && pondVisible) {
         for (const [dx, dz, sc] of [[-0.9, -0.5, 0.95], [0.7, 0.4, 0.85], [-0.1, 0.8, 0.72]]) {
-          const m = pieceLilies[li++];
-          m.visible = true;
-          m.position.set(p.x + dx, 0.018, p.z + dz);
-          m.scale.setScalar(sc);
+          tmpM.position.set(p.x + dx, 0.018, p.z + dz);
+          tmpM.rotation.set(0, dx * 2.1, 0);
+          tmpM.scale.setScalar(sc);
+          tmpM.updateMatrix();
+          pieceLiliesIM.setMatrixAt(li++, tmpM.matrix);
         }
       }
     }
-    for (let i = bi; i < MAX_PIECE_BLOCKS; i++) pieceBlocks[i].visible = false;
-    for (let i = si; i < MAX_PIECE_STONES; i++) pieceStones[i].visible = false;
-    for (let i = ri; i < MAX_PIECE_REEDS; i++) pieceReeds[i].visible = false;
-    for (let i = ti; i < MAX_PIECE_TREES; i++) pieceTrees[i].visible = false;
-    for (let i = fi; i < MAX_PIECE_FIRES; i++) pieceFires[i].visible = false;
-    for (let i = li; i < MAX_PIECE_LILIES; i++) pieceLilies[i].visible = false;
+
+    const syncIM = (im: T.InstancedMesh, n: number) => {
+      im.count = n;
+      im.visible = n > 0;
+      if (n > 0) im.instanceMatrix.needsUpdate = true;
+    };
+    syncIM(pieceBlocksWoodIM, bw);
+    syncIM(pieceBlocksRimIM, br);
+    syncIM(pieceBlocksRedIM, bd);
+    syncIM(pieceStonesIM, si);
+    syncIM(pieceReedsIM, ri);
+    syncIM(pieceTreesTrunkIM, ti);
+    syncIM(pieceTreesCrownIM, ti);
+    syncIM(pieceFiresIM, fi);
+    syncIM(pieceLiliesIM, li);
   }
 
   return {
@@ -672,14 +1010,11 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     update(time: number, camX: number, camera?: T.Camera) {
       uTime.value = time;
       uCamX.value = camX;
-      if (camera) {
-        moon.lookAt(camera.position);
-      }
-      cloudMeshes[0].position.x = cloudBaseX[0] + Math.sin(time * 0.07) * 0.45;
-      cloudMeshes[1].position.x = cloudBaseX[1] + Math.cos(time * 0.05) * 0.35;
-      cloudMeshes[2].position.x = cloudBaseX[2] + Math.sin(time * 0.06 + 1) * 0.3;
+      if (camera) moon.lookAt(camera.position);
+      updateClouds(time);
     },
     dispose() {
+      clearStatic();
       skyTex.dispose(); eggshellTex.dispose(); goldTex.dispose(); moonPathTex.dispose();
       cloudTex.dispose(); foliageTex.dispose(); curbTex.dispose(); bambooTex.dispose();
       tileTex.dispose(); reflTex.dispose(); shoreBankTex.dispose(); otherFloorTex.dispose();

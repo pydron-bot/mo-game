@@ -123,19 +123,19 @@ export class MoRenderer {
   private runPhase = 0;
   private idlePhase = 0;
   private beatRing: THREE.Mesh;
-  private rippleRings: THREE.Mesh[] = [];
+  private rippleIM: THREE.InstancedMesh;
   private rippleAges = [0, 0.55, 1.1];
   private enemyReflIM: THREE.InstancedMesh;
   private enemyRippleIM: THREE.InstancedMesh;
   private weakMarkIM: THREE.InstancedMesh;
+  private hpBgIM: THREE.InstancedMesh;
+  private hpFillIM: THREE.InstancedMesh;
   /** Reserved attachment hook for the Studio agent's upcoming long dark brown braid with ribbon. */
   readonly braidAnchor = new THREE.Group();
-  private cornerSprayL: THREE.Mesh | null = null;
-  private cornerSprayR: THREE.Mesh | null = null;
   private drawArc: THREE.Mesh;
   private drawFill: THREE.Mesh;
   private chorusRing: THREE.Mesh;
-  private noticeLines: THREE.Mesh[] = [];
+  private noticeLinesIM: THREE.InstancedMesh;
   private weakDiamond: THREE.Mesh;
   private playerChargeRing: THREE.Mesh;
   private playerShellRing: THREE.Mesh;
@@ -323,15 +323,13 @@ export class MoRenderer {
     this.beatRing.rotation.x = -Math.PI / 2;
     this.beatRing.position.y = 0.028;
 
-    // 3 pooled expanding soft ripple rings round Ella's feet in the knee-deep pond water.
+    // 3 pooled expanding soft ripple rings round Ella's feet (1 InstancedMesh draw!).
     const rippleGeo = new THREE.RingGeometry(0.42, 0.455, 32);
-    for (let i = 0; i < 3; i++) {
-      const rr = new THREE.Mesh(rippleGeo, this.mats.ellaBlue);
-      rr.rotation.x = -Math.PI / 2;
-      rr.position.y = 0.018;
-      this.scene.add(rr);
-      this.rippleRings.push(rr);
-    }
+    rippleGeo.rotateX(-Math.PI / 2);
+    this.rippleIM = new THREE.InstancedMesh(rippleGeo, this.mats.ellaBlue, 3);
+    this.rippleIM.count = 0;
+    this.rippleIM.frustumCulled = false;
+    this.scene.add(this.rippleIM);
 
     // Tight soft contact shadows + delicate ripple rings directly underneath enemies (0 extra materials!).
     this.enemyReflIM = new THREE.InstancedMesh(new THREE.CircleGeometry(0.45, 16), this.mats.telegraphFill, MAX_ENEMIES);
@@ -350,31 +348,6 @@ export class MoRenderer {
     this.braidAnchor.name = 'ella-braid-anchor';
     this.braidAnchor.position.set(0, 1.04, -0.09);
     this.playerGroup.add(this.braidAnchor);
-
-    // Subtle foliage leaf sprays dipping over the upper corners on the pond room (like the sheet!).
-    if (lacquerMode && this.lacquer) {
-      let leafMatRef: THREE.Material | null = null;
-      this.lacquer.group.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!leafMatRef && mesh.isMesh && mesh.material && (mesh.material as THREE.Material & { alphaTest?: number }).alphaTest === 0.08) {
-          leafMatRef = mesh.material as THREE.Material;
-        }
-      });
-      if (leafMatRef) {
-        const cGeo = new THREE.PlaneGeometry(1.55, 0.95);
-        const uvAttr = cGeo.attributes.uv;
-        for (let i = 0; i < uvAttr.count; i++) uvAttr.setY(i, 0.5 + uvAttr.getY(i) * 0.5);
-        this.cornerSprayL = new THREE.Mesh(cGeo, leafMatRef);
-        this.cornerSprayL.position.set(-2.35, 1.18, -2.5);
-        this.cornerSprayL.rotation.z = -0.25;
-        this.cornerSprayR = new THREE.Mesh(cGeo, leafMatRef);
-        this.cornerSprayR.position.set(2.35, 1.18, -2.5);
-        this.cornerSprayR.scale.x = -1;
-        this.cornerSprayR.rotation.z = 0.25;
-        this.camera.add(this.cornerSprayL, this.cornerSprayR);
-        this.scene.add(this.camera);
-      }
-    }
 
     // Weapon-drawn-out-of-light calligraphic arcs (thin gold line -> pink/blue sweep near Ella's hand).
     this.drawArc = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.765, 28, 1, -0.9, 2.35), this.mats.telegraphGold);
@@ -411,16 +384,13 @@ export class MoRenderer {
       this.shadowSlashMesh,
     );
 
-    // Thin gold *Để ý* lines pointing to announced blows, swarm leader & weak spot (0 mid-play compiles!).
+    // Thin gold *Để ý* lines pointing to announced blows, swarm leader & weak spot (1 InstancedMesh draw!).
     const noticeLineGeo = new THREE.PlaneGeometry(1, 0.06);
-    for (let i = 0; i < MAX_NOTICE_LINES; i++) {
-      const nl = new THREE.Mesh(noticeLineGeo, this.mats.telegraphGold);
-      nl.rotation.x = -Math.PI / 2;
-      nl.position.y = 0.52;
-      nl.visible = false;
-      this.scene.add(nl);
-      this.noticeLines.push(nl);
-    }
+    noticeLineGeo.rotateX(-Math.PI / 2);
+    this.noticeLinesIM = new THREE.InstancedMesh(noticeLineGeo, this.mats.telegraphGold, MAX_NOTICE_LINES);
+    this.noticeLinesIM.count = 0;
+    this.noticeLinesIM.frustumCulled = false;
+    this.scene.add(this.noticeLinesIM);
     this.weakDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.telegraphGold);
     this.weakDiamond.visible = false;
     this.scene.add(this.weakDiamond);
@@ -466,19 +436,24 @@ export class MoRenderer {
 
     // Mirror Girl rig is built right after `this.classroom` so it reuses `solidMat` & `glowMat` (+0 GPU materials!).
 
-    // Razor-thin lacquer HP bar strokes (shown ONLY after the first hit on any enemy!).
+    // Razor-thin lacquer HP bar strokes (2 InstancedMesh draws total across all 20 enemies!).
     const hpBgGeo = new THREE.PlaneGeometry(0.92, 0.062);
     const hpFillGeo = new THREE.PlaneGeometry(0.86, 0.036);
+    this.hpBgIM = new THREE.InstancedMesh(hpBgGeo, this.mats.hpBg, MAX_ENEMIES);
+    this.hpBgIM.count = 0;
+    this.hpBgIM.frustumCulled = false;
+    this.scene.add(this.hpBgIM);
+    this.hpFillIM = new THREE.InstancedMesh(hpFillGeo, this.mats.telegraphDanger, MAX_ENEMIES);
+    this.hpFillIM.count = 0;
+    this.hpFillIM.frustumCulled = false;
+    this.scene.add(this.hpFillIM);
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const hpRoot = new THREE.Group();
       hpRoot.visible = false;
       const hpBarBg = new THREE.Mesh(hpBgGeo, this.mats.hpBg);
-      hpBarBg.rotation.x = -0.62;
+      hpBarBg.visible = false;
       const hpBarFill = new THREE.Mesh(hpFillGeo, this.mats.telegraphDanger);
-      hpBarFill.position.set(0, 0, 0.012);
-      hpBarFill.rotation.x = -0.62;
-      hpRoot.add(hpBarBg, hpBarFill);
-      this.scene.add(hpRoot);
+      hpBarFill.visible = false;
       this.enemyAux.push({ hpRoot, hpBarBg, hpBarFill, prevState: 'none' });
     }
 
@@ -682,7 +657,7 @@ export class MoRenderer {
     };
     const origCounts: Array<[THREE.InstancedMesh, number]> = [];
     const idMat = new THREE.Matrix4().makeTranslation(0, 0.5, 0);
-    for (const im of [this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM]) {
+    for (const im of [this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM, this.rippleIM, this.noticeLinesIM, this.hpBgIM, this.hpFillIM]) {
       if (!im) continue;
       origCounts.push([im, im.count]);
       im.count = 1;
@@ -701,7 +676,6 @@ export class MoRenderer {
     showTmp(this.chorusRing);
     showTmp(this.shadowSlashMesh);
     showTmp(this.weakDiamond);
-    showTmp(this.noticeLines[0]);
     showTmp(this.playerChargeRing);
     showTmp(this.playerShellRing);
     for (let i = 0; i < Math.min(4, this.particles.length); i++) showTmp(this.particles[i].mesh);
@@ -710,14 +684,10 @@ export class MoRenderer {
     if (this.telegraphRigs[0]) {
       for (const ch of this.telegraphRigs[0].group.children) showTmp(ch);
     }
-    showTmp(this.enemyAux[0]?.hpRoot);
     showTmp(this.laneMeshes[0]);
     showTmp(this.decoyMeshes[0]);
     for (const cm of this.crayonMeshes) showTmp(cm);
     showTmp(this.pickupMeshes[0]);
-    showTmp(this.cornerSprayL);
-    showTmp(this.cornerSprayR);
-    for (const rr of this.rippleRings) showTmp(rr);
 
     // Single 3-light prewarm covering ALL dream rooms + both floors of the house!
     // Because `houseView` reuses `MoRenderer`'s 3 lights, zero 3↔5 light shader variants exist.
@@ -1041,27 +1011,24 @@ export class MoRenderer {
       this.lacquer.setReveal(this.revealTime / 1.25);
       this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera);
     }
-    if (this.cornerSprayL && this.cornerSprayR) {
-      this.cornerSprayL.visible = this.cornerSprayR.visible = isPondRoom && !this.sideView;
-      const sway = Math.sin(this.elapsedSec * 0.65) * 0.03;
-      this.cornerSprayL.rotation.z = -0.25 + sway;
-      this.cornerSprayR.rotation.z = 0.25 - sway;
-    }
-
-    // Expanding soft ripple rings around Ella's feet on the pond water.
+    // Expanding soft ripple rings around Ella's feet on the pond water (1 InstancedMesh draw!).
+    let ripCount = 0;
     const moveBoost = Math.hypot(state.pvx, state.pvz) > 0.4 ? 1.55 : 0.72;
-    for (let i = 0; i < this.rippleRings.length; i++) {
-      const rr = this.rippleRings[i];
-      if (!isPondRoom) {
-        rr.visible = false;
-        continue;
+    if (isPondRoom) {
+      this.tmpQ.identity();
+      for (let i = 0; i < 3; i++) {
+        this.rippleAges[i] = (this.rippleAges[i] + dt * moveBoost * (state.noticeActive ? 0.5 : 1.0)) % 1.65;
+        const u = this.rippleAges[i] / 1.65;
+        if (u <= 0.04) continue;
+        this.tmpPos.set(state.px, 0.016, state.pz);
+        this.tmpScale.setScalar(0.75 + u * 2.15);
+        this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
+        this.rippleIM.setMatrixAt(ripCount++, this.tmpMat4);
       }
-      this.rippleAges[i] = (this.rippleAges[i] + dt * moveBoost * (state.noticeActive ? 0.5 : 1.0)) % 1.65;
-      const u = this.rippleAges[i] / 1.65;
-      rr.visible = u > 0.04;
-      rr.position.set(state.px, 0.016, state.pz);
-      rr.scale.setScalar(0.75 + u * 2.15);
     }
+    this.rippleIM.count = ripCount;
+    this.rippleIM.visible = ripCount > 0;
+    if (ripCount > 0) this.rippleIM.instanceMatrix.needsUpdate = true;
 
     // Update player with fluid bone-level pose blending (`createPoseBlender`).
     const scJumpY = isRiver && state.scooter?.active ? state.scooter.jumpY : 0;
@@ -1170,7 +1137,7 @@ export class MoRenderer {
       this.chorusRing.scale.setScalar(0.9 + state.beatPulse * 0.25);
     }
 
-    // Thin gold *Để ý* sight lines to announced blows, swarm leader & weak spot!
+    // Thin gold *Để ý* sight lines to announced blows, swarm leader & weak spot (1 InstancedMesh draw!).
     let nlIdx = 0;
     const showNotice = state.noticeActive || state.noticeReadyHitTimer > 0;
     let weakEnemyPos: { x: number; z: number } | null = null;
@@ -1187,14 +1154,17 @@ export class MoRenderer {
         const dz = tg.z - state.pz;
         const len = Math.hypot(dx, dz);
         if (len < 0.2) continue;
-        const nl = this.noticeLines[nlIdx++];
-        nl.visible = true;
-        nl.position.set((state.px + tg.x) * 0.5, 0.58, (state.pz + tg.z) * 0.5);
-        nl.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx));
-        nl.scale.set(len, 1, 1);
+        this.tmpPos.set((state.px + tg.x) * 0.5, 0.58, (state.pz + tg.z) * 0.5);
+        this.tmpEuler.set(0, -Math.atan2(dz, dx), 0);
+        this.tmpQ.setFromEuler(this.tmpEuler);
+        this.tmpScale.set(len, 1, 1);
+        this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
+        this.noticeLinesIM.setMatrixAt(nlIdx++, this.tmpMat4);
       }
     }
-    for (let i = nlIdx; i < MAX_NOTICE_LINES; i++) this.noticeLines[i].visible = false;
+    this.noticeLinesIM.count = nlIdx;
+    this.noticeLinesIM.visible = nlIdx > 0;
+    if (nlIdx > 0) this.noticeLinesIM.instanceMatrix.needsUpdate = true;
     this.weakDiamond.visible = Boolean(weakEnemyPos);
     if (weakEnemyPos) {
       this.weakDiamond.position.set(weakEnemyPos.x, 1.9 + Math.sin(this.elapsedSec * 5) * 0.1, weakEnemyPos.z);
@@ -1306,6 +1276,7 @@ export class MoRenderer {
     let wCount = 0;
     let rcCount = 0;
     let psCount = 0;
+    let hpCount = 0;
     let hasMirror = false;
     const vw = Math.max(1, innerWidth);
     const vh = Math.max(1, innerHeight);
@@ -1383,14 +1354,19 @@ export class MoRenderer {
         aux.hpRoot.position.set(e.x, 1.55 + arcY, e.z);
       }
 
-      // Thin crisp lacquer HP stroke (hidden until first hit on ALL enemies!).
-      aux.hpRoot.visible = e.state !== 'offer_hand' && e.hp < e.maxHp;
-      aux.hpRoot.quaternion.copy(this.camera.quaternion);
-      aux.hpBarBg.rotation.x = 0;
-      aux.hpBarFill.rotation.x = 0;
-      const hpFrac = Math.max(0.02, e.hp / Math.max(1, e.maxHp));
-      aux.hpBarFill.scale.x = hpFrac;
-      aux.hpBarFill.position.x = -(1 - hpFrac) * 0.5;
+      // Thin crisp lacquer HP stroke (hidden until first hit, batched across all enemies!).
+      if (e.state !== 'offer_hand' && e.hp < e.maxHp && hpCount < MAX_ENEMIES) {
+        const hpFrac = Math.max(0.02, e.hp / Math.max(1, e.maxHp));
+        this.tmpQ.copy(this.camera.quaternion);
+        this.tmpScale.set(1, 1, 1);
+        this.tmpMat4.compose(aux.hpRoot.position, this.tmpQ, this.tmpScale);
+        this.hpBgIM.setMatrixAt(hpCount, this.tmpMat4);
+        this.tmpV.set(-(1 - hpFrac) * 0.43, 0, 0.012).applyQuaternion(this.camera.quaternion).add(aux.hpRoot.position);
+        this.tmpScale.set(hpFrac, 1, 1);
+        this.tmpMat4.compose(this.tmpV, this.tmpQ, this.tmpScale);
+        this.hpFillIM.setMatrixAt(hpCount, this.tmpMat4);
+        hpCount++;
+      }
 
       // Off-screen gold edge marker
       if (edgeDot) {
@@ -1438,6 +1414,14 @@ export class MoRenderer {
           tgRig.line.scale.set(tg.radius * 1.92, tg.length * frac, 1);
         }
       }
+    }
+    this.hpBgIM.count = hpCount;
+    this.hpBgIM.visible = hpCount > 0;
+    this.hpFillIM.count = hpCount;
+    this.hpFillIM.visible = hpCount > 0;
+    if (hpCount > 0) {
+      this.hpBgIM.instanceMatrix.needsUpdate = true;
+      this.hpFillIM.instanceMatrix.needsUpdate = true;
     }
     if (this.whisperFlock) {
       this.whisperFlock.mesh.count = wCount;
