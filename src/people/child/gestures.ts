@@ -28,6 +28,23 @@ export function upwardGlance(height: number, side: number, laughing = false) {
   };
 }
 
+/**
+ * Somebody who stands and looks. The head stays level: it turns toward what she looks at, and nods down to low
+ * things. A lean belongs to a look up at a grown-up, grows from nothing and never jumps from one side to the other.
+ */
+export function restingGlance(height: number, side: number) {
+  const k = T.MathUtils.clamp(height, -0.4, 1),
+    up = Math.max(0, k),
+    turn = T.MathUtils.clamp(side, -1, 1);
+  return {
+    pitch: k < 0 ? -0.02 - 0.55 * k : -0.02 - 0.17 * k,
+    lean: turn * (0.02 + 0.07 * up),
+    yaw: turn * 0.44,
+    horizontal: turn * 0.72,
+    vertical: 0.12 + 0.78 * k,
+  };
+}
+
 export function gestures({ bones: b }: ChildRig) {
   const brow = b.brows.position.y;
   const palm = new T.Quaternion(),

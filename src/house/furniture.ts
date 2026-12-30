@@ -1367,21 +1367,6 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
       _m.makeTranslation(xL, t.base + (h - 0.08) * 0.56, zL);
       pushGeo(batch, knob, '#d6dde4', _m);
     }
-    const longZ = sz >= sx;
-    for (let i = 0; i < 3; i++) {
-      for (const side of [-1, 1]) {
-        const u = (i - 1) * (longZ ? sz * 0.30 : sx * 0.30);
-        const chx = longZ ? cx + side * (sx * 0.5 + 0.26) : cx + u;
-        const chz = longZ ? cz + u : cz + side * (sz * 0.5 + 0.26);
-        pushRoundedBox(batch, chx, t.base + 0.45, chz, 0.42, 0.085, 0.42, 0.028, '#8b8f94', 0, 1);
-        for (const ox of [-0.17, 0.17]) for (const oz of [-0.17, 0.17]) {
-          pushCyl(batch, chx + ox, t.base + 0.21, chz + oz, 0.022, 0.016, 0.42, '#565a60', 8);
-        }
-        const bx = longZ ? chx + side * 0.18 : chx;
-        const bz = longZ ? chz : chz + side * 0.18;
-        pushRoundedBox(batch, bx, t.base + 0.78, bz, longZ ? 0.075 : 0.42, 0.60, longZ ? 0.42 : 0.075, 0.028, '#7e8389', 0, 1);
-      }
-    }
     // Suspend dining ring chandelier as its own tall piece (`top = 2.35`) so `foldAway` hides it when looking past!
     asPiece(t.min, t.max, 2.35, () => {
       for (const [rRing, yRing] of [[0.46, 2.08], [0.30, 1.98], [0.16, 1.90]] as const) {
