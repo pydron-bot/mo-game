@@ -578,14 +578,14 @@ function buildFloorMesh(
   return group;
 }
 
-interface RoomDimVeil {
+interface RoomDimDef {
   id: string;
+  idx: number;
   floor: HouseFloorId;
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
-  mesh: THREE.Mesh;
 }
 
 const _pipColorBright = new THREE.Color(0xf6cf68);
@@ -600,7 +600,10 @@ export class HouseView {
   private readonly viewToCamera = uniform(new THREE.Vector2(0, 1));
   private readonly viewLength = uniform(4.8);
   private readonly viewOpen = uniform(0);
-  private readonly dimVeils: RoomDimVeil[] = [];
+  private readonly activeRoomIdxU = uniform(-1);
+  private readonly dimDefs: RoomDimDef[] = [];
+  private readonly dimMeshFirst: THREE.Mesh;
+  private readonly dimMeshUpper: THREE.Mesh;
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
   private readonly carpetMat: THREE.MeshLambertNodeMaterial;
   private readonly tileMat: THREE.MeshLambertNodeMaterial;
@@ -673,6 +676,7 @@ export class HouseView {
     this.glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
     this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
     this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x262e3e, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
+    this.dimMat.maskNode = attribute<'float'>('roomIdx', 'float').sub(this.activeRoomIdxU).abs().greaterThan(0.25);
     this.aoMat = new THREE.MeshBasicNodeMaterial({ map: this.softShadowTex, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
     this.ellaShadowMat = new THREE.MeshBasicNodeMaterial({ map: this.softShadowTex, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
     this.glowPoolMat = new THREE.MeshBasicNodeMaterial({ map: this.glowPoolTex, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
@@ -722,20 +726,20 @@ export class HouseView {
       this.firstGroup.add(frame, art);
     }
 
-    // Soft warm glow pools around the living room fireplace & two bay-window lamps.
+    // Soft warm glow pools merged into ONE draw around the living room fireplace & two bay-window lamps.
+    const poolBatch = newBatch();
     const fp = HOUSE_DATA.first.things.find((th) => th.name.includes('fireplace'));
     if (fp) {
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.0), this.glowPoolMat);
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(fp.max[0] + 0.95, 0.024, (fp.min[1] + fp.max[1]) * 0.5);
-      this.firstGroup.add(pool);
+      const pg = new THREE.PlaneGeometry(3.2, 3.0);
+      pg.rotateX(-Math.PI / 2);
+      pushGeo(poolBatch, pg, '#ffffff', new THREE.Matrix4().makeTranslation(fp.max[0] + 0.95, 0.024, (fp.min[1] + fp.max[1]) * 0.5));
     }
     for (const lp of HOUSE_DATA.first.things.filter((th) => th.name.startsWith('lamp '))) {
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), this.glowPoolMat);
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set((lp.min[0] + lp.max[0]) * 0.5, 0.024, (lp.min[1] + lp.max[1]) * 0.5 + 0.35);
-      this.firstGroup.add(pool);
+      const pg = new THREE.PlaneGeometry(2.1, 2.1);
+      pg.rotateX(-Math.PI / 2);
+      pushGeo(poolBatch, pg, '#ffffff', new THREE.Matrix4().makeTranslation((lp.min[0] + lp.max[0]) * 0.5, 0.024, (lp.min[1] + lp.max[1]) * 0.5 + 0.35));
     }
+    if (poolBatch.idx.length > 0) this.firstGroup.add(finalizeBatch(poolBatch, this.glowPoolMat, 'house-glow-pools'));
 
     // Tiny `depthWrite:false` transparent Lambert probe inside camera frustum so WebGPU prewarm compiles faded-wall pipeline (`compiledAfterStart = 0`).
     const fadeProbe = new THREE.Mesh(
@@ -747,13 +751,12 @@ export class HouseView {
     fadeProbe.name = 'house-fade-probe';
     this.firstGroup.add(fadeProbe);
 
-    // Winter sky backdrop planes visible outside bay window, patio door & horizons!
+    // Winter sky backdrop planes merged into ONE draw outside bay window, patio door & horizons!
     const skyMat = new THREE.MeshBasicNodeMaterial({ map: this.skyTex.texture, side: THREE.DoubleSide });
-    const skyN = new THREE.Mesh(new THREE.PlaneGeometry(48, 16), skyMat);
-    skyN.position.set(6.2, 6.2, -13.0);
-    const skyS = new THREE.Mesh(new THREE.PlaneGeometry(48, 16), skyMat);
-    skyS.position.set(6.2, 6.2, 22.0);
-    this.firstGroup.add(skyN, skyS);
+    const skyBatch = newBatch();
+    pushGeo(skyBatch, new THREE.PlaneGeometry(48, 16), '#ffffff', new THREE.Matrix4().makeTranslation(6.2, 6.2, -13.0));
+    pushGeo(skyBatch, new THREE.PlaneGeometry(48, 16), '#ffffff', new THREE.Matrix4().makeTranslation(6.2, 6.2, 22.0));
+    this.firstGroup.add(finalizeBatch(skyBatch, skyMat, 'house-sky'));
 
     // Dynamic magnetic **letters** on fridge front (`faces: "back"` = window side `-z`!)
     this.fridgeMagTex = createFridgeMagnetsTexture();
@@ -785,23 +788,51 @@ export class HouseView {
       this.firstGroup.add(tvMesh);
     }
 
-    // Per-room dim veils so ONLY the room Ella stands in shines at full brightness!
-    for (const [fId, fData] of [['first', HOUSE_DATA.first], ['upper', HOUSE_DATA.upper]] as const) {
-      const targetParent = fId === 'first' ? this.firstGroup : this.upperGroup;
+    // Per-room dim veils batched into ONE draw per floor using `roomIdx` attribute + `activeRoomIdxU`!
+    let nextDimIdx = 0;
+    const buildDimBatch = (fId: HouseFloorId, fData: HouseFloorData): THREE.Mesh => {
+      const pos: number[] = [];
+      const roomIdx: number[] = [];
+      const idx: number[] = [];
       for (const r of fData.rooms) {
         const xs = r.outline.map((p) => p[0]);
         const zs = r.outline.map((p) => p[1]);
-        const minX = Math.min(...xs), maxX = Math.max(...xs);
-        const minZ = Math.min(...zs), maxZ = Math.max(...zs);
         const shape = new THREE.Shape(r.outline.map((p) => new THREE.Vector2(p[0], -p[1])));
         const vGeo = new THREE.ShapeGeometry(shape);
         vGeo.rotateX(-Math.PI / 2);
-        const mesh = new THREE.Mesh(vGeo, this.dimMat);
-        mesh.position.y = 0.035;
-        targetParent.add(mesh);
-        this.dimVeils.push({ id: r.id, floor: fId, minX, maxX, minZ, maxZ, mesh });
+        const pAttr = vGeo.getAttribute('position') as THREE.BufferAttribute;
+        const gIdx = vGeo.getIndex();
+        const base = pos.length / 3;
+        const rId = nextDimIdx++;
+        for (let i = 0; i < pAttr.count; i++) {
+          pos.push(pAttr.getX(i), pAttr.getY(i) + 0.035, pAttr.getZ(i));
+          roomIdx.push(rId);
+        }
+        if (gIdx) for (let i = 0; i < gIdx.count; i++) idx.push(base + gIdx.getX(i));
+        else for (let i = 0; i < pAttr.count; i++) idx.push(base + i);
+        vGeo.dispose();
+        this.dimDefs.push({
+          id: r.id,
+          idx: rId,
+          floor: fId,
+          minX: Math.min(...xs),
+          maxX: Math.max(...xs),
+          minZ: Math.min(...zs),
+          maxZ: Math.max(...zs),
+        });
       }
-    }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('roomIdx', new THREE.Float32BufferAttribute(roomIdx, 1));
+      geo.setIndex(idx);
+      const m = new THREE.Mesh(geo, this.dimMat);
+      m.name = `house-dim-${fId}`;
+      return m;
+    };
+    this.dimMeshFirst = buildDimBatch('first', HOUSE_DATA.first);
+    this.dimMeshUpper = buildDimBatch('upper', HOUSE_DATA.upper);
+    this.firstGroup.add(this.dimMeshFirst);
+    this.upperGroup.add(this.dimMeshUpper);
 
     // Subtle soft gold glow ring under nearest interactive object
     this.ringMesh = new THREE.Mesh(
@@ -876,14 +907,20 @@ export class HouseView {
       this.geckoTvTex.draw(elapsed);
     }
 
-    // Only the room Ella currently stands in shines at full brightness; find its id for pip fading!
+    // Only the room Ella currently stands in shines at full brightness (1 batched draw per floor!).
     let activeRoomId = '';
-    for (const v of this.dimVeils) {
-      if (v.floor !== floor) { v.mesh.visible = false; continue; }
-      const inside = ellaX >= v.minX && ellaX <= v.maxX && ellaZ >= v.minZ && ellaZ <= v.maxZ;
-      v.mesh.visible = !inside;
-      if (inside) activeRoomId = v.id;
+    let activeIdx = -1;
+    for (const d of this.dimDefs) {
+      if (d.floor !== floor) continue;
+      if (ellaX >= d.minX && ellaX <= d.maxX && ellaZ >= d.minZ && ellaZ <= d.maxZ) {
+        activeRoomId = d.id;
+        activeIdx = d.idx;
+        break;
+      }
     }
+    this.activeRoomIdxU.value = activeIdx;
+    this.dimMeshFirst.visible = floor === 'first';
+    this.dimMeshUpper.visible = floor === 'upper';
 
     // Softly fade horizontal & vertical partition walls between camera and Ella.
     const minCZ = Math.min(ellaZ, camZ);
