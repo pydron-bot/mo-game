@@ -787,6 +787,32 @@ export class MoRenderer {
     this.titleMode = v;
   }
 
+  setHouseTimeOfDay(mode: 'morning' | 'evening') {
+    this.houseView.setTimeOfDay(mode);
+    if (!this.houseMode) return;
+    if (mode === 'evening') {
+      this.scene.background = new THREE.Color(0x162038);
+      this.hemiLight.color.setHex(0x9ab8e8);
+      this.hemiLight.groundColor.setHex(0x644a34);
+      this.hemiLight.intensity = 0.86;
+      this.keyLight.color.setHex(0xb0ccf4);
+      this.keyLight.intensity = 1.18;
+      this.keyLight.position.set(2.5, 10.5, -5.5);
+      this.rimLight.color.setHex(0xffbe68);
+      this.rimLight.intensity = 1.72;
+    } else {
+      this.scene.background = new THREE.Color(0xe6edf4);
+      this.hemiLight.color.setHex(0xfffaf2);
+      this.hemiLight.groundColor.setHex(0xb8a898);
+      this.hemiLight.intensity = 1.92;
+      this.keyLight.color.setHex(0xfff5e0);
+      this.keyLight.intensity = 2.05;
+      this.keyLight.position.set(2.5, 11.5, -4.5);
+      this.rimLight.color.setHex(0xffead0);
+      this.rimLight.intensity = 1.15;
+    }
+  }
+
   setHouseMode(active: boolean) {
     if (this.houseMode === active) return;
     this.houseMode = active;
@@ -808,16 +834,7 @@ export class MoRenderer {
       this.drawFill.visible = false;
       this.chorusRing.visible = false;
       this.shadowSlashMesh.visible = false;
-      this.scene.background = new THREE.Color(0xe6edf4);
-      // Bright warm morning daylight through the bay window reusing the same 3 scene lights (zero extra shaders!).
-      this.hemiLight.color.setHex(0xfffaf2);
-      this.hemiLight.groundColor.setHex(0xb8a898);
-      this.hemiLight.intensity = 1.92;
-      this.keyLight.color.setHex(0xfff5e0);
-      this.keyLight.intensity = 2.05;
-      this.keyLight.position.set(2.5, 11.5, -4.5);
-      this.rimLight.color.setHex(0xffead0);
-      this.rimLight.intensity = 1.15;
+      this.setHouseTimeOfDay(this.houseView.getTimeOfDay());
     } else {
       for (const [obj, vis] of this.savedVis) obj.visible = vis;
       this.savedVis.clear();
