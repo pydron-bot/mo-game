@@ -1584,7 +1584,7 @@ export class MoRenderer {
           }
         }
       }
-      this.classroom.sync(dt, this.calmMode);
+      this.classroom.sync(dt, this.calmMode, state.px, state.pz, state.dashTimer > 0);
     } else if (isRiver) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(this.river.grayMode ? 0x2a2d32 : 0x1c2438);
       // Warm golden rim on Ella straight from the oncoming motorbike headlights (0 shader recompiles!)
