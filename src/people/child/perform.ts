@@ -39,10 +39,10 @@ export function performer(actor: Actor) {
   function rotate(j: T.Object3D, x: number, y = 0, z = 0) {
     j.rotation.set(x * rad, y * rad, z * rad, 'YXZ');
   }
-  function plant(sign: number, advance = 0, lift = 0) {
+  function plant(sign: number, advance = 0, lift = 0, apart = 0.104, stagger = 0.063) {
     const id = sign > 0 ? 'L' : 'R';
     const ankle = b[`foot${id}`];
-    anchor.set(sign * 0.104, 0.054 + lift, sign * 0.063 + advance).applyMatrix4(group.matrixWorld);
+    anchor.set(sign * apart, 0.054 + lift, sign * stagger + advance).applyMatrix4(group.matrixWorld);
     pole.set(0.19 * sign, 0, 1).applyQuaternion(base);
     solveTwoBone(b[`thigh${id}`], b[`shin${id}`], ankle, anchor, pole);
     current.copy(base).multiply(new T.Quaternion().setFromAxisAngle(axis.set(0, 1, 0), sign * 0.17));
@@ -177,5 +177,16 @@ export function performer(actor: Actor) {
     if (dt) actor.motion.step(dt);
     else actor.motion.reset();
   }
-  return { pose };
+  /** Legs of someone who simply stands: nearly straight, side by side, the weight wandering a little. */
+  function stand(time: number) {
+    const sway = sin(time * 0.7);
+    group.updateWorldMatrix(true, false);
+    group.getWorldQuaternion(base);
+    rotate(b.root, 0);
+    rotate(b.hips, 0, 0, 1.2 * sway);
+    b.root.position.set(0.009 * sway, -0.011 - 0.002 * sin(time * 1.9), 0);
+    plant(1, 0, 0, 0.079, 0.018);
+    plant(-1, 0, 0, 0.079, 0.018);
+  }
+  return { pose, stand };
 }

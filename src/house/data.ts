@@ -39,6 +39,8 @@ export interface HouseThing {
   color: string;
   /** The side with the doors, screen, seat or opening. Two values: one half each way. */
   faces?: string | string[];
+  /** What stops her, where legs or a stool reach beyond the measured piece. */
+  solid?: { min: [number, number]; max: [number, number] };
 }
 
 export interface HouseTree {
@@ -137,12 +139,6 @@ export const HOUSE_INTERACTIVES: readonly HouseInteractive[] = [
     x: 4.95, z: 4.95, kind: 'inspect',
     dayLines: ['Tick-tock in the quiet back hall beside the bathroom.', 'Its brass minute hand glints in the silver tree light.', 'Almost Christmas Eve.'],
     afterDreamLine: 'In the classroom dream this clock has no hands.',
-  },
-  {
-    id: 'dining_altar', floor: 'first', room: 'dining', label: 'Home altar',
-    x: 8.92, z: 9.25, kind: 'inspect',
-    dayLines: ['A quiet corner: a crucifix above, Our Lady of La Vang, and Grandpa’s photograph below.', 'A fresh candle glow waits softly beside the frame.', 'Peaceful and still before bed.'],
-    afterDreamLine: 'Someone stands beside you in the quiet.',
   },
   {
     id: 'family_tree', floor: 'first', room: 'dining', label: 'Family Christmas tree',

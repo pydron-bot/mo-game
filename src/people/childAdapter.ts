@@ -27,7 +27,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { createChild, type Outfit } from './child/model';
-import { upwardGlance } from './child/gestures';
+import { restingGlance } from './child/gestures';
 import { performer } from './child/perform';
 import { durations, type Action } from './child/score';
 import type { Move } from './moves';
@@ -211,7 +211,12 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
   const _pin = new T.Vector3();
   const _pt = new T.Vector3();
   const prevQ = actor.skeleton.bones.map((bn) => bn.quaternion.clone());
+  const prevRoot = new T.Vector3();
   let modeBlend = 0;
+  let blendTime = 0.14;
+  let looking = false;
+  let lookSide = 0;
+  let lookHeight = 0;
   let inScooter = false;
 
   /** Keeps hair braid and back tunic panel from whipping forward or puffing when scooter brakes hard. */
@@ -266,12 +271,19 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
 
   function snapshotBones() {
     for (let i = 0; i < actor.skeleton.bones.length; i++) prevQ[i].copy(actor.skeleton.bones[i].quaternion);
+    prevRoot.copy(actor.bones.root.position);
+  }
+
+  function startBlend(seconds: number) {
+    snapshotBones();
+    modeBlend = blendTime = seconds;
   }
 
   function applyBlend(dt: number) {
     if (modeBlend <= 0) return;
     modeBlend = Math.max(0, modeBlend - dt);
-    const w = T.MathUtils.smoothstep(modeBlend, 0, 0.14);
+    const w = T.MathUtils.smoothstep(modeBlend, 0, blendTime);
+    actor.bones.root.position.lerp(prevRoot, w);
     for (let i = 0; i < actor.skeleton.bones.length; i++) {
       actor.skeleton.bones[i].quaternion.slerp(prevQ[i], w);
     }
@@ -289,11 +301,8 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
     materialCount: mats.size,
     applyMove(move, progress, dt, beat) {
       if (gearMesh) gearMesh.visible = true;
-      if (inScooter || (move === 'sit') !== (lastMove === 'sit')) {
-        snapshotBones();
-        modeBlend = 0.14;
-      }
-      inScooter = false;
+      if (looking || inScooter || (move === 'sit') !== (lastMove === 'sit')) startBlend(looking && move !== 'sit' ? 0.1 : 0.14);
+      inScooter = looking = false;
       lastMove = move;
       if (move === 'sit') {
         // Gentle seated pose for home scenes (reading/sketching/resting).
@@ -321,22 +330,27 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       applyBlend(dt);
     },
     applyLook(mode, side, height, elapsed, dt) {
-      // Studio's Look & Talk (`quiet.ts` + `upwardGlance`): Ella tilts gently and leads with her eyes, never throwing her head back!
+      // Her head is level at rest. It turns toward things, and tilts a touch only when she looks up at somebody.
       const b = actor.bones;
-      if (inScooter) {
-        snapshotBones();
-        modeBlend = 0.14;
-        inScooter = false;
-      }
+      // From any stride she comes to rest on both feet.
+      if (!looking) startBlend(dt > 0 ? 0.24 : 0);
+      // What she looks at may jump from one thing to the next. Her head does not.
+      const follow = looking && dt > 0 ? Math.min(1, dt * 7) : 1;
+      lookSide += (T.MathUtils.clamp(side, -1, 1) - lookSide) * follow;
+      lookHeight += (T.MathUtils.clamp(height, -0.4, 1) - lookHeight) * follow;
+      inScooter = false;
+      looking = true;
+      perf.stand(elapsed);
       const breath = Math.sin(elapsed * 1.9);
       const t = (elapsed * 0.42) % 1;
       const talk = mode === 'talk';
       const syllable = talk ? (T.MathUtils.smoothstep(t, 0.12, 0.22) - T.MathUtils.smoothstep(t, 0.68, 0.86)) * Math.sin(11 * Math.PI * t) ** 2 : 0;
-      const g = upwardGlance(T.MathUtils.clamp(height, 0, 1), T.MathUtils.clamp(side, -1, 1));
+      const g = restingGlance(lookHeight, lookSide);
+      const drift = 0.045 * Math.sin(elapsed * 0.43) * Math.sin(elapsed * 0.19 + 1);
       b.spine.rotation.set(0.03 + 0.015 * breath, g.yaw * 0.25, g.lean * 0.2);
       b.chest.rotation.set(0.02, g.yaw * 0.2, g.lean * 0.18);
       b.neck.rotation.set(0, 0, 0);
-      b.head.rotation.set(g.pitch, g.yaw, g.lean, 'YXZ');
+      b.head.rotation.set(g.pitch + 0.008 * breath, g.yaw + drift, g.lean, 'YXZ');
       b.upperArmL.rotation.set(-0.08, 0, 0.08);
       b.lowerArmL.rotation.set(-0.14, 0, 0);
       b.upperArmR.rotation.set(-0.08, 0, -0.08);
@@ -357,6 +371,7 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       if (enteredScooter) {
         inScooter = true;
         modeBlend = 0;
+        looking = false;
         prevScooterSpeed = speed;
       }
       const braking = !enteredScooter && speed < prevScooterSpeed - 0.12;
