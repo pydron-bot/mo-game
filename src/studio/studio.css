@@ -354,3 +354,30 @@ footer.rehearsal {
   color: #082325;
   font-weight: 650;
 }
+
+.two-lights {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 0 0.85rem;
+}
+.two-lights summary {
+  padding: 0.8rem 0;
+  color: var(--green);
+  cursor: pointer;
+}
+.two-lights label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.two-lights input {
+  grid-area: 2 / 1 / 3 / 3;
+  accent-color: var(--green);
+  min-height: 44px;
+  padding: 0;
+}
+.two-lights button {
+  margin: 0.5rem 0;
+}

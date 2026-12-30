@@ -15,7 +15,7 @@ Open the local URL the script prints. Keep using the same address and port to se
 
 The first visit creates a versioned copy of the bundled Mơ data and opens its entry level, Moon Pond. Later visits resume your saved project. After updating the game, choose **New from game** to save any valid pending edit and open a separate copy of the updated defaults. Switch back with **Project**. A failed validation keeps you in the current document. Use **Open** for a Studio ZIP.
 
-Mơ 0.10 includes nine room definitions, 25 room pieces, four enemies, two weapons, 14 gifts, one vocabulary and dialogue collection, four opening beats and ten family visits over three days. The demo uses a subset of those rooms. The room pieces are gameplay elements such as Timber Jetty and road obstacles.
+Mơ 0.11 includes nine room definitions, 25 room pieces, four enemies, two weapons, 14 gifts, one vocabulary and dialogue collection, four opening beats and ten family visits over three days. The demo uses a subset of those rooms. The room pieces are gameplay elements such as Timber Jetty and road obstacles.
 
 **Play here** rehearses a single document. The simulation still assembles a whole room with its built-in layout rules. To check changed obstacles and pickups, play the individual piece. Empty wave lists use the game's own encounters. The Chapel and Laughing Pavilion enter their choice states and the rehearsal has no campaign choice screens. Scene rehearsal covers text and rhythm. Editing a furnished house, changing the campaign order and publishing project edits back into the game are outside this page.
 
@@ -34,6 +34,15 @@ Mơ 0.10 includes nine room definitions, 25 room pieces, four enemies, two weapo
 4. Change the everyday move or give the speaker a gesture on one line. Try typing `Here is *nước*.` and choosing the matching entry under **Teach a word**. Keep an Ella line and a separate **On return** reply. Each line takes up to 92 characters.
 5. Choose **Play here**, then **Next**. The game draws the visit with its own conversation camera. **Visit again** shows the shorter return reply. **Restart** starts the first conversation over.
 6. Changing a day swaps visits if that person already has a place on the new day. Mom and Dad appear every day. Inviting Nana or Paps copies a visit including its location, so make room there first. Save before trying another variation to keep an undo point.
+
+## Preview the two lights
+
+Open **Family → Two lights**. Try setting the pearl’s circle radius to 0.74 m and sparks to 8. Choose **Play here → Evening**. Wait for the lights to arrive and watch a whole round. **Resume visit** returns to the same line. This preview changes neither the saved time of day nor the story.
+
+- **Star lantern** controls size, height, forward and sideways offsets, follow rate and swing.
+- **Pearl** controls size, circle radius, height, rise and fall, speed, spring, damping and sparks. Zero turns off the trail. The maximum is 22.
+- **Timing** sets the fade and five idle intervals. Without a nearby object, the pearl circles during the object visit.
+- **Reset lights** restores the game defaults. Save to keep a change or use Undo after saving. The settings travel with the Family document in project archives. Older projects use the defaults.
 
 ## Designers
 

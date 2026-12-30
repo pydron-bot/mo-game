@@ -30,6 +30,9 @@ import { getHouseCameraFocus } from './house/faces';
 import { HOUSE_DATA, type HouseFloorId } from './house/data';
 import type { HouseTouchState, TouchBox } from './house/interactions';
 import { talkView, type HousePersonRow, type TalkLine } from './house/family';
+import { wallBetween } from './house/geometry';
+import type { LightSettings } from './people/lights/motion';
+import { TwoLights } from './people/lights/model';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
 
@@ -189,6 +192,12 @@ export class MoRenderer {
   private houseView: HouseView;
   private readonly homeAim = new THREE.Vector3();
   private houseMode = false;
+  /** Her little sister and Grandpa, as lights. They keep her company and are never part of a fight. */
+  private readonly lights: TwoLights;
+  /** Seconds in a new room of the dream in which they still walk in with her. */
+  private lightsArrive = 0;
+  private lightsClock = 0;
+  private lightsShown = false;
   private dreamOnlyObjects: THREE.Object3D[] = [];
   private savedVis = new Map<THREE.Object3D, boolean>();
   private lacquerMode = true;
@@ -205,13 +214,17 @@ export class MoRenderer {
   private edgeDots: HTMLDivElement[] = [];
 
   onTelegraphStart?: (heavy: boolean) => void;
+  /** The two lights have just come to her. */
+  onLightsCome?: () => void;
 
   private constructor(
     pipeline: GamePipeline,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
     lacquerMode: boolean,
+    lightSettings?: LightSettings,
   ) {
+    this.lights = new TwoLights(lightSettings);
     this.pipeline = pipeline;
     this.scene = scene;
     this.camera = camera;
@@ -592,6 +605,8 @@ export class MoRenderer {
     this.dreamOnlyObjects = this.scene.children.filter(
       (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.mirrorEnv.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
     );
+    this.scene.add(this.lights.group);
+    this.materialCount += 1;
   }
 
   static async create(
@@ -600,6 +615,7 @@ export class MoRenderer {
     lacquerMode = true,
     onLost?: (message: string) => void,
     preferredTier: 'auto' | 'phone' | 'medium' | 'high' | 'ultra' = 'auto',
+    lightSettings?: LightSettings,
   ): Promise<MoRenderer> {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, Math.max(0.2, innerWidth / Math.max(1, innerHeight)), 0.5, 110);
@@ -646,7 +662,7 @@ export class MoRenderer {
       onLost,
     };
     const pipeline = await GamePipeline.create(scene, camera, opts);
-    const r = new MoRenderer(pipeline, scene, camera, lacquerMode);
+    const r = new MoRenderer(pipeline, scene, camera, lacquerMode, lightSettings);
     await r.prewarm();
     return r;
   }
@@ -672,6 +688,7 @@ export class MoRenderer {
       im.instanceMatrix.needsUpdate = true;
       showTmp(im);
     }
+    for (const m of this.lights.meshes) showTmp(m);
     showTmp(this.rollCallPool[0]);
     showTmp(this.scorePool[0]);
     showTmp(this.mirrorGirl.group);
@@ -795,6 +812,7 @@ export class MoRenderer {
     if (this.houseMode === active) return;
     this.houseMode = active;
     this.houseView.setVisible(active);
+    this.lights.motion.shown = 0;
     if (this.ellaDream) this.ellaDream.group.visible = !active;
     if (this.ellaHome) this.ellaHome.group.visible = active;
     if (active) {
@@ -884,6 +902,7 @@ export class MoRenderer {
     const left = Math.atan2(Math.sin(turn - this.homeTurn), Math.cos(turn - this.homeTurn));
     this.homeTurn += left * (dt === 0 || (inFocus && !talk) ? 1 : Math.min(1, dt * (talk ? 7 : 13)));
     this.playerGroup.rotation.y = this.homeTurn;
+    this.lightsAtHome(dt, drawX, drawY, drawZ, drawFX, drawFZ, floor, activeTouchBox, Boolean(talk) || sitting, inFocus && !talk);
     if (this.ellaHome) {
       this.ellaHome.setCamera(this.camera);
       this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? speed / (speed > 1.7 ? HOME_STRIDE.run : HOME_STRIDE.walk) : 0.3)) % 1;
@@ -901,10 +920,23 @@ export class MoRenderer {
       } else if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
         const tx = inFocus ? focus!.lookX : nearestX!;
         const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
-        const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
+        const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0;
         this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
+      } else if (!moving) {
+        // With nothing else to look at, her eyes go after her sister.
+        const { shown, sister } = this.lights.motion;
+        const c = Math.cos(this.homeTurn), s = Math.sin(this.homeTurn);
+        const dx = sister.x - drawX, dz = sister.z - drawZ;
+        const front = dx * s + dz * c;
+        const see = shown > 0.9 && sister.mode !== 'hood' && front > -0.15;
+        this.ellaHome.applyLook(
+          'look',
+          see ? THREE.MathUtils.clamp((dx * c - dz * s) * 1.1, -0.8, 0.8) : 0,
+          see ? THREE.MathUtils.clamp((sister.y - drawY - 1.12) * 1.2, -0.25, 0.6) : 0,
+          this.elapsedSec, dt,
+        );
       } else {
-        this.ellaHome.applyMove(!moving ? 'ready' : speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
+        this.ellaHome.applyMove(speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
       }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
       this.ellaHome.lookUp(inFocus || sitting ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
@@ -931,6 +963,39 @@ export class MoRenderer {
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
     this.lastTris = st.triangles;
+  }
+
+  /** At home they come when it gets dark. */
+  private lightsAtHome(dt: number, x: number, y: number, z: number, facingX: number, facingZ: number, floor: HouseFloorId, near: TouchBox | null, quiet: boolean, hide: boolean) {
+    const evening = this.houseView.getTimeOfDay() === 'evening';
+    this.lights.sync(dt, evening && !hide, {
+      x, y, z, facingX, facingZ, quiet, calm: this.calmMode,
+      near: near ? [(near.min[0] + near.max[0]) / 2, near.top, (near.min[1] + near.max[1]) / 2] : null,
+      free: (ax, az, bx, bz) => !wallBetween(ax, az, bx, bz, floor),
+    });
+    this.greet(evening);
+  }
+
+  /** In a dream they come in with her, leave before the fight, and are back when it is over or when she wakes. */
+  private lightsInDream(dt: number, state: MoState, y: number) {
+    // The dream's own clock: it stands still behind the title, and starts again with a new night.
+    if (state.time < this.lightsClock) this.lightsArrive = 1.6;
+    else this.lightsArrive = Math.max(0, this.lightsArrive - (state.time - this.lightsClock));
+    this.lightsClock = state.time;
+    const here = !this.titleMode && (this.lightsArrive > 0.7 || state.roomCleared || state.phase !== 'playing');
+    this.lights.sync(dt, here, { x: state.px, y, z: state.pz, facingX: state.facingX, facingZ: state.facingZ, calm: this.calmMode, quiet: state.phase === 'woke_lost' }, 1.6);
+    this.greet(here);
+  }
+
+  private greet(here: boolean) {
+    if (here && !this.lightsShown) this.onLightsCome?.();
+    this.lightsShown = here;
+  }
+
+  /** For checks: where they are and how much of them is there. */
+  lightsStats() {
+    const { shown, star, sister, settings } = this.lights.motion;
+    return { shown, sparks: settings.sparks, radius: settings.sister.ring, star: { ...star }, sister: { ...sister }, triangles: this.lights.triangles };
   }
 
   setCalm(v: boolean) {
@@ -1004,6 +1069,7 @@ export class MoRenderer {
       this.overheadCam.snap();
       this.lacquer?.setRoomSize(hw, hh);
       this.lastPropsKey = '';
+      this.lightsArrive = 1.6;
     }
 
     const propsKey = `${roomKey}:${state.props.length}`;
@@ -1598,6 +1664,7 @@ export class MoRenderer {
       this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
       this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
     }
+    this.lightsInDream(dt, state, this.playerGroup.position.y);
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
@@ -1646,6 +1713,7 @@ export class MoRenderer {
     this.mirrorEnv.dispose();
     this.mirrorGirl.dispose();
     this.river.dispose();
+    this.lights.dispose();
     this.pipeline.dispose();
   }
 }

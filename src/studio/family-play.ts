@@ -5,7 +5,7 @@ import type { MoProjectBundle } from '../schema';
 import { approaches, type FamilyDoc } from './family';
 
 export async function rehearse(
-  { rows }: FamilyDoc,
+  { rows, lights }: FamilyDoc,
   index: number,
   words: MoProjectBundle['words'],
   webgl: boolean,
@@ -16,7 +16,8 @@ export async function rehearse(
   const status = document.querySelector('output')!;
   const stage = document.getElementById('stage')!;
   stage.setAttribute('aria-label', 'Conversation rehearsal');
-  document.querySelector('header strong')!.textContent = 'Day ' + person.day + ' · ' + PERSON_NAME[person.who];
+  document.querySelector('header strong')!.textContent =
+    'Day ' + person.day + ' · ' + PERSON_NAME[person.who];
   const next = document.querySelector<HTMLButtonElement>('#hit')!;
   const reset = document.querySelector<HTMLButtonElement>('#dash')!;
   next.disabled = reset.disabled = true;
@@ -24,14 +25,31 @@ export async function rehearse(
   reset.textContent = 'Restart';
   const note = document.getElementById('note')!;
   note.parentElement!.classList.add('rehearsal');
-  const view = await MoRenderer.create(stage, webgl, true, (msg) => (status.value = msg), 'phone');
+  const view = await MoRenderer.create(stage, webgl, true, (msg) => (status.value = msg), 'phone', lights);
   view.setTitleMode(false);
   view.setHouseMode(true);
   view.setHouseDay(person.day, rows);
   status.dataset.backend = view.pipeline.info.backendName;
   let talk = new HouseTalk(),
     returning = false;
+  let current: TalkLine;
+  let evening = false;
+  const preview = document.createElement('button');
+  preview.textContent = 'Evening';
+  preview.onclick = () => {
+    evening = !evening;
+    view.setHouseTimeOfDay(evening ? 'evening' : 'morning');
+    preview.textContent = evening ? 'Resume visit' : 'Evening';
+    note.hidden = next.hidden = reset.hidden = evening;
+    delete status.dataset.lights;
+    if (evening) {
+      view.setHouseTalk(null);
+      status.value = 'Two lights';
+    } else show(current);
+  };
+  note.after(preview);
   function show(line: TalkLine) {
+    current = line;
     view.setHouseTalk(person, line);
     note.replaceChildren();
     const name = document.createElement('b');
@@ -52,7 +70,9 @@ export async function rehearse(
       note.append(learn);
     }
     next.textContent = returning ? 'Replay' : talk.last ? 'Visit again' : 'Next';
-    status.value = returning ? 'Return' : 'Line ' + (person.lines.indexOf(line) + 1) + ' / ' + person.lines.length;
+    status.value = returning
+      ? 'Return'
+      : 'Line ' + (person.lines.indexOf(line) + 1) + ' / ' + person.lines.length;
   }
   function start() {
     talk = new HouseTalk();
@@ -76,9 +96,13 @@ export async function rehearse(
     const dt = last ? Math.min(0.1, (time - last) / 1000) : 0;
     last = time;
     view.syncHouse(x, y, z, person.at[0] - x, person.at[1] - z, 0, floor, null, null, dt);
+    if (evening && !status.dataset.lights) {
+      const { shown, radius, sparks } = view.lightsStats();
+      if (shown === 1) status.dataset.lights = [radius, sparks].join(',');
+    }
     if (view.pipeline.failed) {
       status.value = 'Renderer unavailable';
-      next.disabled = reset.disabled = true;
+      preview.disabled = next.disabled = reset.disabled = true;
       return;
     }
     next.disabled = reset.disabled = false;

@@ -1,3 +1,5 @@
+import { LIGHTS } from '../src/people/lights/motion';
+import { lightGroups, checkLights } from '../src/studio/light-controls';
 import { HOUSE_DATA } from '../src/house/data';
 import { findNearestTouchRow } from '../src/house/interactions';
 import { it, expect } from 'vitest';
@@ -63,6 +65,11 @@ it('checks word changes too, retains edits in archives and keeps rejected change
     Object.keys(p.manifest.documents).find((k) => p.manifest.documents[k].kind === kind)!;
   const doc = copy();
   doc.rows[0].again.text = 'Still here?';
+  doc.lights = structuredClone(LIGHTS);
+  doc.lights.round[1][1] = 2;
+  doc.lights.sparks = 0;
+  doc.lights.star.size = 1.2;
+  doc.lights.sister.ring = 0.74;
   await saveDoc(p, id(familyKind), doc);
   const reopened = await importGame(store, (await archive(p)).blob);
   expect(await reopened.read(id(familyKind))).toEqual(doc);
@@ -72,5 +79,29 @@ it('checks word changes too, retains edits in archives and keeps rejected change
   doc.rows[0].lines = [];
   await expect(saveDoc(p, id(familyKind), doc)).rejects.toThrow(/Ella/);
   await p.undo();
+  expect((await p.read<FamilyDoc>(id(familyKind))).lights).toBeUndefined();
   expect((await p.read<FamilyDoc>(id(familyKind))).rows).toEqual(HOUSE_PEOPLE);
+});
+
+it('validates every light slider and keeps the sequence and phone spark budget fixed', () => {
+  const doc = copy();
+  for (const [, controls] of lightGroups)
+    for (const c of controls) {
+      const settings = structuredClone(LIGHTS);
+      for (const value of [c.min, c.max]) {
+        c.set(settings, value);
+        expect(c.get(settings)).toBe(value);
+        checkLights(settings);
+      }
+      for (const value of [c.min - c.step, c.max + c.step, NaN, Infinity]) {
+        c.set(settings, value);
+        expect(() => checkLights(settings)).toThrow();
+      }
+    }
+  const lights = structuredClone(LIGHTS);
+  expect(() => checkFamily({ ...doc, lights: { ...lights, sparks: 1.5 } })).toThrow(/Sparks/);
+  lights.round[0][0] = 'hood';
+  expect(() => checkFamily({ ...doc, lights })).toThrow(/sequence/);
+  lights.round.pop();
+  expect(() => checkFamily({ ...doc, lights })).toThrow(/sequence/);
 });

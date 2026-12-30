@@ -401,10 +401,12 @@ export function createHouseTouchRig(
       if (activeBox) {
         outlineMesh.visible = true;
         const cx = (activeBox.min[0] + activeBox.max[0]) * 0.5;
-        const cy = (activeBox.base + activeBox.top) * 0.5;
+        // Where the thing has folded down, only its place on the floor is marked.
+        const away = isFolded(activeBox.min[0], activeBox.min[1], activeBox.max[0], activeBox.max[1], activeBox.top);
+        const cy = away ? 0.03 : (activeBox.base + activeBox.top) * 0.5;
         const cz = (activeBox.min[1] + activeBox.max[1]) * 0.5;
         const sx = (activeBox.max[0] - activeBox.min[0]) + 0.04;
-        const sy = (activeBox.top - activeBox.base) + 0.04;
+        const sy = away ? 0.02 : (activeBox.top - activeBox.base) + 0.04;
         const sz = (activeBox.max[1] - activeBox.min[1]) + 0.04;
         outlineMesh.position.set(cx, cy, cz);
         outlineMesh.scale.set(sx, sy, sz);

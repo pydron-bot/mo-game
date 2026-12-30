@@ -1,3 +1,5 @@
+import type { LightSettings } from '../people/lights/motion';
+import { checkLights } from './light-controls';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorId } from '../house/data';
 import {
   HOUSE_PEOPLE,
@@ -23,7 +25,7 @@ import type { MoProjectBundle } from '../schema';
 import type { ProjectDocumentKind } from 'fresnel-engine/experimental';
 
 export const familyKind = 'mo-family';
-export type FamilyDoc = { version: 1; rows: HousePersonRow[] };
+export type FamilyDoc = { version: 1; rows: HousePersonRow[]; lights?: LightSettings };
 const specific: Record<HousePersonRow['who'], HouseMove[]> = {
   mom: ['mug'],
   dad: ['neck'],
@@ -209,6 +211,7 @@ export function approaches(day: number, all: HousePersonRow[]) {
 }
 
 export function checkFamily(doc: FamilyDoc, words?: MoProjectBundle['words']) {
+  if (doc?.lights !== undefined) checkLights(doc.lights);
   if (doc?.version !== 1 || !Array.isArray(doc.rows) || doc.rows.length > 12)
     throw Error('Expected a family schedule');
   const seen = new Set<string>();

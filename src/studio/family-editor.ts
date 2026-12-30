@@ -1,3 +1,5 @@
+import { LIGHTS } from '../people/lights/motion';
+import { lightGroups } from './light-controls';
 import {
   HOUSE_PEOPLE,
   PERSON_NAME,
@@ -97,6 +99,51 @@ function plan(
   return canvas;
 }
 
+function lightPanel(doc: FamilyDoc, changed: () => void) {
+  const panel = el('details');
+  panel.className = 'two-lights';
+  panel.append(
+    el('summary', 'Two lights'),
+    el('p', 'Choose Play here, then Evening to see the lights around Ella.'),
+  );
+  const refresh: (() => void)[] = [];
+  for (const [name, controls] of lightGroups) {
+    const group = el('details');
+    group.append(el('summary', name));
+    for (const c of controls) {
+      const slider = el('input');
+      slider.type = 'range';
+      slider.min = String(c.min);
+      slider.max = String(c.max);
+      slider.step = String(c.step);
+      const label = field(c.title, slider);
+      const value = el('span');
+      label.append(value);
+      slider.oninput = () => {
+        c.set((doc.lights ??= structuredClone(LIGHTS)), slider.valueAsNumber);
+        value.textContent = slider.value;
+        changed();
+      };
+      refresh.push(() => {
+        slider.value = String(c.get(doc.lights ?? LIGHTS));
+        value.textContent = slider.value;
+      });
+      group.append(label);
+    }
+    panel.append(group);
+  }
+  const sync = () => refresh.forEach((f) => f());
+  panel.append(
+    button('Reset lights', () => {
+      delete doc.lights;
+      sync();
+      changed();
+    }),
+  );
+  sync();
+  return panel;
+}
+
 export function familyEditor(
   form: HTMLFormElement,
   doc: FamilyDoc,
@@ -105,6 +152,7 @@ export function familyEditor(
   key: string,
 ) {
   const { rows } = doc;
+  const lights = lightPanel(doc, changed);
   let index = Math.min(rows.length - 1, Math.max(0, Math.trunc(Number(sessionStorage.getItem(key))) || 0));
   let floor = rows[index].floor;
   const draw = () => {
@@ -166,6 +214,7 @@ export function familyEditor(
     const controls = el('div');
     controls.className = 'pair';
     left.append(
+      lights,
       select(
         'Visit',
         rows.map((q, i) => [String(i), 'Day ' + q.day + ' · ' + PERSON_NAME[q.who] + ' · ' + q.room]),

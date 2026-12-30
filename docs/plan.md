@@ -22,7 +22,7 @@ An action rogue-lite. **Ella**, a Vietnamese-American girl, grows up by day and 
 
 | | Day | Night |
 | --- | --- | --- |
-| Place | The family's home: kitchen, her room, the home altar: a crucifix at the top, Our Lady of La Vang, the photograph of her grandfather (*ông ngoại*) below | Rooms of a dream, never twice in the same order |
+| Place | The family's home: kitchen, her room, the drawer with the photograph of her grandfather (*ông ngoại*) | Rooms of a dream, never twice in the same order |
 | She | Talks, helps, remembers, chooses what to take to bed | Fights, dodges, chooses the next door |
 | Lasts | 1–2 minutes | 8–10 minutes in the prototype |
 | Ends | She falls asleep | She wakes: beaten, or by herself after the boss |
@@ -67,7 +67,7 @@ Between dreams she is at home, and the player walks her through it: the view fro
 | Room | To look at, open, touch (examples) |
 | --- | --- |
 | **Kitchen** | The pot on the stove, the test on the table, the fridge door full of pictures, the radio, the jars from Grandma that Mom has carried home. Beside it the table where Mom and Dad work, with the glass door behind their screens |
-| **Living room** | The home altar, photo albums, a karaoke machine, Dad's notebook of Vietnamese words with the tones wrong, Paps' coloring book |
+| **Living room** | Photo albums, a karaoke machine, Dad's notebook of Vietnamese words with the tones wrong, Paps' coloring book |
 | **Her room** | The mirror with the La Vang card, the school bag, a box under the bed, the window, the bed itself |
 | **Guest room** | At the front of the house, full of ribbons and paper. A present for Grandma to wrap with Mom, and a card that wants to be written in Vietnamese |
 | **Parents' room** | The drawer with Mom's photographs, one more each day |
@@ -84,7 +84,7 @@ Between dreams she is at home, and the player walks her through it: the view fro
 - **Her notebook** keeps what she has found, in her own words and drawings. It is also the place to read the tales again.
 - **Small games,** a minute at most: a putt into the coffee cup with Paps, coloring with him, rolling spring rolls on the beat, one song at the karaoke machine.
 - **One keepsake goes to bed with her** and changes the night.
-- **The altar is for remembering and praying,** never for rewards. She can stop there. That is all, and it is enough.
+- **There is no altar cabinet in this house** (the owner, December 30, 2026). The photograph of her grandfather lies in the parents' drawers. Praying is quiet and never earns a reward.
 - The same song as at night, played softly by a few instruments.
 
 ## Her family
@@ -94,7 +94,7 @@ Between dreams she is at home, and the player walks her through it: the view fro
 | **Mom** | Vietnamese. Kitchen, worry, jokes under her breath |
 | **Dad** | American. Tries every word of Vietnamese, gets the tones wrong |
 | **Bà ngoại** | Mom's mother. Alive. Lives far away; the family visits her at Christmas. Speaks mostly Vietnamese, tells the old tales at bedtime, and always calls her granddaughter beautiful |
-| **Ông ngoại** | Mom's father. Died when Mom was still a child, so she never knew him. His photograph stands on the home altar, and the family prays for him |
+| **Ông ngoại** | Mom's father. Died when Mom was still a child, so she never knew him. His photograph lies in the parents' drawers, and the family prays for him |
 | **Nana** | Dad's mother. Alive. Lives close by. Cooks spaghetti for her |
 | **Paps** | Dad's father. Alive. Lives close by. Plays golf, plays and colors with her |
 
@@ -119,7 +119,21 @@ Drawn in the same hand as Ella. Each is known from above, by shape and color alo
 **Paps' hand sign** is the first word Ella understands without a sound. She shows it to Grandma, and Grandma, who has no idea what it means, makes it back.
 
 - **Ella does not speak Vietnamese,** and Grandma hardly any English. See below.
-- **Grandpa** is known only from a photograph and from what Mom remembers with a child's eyes. The dream is the one place where the two can meet. He is a figure at the edge of a room, never speaks, is never a trick and never a danger. Each thing Mom tells by day makes him a little clearer at night.
+- **Grandpa** is known only from a photograph and from what Mom remembers with a child's eyes. He is with her as a light, see below.
+- **Her little sister** is an angel. She is with her as a light, too.
+
+### The two lights
+
+Grandpa and Ella's little sister keep her company as two small lights (the owner's wish, December 30, 2026). Built in `src/people/lights`.
+
+| | What one sees | How it moves |
+| --- | --- | --- |
+| **Her little sister** | A pearl of light with wings like peach blossom petals, a thin gold ring, a few sparks behind her. Fits in Ella's hand | Quick and curious. Circles Ella, looks at things, visits the star, peeks out at the hood. Laughs like a tiny bell |
+| **Grandpa** (*Ông ngoại*) | A star lantern made of light, *đèn ông sao*, with a ring and a tassel | Calm. Hangs a little ahead of her and swings as if a hand carried it. Makes no sound |
+
+- **At home** they come when it gets dark. **In a dream** they walk in with her, leave before a fight, and are the first thing there when it is over, or when she has lost.
+- **They are never part of a fight:** nothing hurts them, they strike nobody, give no strength, cost nothing and are never a reward or a riddle. They do not speak, and nobody explains them.
+- What the family says about them, and whether the sister has a name, is the owner's to decide. Until then no line mentions her.
 
 ### Ella and Grandma
 
@@ -173,13 +187,16 @@ Whoever plays learns with Ella, for the same reason: to understand Grandma. **Th
 - **Settings:** help with Vietnamese *more, normal, off*; and the whole game in Vietnamese, for those who grew up with it.
 - Every word, accent and sentence is checked by a fluent speaker before it goes online. All the Vietnamese in this plan is a draft.
 
-## Three ages
+## Four ages
 
 | Age | Troubles (each one becomes an enemy, a room or a boss) |
 | --- | --- |
 | **Child, 8** (the demo) | A teacher who cannot say her name · giggling that stops when she comes in · the spelling test · a cousin who can do everything · the lunch the others stare at · not understanding Grandma |
 | **Teenager** | Two languages, two halves, and never enough of either · the perfect grade · "where are you *really* from?" · the mirror |
+| **Student, about 20** (a draft) | Away from home for the first time · the telephone call that gets shorter every week · wanting something else than everybody expects · cooking Grandma's soup from memory, and it tastes wrong |
 | **Adult** | Being talked over at work · being taken for a type · caring for parents · the silence about the war and leaving · the grandfather she only knows from a photograph |
+
+Before them, as memories, she is also seen as a baby and as a toddler. Mom and Dad grow older with her, a little at every age.
 
 Same girl, same home, other furniture. The last boss of the whole game is **the Silence**, a dark sea of everything the family never told. It cannot be beaten by force: she has to stop, listen, and remember what she was told on many different days.
 
@@ -273,7 +290,7 @@ The [demo](demo.md) uses four of these and the boss, always in the same order. L
 
 The family is Vietnamese Catholic. That is part of the home, the year and the comfort in the story, and it is drawn from Vietnamese Catholic life, not from a European church with other faces.
 
-- **At home:** the altar as above, a rosary by her grandmother's chair, a palm cross behind the door frame, grace before the meal, a small La Vang card in the frame of her mirror.
+- **At home:** a rosary by her grandmother's chair, a palm cross behind the door frame, grace before the meal, a small La Vang card in the frame of her mirror.
 - **Places:** stone and dark ironwood, tiled roofs over a church front, a bell tower beside water, after [Phát Diệm](https://en.wikipedia.org/wiki/Ph%C3%A1t_Di%E1%BB%87m_Cathedral), which Vietnamese builders finished in the 1890s. The chapel follows the story of [Our Lady of La Vang](https://en.wikipedia.org/wiki/Our_Lady_of_La_Vang): people in hiding prayed the rosary under a banyan tree. She wears an *áo dài* and headdress and holds the child.
 - **The year:** star lanterns and the nativity cave at Christmas; at Tết the Mass for the family's dead, and the [leaf with a Bible verse](https://en.wikipedia.org/wiki/Vietnamese_Catholic_Lunar_New_Year) that each person picks. Hers stays in her pocket, and she reads it when it is hard.
 - **Not a game piece.** The cross, Mary, the saints and the Mass are never an enemy, a weapon, a power, a price or a joke. The chapel is always safe. Prayer changes how she stands up again, not her numbers.
