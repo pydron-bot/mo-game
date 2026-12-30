@@ -100,3 +100,30 @@ describe('the two lights', () => {
     l.dispose();
   });
 });
+
+it('uses a separate light rig per project, including a zero-spark trail and independent sizes', () => {
+  const s = structuredClone(LIGHTS);
+  s.star.size = 1.25;
+  s.sister.size = 0.75;
+  s.sparks = 0;
+  s.come = 0.5;
+  s.round[0][1] = 0.5;
+  const lights = new TwoLights(s);
+  try {
+    s.star.size = 1;
+    s.sparks = 20;
+    for (let i = 0; i < 16; i++) lights.sync(0.1, true, goal());
+    expect(lights.motion.sister.mode).toBe('hood');
+    expect(lights.motion.sparks.length).toBe(0);
+    const [air, star, pearl] = lights.meshes;
+    expect(star.scale.x).toBeCloseTo(1.25);
+    expect(pearl.scale.x).toBeCloseTo(0.75);
+    expect(air.geometry.getAttribute('position').count).toBe(8);
+    expect(new LightsMotion().sparks.length).toBe(88);
+    expect(LIGHTS.star.size).toBe(1);
+    for (let i = 0; i < 6; i++) lights.sync(0.1, false, goal());
+    expect(lights.meshes.every((m) => !m.visible)).toBe(true);
+  } finally {
+    lights.dispose();
+  }
+});

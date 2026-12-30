@@ -10,7 +10,7 @@ import {
   attribute, cameraProjectionMatrix, cos, Fn, length, mix, modelViewMatrix, modelWorldMatrix, positionLocal, select, sin,
   smoothstep, uniform, varying, vec3, vec4,
 } from 'three/tsl';
-import { LIGHTS, LightsMotion, type LightGoal } from './motion';
+import { type LightSettings, LightsMotion, type LightGoal } from './motion';
 
 type V3 = readonly [number, number, number];
 /** Color, and how much it covers what is behind it: 0 only adds light, 1 is solid. */
@@ -158,9 +158,9 @@ function starShape() {
 }
 
 /** Sparks behind the sister, and the soft light of both on the floor. */
-function airShape() {
+function airShape(count: number) {
   const s = new Shape();
-  for (let i = 0; i < LIGHTS.sparks; i++) s.glow([0, 0, 0], 1, ink(i % 3 ? '#ffb0d8' : '#fff0c8', 0.9, 0));
+  for (let i = 0; i < count; i++) s.glow([0, 0, 0], 1, ink(i % 3 ? '#ffb0d8' : '#fff0c8', 0.9, 0));
   s.pool(ink('#ff9ccc', 0.2, 0));
   s.pool(ink('#ffb45c', 0.32, 0));
   return s.build('sparks');
@@ -168,7 +168,7 @@ function airShape() {
 
 export class TwoLights {
   readonly group = new T.Group();
-  readonly motion = new LightsMotion();
+  readonly motion: LightsMotion;
   readonly material: T.MeshBasicNodeMaterial;
   readonly triangles: number;
   private readonly star: T.Mesh;
@@ -176,7 +176,8 @@ export class TwoLights {
   private readonly air: T.Mesh;
   private readonly flap = uniform(0);
 
-  constructor() {
+  constructor(settings?: LightSettings) {
+    this.motion = new LightsMotion(settings);
     this.group.name = 'two lights';
     const m = (this.material = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, forceSinglePass: true }));
     m.name = 'two lights';
@@ -213,7 +214,7 @@ export class TwoLights {
       this.group.add(o);
       return o;
     };
-    this.air = mesh(airShape(), 40);
+    this.air = mesh(airShape(this.motion.settings.sparks), 40);
     this.star = mesh(starShape(), 41);
     this.sister = mesh(sisterShape(), 42);
     (this.air.geometry.getAttribute('position') as T.BufferAttribute).setUsage(T.DynamicDrawUsage);
@@ -235,27 +236,28 @@ export class TwoLights {
     // They come as two small stars from above, and go the same way.
     const s = m.shown * m.shown * (3 - 2 * m.shown);
     const up = (1 - s) * 0.9;
-    this.star.position.set(m.star.x, m.star.y + 0.26 * size + up, m.star.z);
+    const starSize = size * m.settings.star.size, sisterSize = size * m.settings.sister.size;
+    this.star.position.set(m.star.x, m.star.y + 0.26 * starSize + up, m.star.z);
     this.star.rotation.set(0, m.star.turn, m.star.swing);
-    this.star.scale.setScalar(Math.max(0.001, s * size));
+    this.star.scale.setScalar(Math.max(0.001, s * starSize));
     this.sister.position.set(m.sister.x, m.sister.y + up, m.sister.z);
     this.sister.rotation.set(-0.12, m.sister.turn, m.sister.lean);
-    this.sister.scale.setScalar(Math.max(0.001, s * size));
+    this.sister.scale.setScalar(Math.max(0.001, s * sisterSize));
     this.flap.value = 0.18 + Math.sin(m.wings * Math.PI * 2) * (goal.calm ? 0.16 : 0.42);
 
     const pos = this.air.geometry.getAttribute('position') as T.BufferAttribute;
     const spot = this.air.geometry.getAttribute('spot') as T.BufferAttribute;
     let v = 0;
-    for (let i = 0; i < LIGHTS.sparks; i++) {
+    for (let i = 0; i < m.settings.sparks; i++) {
       const o = i * 4, life = m.sparks[o + 3];
-      const r = life * (0.012 + 0.012 * ((i * 7) % 5) / 4) * size * s;
+      const r = life * (0.012 + 0.012 * ((i * 7) % 5) / 4) * sisterSize * s;
       for (const [cx, cy] of CORNERS) {
         pos.setXYZ(v, m.sparks[o], m.sparks[o + 1], m.sparks[o + 2]);
         spot.setXY(v++, cx * r, cy * r);
       }
     }
-    for (const [p, r] of [[m.sister, 0.6], [m.star, 1.25]] as const)
-      for (const [cx, cz] of CORNERS) pos.setXYZ(v++, p.x + cx * r * size * s, goal.y + 0.034, p.z + cz * r * size * s);
+    for (const [p, r] of [[m.sister, 0.6 * sisterSize], [m.star, 1.25 * starSize]] as const)
+      for (const [cx, cz] of CORNERS) pos.setXYZ(v++, p.x + cx * r * s, goal.y + 0.034, p.z + cz * r * s);
     pos.needsUpdate = spot.needsUpdate = true;
   }
 

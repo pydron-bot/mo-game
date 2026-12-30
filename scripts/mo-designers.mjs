@@ -87,6 +87,34 @@ try {
   await page.getByLabel('Move', { exact: true }).selectOption('dash');
   await page.waitForFunction(() => document.querySelector('#message').textContent === 'Project graph');
   console.log('Motion timeline reopened');
+  for (const [character, move] of [
+    ['ella', 'notice'],
+    ['grandma', 'fold'],
+    ['mom', 'mug'],
+    ['paps', 'sign'],
+    ['nana', 'stir'],
+    ['dad', 'neck'],
+  ]) {
+    await page.getByLabel('Character', { exact: true }).selectOption(character);
+    await page.getByLabel('Move', { exact: true }).selectOption(move);
+    await page.getByText('Open timeline').tap();
+    const preview = page.locator('canvas[data-cast="' + character + '"][data-backend]');
+    await preview.waitFor({ timeout: 18000 });
+    assert.equal(
+      await preview.getAttribute('data-backend'),
+      process.argv.includes('--webgl') ? 'WebGL 2' : 'WebGPU',
+    );
+    await needle.fill('31');
+    await needle.fill('12');
+    await page.waitForFunction(() => document.querySelector('.motionBar output')?.textContent === '0.20 s');
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
+    );
+    if (out) await page.screenshot({ path: resolve(out, 'cast-' + character + '.jpg') });
+    await page.getByRole('button', { name: 'Save graph' }).tap();
+    await page.waitForFunction(() => document.querySelector('#message').textContent.includes('Project graph'));
+    console.log(character, move, 'scrubbed and saved');
+  }
   await page.tap('#pieces');
   await page.getByLabel('Piece', { exact: true }).selectOption('timber_jetty');
   await page.waitForFunction(() => document.querySelector('#message').textContent.includes('Original finish'));

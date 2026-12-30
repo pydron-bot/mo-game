@@ -1,3 +1,4 @@
+import type { RoomSong } from './rules/song';
 /**
  * Fresnel Engine audio stack for Mơ (Job 209):
  *  - `Mixer` (`fresnel-engine`): named `sfx`, `music`, and `ui` channels + `-4 dB` limiter.
@@ -57,6 +58,7 @@ export class MoAudio {
   private mixer: Mixer | null = null;
   private musicFilter: BiquadFilterNode | null = null;
   private music: ProceduralMusicEngine | null = null;
+  private currentMood?: MusicDef;
   private unbindVis: (() => void) | null = null;
   private _muted = false;
   private _calm = false;
@@ -66,17 +68,23 @@ export class MoAudio {
   private instrumentsActive = false;
   private readonly lite: boolean;
 
-  constructor(lite = false) {
+  private playing?: RoomSong;
+  private scheduled = -1;
+  private heard = -1;
+  private rate = 0;
+  private readonly ahead: AudioScheduledSourceNode[] = [];
+  private due = 0;
+
+  constructor(lite = false, private readonly mood = MO_NIGHT_MOOD) {
     this.lite = lite;
   }
 
   private applyGains() {
     if (!this.mixer) return;
     const calmSfx = this._calm ? 0.56 : 1.0;
-    const calmMus = this._calm ? 0.58 : 1.0;
     this.mixer.channel('sfx').gain.value = this._sfxVol * calmSfx;
     this.mixer.channel('ui').gain.value = this._sfxVol * 0.85 * calmSfx;
-    this.mixer.channel('music').gain.value = this.instrumentsActive ? this._musicVol * 0.28 * calmMus : 0.001;
+    this.mix(0.03);
   }
 
   setVolumes(musicVolume: number, sfxVolume: number) {
@@ -90,6 +98,7 @@ export class MoAudio {
   }
 
   set muted(v: boolean) {
+    if (v) this.rest();
     this._muted = v;
     if (this.mixer) {
       this.mixer.mute('sfx', v, 0.04);
@@ -126,16 +135,9 @@ export class MoAudio {
         this.musicFilter.Q.value = 0.7;
         this.musicFilter.connect(this.mixer.channel('music'));
 
+        this.applyGains();
         this.unbindVis = suspendWhenHidden(this.ctx, () => !this._muted);
-        this.music = new ProceduralMusicEngine(
-          this.ctx,
-          this.musicFilter,
-          () => MO_NIGHT_MOOD,
-          1.0,
-          3.5,
-          true,
-          { lite: this.lite, maxVoices: this.lite ? 8 : 14 },
-        );
+        this.startMood(this.mood);
       } catch {
         return;
       }
@@ -145,23 +147,39 @@ export class MoAudio {
     }
   }
 
+  private startMood(mood: MusicDef) {
+    if (!this.ctx || !this.musicFilter || this.currentMood === mood) return;
+    this.music?.dispose();
+    this.music = new ProceduralMusicEngine(this.ctx, this.musicFilter, () => mood, 1, 3.5, true,
+      { lite: this.lite, maxVoices: this.lite ? 8 : 14 });
+    this.currentMood = mood;
+  }
+
   /** Fade pond instruments in once Ella's 4-beat finger-tap intro finishes. */
   setInstrumentsActive(active: boolean) {
     if (this.instrumentsActive === active) return;
     this.instrumentsActive = active;
     if (!this.ctx || !this.mixer) return;
-    const target = active ? (this._calm ? 0.12 : 0.2) : 0.001;
+    this.mix(active ? 0.45 : 0.08);
+  }
+
+  private mix(fade: number) {
+    if (!this.ctx || !this.mixer) return;
+    const target = this.instrumentsActive
+      ? this._musicVol * 0.28 * (this._calm ? 0.58 : 1) * (this.noticeNarrowed ? 0.12 : 1)
+      : 0;
     const g = this.mixer.channel('music').gain;
     const now = this.ctx.currentTime;
     g.cancelScheduledValues(now);
-    g.setValueAtTime(Math.max(0.0005, g.value), now);
-    g.linearRampToValueAtTime(target, now + (active ? 0.9 : 0.3));
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(target, now + fade);
   }
 
   /** Narrow the soundscape during *Để ý*: dream recedes far away, finger tap + one clear note shine. */
   setNotice(active: boolean) {
     if (this.noticeNarrowed === active) return;
     this.noticeNarrowed = active;
+    this.mix(active ? 0.12 : 0.36);
     if (!this.ctx || !this.musicFilter) return;
     const now = this.ctx.currentTime;
     this.musicFilter.frequency.cancelScheduledValues(now);
@@ -169,23 +187,79 @@ export class MoAudio {
     this.musicFilter.frequency.exponentialRampToValueAtTime(active ? 580 : 12000, now + 0.18);
     if (active) {
       // One clear warm đàn bầu-like bending note marking stillness.
-      this.tone('ui', 293.66, 329.63, 0.72, this._calm ? 0.045 : 0.08, 'sine');
+      this.tone('ui', this.playing?.pitch(62) ?? 293.66, this.playing?.pitch(64) ?? 329.63, 0.72, this._calm ? 0.045 : 0.08, 'sine');
+    }
+  }
+
+  private cancelAhead() {
+    if (this.ctx && this.ctx.currentTime < this.due) {
+      for (const voice of this.ahead) voice.stop();
+      this.scheduled = this.heard;
+    }
+    this.ahead.length = 0;
+  }
+
+  rest() {
+    this.cancelAhead();
+    this.scheduled = this.heard = -1;
+    this.playing = undefined;
+    this.setInstrumentsActive(false);
+    this.setNotice(false);
+  }
+
+  /** Sample once after a batch of simulation ticks. Skip past cues on a dropped frame. */
+  follow(song: RoomSong, notice: boolean) {
+    if (!this.ctx || this._muted || this.ctx.state !== 'running') return;
+    const {clock, rate} = song;
+    if (this.playing !== song || clock.step < this.heard) {
+      this.rest();
+      this.playing = song;
+      this.startMood(song.score ?? this.mood);
+    }
+    if (this.rate !== rate || notice !== this.noticeNarrowed) this.cancelAhead();
+    this.rate = rate;
+    this.setInstrumentsActive(clock.index >= 4);
+    this.setNotice(notice);
+    const now = this.ctx.currentTime;
+    if (clock.step > this.scheduled) {
+      this.cue(song, clock.step, now);
+      this.scheduled = clock.step;
+    }
+    this.heard = clock.step;
+    const at = clock.next(now, rate);
+    if (at !== undefined && this.scheduled < clock.step + 1) {
+      this.ahead.length = 0;
+      this.due = at;
+      this.cue(song, ++this.scheduled, at);
+    }
+  }
+
+  private cue(song: RoomSong, step: number, at: number) {
+    const i = step % 16;
+    if (step % 4 === 0) this.tapBeat(step < 16, i / 4, at);
+    if (step < 16 || this.noticeNarrowed) return;
+    const drum = song.track.drum[i], chime = song.track.chime[i];
+    if (drum) this.tone('music', song.pitch(45), song.pitch(33), 0.16, drum * 0.38, 'sine', at);
+    if (chime) {
+      const f = song.pitch(70 + i % 9);
+      this.tone('music', f, f, 0.28, 0.21 * chime, 'sine', at);
+      if (!this.lite) this.tone('music', f * 2, f * 2, 0.13, 0.04 * chime, 'sine', at);
     }
   }
 
   /** Soft finger tap (`phách` / wooden table tap) driving the beat from bar 1 beat 1. */
-  tapBeat(fingersOnly: boolean, inBar: number) {
+  tapBeat(fingersOnly: boolean, inBar: number, at?: number) {
     const gScale = this._calm ? 0.55 : 1.0;
     const accent = inBar === 0 ? 1.25 : 0.85;
-    this.clack(0.032, (fingersOnly ? 0.12 : 0.065) * accent * gScale, inBar === 0 ? 1050 : 1280);
+    this.clack(0.032, (fingersOnly ? 0.12 : 0.065) * accent * gScale, inBar === 0 ? 1050 : 1280, at);
     if (fingersOnly && inBar === 0) {
-      this.tone('ui', 196, 175, 0.065, 0.04 * gScale, 'sine');
+      this.tone('ui', 196, 175, 0.065, 0.04 * gScale, 'sine', at);
     }
   }
 
-  private tone(channel: 'sfx' | 'ui', freq: number, endFreq: number, dur: number, gain: number, type: OscillatorType = 'triangle') {
+  private tone(channel: 'sfx' | 'ui' | 'music', freq: number, endFreq: number, dur: number, gain: number, type: OscillatorType = 'triangle', at?: number) {
     if (this._muted || !this.ctx || !this.mixer || this.ctx.state !== 'running') return;
-    const t0 = this.ctx.currentTime;
+    const t0 = at ?? this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = this._calm && type === 'sawtooth' ? 'triangle' : type;
@@ -196,14 +270,15 @@ export class MoAudio {
     g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     osc.connect(g);
-    g.connect(this.mixer.channel(channel));
+    g.connect(channel === 'music' ? this.musicFilter! : this.mixer.channel(channel));
+    if (at === this.due && t0 > this.ctx.currentTime) this.ahead.push(osc);
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   }
 
-  private clack(dur: number, gain: number, pitch: number) {
+  private clack(dur: number, gain: number, pitch: number, at?: number) {
     if (this._muted || !this.ctx || !this.mixer || this.ctx.state !== 'running') return;
-    const t0 = this.ctx.currentTime;
+    const t0 = at ?? this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = getNoiseBuffer(this.ctx);
     const filt = this.ctx.createBiquadFilter();
@@ -216,6 +291,7 @@ export class MoAudio {
     src.connect(filt);
     filt.connect(g);
     g.connect(this.mixer.channel('sfx'));
+    if (at === this.due && t0 > this.ctx.currentTime) this.ahead.push(src);
     src.start(t0, Math.random() * 0.4, dur + 0.02);
   }
 
@@ -228,7 +304,11 @@ export class MoAudio {
     }
   }
 
-  hit(heavy: boolean) {
+  hit(heavy: boolean, song = this.playing) {
+    if (song && this.ctx) {
+      const f = song.pitch(heavy ? 57 : 64 + song.clock.index % 5);
+      this.tone('sfx', f, f, 0.115, 0.052, 'sine', this.ctx.currentTime + song.clock.accentDelay(song.rate));
+    }
     if (heavy) {
       this.tone('sfx', 135, 52, 0.18, 0.18, 'sine');
       this.clack(0.08, 0.14, 900);
@@ -240,8 +320,8 @@ export class MoAudio {
 
   beatHit(step: number) {
     const notes = [440, 523.25, 659.25];
-    const f = notes[step % 3];
-    this.tone('ui', f, f * 1.04, 0.09, 0.055, 'triangle');
+    const f = this.playing?.pitch(69 + (step % 3) * 3) ?? notes[step % 3];
+    this.tone('ui', f, f, 0.09, 0.055, 'triangle');
   }
 
   chorusBeat(finale: boolean) {
@@ -320,7 +400,13 @@ export class MoAudio {
     }, i * 95));
   }
 
-  houseSound(id: 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit') {
+  houseSound(
+    id:
+      | 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit'
+      | 'door_swing' | 'curtain_swish' | 'drawer_slide' | 'plush_squeak' | 'book_flip' | 'stocking_bell'
+      | 'tree_chime' | 'pot_clink' | 'chair_spin' | 'toilet_lid' | 'shoe_tap' | 'scooter_roll',
+    pitchMul = 1,
+  ) {
     if (id === 'tv_click') {
       this.clack(0.032, 0.10, 1750);
       this.tone('ui', 420, 620, 0.08, 0.05, 'triangle');
@@ -344,6 +430,39 @@ export class MoAudio {
     } else if (id === 'bed_sit') {
       this.tone('sfx', 140, 92, 0.14, 0.08, 'sine');
       this.clack(0.05, 0.04, 460);
+    } else if (id === 'door_swing') {
+      this.clack(0.08, 0.05, 420);
+      this.tone('sfx', 190, 240, 0.16, 0.025, 'sine');
+    } else if (id === 'curtain_swish') {
+      this.clack(0.19, 0.075, 1950);
+    } else if (id === 'drawer_slide') {
+      this.clack(0.11, 0.085, 620);
+      this.tone('sfx', 240, 190, 0.08, 0.035, 'triangle');
+    } else if (id === 'plush_squeak') {
+      this.tone('ui', 580 * pitchMul, 860 * pitchMul, 0.10, 0.055, 'sine');
+    } else if (id === 'book_flip') {
+      this.clack(0.06, 0.075, 2400);
+      this.tone('ui', 420, 520, 0.06, 0.025, 'triangle');
+    } else if (id === 'stocking_bell') {
+      this.tone('ui', 1318.5 * pitchMul, 1318.5 * pitchMul, 0.24, 0.065, 'sine');
+      this.tone('ui', 2637 * pitchMul, 2637 * pitchMul, 0.16, 0.03, 'sine');
+    } else if (id === 'tree_chime') {
+      this.tone('ui', 880 * pitchMul, 880 * pitchMul, 0.36, 0.07, 'sine');
+      this.tone('ui', 1760 * pitchMul, 1760 * pitchMul, 0.20, 0.032, 'sine');
+    } else if (id === 'pot_clink') {
+      this.tone('ui', 1480, 1440, 0.22, 0.065, 'triangle');
+      this.clack(0.12, 0.055, 2100);
+    } else if (id === 'chair_spin') {
+      this.tone('sfx', 180, 290, 0.18, 0.035, 'sine');
+      this.clack(0.08, 0.04, 880);
+    } else if (id === 'toilet_lid') {
+      this.clack(0.045, 0.09, 760);
+      this.tone('sfx', 260, 170, 0.08, 0.04, 'triangle');
+    } else if (id === 'shoe_tap') {
+      this.clack(0.04, 0.08, 980);
+    } else if (id === 'scooter_roll') {
+      this.clack(0.09, 0.055, 720);
+      this.tone('ui', 440, 660, 0.12, 0.04, 'triangle');
     }
   }
 
@@ -357,8 +476,10 @@ export class MoAudio {
   }
 
   dispose(): void {
+    this.rest();
     this.music?.dispose();
     this.music = null;
+    this.currentMood = undefined;
     this.unbindVis?.();
     this.unbindVis = null;
     void this.ctx?.close().catch(() => {});

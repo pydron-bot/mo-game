@@ -1,8 +1,10 @@
+import { campaign } from '../campaign';
 /**
  * Default Studio project documents for Mơ (`mo-game/src/schema/defaults.ts`).
  * Exact match to the accepted Job 206 c balance numbers, Job 207 a room pieces,
  * and Job 209 Ella defaults (8 years old, 1.28 m, pink & blue, *Để ý*, draft Vietnamese lines).
  */
+import { worldTrack } from '../rules/song';
 import { MO_SCHEMA_VERSION, MO_PALETTE, type EnemyDoc, type GiftDoc, type LevelDoc, type MoProjectBundle, type RoomPieceDoc, type WeaponDoc, type WordsDoc } from './types';
 
 export const DEFAULT_PIECES: RoomPieceDoc[] = [
@@ -291,6 +293,7 @@ export const DEFAULT_LEVELS: LevelDoc[] = [
     weather: 'clear',
     mood: POND_MOOD,
     musicId: 'mo-pond-night',
+    musicCues: worldTrack(),
     introLine: 'Moon pond — listen for your fingers tapping the beat.',
   },
   {
@@ -310,6 +313,7 @@ export const DEFAULT_LEVELS: LevelDoc[] = [
     weather: 'clear',
     mood: POND_MOOD,
     musicId: 'mo-pond-night',
+    musicCues: worldTrack(true),
     introLine: 'Christmas Eve — paper stars glow over quiet gates.',
   },
   {
@@ -577,7 +581,7 @@ export const DEFAULT_GIFTS: GiftDoc[] = [
   { version: MO_SCHEMA_VERSION, id: 'colorWithMe', from: 'Paps', name: 'Color With Me', short: 'Dashes draw crayon lines enemies walk around.', params: { lifeSec: 2.5, halfWidth: 0.36 } },
 ];
 
-export const DEFAULT_WORDS: WordsDoc = {
+export const DEFAULT_WORDS: WordsDoc = campaign?.data.words ?? {
   version: MO_SCHEMA_VERSION,
   heroName: 'Ella',
   heroAge: 8,
@@ -656,6 +660,7 @@ export const DEFAULT_WORDS: WordsDoc = {
 };
 
 export function createDefaultMoBundle(): MoProjectBundle {
+  if (campaign) return structuredClone(campaign.data);
   return {
     levels: structuredClone(DEFAULT_LEVELS),
     pieces: structuredClone(DEFAULT_PIECES),

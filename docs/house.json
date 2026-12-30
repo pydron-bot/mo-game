@@ -173,7 +173,7 @@
 {"room":"guest","name":"small black drawers","min":[8.483,6.656],"max":[8.82,7.177],"base":0,"top":0.75,"color":"#26262b","faces":"right"},
 {"room":"guest","name":"two pink drawer carts","min":[8.515,9.182],"max":[9.173,9.639],"base":0,"top":0.8,"color":"#e79ab8","faces":"back"},
 {"room":"guest","name":"tall mirror","min":[8.772,9.647],"max":[9.213,9.695],"base":0,"top":1.8,"color":"#c9ccd0","faces":"back"},
-{"room":"guest","name":"rolls of wrapping paper","min":[9.092,6.271],"max":[9.381,6.512],"base":0,"top":1.0,"color":"#c4405f","faces":"front"}],"trees":[{"room":"parents","name":"green tree with a star","at":[0.319,0.441],"height":1.8,"color":"#3f7d4c"},
+{"room":"guest","name":"rolls of wrapping paper","min":[9.45,6.271],"max":[9.739,6.512],"base":0,"top":1.0,"color":"#c4405f","faces":"front"}],"trees":[{"room":"parents","name":"green tree with a star","at":[0.319,0.441],"height":1.8,"color":"#3f7d4c"},
 {"room":"parents","name":"white glowing tree","at":[4.185,0.441],"height":1.8,"color":"#f1e2b8"},
 {"room":"ella","name":"slim pink tree","at":[9.052,0.321],"height":1.7,"color":"#ef8fb8"},
 {"room":"upperhall","name":"small white tree","at":[5.404,5.092],"height":1.7,"color":"#f4f1f1"},

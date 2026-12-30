@@ -1,0 +1,171 @@
+import * as T from 'three/webgpu';
+import { createChild } from '../people/child/model';
+import { createFamily } from '../people/family/model';
+import { reachTo } from '../people/family/reach';
+import { setWorldQuat } from 'fresnel-engine/characters';
+import { performanceAt, type Take } from './take';
+import { scenery } from './set';
+import type { StoryBeatKind } from '../shell/story';
+
+type Rig = ReturnType<typeof createChild> | ReturnType<typeof createFamily>;
+type Pose = ReturnType<typeof performanceAt>['child'];
+type Side = 'L' | 'R';
+const up = new T.Vector3(0, 1, 0);
+const down = new T.Vector3(0, -1, 0);
+
+/** Hand positions are palm centres, including on a scaled family rig. */
+export function reach(actor: Rig, side: Side, target: T.Vector3) {
+  const b = actor.bones,
+    upper = b[`upperArm${side}`],
+    hand = b[`hand${side}`];
+  const shoulder = upper.getWorldPosition(new T.Vector3());
+  const scale = upper.getWorldScale(new T.Vector3()).x;
+  const axis = target.clone().sub(shoulder).normalize();
+  const wrist = target.clone().addScaledVector(axis, -0.047 * scale);
+  reachTo(upper, b[`lowerArm${side}`], hand, wrist, new T.Vector3(side === 'R' ? -0.42 : 0.42, -1, -0.26));
+  setWorldQuat(hand, new T.Quaternion().setFromUnitVectors(down, axis));
+}
+export function palm(actor: Rig, side: Side) {
+  return actor.bones[`hand${side}`].localToWorld(new T.Vector3(0, -0.047, 0));
+}
+
+function direct(actor: Rig, pose: Pose, t: number, isElla: boolean) {
+  const { key, mouth } = pose,
+    b = actor.bones;
+  actor.group.position.set(pose.x, 0, pose.z);
+  actor.group.rotation.y = pose.yaw;
+  const eyes = key.look === 'camera' ? -pose.yaw : key.look === 'away' ? (isElla ? -0.95 : 0.92) : 0;
+  const pitch = key.look === 'hands' ? 0.41 : key.look === 'partner' ? (isElla ? -0.31 : 0.21) : 0;
+  b.neck.rotation.y = eyes * 0.3;
+  b.head.rotation.y = eyes * 0.53;
+  b.head.rotation.x += pitch + 0.022 * Math.sin(t * 3.2) + 0.024 * mouth;
+  b.head.rotation.z = key.gesture === 'listen' ? 0.1 : 0.012 * Math.cos(t * 4);
+  b.chest.rotation.x += 0.041 * Number(key.look === 'hands');
+  actor.detail({
+    openMouth: mouth,
+    horizontal: eyes * 0.62,
+    vertical: -pitch,
+    blink: Math.max(0, 1 - Math.abs(((t * 0.26) % 1) - 0.6) * 36),
+    liftBrow: key.gesture === 'smile' ? 0.84 : 0.2,
+    grip: key.gesture === 'spoon' ? 0.92 : 0,
+  });
+  if (!isElla) b.mouth.position.y -= mouth * 0.009;
+  if (key.gesture === 'wave') {
+    const blend = T.MathUtils.smoothstep(pose.elapsed, 0, 0.23);
+    const arm = isElla ? b.upperArmR : b.upperArmL,
+      elbow = isElla ? b.lowerArmR : b.lowerArmL;
+    arm.rotation.z = (isElla ? -1 : 1) * blend * 1.64;
+    elbow.rotation.z = (isElla ? -1 : 1) * blend * (1.29 + 0.3 * Math.sin(t * 9));
+    arm.rotation.x = -0.36 * blend;
+  }
+  actor.group.updateMatrixWorld(true);
+}
+
+export function createStage() {
+  const group = new T.Group();
+  const set = scenery();
+  const child = createChild('hoodie', false);
+  const grandma = createFamily('grandma', false),
+    mom = createFamily('mom', false);
+  const all = [child, grandma, mom];
+  const scales = { grandma: grandma.group.scale.x, mom: mom.group.scale.x };
+  group.add(...Object.values(set), ...all.map((a) => a.group));
+  const goal = new T.Vector3();
+  const local = new T.Vector3();
+  const base = child.bones.root.position.clone();
+  function sample(
+    kind: StoryBeatKind,
+    take: Take,
+    t: number,
+    dt: number,
+    camera: T.PerspectiveCamera,
+    pulse = 0,
+    echo = 0,
+    calm = false,
+  ) {
+    const f = performanceAt(take, t);
+    const adult = take.actors[1].name === 'mom' ? mom : grandma;
+    const bed = kind === 'bed',
+      kitchen = kind === 'memory';
+    mom.group.visible = !bed && adult === mom;
+    grandma.group.visible = !bed && adult === grandma;
+    set.bed.visible = bed;
+    set.table.visible = !bed;
+    set.kitchen.visible = kitchen;
+    set.letter.visible = kind === 'table';
+    set.screen.visible = kind === 'phone';
+    set.screen.position.set(f.adult.x, 0, f.adult.z);
+    adult.group.scale.setScalar(scales[adult === mom ? 'mom' : 'grandma'] * (set.screen.visible ? 0.55 : 1));
+    const lens = calm ? performanceAt(take, 0).camera : f.camera;
+    camera.fov = lens.fov;
+    const extra = Math.max(0, 1 / camera.aspect - 1) * 0.63;
+    camera.position.set(lens.x, lens.y, lens.z + extra);
+    camera.up.copy(up);
+    camera.lookAt(lens.targetX, lens.targetY, lens.targetZ);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    const b = child.bones;
+    for (const bone of child.skeleton.bones) bone.quaternion.identity();
+    b.root.position.copy(base);
+    b.upperArmL.rotation.z = 0.12;
+    b.upperArmR.rotation.z = -0.12;
+    if (bed) {
+      b.root.position.set(0, 0.53 + 0.066 - 0.574, -0.055);
+      for (const side of ['L', 'R'] as const) {
+        b[`thigh${side}`].rotation.x = -Math.PI / 2;
+        b[`shin${side}`].rotation.x = Math.PI / 2;
+      }
+    }
+    direct(child, f.child, t, true);
+    if (!bed) {
+      adult.pose(f.adult.key.gesture === 'smile' ? 'laugh' : 'breathe', t);
+      direct(adult, f.adult, t + 0.7, false);
+      if (set.screen.visible) {
+        adult.group.position.y = 0.755;
+        adult.group.updateMatrixWorld(true);
+      }
+    }
+    const touching =
+      !set.screen.visible && !bed && f.child.key.gesture === 'touch' && f.adult.key.gesture === 'touch';
+    set.spoon.visible = kitchen;
+    if (kitchen) {
+      const tapping = f.adult.key.gesture === 'spoon';
+      const beat = tapping ? pulse : 0;
+      set.spoon.rotation.z = tapping ? -0.36 + beat * 0.22 : 0.23;
+      set.spoon.position.set(0.15, 0.978 + (tapping ? 0.105 * (1 - beat) : 0), 0.338);
+      set.spoon.updateMatrixWorld(true);
+      if (tapping) reach(adult, 'R', set.spoon.localToWorld(goal.set(0, 0.205, 0)));
+    }
+    if (touching) {
+      goal.set((f.child.x + f.adult.x) / 2, 1.025, (f.child.z + f.adult.z) / 2 + 0.05);
+      const blend = T.MathUtils.smoothstep(Math.min(f.child.elapsed, f.adult.elapsed), 0, 0.32);
+      reach(child, 'L', local.copy(palm(child, 'L')).lerp(goal, blend));
+      reach(adult, 'R', local.copy(palm(adult, 'R')).lerp(goal, blend));
+    } else {
+      if (f.child.key.gesture === 'echo' || echo > 0) {
+        const tap = bed ? Math.max(0, Math.cos((t - 1.45) * Math.PI * 3.6)) ** 4 : echo;
+        const y = bed ? 0.54 : 0.76;
+        reach(child, bed ? 'R' : 'L', goal.set(bed ? -0.17 : -0.27, y + 0.09 * (1 - tap), bed ? 0.18 : 0.287));
+      } else if (f.child.key.gesture === 'reach') reach(child, 'L', goal.set(-0.25, 0.78, 0.32));
+      if (!bed && f.adult.key.gesture === 'reach') reach(adult, 'R', goal.set(0.18, 1.016, 0.373));
+    }
+    for (const actor of all)
+      if (actor.group.visible) {
+        actor.group.updateMatrixWorld(true);
+        if (dt > 0) actor.motion.step(Math.min(dt, 0.05));
+        else actor.motion.reset();
+        actor.faceCamera?.(camera);
+        if (!dt) actor.skeleton.update();
+      }
+    return { child, adult, touching };
+  }
+  function dispose() {
+    for (const actor of all) actor.dispose();
+    for (const mesh of Object.values(set)) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    group.removeFromParent();
+  }
+  return { group, sample, dispose };
+}

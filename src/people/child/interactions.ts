@@ -119,7 +119,7 @@ export function createInteractions(actor: Actor, ride?: ReturnType<typeof create
       b.root.position.set(
         0,
         rootY + (climbing ? 0.185 * kick : 0),
-        seating ? settle * (point.z + 0.022) : -0.038 * crouch * action,
+        seating ? settle * (point.z - 0.055) : -0.038 * crouch * action,
       );
       b.spine.rotation.x = pitch * 0.46 * (1 - settle * Number(seating)) + 0.075 * carry;
       b.chest.rotation.x = pitch * 0.54 * (1 - settle * Number(seating)) + 0.135 * kick - 0.095 * follow;
@@ -139,11 +139,12 @@ export function createInteractions(actor: Actor, ride?: ReturnType<typeof create
         anchor
           .set(
             s * 0.072,
-            0.054 + kneeLift + (seating ? settle * Math.max(0, point.y - 0.42) : 0),
-            seating ? settle * (point.z + 0.302) + 0.105 * kneeLift : 0,
+            // Her shin is 26 cm long. At adult seat heights her soles cannot reach the floor.
+            0.054 + kneeLift + (seating ? settle * Math.max(0, sitHeight + 0.574 - 0.26 - 0.054) : 0),
+            seating ? settle * (point.z + 0.223) + 0.105 * kneeLift : 0,
           )
           .applyMatrix4(group.matrixWorld);
-        pole.set(s * 0.29, 0, 1).applyQuaternion(heading);
+        pole.set(s * (0.29 - (seating ? settle * 0.235 : 0)), 0, 1).applyQuaternion(heading);
         solveTwoBone(b[`thigh${id}`], b[`shin${id}`], b[`foot${id}`], anchor, pole);
         sole.setFromAxisAngle(up, s * 0.14).premultiply(heading);
         setWorldQuat(b[`foot${id}`], sole);

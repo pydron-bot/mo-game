@@ -26,14 +26,15 @@ export type SisterMode = 'circle' | 'hood' | 'thing' | 'star';
 
 /** Sizes in metres, times in seconds. */
 export const LIGHTS = {
-  star: { ahead: 0.42, aside: 0.52, height: 1.64, follow: 4, swing: 0.07 },
-  sister: { ring: 0.52, height: 1.16, tilt: 0.36, turn: 1.7, spring: 26, drag: 6.4 },
+  star: { size: 1, ahead: 0.42, aside: 0.52, height: 1.64, follow: 4, swing: 0.07 },
+  sister: { size: 1, ring: 0.52, height: 1.16, tilt: 0.36, turn: 1.7, spring: 26, drag: 6.4 },
   /** One round of what the sister does while Ella stands. */
-  round: [['circle', 5], ['hood', 6], ['thing', 3.5], ['circle', 4], ['star', 5]] as ReadonlyArray<readonly [SisterMode, number]>,
+  round: [['circle', 5], ['hood', 6], ['thing', 3.5], ['circle', 4], ['star', 5]] as [SisterMode, number][],
   /** Seconds until they are there, or gone. */
   come: 0.9,
   sparks: 22,
-} as const;
+};
+export type LightSettings = typeof LIGHTS;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -45,7 +46,14 @@ export class LightsMotion {
   /** Beat of the wings, in rounds. */
   wings = 0;
   /** Where the sparks behind the sister hang: x, y, z, left life 0–1. */
-  readonly sparks = new Float32Array(LIGHTS.sparks * 4);
+  readonly sparks: Float32Array;
+  readonly settings: LightSettings;
+
+  constructor(settings: LightSettings = LIGHTS) {
+    this.settings = structuredClone(settings);
+    this.sparks = new Float32Array(settings.sparks * 4);
+  }
+
   private time = 0;
   private still = 0;
   private old = { x: 0, y: 0, z: 0 };
@@ -71,7 +79,7 @@ export class LightsMotion {
   step(dt: number, here: boolean, g: LightGoal) {
     const far = Math.hypot(g.x - this.old.x, g.z - this.old.z) > 2.5 || Math.abs(g.y - this.old.y) > 1.5;
     if (!this.placed || far || (here && this.shown === 0)) this.place(g);
-    this.shown = clamp(this.shown + ((here ? 1 : -1) * dt) / LIGHTS.come, 0, 1);
+    this.shown = clamp(this.shown + ((here ? 1 : -1) * dt) / this.settings.come, 0, 1);
     if (dt <= 0) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
@@ -82,13 +90,13 @@ export class LightsMotion {
     // The star. Her speed goes into the goal, so it stays ahead of her while she walks.
     const st = this.star;
     const to = this.starGoal(g);
-    const k = 1 - Math.exp(-LIGHTS.star.follow * dt);
+    const k = 1 - Math.exp(-this.settings.star.follow * dt);
     const wasX = st.x;
-    st.x += (to.x + vx / LIGHTS.star.follow - st.x) * k;
+    st.x += (to.x + vx / this.settings.star.follow - st.x) * k;
     st.y += (to.y + Math.sin(this.time * 0.9) * 0.025 - st.y) * k;
-    st.z += (to.z + vz / LIGHTS.star.follow - st.z) * k;
+    st.z += (to.z + vz / this.settings.star.follow - st.z) * k;
     const push = clamp((st.x - wasX) / dt, -2.5, 2.5);
-    const rest = Math.sin(this.time * 1.45) * LIGHTS.star.swing - push * 0.11;
+    const rest = Math.sin(this.time * 1.45) * this.settings.star.swing - push * 0.11;
     this.swingSpeed += ((rest - st.swing) * 18 - this.swingSpeed * 3.2) * dt;
     st.swing = clamp(st.swing + this.swingSpeed * dt, -0.5, 0.5);
     st.turn = Math.sin(this.time * 0.55) * 0.32;
@@ -96,12 +104,12 @@ export class LightsMotion {
     // The sister, on a soft spring in small steps, so a slow picture does not throw her about.
     const si = this.sister;
     const goal = this.sisterGoal(g);
-    const lag = LIGHTS.sister.drag / LIGHTS.sister.spring;
+    const lag = this.settings.sister.drag / this.settings.sister.spring;
     for (let left = dt; left > 1e-6; left -= 1 / 60) {
       const h = Math.min(left, 1 / 60);
-      this.v.x += ((goal.x + vx * lag - si.x) * LIGHTS.sister.spring - this.v.x * LIGHTS.sister.drag) * h;
-      this.v.y += ((goal.y - si.y) * LIGHTS.sister.spring - this.v.y * LIGHTS.sister.drag) * h;
-      this.v.z += ((goal.z + vz * lag - si.z) * LIGHTS.sister.spring - this.v.z * LIGHTS.sister.drag) * h;
+      this.v.x += ((goal.x + vx * lag - si.x) * this.settings.sister.spring - this.v.x * this.settings.sister.drag) * h;
+      this.v.y += ((goal.y - si.y) * this.settings.sister.spring - this.v.y * this.settings.sister.drag) * h;
+      this.v.z += ((goal.z + vz * lag - si.z) * this.settings.sister.spring - this.v.z * this.settings.sister.drag) * h;
       si.x += this.v.x * h;
       si.y += this.v.y * h;
       si.z += this.v.z * h;
@@ -115,7 +123,7 @@ export class LightsMotion {
   }
 
   private starGoal(g: LightGoal) {
-    const s = LIGHTS.star;
+    const s = this.settings.star;
     const len = Math.hypot(g.facingX, g.facingZ) || 1;
     const fx = g.facingX / len, fz = g.facingZ / len;
     const spot = (side: number, much: number) => ({
@@ -136,13 +144,13 @@ export class LightsMotion {
   }
 
   private sisterGoal(g: LightGoal) {
-    const s = LIGHTS.sister;
+    const s = this.settings.sister;
     let mode: SisterMode = 'circle';
     if (g.quiet || g.calm) mode = 'hood';
     else if (this.still > 0.8) {
-      const all = LIGHTS.round.reduce((sum, [, sec]) => sum + sec, 0);
+      const all = this.settings.round.reduce((sum, [, sec]) => sum + sec, 0);
       let t = (this.still - 0.8) % all;
-      for (const [m, sec] of LIGHTS.round) {
+      for (const [m, sec] of this.settings.round) {
         mode = m;
         if (t < sec) break;
         t -= sec;
@@ -173,6 +181,7 @@ export class LightsMotion {
 
   private trail(dt: number, speed: number) {
     const p = this.sparks;
+    if (!p.length) return;
     for (let i = 0; i < p.length; i += 4) {
       if (p[i + 3] <= 0) continue;
       p[i + 3] = Math.max(0, p[i + 3] - dt / 1.1);
@@ -187,6 +196,6 @@ export class LightsMotion {
     p[o + 1] = this.sister.y - 0.03 + Math.sin(n * 1.7) * 0.018;
     p[o + 2] = this.sister.z + Math.sin(n) * 0.018;
     p[o + 3] = 1;
-    this.spark = (this.spark + 1) % LIGHTS.sparks;
+    this.spark = (this.spark + 1) % this.settings.sparks;
   }
 }

@@ -1,4 +1,6 @@
-import { ProceduralMusicEngine, type MusicDef } from 'fresnel-engine';
+import { MoAudio } from '../audio';
+import type { MoSim } from '../rules/sim';
+import { type MusicDef } from 'fresnel-engine';
 import { validateMusic, type GameProject } from 'fresnel-engine/experimental';
 
 export async function scoreFor(project: GameProject, name: string) {
@@ -21,8 +23,8 @@ export async function saveTrack(project: GameProject, track: MusicDef) {
   });
 }
 /** Start in a tap handler, even if Play here was opened from a gesture. */
-export function listen(parent: HTMLElement, track: MusicDef) {
-  let audio: AudioContext | undefined, player: ProceduralMusicEngine | undefined;
+export function listen(parent: HTMLElement, track: MusicDef, sim: MoSim) {
+  let player: MoAudio | undefined;
   const button = document.createElement('button');
   button.textContent = 'Music';
   button.title = track.name;
@@ -31,33 +33,28 @@ export function listen(parent: HTMLElement, track: MusicDef) {
   function stop() {
     player?.dispose();
     player = undefined;
-    if (audio) void audio.close().catch(() => {});
-    audio = undefined;
     button.setAttribute('aria-pressed', 'false');
     button.textContent = 'Music';
   }
-  button.onclick = async () => {
-    if (audio) {
-      stop();
-      return;
-    }
-    try {
-      const ctx = (audio = new AudioContext());
-      await ctx.resume();
-      if (ctx !== audio) return;
-      player = new ProceduralMusicEngine(ctx, ctx.destination, () => track, 0.5, 0.3, true, {
-        lite: true,
-        maxVoices: 8,
-      });
-      button.setAttribute('aria-pressed', 'true');
-      button.textContent = 'Mute';
-    } catch {
-      stop();
-      button.textContent = 'Retry music';
-    }
+  button.onclick = () => {
+    if (player) return stop();
+    player = new MoAudio(true, track);
+    player.unlock();
+    button.setAttribute('aria-pressed', 'true');
+    button.textContent = 'Mute';
   };
   window.addEventListener('pagehide', stop);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop();
   });
+  let lastTick = -1;
+  return () => {
+    if (!player) return;
+    const s = sim.state;
+    if (s.phase !== 'playing' || s.roomCleared) return player.rest();
+    player.follow(sim.song, s.noticeActive);
+    if (s.tick === lastTick) return;
+    lastTick = s.tick;
+    for (const event of s.events) if (event.kind === 'enemy_hit') player.hit(event.heavy);
+  };
 }

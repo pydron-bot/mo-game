@@ -1,3 +1,4 @@
+import { campaign } from './campaign';
 /**
  * Mơ game entry — Job 210 Complete Demo Shell (`src/main.ts`):
  *  - Live lacquer Title screen (`Dream · Continue · Settings · Story`)
@@ -24,7 +25,7 @@ import { MoSim, MO_DT } from './rules/sim';
 import { DEFAULT_MO_TUNING, MO_TUNE_FIELDS, type MoTuning } from './rules/tuning';
 import type { InputState } from './rules/types';
 import { DEFAULT_WORDS } from './schema/defaults';
-import { MemoryBackdrop } from './shell/memoryView';
+import {openingTake} from './acting/take';
 import {
   DAY_CYCLE_RESET_TEXT,
   DEFAULT_MO_SETTINGS,
@@ -92,6 +93,7 @@ const renderer = await MoRenderer.create(
     lostNotice.onclick = () => location.reload();
   },
   settings.pictureTier,
+  campaign?.lights,
 );
 const audio = new MoAudio(touchForced || settings.pictureTier === 'phone');
 renderer.setSideView(sideViewStart);
@@ -142,11 +144,19 @@ let houseFocusItemId: string | null = null;
 let houseReverseView = false;
 const scooterLap = new ScooterLapTracker();
 /** Set while she rides the scooter through the house (Job 226, second batch). */
-const houseRiding = false as boolean;
+let houseRiding = false;
 
 // Pre-blurred canvas renderer (warm Christmas home blurred ONCE in advance!)
-const storyCanvas = document.getElementById('storyCanvas') as HTMLCanvasElement;
-const memoryBackdrop = new MemoryBackdrop(storyCanvas);
+const storyFrame = document.querySelector<HTMLElement>('.story-frame')!;
+
+function cardText(button: HTMLButtonElement, from:string, title:string, desc:string) {
+  for (const [className, text] of [['from',from],['title',title],['desc',desc]]) {
+    const line = document.createElement('div');
+    line.className = className;
+    line.textContent = text;
+    button.append(line);
+  }
+}
 
 function persist(cur: MoSim = sim) {
   const base = cur.toSaveData();
@@ -195,7 +205,12 @@ canvas.addEventListener('pointerdown', (e) => {
   else if (e.button === 2) pending.throwHat = true;
 });
 window.addEventListener('pointerup', (e) => { if (e.button === 0) mouseHeld = false; });
-window.addEventListener('resize', () => renderer.resize(innerWidth, innerHeight));
+function sizeView(){
+  if(canvas.parentElement===storyFrame)renderer.resize(storyFrame.clientWidth,storyFrame.clientHeight);
+  else renderer.resize(innerWidth,innerHeight);
+}
+window.addEventListener('resize', sizeView);
+new ResizeObserver(()=>{if(canvas.parentElement===storyFrame&&storyFrame.clientWidth)sizeView();}).observe(storyFrame);
 
 // ---- DOM refs ----
 const titleScreen = document.getElementById('titleScreen')!;
@@ -272,10 +287,22 @@ function handleHouseInteract(fingerLocalX = 0) {
     showHouseTalk();
     return;
   }
+  if (houseTouchState.ridingScooter && houseFloor === 'first' && houseNearestTouch?.id !== 'scooter_first') {
+    houseTouchState.ridingScooter = false;
+    houseTouchState.scooterParked = [houseX, houseZ];
+    showHouseToast('Scooter parked');
+    return;
+  }
   if (houseNearestTouch) {
     const row = houseNearestTouch;
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
-    if (res.sound) audio.houseSound(res.sound);
+    if (res.sound) audio.houseSound(res.sound, res.pitchMul);
+    if (row.id === 'scooter_first' && !houseTouchState.ridingScooter) {
+      houseTouchState.scooterParked = [houseX, houseZ];
+    }
+    if (res.handMove && res.lookAt && row.id !== 'bed_ella' && row.id !== 'scooter_first') {
+      renderer.triggerHouseHand(res.handMove, res.lookAt);
+    }
     houseLookTarget = row.lookAt;
     houseLookTimer = 1.1;
     if (res.toast) showHouseToast(res.toast);
@@ -435,13 +462,20 @@ function vibrate(ms: number) {
 // ---- Mode Switching (Title / Story / Memory / Playing / Paused) ----
 function setShellMode(mode: ShellMode) {
   shellMode = mode;
+  if (mode !== 'playing') audio.rest();
   document.body.classList.toggle('shell-open', mode !== 'playing');
   document.body.classList.toggle('in-house', mode === 'house');
   titleScreen.classList.toggle('show', mode === 'title');
   storyScreen.classList.toggle('show', mode === 'story' || mode === 'memory');
   houseHud.classList.toggle('show', mode === 'house');
+  const story=mode==='story'||mode==='memory';
+  if(!story)renderer.setStoryMode(false);
   renderer.setTitleMode(mode === 'title');
   renderer.setHouseMode(mode === 'house');
+  if(story)renderer.setStoryMode(true);
+  const mount=story?storyFrame:stageEl;
+  if(canvas.parentElement!==mount){mount.append(canvas);sizeView();}
+  if(story)storyElapsed=0;
   touchControls.setVisible(touchForced && (mode === 'playing' || mode === 'house'));
   if (mode !== 'playing') {
     mouseHeld = false;
@@ -523,6 +557,7 @@ function advanceStory() {
     audio.spoonTap(spoonRhythm.taps === 0);
     vibrate(14);
     spoonRhythm.tap();
+    if(spoonRhythm.completed)storyElapsed=0;
     renderStoryBeat();
     return;
   }
@@ -532,6 +567,7 @@ function advanceStory() {
   }
   if (storyIndex < OPENING_STORY_BEATS.length - 1) {
     storyIndex++;
+    storyElapsed=0;
     spoonRhythm.reset();
     renderStoryBeat();
   } else {
@@ -895,7 +931,7 @@ function renderModalIfNeeded() {
       const g = GIFT_BY_ID[gid];
       const b = document.createElement('button');
       b.className = 'card';
-      b.innerHTML = `<div class="from">${g.from}</div><div class="title">${idx + 1}. ${g.name}</div><div class="desc">${g.short}</div>`;
+      cardText(b,g.from,`${idx+1}. ${g.name}`,g.short);
       b.onclick = () => { sim.choose(idx); audio.gift(); persist(sim); };
       modalCards.appendChild(b);
     });
@@ -908,7 +944,7 @@ function renderModalIfNeeded() {
       const d = ROOM_DEFS[rid];
       const b = document.createElement('button');
       b.className = 'card';
-      b.innerHTML = `<div class="from">${d.fight ? 'Fight' : 'Calm'}</div><div class="title">${idx + 1}. ${d.label}</div><div class="desc">${d.subtitle}</div>`;
+      cardText(b,d.fight ? 'Fight' : 'Calm',`${idx+1}. ${d.label}`,d.subtitle);
       b.onclick = () => { sim.choose(idx); persist(sim); };
       modalCards.appendChild(b);
     });
@@ -1019,11 +1055,17 @@ function syncHUD() {
     learnToast.classList.remove('show');
   }
 
-  chipRowEl.innerHTML = '';
-  if (s.hatEmpowered) chipRowEl.innerHTML += `<span class="chip hot">${DEFAULT_WORDS.ui.hatReady}</span>`;
-  if (s.shellReady) chipRowEl.innerHTML += `<span class="chip hot">${DEFAULT_WORDS.ui.shellReady}</span>`;
-  if (s.giftMeter >= sim.tuning.giftMeterMax) chipRowEl.innerHTML += `<span class="chip hot">${DEFAULT_WORDS.ui.giftReady}</span>`;
-  for (const gid of s.gifts.slice(0, 4)) chipRowEl.innerHTML += `<span class="chip">${GIFT_BY_ID[gid].name}</span>`;
+  chipRowEl.replaceChildren();
+  function chip(text:string, hot = true) {
+    const span=document.createElement('span');
+    span.className=hot ? 'chip hot' : 'chip';
+    span.textContent=text;
+    chipRowEl.append(span);
+  }
+  if (s.hatEmpowered) chip(DEFAULT_WORDS.ui.hatReady);
+  if (s.shellReady) chip(DEFAULT_WORDS.ui.shellReady);
+  if (s.giftMeter >= sim.tuning.giftMeterMax) chip(DEFAULT_WORDS.ui.giftReady);
+  for (const gid of s.gifts.slice(0,4)) chip(GIFT_BY_ID[gid].name,false);
 
   const boss = s.enemies.find((e) => e.kind === 'mirror_girl');
   if (boss) {
@@ -1068,11 +1110,12 @@ window.addEventListener('pagehide', () => persist(sim));
 
 applySettings();
 setShellMode(shellMode);
+renderer.setDoorSwingCallback(() => audio.houseSound('door_swing'));
 
 let acc = 0;
 let lastNow = performance.now();
 let frames = 0;
-let lastBeatIdx = -1;
+
 const emaMs = { v: 16.6 };
 
 function frame(now: number) {
@@ -1094,7 +1137,10 @@ function frame(now: number) {
     } else {
       spoonRhythm.lastTapFlash = Math.max(0, spoonRhythm.lastTapFlash - dt * 3);
     }
-    memoryBackdrop.render(beat.kind, storyElapsed, spoonRhythm.demoPulse, spoonRhythm.lastTapFlash, settings.calm);
+    const take=beat.take??openingTake(beat.kind);
+    const time=beat.rhythm?(spoonRhythm.completed?3+storyElapsed:spoonRhythm.taps?2.25:storyElapsed%1.8):storyElapsed;
+    const answer=spoonRhythm.completed?Math.max(0,1-Math.abs(storyElapsed-0.45)*6):spoonRhythm.demoPulse;
+    renderer.syncStory(beat.kind,take,time,dt,answer,spoonRhythm.lastTapFlash,settings.calm);
     requestAnimationFrame(frame);
     return;
   }
@@ -1121,9 +1167,9 @@ function frame(now: number) {
         if (moving && houseTalk.seconds > 0.6) { houseTalk.stop(); showHouseTalk(); }
       }
       if (moving && houseTouchState.sittingOnBed) houseTouchState.sittingOnBed = false;
-      // A light touch walks, a full one trots: 1.2 and 2.4 m/s, what an eight-year-old does indoors.
+      // A light touch walks, a full one trots (1.2 / 2.4 m/s); riding the scooter glides faster across the ground floor!
       const push = Math.min(1, Math.hypot(mx, mz));
-      const wanted = !moving ? 0 : push < 0.6 ? 1.2 : 2.4;
+      const wanted = !moving ? 0 : houseTouchState.ridingScooter && houseFloor === 'first' ? 3.2 : push < 0.6 ? 1.2 : 2.4;
       houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * (moving ? 11 : 15));
       let walked = 0;
       // Let go, she takes one more short step before she stands.
@@ -1137,13 +1183,20 @@ function frame(now: number) {
         houseZ = at.z;
         houseFacingX = wayX / len;
         houseFacingZ = wayZ / len;
+        if (houseTouchState.ridingScooter && houseFloor === 'first') {
+          houseTouchState.scooterParked = [houseX, houseZ];
+        }
         // Her legs follow the way she really made, so she stands still in front of a wall.
         walked = dt > 0 ? Math.hypot(houseX - from.x, houseZ - from.z) / dt : 0;
       }
       const st = updateStairFloor(houseX, houseZ, houseFloor);
+      if (houseTouchState.ridingScooter && st.floor !== 'first') {
+        houseTouchState.ridingScooter = false;
+        showHouseToast('Scooter parked by the stairs');
+      }
       houseFloor = st.floor;
       houseY = st.y;
-      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65);
+      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65, houseTouchState.scooterParked);
       houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
       const thing = Math.min(
         houseNearestTouch ? Math.hypot(houseNearestTouch.spot[0] - houseX, houseNearestTouch.spot[1] - houseZ) : Infinity,
@@ -1152,18 +1205,27 @@ function frame(now: number) {
       housePerson = Math.abs(houseY) > 0.3 ? null : findNearestPerson(houseX, houseZ, houseFloor, shellSave.day, thing, houseFacingX, houseFacingZ);
       const roomName = roomAtPoint(houseX, houseZ, houseFloor);
       // The clock runs for the scooter, not for her feet.
+      houseRiding = Boolean(houseTouchState.ridingScooter && houseFloor === 'first');
       const lap = scooterLap.observe(houseRiding ? roomName : '', dt);
       if (lap.finished && (shellSave.bestScooterLap === 0 || lap.timeSec < shellSave.bestScooterLap)) {
         shellSave.bestScooterLap = Number(lap.timeSec.toFixed(2));
         persist();
       }
       houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${houseRiding && scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
-      const labelTarget = houseTalk.person ? null : housePerson ? PERSON_NAME[housePerson.who] : houseNearestTouch
-        ? (houseNearestTouch.id === 'bed_ella' && houseTouchState.sittingOnBed ? 'Dream' : houseNearestTouch.label)
-        : houseNearest?.label;
+      const labelTarget = houseTalk.person ? null : housePerson ? PERSON_NAME[housePerson.who]
+        : houseTouchState.ridingScooter && houseFloor === 'first' ? 'Park scooter'
+        : houseNearestTouch
+          ? (houseNearestTouch.id === 'bed_ella' && houseTouchState.sittingOnBed ? 'Dream' : houseNearestTouch.label)
+          : houseNearest?.label;
       btnHouseAct.classList.toggle('show', Boolean(labelTarget));
       if (labelTarget) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? labelTarget : `${labelTarget} (E)`;
-      if (snap.interactPressed && (houseTalk.person || housePerson || houseNearestTouch || houseNearest)) handleHouseInteract();
+      if (snap.interactPressed && (houseTalk.person || housePerson || houseTouchState.ridingScooter || houseNearestTouch || houseNearest)) {
+        if (houseTouchState.ridingScooter && !houseTalk.person && !housePerson && houseNearestTouch?.id !== 'scooter_first') {
+          houseTouchState.ridingScooter = false;
+          houseTouchState.scooterParked = [houseX, houseZ];
+          showHouseToast('Scooter parked');
+        } else handleHouseInteract();
+      }
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor,
         housePerson ? null : houseNearest?.x ?? null, housePerson ? null : houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
@@ -1188,15 +1250,9 @@ function frame(now: number) {
       sim.step(inp, MO_DT);
       tutorial.observe(sim.state, MO_DT);
       const s = sim.state;
-      audio.setInstrumentsActive(!s.fingersOnly);
-      audio.setNotice(s.noticeActive);
-      if (s.phase === 'playing' && !s.roomCleared && s.beatIndex !== lastBeatIdx) {
-        lastBeatIdx = s.beatIndex;
-        audio.tapBeat(s.fingersOnly, s.beatIndex % 4);
-      }
       for (const ev of s.events) {
         const isPond = s.currentRoom === 'water_puppet_stage' || s.currentRoom === 'mirror_stage';
-        if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
+        if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy, sim.song); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
         else if (ev.kind === 'enemy_kill') { audio.kill(); renderer.spawnBurst(ev.x, ev.z, 16, true, 'default'); vibrate(20); }
         else if (ev.kind === 'player_hit') { audio.playerHit(); renderer.spawnBurst(ev.x, ev.z, 8, true, 'default'); vibrate(35); }
         else if (ev.kind === 'dash') audio.dash();
@@ -1210,6 +1266,8 @@ function frame(now: number) {
       }
       acc -= MO_DT;
     }
+    if (sim.state.phase === 'playing' && !sim.state.roomCleared) audio.follow(sim.song, sim.state.noticeActive);
+    else audio.rest();
   } else {
     // Title / Pause: still poll gamepad Start edge so controller can unpause cleanly.
     const gp = sampleGamepad();
@@ -1279,7 +1337,10 @@ requestAnimationFrame(frame);
   houseTriggerTouch: (id?: string, fingerLocalX = 0) => {
     if (id) {
       const r = triggerHouseTouch(houseTouchState, id, fingerLocalX);
-      if (r.sound) audio.houseSound(r.sound);
+      if (r.sound) audio.houseSound(r.sound, r.pitchMul);
+      if (r.handMove && r.lookAt && id !== 'bed_ella' && id !== 'scooter_first') {
+        renderer.triggerHouseHand(r.handMove, r.lookAt);
+      }
       if (r.toast) showHouseToast(r.toast);
       return r;
     }
@@ -1378,6 +1439,24 @@ requestAnimationFrame(frame);
     syncHUD();
   },
   foldDesks: (x = 0, z = -2.2, strength = 1.35) => renderer.triggerDeskFold(x, z, strength),
+  jumpMarket: () => {
+    sim.state.currentRoom = 'morning_market';
+    sim.state.roomHalfW = 12; sim.state.roomHalfH = 7.5;
+    sim.state.lanes = []; sim.state.riverBikes = []; sim.state.traps = []; sim.state.projectiles = []; sim.state.decoys = []; sim.state.obstacles = [];
+    sim.state.px = 0; sim.state.pz = 2.2;
+    sim.state.phase = 'playing'; sim.state.pendingWaves = []; sim.state.roomMessage = '4 AM Market';
+    sim.state.enemies = [{ id: sim.state.nextEntityId++, kind: 'whisper', x: 99, z: 99, vx: 0, vz: 0, facingX: 0, facingZ: 1, radius: 0.44, hp: 20, maxHp: 20, revived: false, slowTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0 }];
+    setShellMode('playing'); renderModalIfNeeded(); syncHUD();
+  },
+  jumpGiantKitchen: () => {
+    sim.state.currentRoom = 'giant_kitchen';
+    sim.state.roomHalfW = 12; sim.state.roomHalfH = 7.5;
+    sim.state.lanes = []; sim.state.riverBikes = []; sim.state.traps = []; sim.state.projectiles = []; sim.state.decoys = []; sim.state.obstacles = [];
+    sim.state.px = 0; sim.state.pz = 2.2;
+    sim.state.phase = 'playing'; sim.state.pendingWaves = []; sim.state.roomMessage = 'Giant Kitchen';
+    sim.state.enemies = [{ id: sim.state.nextEntityId++, kind: 'whisper', x: 99, z: 99, vx: 0, vz: 0, facingX: 0, facingZ: 1, radius: 0.44, hp: 20, maxHp: 20, revived: false, slowTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0 }];
+    setShellMode('playing'); renderModalIfNeeded(); syncHUD();
+  },
   jumpRiver: (showAllThree = false) => {
     sim.state.roomStep = 3;
     sim.state.enemies = [];

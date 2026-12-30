@@ -1,3 +1,5 @@
+import { campaign } from '../campaign';
+import {openingTake, type Take} from '../acting/take';
 /**
  * Pure playable story beats & close-up Christmas memory state (`src/shell/story.ts`).
  * Per `docs/plan.md` "Christmas at Grandma's" & `origin/wip/tether-notes` (`a57d4ea9`):
@@ -14,6 +16,7 @@ export type StoryBeatKind = 'table' | 'phone' | 'memory' | 'bed';
 export interface StoryBeatDef {
   id: string;
   kind: StoryBeatKind;
+  take?:Take;
   caption: string;
   subline: string;
   /** Optional Vietnamese line ID resolved via `resolveMemoryLine` (gap-filling!). */
@@ -25,22 +28,25 @@ export interface StoryBeatDef {
   memoryId?: string;
 }
 
-export const OPENING_STORY_BEATS: readonly StoryBeatDef[] = [
+export const OPENING_STORY_BEATS: readonly StoryBeatDef[] = campaign?.opening ?? [
   {
     id: 'table',
     kind: 'table',
+    take:openingTake('table'),
     caption: 'Three days before Christmas.',
     subline: `Evening at the table. Mom’s screen still glows. Beside it, a spelling test: 98. On the phone, someone asks about another kid: “And the other two?”`,
   },
   {
     id: 'phone',
     kind: 'phone',
+    take:openingTake('phone'),
     caption: 'Grandma lives far away.',
     subline: `A small warm picture on a crackly telephone. ${HERO_NAME} waves. Then she remembers the smell from the pot last Christmas.`,
   },
   {
     id: 'memory_pot',
     kind: 'memory',
+    take:openingTake('memory'),
     memoryId: 'christmas_pot_1',
     caption: 'Last Christmas, Grandma’s kitchen.',
     subline: 'Grandma taps her spoon on the pot. Tap the rhythm back — then hear what she says.',
@@ -51,6 +57,7 @@ export const OPENING_STORY_BEATS: readonly StoryBeatDef[] = [
   {
     id: 'bed',
     kind: 'bed',
+    take:openingTake('bed'),
     caption: 'Bedtime.',
     subline: 'Rain on the window. The leaf hat on the bedpost. One thin gold line runs over the blanket.',
   },

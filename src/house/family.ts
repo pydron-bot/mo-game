@@ -1,3 +1,4 @@
+import { campaign } from '../campaign';
 /**
  * Who is at home on which day, where they are, what they do and what they say (`src/house/family.ts`).
  * Plain data and small pure functions: no DOM, Three.js or Node imports, so Studio can edit the rows.
@@ -5,6 +6,7 @@
  * Grandma is never in this list. She lives far away and is met in the memories.
  * Vietnamese words stand between stars. They are drafts until a fluent reader has checked them.
  */
+import { twoShot, LineTrack, type TalkView } from '../acting/direction';
 import type { HouseFloorId } from './data';
 import { placePeople, wallBetween, type SolidDisc } from './geometry';
 
@@ -47,7 +49,7 @@ export const PERSON_NAME: Record<TalkLine['who'], string> = {
 
 const RIGHT = Math.PI / 2;
 
-export const HOUSE_PEOPLE: readonly HousePersonRow[] = [
+export const HOUSE_PEOPLE: readonly HousePersonRow[] = campaign?.family ?? [
   // Day 1: an ordinary afternoon.
   {
     who: 'mom', day: 1, floor: 'first', room: 'kitchen', at: [9.5, 2.84], yaw: 0, move: 'mug',
@@ -155,11 +157,11 @@ export const HOUSE_PEOPLE: readonly HousePersonRow[] = [
   },
 ];
 
-export const peopleOn = (day: number): HousePersonRow[] => HOUSE_PEOPLE.filter((p) => p.day === day);
+export const peopleOn = (day: number, rows = HOUSE_PEOPLE): HousePersonRow[] => rows.filter((p) => p.day === day);
 
 /** Those who stand on open floor. The others are inside a chair or sofa that already stops her. */
-export function peopleDiscs(day: number, floor: HouseFloorId): SolidDisc[] {
-  return peopleOn(day).filter((p) => p.floor === floor).flatMap((p) => [
+export function peopleDiscs(day: number, floor: HouseFloorId, rows = HOUSE_PEOPLE): SolidDisc[] {
+  return peopleOn(day, rows).filter((p) => p.floor === floor).flatMap((p) => [
     ...(p.seat === undefined ? [{ x: p.at[0], z: p.at[1], r: 0.2 }] : []),
     ...(p.brings ? [p.brings] : []),
   ]);
@@ -175,14 +177,15 @@ export const TALK_REACH = 1.6;
 /** The person she would talk to. Turned toward someone, she means them and not the lamp beside them. */
 export function findNearestPerson(
   x: number, z: number, floor: HouseFloorId, day: number, nearestThing = Infinity,
-  facingX = 0, facingZ = 0,
+  facingX = 0, facingZ = 0, rows = HOUSE_PEOPLE,
 ): HousePersonRow | null {
   let best: HousePersonRow | null = null;
   let bestD = TALK_REACH;
-  for (const p of peopleOn(day)) {
+  for (const p of rows) {
+    if (p.day !== day || p.floor !== floor) continue;
     const d = Math.hypot(p.at[0] - x, p.at[1] - z);
     const meant = ((p.at[0] - x) * facingX + (p.at[1] - z) * facingZ) / (d || 1) > 0.6;
-    if (p.floor === floor && d <= bestD && d <= nearestThing + (meant ? 0.7 : 0.2) && !wallBetween(x, z, p.at[0], p.at[1], floor)) {
+    if (d <= bestD && d <= nearestThing + (meant ? 0.7 : 0.2) && !wallBetween(x, z, p.at[0], p.at[1], floor)) {
       best = p;
       bestD = d;
     }
@@ -193,94 +196,44 @@ export function findNearestPerson(
 /** One conversation. It moves on when the player says so, never by itself. */
 export class HouseTalk {
   person: HousePersonRow | null = null;
-  seconds = 0;
-  private lines: TalkLine[] = [];
-  private index = 0;
+  private readonly track = new LineTrack<TalkLine>();
+  get seconds(){ return this.track.seconds; }
+  set seconds(value:number){ this.track.seconds = value; }
   private readonly told = new Set<string>();
 
   get line(): TalkLine | null {
-    return this.person ? this.lines[this.index] : null;
+    return this.track.current;
   }
 
   get last(): boolean {
-    return this.index >= this.lines.length - 1;
+    return this.track.last;
   }
 
   start(person: HousePersonRow): TalkLine {
     const key = `${person.day}:${person.who}`;
-    this.lines = this.told.has(key) ? [person.again] : person.lines;
     this.person = person;
-    this.index = 0;
-    this.seconds = 0;
-    return this.lines[0];
+    return this.track.start(this.told.has(key) ? [person.again] : person.lines);
   }
 
-  /** The next line, or null when they are done. */
   next(): TalkLine | null {
     if (!this.person) return null;
-    if (this.last) {
-      this.told.add(`${this.person.day}:${this.person.who}`);
-      this.stop();
-      return null;
-    }
-    this.index++;
-    this.seconds = 0;
-    return this.line;
+    if (!this.last) return this.track.next();
+    this.told.add(`${this.person.day}:${this.person.who}`);
+    this.stop();
+    return null;
   }
 
-  stop() {
+  stop(){
     this.person = null;
-    this.lines = [];
-    this.index = 0;
+    this.track.stop();
   }
 }
 
-export interface TalkView {
-  camera: [number, number, number];
-  look: [number, number, number];
-}
+export type { TalkView } from '../acting/direction';
 
 /** Both of them from the side, a little from the front of the house, where the walls fold away. */
-export function talkView(person: HousePersonRow, ellaX: number, ellaZ: number, aspect: number): TalkView {
-  const [px, pz] = person.at;
-  const dx = px - ellaX, dz = pz - ellaZ;
-  const len = Math.hypot(dx, dz) || 1;
-  let nx = -dz / len, nz = dx / len;
-  if (nz < 0 || (Math.abs(nz) < 0.05 && nx < 0)) { nx = -nx; nz = -nz; }
-  const south = Math.atan2(nx, nz + 0.6);
-  const far = 2.55 + Math.max(0, 1.2 - aspect) * 1.9;
-  const mx = ellaX + dx * 0.5, mz = ellaZ + dz * 0.5;
-  const sits = person.seat !== undefined;
-  // The clearest angle: no wall in between, neither hides the other, and as little swing as that takes.
-  let cx = mx + Math.sin(south) * far, cz = mz + Math.cos(south) * far;
-  let best = Infinity;
-  // Seen from the middle and from a shoulder's width outside of both of them.
-  const ux = (dx / len) * 0.35, uz = (dz / len) * 0.35;
-  const seen = [[mx, mz], [ellaX - ux, ellaZ - uz], [px + ux, pz + uz]];
-  const others = peopleOn(person.day).filter((o) => o !== person && o.floor === person.floor);
-  for (const r of [far, far * 0.88, far * 0.76, far * 0.64]) {
-    for (let turn = -1.5; turn <= 1.501; turn += 0.15) {
-      const sx = Math.sin(south + turn), sz = Math.cos(south + turn);
-      const x = mx + sx * r, z = mz + sz * r;
-      // A little behind the camera must be free too, or its corner looks into the wall.
-      if (sz * r < 0.45 || seen.some(([ax, az]) => wallBetween(ax, az, x + sx * 0.45, z + sz * 0.45, person.floor))) continue;
-      let hidden = 0;
-      for (const o of others) {
-        const along = (o.at[0] - mx) * sx + (o.at[1] - mz) * sz;
-        const aside = Math.abs((o.at[0] - mx) * sz - (o.at[1] - mz) * sx);
-        if (along > 0.3 && along < r + 0.5) hidden += 2 * Math.max(0, 1.2 - aside);
-      }
-      const apart = Math.abs(Math.atan2(sx * dz - sz * dx, r * 2 + 0.001 + Math.abs(sx * dx + sz * dz)));
-      const cost = Math.abs(turn) + 6 * Math.max(0, 0.2 - apart) + (1 - r / far) * 1.6 + hidden;
-      if (cost < best) {
-        best = cost;
-        cx = x;
-        cz = z;
-      }
-    }
-  }
-  return {
-    camera: [cx, sits ? 1.35 : 1.5, cz],
-    look: [mx, sits ? 0.84 : 1.02, mz],
-  };
+export function talkView(person: HousePersonRow, ellaX: number, ellaZ: number, aspect: number, rows = HOUSE_PEOPLE): TalkView {
+  return twoShot(person.at, ellaX, ellaZ, aspect, person.seat !== undefined,
+    peopleOn(person.day, rows).filter((o) => o !== person && o.floor === person.floor),
+    (ax, az, bx, bz) => wallBetween(ax, az, bx, bz, person.floor));
 }

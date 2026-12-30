@@ -1,3 +1,7 @@
+import { createStage } from './acting/stage';
+import type { Take } from './acting/take';
+import type { StoryBeatKind } from './shell/story';
+import { speech } from './acting/direction';
 /**
  * Fresnel Engine renderer for Mơ (Jobs 205 b follow-up + 207 a + 208):
  *  - Stands on `GamePipeline` (`src/webgpu/game/gamePipeline.ts`: tiers, prewarming, subtle glow, loss recovery).
@@ -19,11 +23,12 @@ import {
 } from 'fresnel-engine';
 import { fx, silhouetteRimFeature, toNodeMaterial } from 'fresnel-engine/webgpu';
 import { createEllaActor, type EllaActorHandle } from './people/childAdapter';
+import type { Interaction } from './people/child/interactions';
 import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
-import { buildLacquerPond, ClassroomEnv, LanternStreetEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
+import { buildLacquerPond, ClassroomEnv, GiantKitchenEnv, LanternStreetEnv, MarketEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
 import { createMirrorGirlActor, type MirrorGirlActorHandle } from './people/mirrorGirlAdapter';
 import { HouseView } from './house/renderer';
 import { getHouseCameraFocus } from './house/faces';
@@ -31,6 +36,7 @@ import { HOUSE_DATA, type HouseFloorId } from './house/data';
 import type { HouseTouchState, TouchBox } from './house/interactions';
 import { talkView, type HousePersonRow, type TalkLine } from './house/family';
 import { wallBetween } from './house/geometry';
+import type { LightSettings } from './people/lights/motion';
 import { TwoLights } from './people/lights/model';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
@@ -184,15 +190,47 @@ export class MoRenderer {
   private lacquer: LacquerEnv | null = null;
   private street: LanternStreetEnv;
   private classroom: ClassroomEnv;
+  private market: MarketEnv;
+  private giantKitchen: GiantKitchenEnv;
   private river: MotorbikeRiverEnv;
   private hemiLight: THREE.HemisphereLight;
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
+  private readonly cast=createStage();
+  private readonly storyVisibility=new Map<THREE.Object3D,boolean>();
+  private previousFov=42;
+
+  setStoryMode(active:boolean){
+    if(active===this.cast.group.visible)return;
+    if(active){
+      this.previousFov=this.camera.fov;
+      for(const obj of this.scene.children){
+        if(obj===this.cast.group||obj===this.camera||(obj as THREE.Light).isLight)continue;
+        this.storyVisibility.set(obj,obj.visible);
+        obj.visible=false;
+      }
+    }else{
+      for(const [obj,visible] of this.storyVisibility)obj.visible=visible;
+      this.storyVisibility.clear();
+      this.camera.fov=this.previousFov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.cast.group.visible=active;
+  }
+
+  syncStory(kind:StoryBeatKind,take:Take,time:number,dt:number,pulse:number,echo:number,calm:boolean){
+    this.cast.sample(kind,take,time,dt,this.camera,pulse,echo,calm);
+    this.pipeline.render(dt);
+  }
   private readonly homeAim = new THREE.Vector3();
+  private homeHandTimer = 0;
+  private readonly homeHandTarget = new THREE.Vector3();
+  private homeScooterTravel = 0;
+  private onDoorSwing?: () => void;
   private houseMode = false;
   /** Her little sister and Grandpa, as lights. They keep her company and are never part of a fight. */
-  private readonly lights = new TwoLights();
+  private readonly lights: TwoLights;
   /** Seconds in a new room of the dream in which they still walk in with her. */
   private lightsArrive = 0;
   private lightsClock = 0;
@@ -221,7 +259,9 @@ export class MoRenderer {
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
     lacquerMode: boolean,
+    lightSettings?: LightSettings,
   ) {
+    this.lights = new TwoLights(lightSettings);
     this.pipeline = pipeline;
     this.scene = scene;
     this.camera = camera;
@@ -592,6 +632,10 @@ export class MoRenderer {
     this.scene.add(this.street.group);
     this.classroom = new ClassroomEnv();
     this.scene.add(this.classroom.group);
+    this.market = new MarketEnv(this.classroom.solidMat, this.classroom.glowMat);
+    this.scene.add(this.market.group);
+    this.giantKitchen = new GiantKitchenEnv(this.classroom.solidMat, this.classroom.glowMat);
+    this.scene.add(this.giantKitchen.group);
     this.mirrorEnv = new MirrorStageEnv(this.classroom.solidMat, this.classroom.glowMat);
     this.scene.add(this.mirrorEnv.group);
     this.mirrorGirl = createMirrorGirlActor();
@@ -600,8 +644,10 @@ export class MoRenderer {
     this.river = new MotorbikeRiverEnv(false);
     this.scene.add(this.river.group);
     this.dreamOnlyObjects = this.scene.children.filter(
-      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.mirrorEnv.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
+      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.market.group && c !== this.giantKitchen.group && c !== this.mirrorEnv.group && c !== this.river.group && this.playerGroup !== c && c !== this.camera && !(c as THREE.Light).isLight,
     );
+    this.scene.add(this.cast.group);
+    this.cast.group.visible=false;
     this.scene.add(this.lights.group);
     this.materialCount += 1;
   }
@@ -612,6 +658,7 @@ export class MoRenderer {
     lacquerMode = true,
     onLost?: (message: string) => void,
     preferredTier: 'auto' | 'phone' | 'medium' | 'high' | 'ultra' = 'auto',
+    lightSettings?: LightSettings,
   ): Promise<MoRenderer> {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, Math.max(0.2, innerWidth / Math.max(1, innerHeight)), 0.5, 110);
@@ -658,7 +705,7 @@ export class MoRenderer {
       onLost,
     };
     const pipeline = await GamePipeline.create(scene, camera, opts);
-    const r = new MoRenderer(pipeline, scene, camera, lacquerMode);
+    const r = new MoRenderer(pipeline, scene, camera, lacquerMode, lightSettings);
     await r.prewarm();
     return r;
   }
@@ -723,6 +770,10 @@ export class MoRenderer {
     ], false);
     this.classroom.setVisible(true);
     this.classroom.sync(0, false);
+    this.market.setVisible(true);
+    this.market.sync(0);
+    this.giantKitchen.setVisible(true);
+    this.giantKitchen.sync(0);
     this.mirrorEnv.setVisible(true);
     this.mirrorEnv.sync(0, 1, false);
     this.river.setVisible(true);
@@ -730,6 +781,7 @@ export class MoRenderer {
       { id: 1, x: 0, z: -1, baseZ: -1, speed: 5, halfLen: 0.9, halfWidth: 0.4, partOffsetZ: 0, hitCooldown: 0 },
     ]);
     if (this.lacquer) this.lacquer.setPondVisible(true);
+    this.cast.group.visible=true;
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
@@ -738,6 +790,7 @@ export class MoRenderer {
       settleFrames: 1,
       awaitGpu: true,
     });
+    this.cast.group.visible=false;
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);
       this.pipeline.render(1 / 60);
@@ -748,6 +801,8 @@ export class MoRenderer {
     this.houseView.setVisible(false);
     this.street.setVisible(false);
     this.classroom.setVisible(false);
+    this.market.setVisible(false);
+    this.giantKitchen.setVisible(false);
     this.mirrorEnv.setVisible(false);
     this.river.setVisible(false);
 
@@ -819,6 +874,8 @@ export class MoRenderer {
       }
       this.street.setVisible(false);
       this.classroom.setVisible(false);
+      this.market.setVisible(false);
+      this.giantKitchen.setVisible(false);
       this.mirrorEnv.setVisible(false);
       this.river.setVisible(false);
       this.beatRing.visible = false;
@@ -844,15 +901,31 @@ export class MoRenderer {
   }
 
   /** Who is at home. Changes only from one day to the next. */
-  setHouseDay(day: number) {
-    this.houseView.family.setDay(day);
+  setHouseDay(day: number, schedule?: readonly HousePersonRow[]) {
+    this.talkShot = undefined;
+    this.houseSchedule = schedule;
+    this.houseView.family.setDay(day, schedule);
   }
 
   /** The conversation that the camera follows, or null. */
   setHouseTalk(person: HousePersonRow | null, line: TalkLine | null = null) {
-    this.houseTalk = person && line ? { person, line } : null;
+    this.houseTalk = person && line ? { person, line, seconds:0 } : null;
+    this.talkShot = undefined;
   }
-  private houseTalk: { person: HousePersonRow; line: TalkLine } | null = null;
+  private houseSchedule?: readonly HousePersonRow[];
+  private talkShot?: {x:number;z:number;aspect:number;view:ReturnType<typeof talkView>};
+  private houseTalk: { person: HousePersonRow; line: TalkLine; seconds:number } | null = null;
+
+  setDoorSwingCallback(fn: () => void) {
+    this.onDoorSwing = fn;
+  }
+
+  triggerHouseHand(move: Interaction, world: [number, number, number]) {
+    if (!this.ellaHome) return;
+    this.homeHandTarget.set(world[0], world[1], world[2]);
+    this.homeHandTimer = move === 'trace' ? 1.8 : move === 'hug' || move === 'toss' ? 1.25 : 0.95;
+    this.ellaHome.beginHand(move, this.homeHandTarget);
+  }
 
   syncHouse(
     x: number,
@@ -875,16 +948,24 @@ export class MoRenderer {
   ) {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
+    const nearWasher = Boolean(touchState && touchState.washerMode !== 'off' && floor === 'first' && Math.hypot(x - 1.38, z - 4.82) < 1.45);
+    const autoFocus = touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : nearWasher ? 'laundry_washer' : null;
     const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
-    const view = talk ? talkView(talk.person, x, z, this.camera.aspect) : null;
+    const aspect=this.camera.aspect;
+    if(talk&&(!this.talkShot||this.talkShot.x!==x||this.talkShot.z!==z||this.talkShot.aspect!==aspect)){
+      this.talkShot={x,z,aspect,view:talkView(talk.person,x,z,aspect,this.houseSchedule)};
+    }
+    const view=talk?this.talkShot?.view:null;
+    const mouth=talk?speech(talk.seconds+=dt,talk.line.text):0;
     const focus = view
       ? {
           floor, ellaX: x, ellaZ: z, lookX: view.look[0], lookY: view.look[1], lookZ: view.look[2],
           camX: view.camera[0], camY: view.camera[1], camZ: view.camera[2],
         }
-      : getHouseCameraFocus(focusItemId ?? (touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : null));
+      : getHouseCameraFocus(focusItemId ?? autoFocus);
     const inFocus = Boolean(focus && focus.floor === floor);
     const sitting = Boolean(touchState?.sittingOnBed && floor === 'upper' && !moving && !inFocus);
+    const riding = Boolean(touchState?.ridingScooter && floor === 'first' && !inFocus && !sitting);
     // When camera swings close to a back-facing object, Ella steps cleanly to the side so she never blocks it!
     const drawX = inFocus ? focus!.ellaX : sitting ? 10.22 : x;
     const drawZ = inFocus ? focus!.ellaZ : sitting ? 1.40 : z;
@@ -902,38 +983,55 @@ export class MoRenderer {
       this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? speed / (speed > 1.7 ? HOME_STRIDE.run : HOME_STRIDE.walk) : 0.3)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
-      if (talk) {
-        // She faces the person, and looks up at those who stand.
-        this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt);
-      } else if (sitting) {
-        this.ellaHome.applyMove('sit', this.idlePhase, dt);
-      } else if (lookOverride) {
-        const side = THREE.MathUtils.clamp((lookOverride[0] - drawX) * 0.65, -1, 1);
-        const height = THREE.MathUtils.clamp((lookOverride[1] - drawY) * 0.45, -0.3, 0.85);
-        this.ellaHome.applyLook('look', side, height, this.elapsedSec, dt);
-      } else if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
-        const tx = inFocus ? focus!.lookX : nearestX!;
-        const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
-        const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0;
-        this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
-      } else if (!moving) {
-        // With nothing else to look at, her eyes go after her sister.
-        const { shown, sister } = this.lights.motion;
-        const c = Math.cos(this.homeTurn), s = Math.sin(this.homeTurn);
-        const dx = sister.x - drawX, dz = sister.z - drawZ;
-        const front = dx * s + dz * c;
-        const see = shown > 0.9 && sister.mode !== 'hood' && front > -0.15;
-        this.ellaHome.applyLook(
-          'look',
-          see ? THREE.MathUtils.clamp((dx * c - dz * s) * 1.1, -0.8, 0.8) : 0,
-          see ? THREE.MathUtils.clamp((sister.y - drawY - 1.12) * 1.2, -0.25, 0.6) : 0,
-          this.elapsedSec, dt,
-        );
+      if (moving && this.homeHandTimer > 0 && !riding && this.ellaHome.handActive !== 'scooter') {
+        this.homeHandTimer = 0;
+        this.ellaHome.cancelHand();
+      }
+      if (riding) {
+        this.homeScooterTravel += speed * dt;
+        this.homeHandTarget.set(drawX + drawFX * 0.32, 0.78, drawZ + drawFZ * 0.32);
+        if (this.ellaHome.handActive !== 'scooter') this.ellaHome.beginHand('scooter', this.homeHandTarget);
+        this.ellaHome.stepHand(dt, this.homeHandTarget, this.homeScooterTravel);
+      } else if (this.homeHandTimer > 0 && this.ellaHome.handActive && !talk && !sitting) {
+        if (this.ellaHome.handActive === 'scooter') this.ellaHome.cancelHand();
+        this.homeHandTimer = Math.max(0, this.homeHandTimer - dt);
+        this.ellaHome.stepHand(dt, this.homeHandTarget);
+        if (this.homeHandTimer === 0) this.ellaHome.cancelHand();
       } else {
-        this.ellaHome.applyMove(speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
+        if (this.ellaHome.handActive) this.ellaHome.cancelHand();
+        if (talk) {
+          // She faces the person, and looks up at those who stand.
+          this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt, talk.line.who === 'ella' ? mouth : 0);
+        } else if (sitting) {
+          this.ellaHome.applyMove('sit', this.idlePhase, dt);
+        } else if (lookOverride) {
+          const side = THREE.MathUtils.clamp((lookOverride[0] - drawX) * 0.65, -1, 1);
+          const height = THREE.MathUtils.clamp((lookOverride[1] - drawY) * 0.45, -0.3, 0.85);
+          this.ellaHome.applyLook('look', side, height, this.elapsedSec, dt);
+        } else if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
+          const tx = inFocus ? focus!.lookX : nearestX!;
+          const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
+          const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0;
+          this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
+        } else if (!moving) {
+          // With nothing else to look at, her eyes go after her sister.
+          const { shown, sister } = this.lights.motion;
+          const c = Math.cos(this.homeTurn), s = Math.sin(this.homeTurn);
+          const dx = sister.x - drawX, dz = sister.z - drawZ;
+          const front = dx * s + dz * c;
+          const see = shown > 0.9 && sister.mode !== 'hood' && front > -0.15;
+          this.ellaHome.applyLook(
+            'look',
+            see ? THREE.MathUtils.clamp((dx * c - dz * s) * 1.1, -0.8, 0.8) : 0,
+            see ? THREE.MathUtils.clamp((sister.y - drawY - 1.12) * 1.2, -0.25, 0.6) : 0,
+            this.elapsedSec, dt,
+          );
+        } else {
+          this.ellaHome.applyMove(speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
+        }
       }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
-      this.ellaHome.lookUp(inFocus || sitting ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
+      this.ellaHome.lookUp(inFocus || sitting || riding || this.homeHandTimer > 0 ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
     }
     const camX = inFocus ? focus!.camX : x;
     const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : HOME_VIEW.up);
@@ -942,8 +1040,8 @@ export class MoRenderer {
     const lookY = inFocus ? focus!.lookY : y + HOME_VIEW.aim;
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
-    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk));
-    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line } : null);
+    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk), this.onDoorSwing);
+    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line, mouth } : null);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
     this.homeFloor = floor;
@@ -988,8 +1086,8 @@ export class MoRenderer {
 
   /** For checks: where they are and how much of them is there. */
   lightsStats() {
-    const { shown, star, sister } = this.lights.motion;
-    return { shown, star: { ...star }, sister: { ...sister }, triangles: this.lights.triangles };
+    const { shown, star, sister, settings } = this.lights.motion;
+    return { shown, sparks: settings.sparks, radius: settings.sister.ring, star: { ...star }, sister: { ...sister }, triangles: this.lights.triangles };
   }
 
   setCalm(v: boolean) {
@@ -1055,6 +1153,8 @@ export class MoRenderer {
     const isMirror = state.currentRoom === 'mirror_stage';
     const isStreet = state.currentRoom === 'lantern_street';
     const isClassroom = state.currentRoom === 'classroom';
+    const isMarket = state.currentRoom === 'morning_market';
+    const isGiantKitchen = state.currentRoom === 'giant_kitchen';
     const isRiver = state.currentRoom === 'motorbike_river';
     const isNewRoom = roomKey !== this.lastRoomKey;
     if (isNewRoom) {
@@ -1108,8 +1208,8 @@ export class MoRenderer {
           ? { height: 4.9 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.15 : 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
           : isMirror
             ? { height: 4.15 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.28 : 1.72, leadDist: 1.35, boundsPadX: 1.8, boundsPadZ: 2.0 }
-            : isStreet || isClassroom || isRiver
-            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom * phoneMul, offsetZ: (isRiver ? 10.2 : 9.6) * chorusZoom * phoneMul, lookY: isPhone ? 1.25 : isClassroom ? 1.78 : isRiver ? 1.5 : 1.82, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+            : isStreet || isClassroom || isMarket || isGiantKitchen || isRiver
+            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom * phoneMul, offsetZ: (isRiver ? 10.2 : 9.8) * chorusZoom * phoneMul, lookY: isPhone ? 1.28 : isClassroom ? 1.78 : isRiver ? 1.5 : isGiantKitchen ? 2.05 : 1.88, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
             : { height: 5.8 * chorusZoom * phoneMul, offsetZ: 6.9 * chorusZoom * phoneMul, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
       );
     }
@@ -1125,7 +1225,9 @@ export class MoRenderer {
     if (this.lacquer) {
       this.lacquer.setPondVisible(isPondRoom);
       this.lacquer.setReveal(this.revealTime / 1.25);
-      this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera);
+      const amplitude = this.calmMode ? 0.22 : 1;
+      this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera,
+        state.lightPulse * amplitude, state.drumPulse * amplitude);
     }
     // Expanding soft ripple rings around Ella's feet on the pond water (1 InstancedMesh draw!).
     let ripCount = 0;
@@ -1204,7 +1306,11 @@ export class MoRenderer {
           moveFrac = this.idlePhase;
         }
         this.ellaDream.group.scale.setScalar(ELLA_SCALE);
-        this.ellaDream.applyMove(moveName, moveFrac, dt, this.elapsedSec * 2);
+        this.ellaDream.applyMove(moveName, moveFrac, dt, state.songBeat);
+        // A small nod on authored accents without sliding the planted feet.
+        if (moveName === 'ready') {
+          this.ellaDream.actor.bones.head.rotation.x += state.motionPulse * (this.calmMode ? 0.012 : 0.057);
+        }
         // Apply the same gentle `lookUp` in Levels 1-5 when Ella faces the elevated camera.
         if (moveName !== 'beaten') {
           this.ellaDream.lookUp(THREE.MathUtils.clamp(state.facingZ * 1.4 - 0.35, 0, 1));
@@ -1614,9 +1720,11 @@ export class MoRenderer {
 
     this.street.setVisible(isStreet);
     this.classroom.setVisible(isClassroom);
+    this.market.setVisible(isMarket);
+    this.giantKitchen.setVisible(isGiantKitchen);
     this.mirrorEnv.setVisible(isMirror);
     this.river.setVisible(isRiver);
-    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isMirror && !isRiver;
+    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isMarket && !isGiantKitchen && !isMirror && !isRiver;
     if (isMirror) {
       const mirrorEnemy = state.enemies.find((e) => e.kind === 'mirror_girl');
       const mPhase = mirrorEnemy?.state === 'offer_hand' ? 3 : (mirrorEnemy?.phase ?? 1);
@@ -1624,6 +1732,17 @@ export class MoRenderer {
       this.rimLight.color.setHex(0xffdf96);
       this.rimLight.intensity = 1.52;
       this.mirrorEnv.sync(dt, mPhase, this.calmMode, state.px);
+    } else if (isMarket) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x16182c);
+      this.rimLight.color.setHex(0xffcf88);
+      this.rimLight.intensity = 1.48;
+      if (state.shakeMag > 0.08 || state.chorusTimer > 0) this.market.triggerAwningDrop(state.px, state.pz);
+      this.market.sync(dt);
+    } else if (isGiantKitchen) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x2d241e);
+      this.rimLight.color.setHex(0xffe0aa);
+      this.rimLight.intensity = 1.45;
+      this.giantKitchen.sync(dt);
     } else if (isStreet) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x0e1120);
       this.rimLight.color.setHex(0xffd896);
@@ -1631,7 +1750,7 @@ export class MoRenderer {
       if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
         this.street.gust(state.px, state.pz, state.chorusTimer > 0 ? 4.5 : 2.2);
       }
-      this.street.sync(dt, state.traps ?? [], this.calmMode);
+      this.street.sync(dt, state.traps ?? [], this.calmMode, state.lightPulse);
     } else if (isClassroom) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1c2f4c);
       this.rimLight.color.setHex(0xc8e4ff);
@@ -1646,7 +1765,7 @@ export class MoRenderer {
           }
         }
       }
-      this.classroom.sync(dt, this.calmMode);
+      this.classroom.sync(dt, this.calmMode, state.px, state.pz, state.dashTimer > 0);
     } else if (isRiver) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(this.river.grayMode ? 0x2a2d32 : 0x1c2438);
       // Warm golden rim on Ella straight from the oncoming motorbike headlights (0 shader recompiles!)
@@ -1657,6 +1776,17 @@ export class MoRenderer {
       this.rimLight.color.setHex(this.lacquerMode ? 0xbedaff : 0xffe0aa);
       this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
       this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
+    }
+    const mood = state.mood;
+    if (mood?.background && this.scene.background instanceof THREE.Color) this.scene.background.set(mood.background);
+    if (mood?.rim) this.rimLight.color.set(mood.rim);
+    if (mood?.key) this.keyLight.color.set(mood.key);
+    else this.keyLight.color.setHex(this.lacquerMode ? 0xfff0cc : 0xffffff);
+    if (mood?.ambient) this.hemiLight.color.set(mood.ambient);
+    else this.hemiLight.color.setHex(this.lacquerMode ? 0xfcf2dc : 0xf3f4f6);
+    if (this.scene.fog) {
+      if (mood?.fog) this.scene.fog.color.set(mood.fog);
+      else this.scene.fog.color.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
     }
     this.lightsInDream(dt, state, this.playerGroup.position.y);
     this.pipeline.render(dt);
@@ -1699,11 +1829,14 @@ export class MoRenderer {
 
   dispose(): void {
     this.edgeLayer?.remove();
+    this.cast.dispose();
     this.ellaDream?.dispose();
     this.ellaHome?.dispose();
     this.lacquer?.dispose();
     this.street.dispose();
     this.classroom.dispose();
+    this.market.dispose();
+    this.giantKitchen.dispose();
     this.mirrorEnv.dispose();
     this.mirrorGirl.dispose();
     this.river.dispose();

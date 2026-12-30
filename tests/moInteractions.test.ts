@@ -111,3 +111,47 @@ it('follows a moving handle, moves the prop and releases a throw', () => {
     actor.dispose();
   }
 });
+
+it.each(['bed', 'chair'] as const)('rests the thighs on the %s and bends both knees', (move) => {
+  const child = createChild('hoodie', false);
+  try {
+    const action = createInteractions(child);
+    const top = move === 'chair' ? 0.41 : 0.52;
+    const mark = new T.Vector3(0, top, move === 'chair' ? -0.16 : 0.245);
+    action.begin(move, mark);
+    action.sample(1.89);
+    for (const side of ['L', 'R'] as const) {
+      const hip = child.bones[`thigh${side}`].getWorldPosition(new T.Vector3());
+      const knee = child.bones[`shin${side}`].getWorldPosition(new T.Vector3());
+      const foot = child.bones[`foot${side}`].getWorldPosition(new T.Vector3());
+      expect(hip.z - mark.z).toBeLessThan(0);
+      expect(hip.y - top).toBeCloseTo(0.066, 2);
+      expect(Math.abs(hip.y - knee.y)).toBeLessThan(0.025);
+      expect(knee.z - mark.z).toBeGreaterThan(0.185);
+      expect(knee.y - foot.y).toBeGreaterThan(0.24);
+    }
+  } finally {
+    child.dispose();
+  }
+});
+
+it.each(['hoodie', 'dream'] as const)('settles the %s hair within half a second of bowing', (outfit) => {
+  const child = createChild(outfit, false);
+  try {
+    const action = createInteractions(child);
+    action.begin('crouch', new T.Vector3(0, 0.21, 0.245));
+    action.sample(0);
+    child.motion.reset();
+    for (let i = 0; i < 30; i++) {
+      action.sample(1.35 + i / 60);
+      child.motion.step(1 / 60);
+    }
+    if (outfit === 'hoodie') child.motion.reset(); // scrub directly onto the bowed pose
+    const start = child.bones.mane.getWorldPosition(new T.Vector3());
+    const end = child.bones.tip.getWorldPosition(new T.Vector3());
+    expect(start.y - end.y).toBeGreaterThan(0.24);
+    expect(Math.abs(start.z - end.z)).toBeLessThan(0.115);
+  } finally {
+    child.dispose();
+  }
+});

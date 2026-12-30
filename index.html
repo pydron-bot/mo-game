@@ -34,7 +34,7 @@
       user-select: none; -webkit-user-select: none; touch-action: none;
     }
     body.large-text { --scale: 1.24; }
-    button { touch-action: manipulation; }
+    button { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     #stage { position: fixed; inset: 0; }
     #stage canvas { display: block; width: 100vw; height: 100vh; }
 
@@ -173,7 +173,16 @@
       border-radius: 16px; overflow: hidden; border: 1.5px solid rgba(244, 196, 78, 0.35);
       box-shadow: 0 18px 50px rgba(0,0,0,0.7);
     }
-    .story-frame canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
+    .story-frame canvas { position: static !important; inset: auto !important; width: 100% !important; height: 100% !important; display: block; pointer-events:none; }
+    .story-frame { flex: none; width: min(760px,94vw,90vh); }
+    #storyScreen { overflow:auto; justify-content:safe center; }
+    @media (orientation:landscape) and (max-height:540px) {
+      #storyScreen.show { flex-direction:row;gap:14px; }
+      .story-frame { width:49vw;max-height:84vh;aspect-ratio:1.35 }
+      .story-copy { margin:0;max-height:100%;overflow:auto; }
+      #storyScreen .story-cap { font-size:1.2em; }
+      #storyScreen .story-sub { font-size:.88em; }
+    }
     .story-copy { max-width: 720px; text-align: center; margin-top: 14px; }
     .story-cap { font-family: var(--font-display); font-size: 1.75em; font-weight: 700; color: #ffeef5; margin: 0 0 6px; }
     .story-sub { margin: 0; color: #dfd4be; font-size: 0.98em; line-height: 1.48; }
@@ -315,7 +324,7 @@
 
   <!-- Playable Story & Close-Up Blurred-Home Memory -->
   <div id="storyScreen" role="dialog" aria-label="Story">
-    <div class="story-frame"><canvas id="storyCanvas"></canvas></div>
+    <div class="story-frame" aria-label="Story performance"></div>
     <div class="story-copy">
       <h2 class="story-cap" id="storyCap"></h2>
       <p class="story-sub" id="storySub"></p>

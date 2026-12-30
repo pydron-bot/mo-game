@@ -1,3 +1,4 @@
+import { campaign } from '../campaign';
 /**
  * The prototype gifts of Mơ (tales & both sides of her family) and pair synergies.
  * Includes all 14 rows from `docs/roadmap/mo.md` (owner update `2026-12-29 18:20 UTC`).
@@ -13,7 +14,7 @@ export interface GiftDef {
   readonly short: string;
 }
 
-export const MO_GIFTS: readonly GiftDef[] = [
+export const MO_GIFTS: readonly GiftDef[] = campaign?.data.gifts ?? [
   { id: 'twoAsOne', from: 'Hai Bà Trưng', name: 'Two as One', short: 'A shadow repeats every 3rd hit.' },
   { id: 'warDrum', from: 'Hai Bà Trưng', name: 'War Drum', short: 'Fast clears power up next hits.' },
   { id: 'turtleClaw', from: 'Kim Quy', name: "Turtle's Claw", short: 'Hat throws split into three.' },

@@ -1,3 +1,4 @@
+import { campaign, type LevelLayout } from '../campaign';
 /**
  * The 8 dream rooms of Mơ (5 chosen per night from the seed) + the Mirror Girl boss room.
  * Uses pure-data piece assembly (`./pieces.ts`) for Job 207 a so the pond is `44 × 28 m` (4–6 of 10 pieces)
@@ -61,6 +62,10 @@ export const ROOM_DEFS: Record<RoomKind, RoomDef> = {
   mirror_stage: { id: 'mirror_stage', label: 'The Mirror', subtitle: 'Con Nhà Người Ta', fight: true },
 };
 
+for (const level of campaign?.data.levels ?? []) {
+  ROOM_DEFS[level.id] = { ...ROOM_DEFS[level.id], label: level.label, subtitle: level.subtitle };
+}
+
 /** Select 5 distinct rooms from the 8 (safe teaching room first; >= 3 fight rooms; mirror_stage at end). */
 export function generateRoomOrder(rng: SeededRng): RoomKind[] {
   const openerPool = rng.shuffle<RoomKind>(['water_puppet_stage', 'lantern_street', 'classroom']);
@@ -77,6 +82,6 @@ export function generateRoomOrder(rng: SeededRng): RoomKind[] {
   return chosen;
 }
 
-export function buildRoomLayout(kind: RoomKind, rng: SeededRng): AssembledRoom {
-  return assembleRoomFromPieces(kind, rng);
+export function buildRoomLayout(kind: RoomKind, rng: SeededRng, layout?: LevelLayout): AssembledRoom {
+  return assembleRoomFromPieces(kind, rng, layout);
 }

@@ -708,7 +708,11 @@ export class LanternStreetEnv {
     }
   }
 
-  sync(dt: number, traps: readonly StreetTrap[], calm: boolean) {
+  sync(dt: number, traps: readonly StreetTrap[], calm: boolean, light = 0) {
+    const pulse = light * (calm ? 0.22 : 1);
+    this.poolMat.opacity = 0.72 + pulse * 0.28;
+    const bulb = this.lanternBulbIM.material as THREE.MeshBasicNodeMaterial;
+    bulb.color.setHex(0xffa64d).multiplyScalar(0.86 + pulse * 0.62);
     this.elapsed += dt;
     this.uTime.value = this.elapsed;
 

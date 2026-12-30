@@ -138,18 +138,25 @@ export function fabric(
   const matrix = new T.Matrix4(),
     a = new T.Vector3(),
     t = new T.Vector3(),
+    gravity = new T.Vector3(),
     down = new T.Vector3(0, -1, 0);
-  const rotate = (joint: T.Object3D, start: number, end: number) => {
+  const rotate = (joint: T.Object3D, start: number, end: number, reset: boolean) => {
     matrix.copy(joint.parent!.matrixWorld).invert();
     a.fromArray(guide.pos, (start * cols + 1) * 3).applyMatrix4(matrix);
     t.fromArray(guide.pos, (end * cols + 1) * 3)
       .applyMatrix4(matrix)
       .sub(a);
     if (t.lengthSq() < 1e-8) return;
+    // A scrub resets the simulated strip in head space. The loose lengths
+    // start under the hairline in world space, even in a deep bow.
+    t.normalize();
+    gravity.copy(down).transformDirection(matrix);
+    if (reset) t.lerp(gravity, 0.95);
+    else t.lerp(gravity, 0.72 * (1 - T.MathUtils.smoothstep(t.dot(gravity), 0.12, 0.94)));
     joint.quaternion.setFromUnitVectors(down, t.normalize());
     joint.updateMatrixWorld(true);
   };
-  function sync() {
+  function sync(reset = false) {
     // Simulated geometry already includes the character's transform.
     flare?.sync();
     for (const mesh of cloth) {
@@ -180,9 +187,9 @@ export function fabric(
       vertex.needsUpdate = true;
       mesh.geometry.computeVertexNormals();
     }
-    rotate(b.mane, 0, 3);
-    rotate(b.plait, 3, 6);
-    rotate(b.tip, 6, 9);
+    rotate(b.mane, 0, 3, reset);
+    rotate(b.plait, 3, 6, reset);
+    rotate(b.tip, 6, 9, reset);
   }
   return {
     cloth,
@@ -190,7 +197,7 @@ export function fabric(
     reset() {
       group.updateMatrixWorld(true);
       sim.reset();
-      sync();
+      sync(true);
     },
     step(dt: number, windX = 0, windY = 0, windZ = 0, timeScale = 1) {
       group.updateMatrixWorld(true);

@@ -4,3 +4,4 @@ engine/
 .engine-source/
 *.log
 .DS_Store
+.ship-*/

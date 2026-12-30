@@ -1,3 +1,8 @@
+import { editTake } from './take-editor';
+import type { StoryBeatDef } from '../shell/story';
+import { HOUSE_PEOPLE } from '../house/family';
+import { familyEditor } from './family-editor';
+import { familyKind, checkFamily, type FamilyDoc } from './family';
 import { OPENING_STORY_BEATS } from '../shell/story';
 import { storyKind } from './scenes';
 import {
@@ -8,7 +13,8 @@ import {
   type GameProject,
 } from 'fresnel-engine/experimental';
 import { choices, collection } from './collections';
-import { MO_DOC_KINDS, type MoProjectBundle } from '../schema';
+import { cuePanel } from './cues';
+import { MO_DOC_KINDS, type LevelDoc, type MoProjectBundle } from '../schema';
 import { moKinds, archive, saveDoc, importGame, putGame, gameData } from './project';
 
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector)!;
@@ -18,6 +24,7 @@ const status = $('[role=status]'),
   form = $<HTMLFormElement>('form'),
   kind = $<HTMLSelectElement>('#kind'),
   doc = $<HTMLSelectElement>('#doc');
+let visit: (() => number) | undefined;
 let bundle: MoProjectBundle;
 let project: GameProject,
   id = '',
@@ -64,6 +71,8 @@ function action(title: string, handler: () => void, disabled = false) {
 }
 function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
   const items = Object.entries(source);
+  if (!path && kind.value === MO_DOC_KINDS.level)
+    parent.append(cuePanel(source as unknown as LevelDoc, changed));
   const list = Array.isArray(source) ? source : undefined;
   const group = list && collection(path, bundle);
   const redraw = (index: number) => {
@@ -115,6 +124,9 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
     parent.append(buttons);
   }
   if (!path && kind.value === storyKind) {
+    editTake(parent, source as unknown as StoryBeatDef, changed);
+    const takeKey = items.findIndex(([k]) => k === 'take');
+    if (takeKey >= 0) items.splice(takeKey, 1);
     for (const key of ['lineId', 'rhythm', 'ellaReply'])
       if (!Object.hasOwn(source, key)) items.push([key, key === 'rhythm' ? false : '']);
   }
@@ -124,6 +136,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
     items.sort(([a], [b]) => keys.indexOf(a) - keys.indexOf(b));
   }
   for (const [key, v] of items) {
+    if (!path && key === 'musicCues') continue;
     const title = Array.isArray(source) ? String(Number(key) + 1) : label(key);
     if (v && typeof v === 'object') {
       const child = v as Record<string, unknown>;
@@ -213,7 +226,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
   }
 }
 function known(kind: string) {
-  return kind === storyKind || Object.values<string>(MO_DOC_KINDS).includes(kind);
+  return kind === familyKind || kind === storyKind || Object.values<string>(MO_DOC_KINDS).includes(kind);
 }
 function choose(next: string) {
   if (dirty && !confirm('Discard unsaved edits?')) {
@@ -223,7 +236,7 @@ function choose(next: string) {
   void run(() => display(next));
 }
 function entries() {
-  const keys = [...Object.values<string>(MO_DOC_KINDS), storyKind];
+  const keys = [...Object.values<string>(MO_DOC_KINDS), storyKind, familyKind];
   return Object.entries(project.manifest.documents)
     .filter(([, d]) => known(d.kind))
     .sort(([, a], [, b]) => keys.indexOf(a.kind) - keys.indexOf(b.kind) || a.name.localeCompare(b.name));
@@ -234,6 +247,7 @@ function fillLists() {
   doc.replaceChildren();
   $('#library').replaceChildren();
   for (const k of new Set(entries().map(([, e]) => e.kind))) kind.add(new Option(moKinds.label(k), k));
+  $('#add-family').hidden = entries().some(([, d]) => d.kind === familyKind);
   $('#opening').hidden = entries().some(([, d]) => d.kind === storyKind);
   kind.value = current.kind;
   for (const [key, d] of entries()) {
@@ -256,7 +270,16 @@ async function display(next: string) {
   fillLists();
   $('h1').textContent = project.manifest.documents[id].name;
   form.replaceChildren();
-  draw(form, value);
+  visit = undefined;
+  if (kind.value === familyKind)
+    visit = familyEditor(
+      form,
+      value as unknown as FamilyDoc,
+      bundle.words,
+      changed,
+      last + '/' + project.manifest.id + '/visit',
+    );
+  else draw(form, value);
   note('Saved on this device');
 }
 async function save() {
@@ -283,6 +306,26 @@ async function open(p: GameProject) {
   await display(documents.find(([key]) => key === prev)?.[0] ?? entry?.[0] ?? documents[0][0]);
   $<HTMLButtonElement>('#play').disabled = false;
 }
+$('#add-family').onclick = () =>
+  run(async () => {
+    await save();
+    const family: FamilyDoc = { version: 1, rows: structuredClone([...HOUSE_PEOPLE]) };
+    for (const row of family.rows)
+      for (const line of [...row.lines, row.again]) {
+        if (
+          line.learn &&
+          !bundle.words.learnWords.some(
+            (w) => w.id === line.learn && line.text.toLowerCase().includes(w.vi.toLowerCase()),
+          )
+        )
+          delete line.learn;
+      }
+    checkFamily(family, bundle.words);
+    await project.commit('Add family', async (d) => {
+      await d.add(familyKind, 'Family at home', family);
+    });
+    await display(entries().find(([, m]) => m.kind === familyKind)![0]);
+  });
 $('#opening').onclick = () =>
   run(async () => {
     await save();
@@ -323,6 +366,7 @@ $('#play').onclick = () =>
     await save();
     const query = new URLSearchParams({ project: project.manifest.id, doc: id });
     if (location.search.includes('webgl')) query.set('webgl', '1');
+    if (visit) query.set('visit', String(visit()));
     location.assign('./play.html?' + query);
   });
 window.onbeforeunload = (e) => {

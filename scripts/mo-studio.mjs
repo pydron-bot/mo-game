@@ -39,7 +39,7 @@ try {
   console.log(await page.locator('[role=status]').textContent());
   await shot('desk');
   assert.equal(await page.locator('h1').textContent(), 'Moon Pond');
-  assert.equal(await page.locator('#kind option').count(), 7);
+  assert.equal(await page.locator('#kind option').count(), 8);
   const waves = page
     .locator('summary')
     .filter({ hasText: /^Waves/ })
@@ -145,9 +145,22 @@ try {
   await select('mo-scene');
   await page.locator('#doc').selectOption({ index: 2 });
   await page.waitForFunction(() => !document.querySelector('main').inert);
+  await page.getByLabel('Look at').selectOption('partner');
+  await page.getByRole('button', { name: 'Insert after', exact: true }).tap();
+  await page.getByLabel('Gesture', { exact: true }).selectOption('smile');
+  await shot('performance-keys');
   await page.getByLabel('Caption', { exact: true }).fill('Listen first');
   await page.tap('#play');
   await page.waitForSelector('#spoon');
+  assert.equal(await page.locator('canvas.take').getAttribute('data-backend'), backend);
+  await page.locator('#seek-take').fill('5.1');
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
+  );
+  const gap = await page.locator('canvas.take').getAttribute('data-palm-gap');
+  assert.ok(gap && Number(gap) < 0.018);
+  await shot('palms');
+  await page.locator('#seek-take').fill('0.2');
   assert.equal(await page.locator('#stage h1').textContent(), 'Listen first');
   for (let i = 0; i < 3; i++) await page.tap('#spoon');
   assert.match(await page.locator('#translation').textContent(), /_____/);
@@ -156,8 +169,72 @@ try {
   await shot('memory');
   await page.tap('#next');
   await page.waitForFunction(() => document.querySelector('#stage h1')?.textContent === 'Bedtime.');
+  await page.tap('header a');
+  await page.waitForURL('**/index.html*');
+  await page.waitForSelector('#kind option', { state: 'attached' });
+  await select('mo-family');
+  await page.setViewportSize({ width: 390, height: 756 });
+  await page.waitForSelector('.family canvas');
+  const visit = page.getByLabel('Visit', { exact: true });
+  assert.equal(await visit.locator('option').count(), 10);
+  const lights = page.locator('.two-lights');
+  await lights.locator(':scope > summary').tap();
+  await lights.getByText('Pearl', { exact: true }).tap();
+  const sparks = page.getByLabel('Sparks', { exact: true });
+  await sparks.fill('0');
+  await lights.getByText('Reset lights').tap();
+  assert.equal(await sparks.inputValue(), '22');
+  await sparks.fill('8');
+  await page.getByLabel('Circle radius (m)').fill('0.74');
+  await lights.scrollIntoViewIfNeeded();
+  await shot('two-lights');
+  await lights.locator(':scope > summary').tap();
+  const plan = page.locator('.family canvas');
+  await plan.scrollIntoViewIfNeeded();
+  await shot('family');
+  const pos = await plan.boundingBox();
+  await plan.tap({ position: { x: pos.width / 2, y: 2 } });
+  await page.waitForSelector('.family .error');
+  const x = page.getByLabel('X · m'),
+    z = page.getByLabel('Z · m');
+  const initialX = Number(await x.inputValue()),
+    initialZ = Number(await z.inputValue());
+  await plan.tap({ position: { x: ((initialX + 0.1) * pos.width) / 12.4, y: (initialZ * pos.height) / 12.4 } });
+  assert.notEqual(Number(await x.inputValue()), initialX);
+  await page.getByLabel('Line 1 text').fill('A new greeting');
+  await page.getByLabel('Everyday move').selectOption('laugh');
+  await page.tap('#play');
+  await page.waitForURL('**/play.html*');
+  await page.waitForSelector('footer.rehearsal #hit:enabled', { timeout: 65000 });
+  assert.equal(await page.locator('header output').getAttribute('data-backend'), backend);
+  assert.match(await page.locator('#note').textContent(), /A new greeting/);
+  await shot('visit');
+  await page.getByRole('button', { name: 'Evening' }).tap();
+  await page.waitForFunction(() => document.querySelector('header output').value === 'Two lights');
+  await page.waitForSelector('header output[data-lights="0.74,8"]');
+  await shot('evening');
+  await page.getByRole('button', { name: 'Resume visit' }).tap();
+  assert.match(await page.locator('#note').textContent(), /A new greeting/);
+  for (let i = 0; i < 3; i++) await page.tap('#hit');
+  await page.waitForSelector('#note small');
+  await shot('visit-word');
+  await page.tap('#hit');
+  assert.equal(await page.locator('output').textContent(), 'Return');
+  await page.tap('#dash');
+  assert.match(await page.locator('#note').textContent(), /A new greeting/);
+  await page.tap('header a');
+  await page.waitForURL('**/index.html*');
+  assert.equal(await page.getByLabel('Everyday move').inputValue(), 'laugh');
+  assert.equal(await sparks.inputValue(), '8');
+  assert.equal(await page.getByLabel('Circle radius (m)').inputValue(), '0.74');
+  await visit.selectOption('5');
+  await page.setViewportSize({ width: 1150, height: 750 });
+  await shot('family-wide');
+  await page.tap('#play');
+  await page.waitForSelector('footer.rehearsal #hit:enabled', { timeout: 65000 });
+  await shot('visit-upstairs');
   assert.deepEqual(errors, []);
-  console.log('Seven kinds, save, undo, redo, export, import, words and Play');
+  console.log('Eight kinds, family rehearsal, save, undo, redo, export, import, words and Play');
 } finally {
   await browser?.close();
   await server.close();
