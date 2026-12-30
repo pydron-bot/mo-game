@@ -40,13 +40,13 @@ export function carry(adult: Adult, baby: Younger, time: number) {
     const seatDepth =
       adult.who === 'grandma'
         ? baby.close
-          ? 0.066
-          : 0.064
+          ? 0.0715
+          : 0.0688
         : baby.close
           ? adult.who === 'dad'
-            ? 0.0623
-            : 0.062
-          : 0.0585;
+            ? 0.0681
+            : 0.0679
+          : 0.0641;
     const target = seat
       .clone()
       .add(new V(0.113 * s, -seatDepth - 0.032 * scale, -0.026).applyQuaternion(rotation));

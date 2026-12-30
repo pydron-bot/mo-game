@@ -34,7 +34,7 @@ for (const age of ['baby', 'toddler'] as const)
       console.log(age, close, a.stats, box.min.y, box.max.y);
       expect(box.min.y).toBeCloseTo(0, 3);
       expect(box.max.y).toBeCloseTo(sizes[age].height / 1000, 2);
-      expect(a.stats.triangles).toBeLessThanOrEqual(close ? 20000 : 9000);
+      expect(a.stats.triangles).toBeLessThanOrEqual(close ? 24000 : 9000);
       expect(a.bones.head.getWorldPosition(new T.Vector3()).z).toBeCloseTo(
         a.bones.upperArmL.getWorldPosition(new T.Vector3()).z,
         4,

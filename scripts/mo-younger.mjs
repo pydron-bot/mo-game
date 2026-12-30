@@ -64,7 +64,7 @@ try {
   const { backend, stats } = await page.evaluate(() => window.younger);
   console.log(backend, stats);
   assert.equal(backend, gl ? 'WebGL 2' : 'WebGPU');
-  for (const s of stats) assert.ok(s.triangles <= (phone ? 9000 : 20000));
+  for (const s of stats) assert.ok(s.triangles <= (phone ? 9000 : 24000));
   await save('baby');
   await page.selectOption('#age', 'toddler');
   await save('toddler');

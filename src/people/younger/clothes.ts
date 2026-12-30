@@ -21,19 +21,39 @@ export function clothes(age: Age, close: boolean) {
     [y + 16, 40, 40, 0, 2],
     [d.chin + 32, baby ? 38 : 33, 36],
   ]);
+  // From the side: the belly in front and, on the baby, a round seat behind.
+  // The toddler's shirt puffs out over a snug band.
   g.loft(
     body,
     shirt,
-    [
-      [baby ? h - 48 : h + 10, 50, 51],
-      [baby ? h - 28 : h + 19, r - 10, 79],
-      [h + 43, r, 86, 0, 6],
-      [h + 88, r - 7, 79, 0, 5],
-      [y - 30, r - 14, 65],
-      [y - 4, d.arm + 3, 59],
-      [y + 9, d.arm - 10, 54],
-      [y + 17, 48, 48],
-    ],
+    baby
+      ? [
+          [h - 52, 0, 0, 0, -8],
+          [h - 46, r - 38, 46, 0, -9],
+          [h - 32, r - 15, 66, 0, -9],
+          [h - 12, r - 4, 79, 0, -7],
+          [h + 16, r, 87, 0, -4],
+          [h + 54, r, 88, 0, 0],
+          [h + 92, r - 6, 81, 0, 5],
+          [h + 130, r - 13, 72, 0, 7],
+          [y - 18, d.arm + 7, 62, 0, 4],
+          [y + 4, d.arm - 4, 56],
+          [y + 17, 50, 50],
+          [y + 24, 46, 46],
+        ]
+      : [
+          [h + 12, 50, 51],
+          [h + 24, r - 16, 72, 0, 4],
+          [h + 38, r - 7, 80, 0, 4],
+          [h + 52, r + 3, 92, 0, 5],
+          [h + 70, r + 4, 95, 0, 5],
+          [h + 112, r - 4, 88, 0, 6],
+          [h + 156, r - 11, 77, 0, 7],
+          [y - 30, r - 15, 67, 0, 4],
+          [y - 4, d.arm + 3, 59],
+          [y + 9, d.arm - 10, 54],
+          [y + 17, 48, 48],
+        ],
     12,
   );
   // A soft round neckband, lower in front.
@@ -52,17 +72,19 @@ export function clothes(age: Age, close: boolean) {
     (u, _v, _i, j) => {
       const a = u * 2 * Math.PI,
         [out, up] = band[j];
-      return [(49 + out) * Math.sin(a), y + (baby ? 24 : 17) + up - 9 * Math.cos(a), (48 + out) * Math.cos(a) + 3];
+      return [(49 + out) * Math.sin(a), y + (baby ? 21 : 17) + up - 9 * Math.cos(a), (48 + out) * Math.cos(a) + 3];
     },
     true,
   );
-  g.loft('hips', pants, [
-    [h - 55, 25, 42],
-    [h - 38, r - 19, 72],
-    [h - 4, r, 82],
-    [h + 31, r - 7, 76],
-    [h + 33, 34, 46],
-  ]);
+  if (!baby)
+    g.loft('hips', pants, [
+      [h - 62, 25, 46, 0, -6],
+      [h - 48, r - 24, 60, 0, -6],
+      [h - 20, r - 6, 73, 0, -3],
+      [h + 8, r - 3, 77],
+      [h + 31, r - 10, 73],
+      [h + 33, 34, 46],
+    ]);
   g.ink = undefined;
   if (baby) {
     for (const x of [-6, 6])
@@ -71,11 +93,12 @@ export function clothes(age: Age, close: boolean) {
         rib,
         [
           [x, y + 5, 56],
-          [x, y - 31, 64],
-          [x, h + 87, 85],
-          [x, h + 41, 93],
-          [x, h - 5, 83],
-          [x, h - 37, 72],
+          [x, y - 24, 68],
+          [x, h + 130, 79],
+          [x, h + 92, 86],
+          [x, h + 54, 88],
+          [x, h + 16, 83],
+          [x, h - 18, 69],
         ],
         1.3,
       );
@@ -85,10 +108,10 @@ export function clothes(age: Age, close: boolean) {
       body,
       rib,
       [
-        [h + 6, r - 8, 83],
-        [h + 10, r, 88],
-        [h + 33, r - 1, 92],
-        [h + 36, r - 4, 87],
+        [h + 6, r - 11, 79, 0, 1],
+        [h + 10, r - 5, 85, 0, 1],
+        [h + 34, r - 4, 87, 0, 1],
+        [h + 39, r - 8, 83, 0, 2],
       ],
       12,
     );
@@ -98,8 +121,8 @@ export function clothes(age: Age, close: boolean) {
         body,
         0xa52b49,
         [
-          [r * Math.sin(t), h + 11, 88 * Math.cos(t)],
-          [r * Math.sin(t), h + 32, 92 * Math.cos(t)],
+          [(r - 5) * Math.sin(t), h + 11, 85 * Math.cos(t) + 1],
+          [(r - 4) * Math.sin(t), h + 33, 87 * Math.cos(t) + 1],
         ],
         1,
       );
@@ -158,13 +181,13 @@ export function clothes(age: Age, close: boolean) {
       leg,
       pants,
       [
-        [a - 12, 30, 35, x],
-        [a + 26, 43, 46, x],
-        [k - 25, d.leg - 10, 49, x],
-        [k + 8, d.leg - 6, 52, x, 4],
-        [k + 44, d.leg - 3, 54, x],
-        [h - 36, d.leg, 61, x],
-        [h + 8, d.leg - 3, 68, x],
+        [a - 12, 30, 35, x, -4],
+        [a + 26, 43, 47, x, -7],
+        [k - 25, d.leg - 10, 50, x, -8],
+        [k + 8, d.leg - 6, 54, x, -5],
+        [k + 44, d.leg - 3, 57, x, -7],
+        [h - 36, d.leg, 62, x, -6],
+        [h + 8, d.leg - 3, 68, x, -4],
         [h + 27, 26, 42, x],
       ],
       10,
@@ -186,10 +209,10 @@ export function clothes(age: Age, close: boolean) {
       );
     } else {
       g.loft(`shin${side}`, 0x232027, [
-        [a + 20, 46, 50, x],
-        [a + 24, 52, 53, x],
-        [a + 50, 52, 53, x],
-        [a + 54, 48, 51, x],
+        [a + 20, 46, 51, x, -7],
+        [a + 24, 52, 56, x, -7],
+        [a + 50, 52, 56, x, -8],
+        [a + 54, 48, 53, x, -8],
       ]);
       g.loft(
         foot,
@@ -215,9 +238,11 @@ export function clothes(age: Age, close: boolean) {
         ],
         10,
       );
+      // A rubber toe cap.
+      oval(g, foot, 0xffe7c7, [x, 25, 74], [40, 22, 30], close ? 14 : 8, close ? 7 : 5);
       g.ink = undefined;
       for (let i = 0; i < 3; i++) {
-        const p: Point = [x, 45 + i * 9, 86 - i * 12];
+        const p: Point = [x, 50 + i * 9, 74 - i * 12];
         g.stroke(foot, 0xffe7c7, [[x - 22, p[1], p[2] - 7], p, [x + 22, p[1], p[2] - 7]], 4);
       }
     }
