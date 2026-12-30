@@ -8,6 +8,7 @@ import { MO_DT } from '../rules/sim';
 import { EMPTY_INPUT } from '../rules/types';
 import { MO_DOC_KINDS } from '../schema';
 import { moKinds, gameData } from './project';
+import { MO_NIGHT_MOOD } from '../audio';
 import { listen, projectTrack } from './music';
 import { previewGame, previewLevel } from './preview';
 
@@ -53,7 +54,7 @@ async function start() {
   view.setTitleMode(false);
   status.dataset.backend = view.pipeline.info.backendName;
   const score = await projectTrack(project, previewLevel(data, entry.kind, doc.id).musicId);
-  if (score) listen(document.querySelector('footer')!, score);
+  const musicTick = listen(document.querySelector('footer')!, score ?? MO_NIGHT_MOOD, sim);
   const piece = entry.kind === MO_DOC_KINDS.piece ? data.pieces.find((p) => p.id === doc.id) : undefined;
   const art = piece
     ? await startArt(project, piece, view, (text) => {
@@ -106,6 +107,7 @@ async function start() {
       input.attackPressed = input.dashPressed = input.throwPressed = false;
       remain -= MO_DT;
     }
+    musicTick();
     const box = view.sync(sim.state, sim.tuning, dt);
     sim.setViewBounds(box.minX, box.maxX, box.minZ, box.maxZ);
     const effects = art?.step(dt, { x: sim.state.px, z: sim.state.pz });

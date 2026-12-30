@@ -289,3 +289,46 @@ button:disabled {
   color: #142827;
   background: var(--green);
 }
+
+.cues {
+  min-width: 0;
+  max-width: 100%;
+  padding-bottom: 0;
+}
+.cues nav {
+  padding: 10px 12px 0;
+  align-items: end;
+}
+.cues input { width: 5.5em; }
+.cues p { color: #afc4c5; margin: 12px; font-size: 0.88rem; }
+.cues [aria-pressed="true"] { background: #3a4663; color: #e8deff; }
+.cue-grid {
+  display: grid;
+  grid-template-columns: 5em repeat(16, minmax(44px,1fr));
+  gap: 3px;
+  overflow-x: auto;
+  padding: 0 0 12px;
+  align-items: stretch;
+  overscroll-behavior-x: contain;
+  scroll-padding-left: 5.4em;
+}
+.cue-grid strong, .cue-grid span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
+}
+.cue-grid strong {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  color: #d7e5e8;
+  font-size: 0.89rem;
+}
+.cue-grid span { color: #a0b2b7; font-variant-numeric: tabular-nums; }
+.cue-grid button { color: #8ea4aa; border-radius: 6px; }
+.cue-grid button[data-weight="1"] { color: var(--green); background: #22433e; }
+.cue-grid button[data-weight="2"] { color: #142926; background: var(--green); }
+.cue-grid .now { box-shadow: inset 0 -4px #ffce87; }
+.cue-grid span.now { background: #ffce87; color: #132128; }
+.cue-grid span:nth-child(4n+2) { font-weight: bold; }

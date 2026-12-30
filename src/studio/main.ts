@@ -8,7 +8,8 @@ import {
   type GameProject,
 } from 'fresnel-engine/experimental';
 import { choices, collection } from './collections';
-import { MO_DOC_KINDS, type MoProjectBundle } from '../schema';
+import { cuePanel } from './cues';
+import { MO_DOC_KINDS, type LevelDoc, type MoProjectBundle } from '../schema';
 import { moKinds, archive, saveDoc, importGame, putGame, gameData } from './project';
 
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector)!;
@@ -64,6 +65,8 @@ function action(title: string, handler: () => void, disabled = false) {
 }
 function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
   const items = Object.entries(source);
+  if (!path && kind.value === MO_DOC_KINDS.level)
+    parent.append(cuePanel(source as unknown as LevelDoc, changed));
   const list = Array.isArray(source) ? source : undefined;
   const group = list && collection(path, bundle);
   const redraw = (index: number) => {
@@ -124,6 +127,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
     items.sort(([a], [b]) => keys.indexOf(a) - keys.indexOf(b));
   }
   for (const [key, v] of items) {
+    if (!path && key === 'musicCues') continue;
     const title = Array.isArray(source) ? String(Number(key) + 1) : label(key);
     if (v && typeof v === 'object') {
       const child = v as Record<string, unknown>;
