@@ -19,6 +19,9 @@ export interface InkPatch {
 export class Pattern {
   private patches: InkPatch[] = [];
   ink?: InkPatch['role'];
+  part = '';
+  private parts: string[] = [];
+  readonly marks: Record<string, Point> = {};
   readonly points: number[] = [];
   private colors: number[] = [];
   readonly uv: number[] = [];
@@ -49,6 +52,7 @@ export class Pattern {
     for (let j = 0; j <= rows; j++) {
       for (let i = 0; i < stride; i++) {
         const p = at(i / cols, j / rows, i, j);
+        this.parts.push(this.part);
         this.uv.push(i / cols, 1 - j / rows);
         const [a, b, t] = typeof binding === 'string' ? ([binding, binding, 0] as const) : binding(p);
         this.points.push(p[0] * 0.001, p[1] * 0.001, p[2] * 0.001);
@@ -124,6 +128,8 @@ export class Pattern {
     g.setIndex(this.hull.concat(this.triangles));
     g.userData.hull = this.hull.length;
     g.userData.patches = this.patches;
+    g.userData.parts = this.parts;
+    g.userData.marks = this.marks;
     g.computeVertexNormals();
     return g;
   }

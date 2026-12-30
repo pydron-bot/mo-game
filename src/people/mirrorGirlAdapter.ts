@@ -121,6 +121,7 @@ export function createMirrorGirlActor(): MirrorGirlActorHandle {
     },
     setCamera(camera) {
       actor.group.userData.activeCamera = camera;
+      if (camera && actor.faceCamera) actor.faceCamera(camera);
     },
     dispose() {
       actor.dispose();

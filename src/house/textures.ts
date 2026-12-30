@@ -39,72 +39,53 @@ function finalizeRepeatTex(canvas: HTMLCanvasElement, repeatX: number, repeatY: 
   return tex;
 }
 
-/** Honey-oak wood plank floor texture (world-scaled repeating boards with seams & faint grain). */
-export function createWoodFloorTexture(): THREE.Texture {
-  if (typeof document === 'undefined') return makeHeadlessFallback();
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
-  const ctx = c.getContext('2d')!;
-  const rows = 8;
-  const rh = c.height / rows;
-  const tones = ['#c8a274', '#be9668', '#cfa97c', '#b78e60', '#c69f70'];
-  for (let r = 0; r < rows; r++) {
-    const offset = ((r * 97) % 128);
-    const cols = 2;
-    const cw = c.width / cols;
-    for (let k = -1; k <= cols; k++) {
-      const x = k * cw + offset;
-      ctx.fillStyle = tones[(r * 3 + k + 5) % tones.length];
-      ctx.fillRect(x, r * rh, cw, rh);
-      // Faint horizontal grain streaks
-      ctx.fillStyle = 'rgba(110,72,38,0.08)';
-      for (let g = 0; g < 4; g++) {
-        ctx.fillRect(x, r * rh + 4 + g * 7, cw, 1.5);
-      }
-      // Subtle board bevel seam + butt joint
-      ctx.fillStyle = 'rgba(84,56,30,0.28)';
-      ctx.fillRect(x, r * rh, cw, 2);
-      ctx.fillRect(x, r * rh, 2, rh);
-    }
-  }
-  return finalizeRepeatTex(c, 0.55, 0.55);
-}
-
-/** Soft woven oatmeal-cream carpet texture for upstairs bedrooms, hall & stairs. */
+/** Soft woven short beige carpet texture for carpet rooms & stairs (`docs/house.json`). */
 export function createCarpetTexture(): THREE.Texture {
   if (typeof document === 'undefined') return makeHeadlessFallback();
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#e5dac8';
+  ctx.fillStyle = '#e2d6c3';
   ctx.fillRect(0, 0, 128, 128);
   let seed = 42;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let i = 0; i < 650; i++) {
     const x = Math.floor(rnd() * 128);
     const y = Math.floor(rnd() * 128);
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(182,164,140,0.22)' : 'rgba(255,250,242,0.25)';
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(182,164,140,0.20)' : 'rgba(255,250,242,0.22)';
     ctx.fillRect(x, y, 3, 2);
   }
-  ctx.fillStyle = 'rgba(170,152,130,0.09)';
+  ctx.fillStyle = 'rgba(170,152,130,0.08)';
   for (let y = 0; y < 128; y += 8) ctx.fillRect(0, y, 128, 1);
-  return finalizeRepeatTex(c, 0.8, 0.8);
+  return finalizeRepeatTex(c, 0.85, 0.85);
 }
 
-/** Warm cream-gray stone tile grid for kitchen, laundry & bathrooms. */
+/**
+ * Flat, smooth laminate flooring printed with a gray-brown square stone tile pattern and pale lines
+ * (`docs/house.md`: zero grooves, zero bumps, zero raised edges, soft low shine — used for `floor: "tile"`).
+ */
 export function createTileFloorTexture(): THREE.Texture {
   if (typeof document === 'undefined') return makeHeadlessFallback();
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#cbc3b7';
+  ctx.fillStyle = '#c8c2b9';
   ctx.fillRect(0, 0, 256, 256);
   const step = 64;
+  const tones = ['#a79f96', '#b0a89f', '#a19990', '#aca49b'];
+  let seed = 17;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-    ctx.fillStyle = (x + y) % 2 === 0 ? '#d8d0c4' : '#cfc7bb';
-    ctx.fillRect(x * step + 2, y * step + 2, step - 4, step - 4);
+    ctx.fillStyle = tones[(x + y * 2) % tones.length];
+    ctx.fillRect(x * step, y * step, step, step);
+    // Faint printed mineral variation (smooth & flat — no bevel or recess!)
+    for (let k = 0; k < 28; k++) {
+      ctx.fillStyle = rnd() > 0.5 ? 'rgba(235,230,222,0.11)' : 'rgba(92,86,80,0.09)';
+      ctx.fillRect(x * step + rnd() * (step - 8), y * step + rnd() * (step - 8), 6 + rnd() * 8, 4 + rnd() * 6);
+    }
   }
-  ctx.fillStyle = 'rgba(110,104,96,0.34)';
+  // Thin pale printed lines separating squares
+  ctx.fillStyle = 'rgba(226,221,214,0.72)';
   for (let i = 0; i <= 4; i++) {
     ctx.fillRect(0, i * step, 256, 2);
     ctx.fillRect(i * step, 0, 2, 256);
@@ -134,23 +115,94 @@ export function createStoneCounterTexture(): THREE.Texture {
   return finalizeRepeatTex(c, 1.4, 1.4);
 }
 
-/** Winter sage grass lawn with subtle frost blades visible through the bay window & patio door. */
+/** Pale frosted winter lawn texture (never dark summer green!). */
 export function createWinterLawnTexture(): THREE.Texture {
   if (typeof document === 'undefined') return makeHeadlessFallback();
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#5c7258';
+  ctx.fillStyle = '#9aa89c';
   ctx.fillRect(0, 0, 256, 256);
   let seed = 77;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let i = 0; i < 1200; i++) {
     const x = rnd() * 256, y = rnd() * 256;
     const pick = rnd();
-    ctx.fillStyle = pick < 0.14 ? 'rgba(220,232,238,0.45)' : pick < 0.55 ? 'rgba(72,96,66,0.55)' : 'rgba(108,132,92,0.48)';
-    ctx.fillRect(x, y, 2, 6);
+    ctx.fillStyle = pick < 0.36 ? 'rgba(232,238,242,0.52)' : pick < 0.72 ? 'rgba(128,144,128,0.44)' : 'rgba(164,178,162,0.42)';
+    ctx.fillRect(x, y, 2, 5);
   }
   return finalizeRepeatTex(c, 18.0, 15.0);
+}
+
+/** Invented serene evening lake painting (no people!) for the large black frame on the smooth red dining wall. */
+export function createEveningLakePaintingTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 384; c.height = 224;
+  const ctx = c.getContext('2d')!;
+  // Twilight sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, 128);
+  sky.addColorStop(0, '#182442');
+  sky.addColorStop(0.55, '#465878');
+  sky.addColorStop(0.85, '#c48c84');
+  sky.addColorStop(1, '#f0c49a');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 384, 128);
+  // Soft pale moon & glow
+  const mg = ctx.createRadialGradient(272, 46, 4, 272, 46, 42);
+  mg.addColorStop(0, 'rgba(255,248,224,0.95)');
+  mg.addColorStop(1, 'rgba(255,248,224,0)');
+  ctx.fillStyle = mg; ctx.fillRect(210, 0, 124, 100);
+  ctx.fillStyle = '#fff8e0';
+  ctx.beginPath(); ctx.arc(272, 46, 13, 0, Math.PI * 2); ctx.fill();
+  // Distant misty ridge
+  ctx.fillStyle = '#33425c';
+  ctx.beginPath(); ctx.moveTo(0, 126);
+  ctx.quadraticCurveTo(80, 92, 170, 114);
+  ctx.quadraticCurveTo(255, 86, 384, 118);
+  ctx.lineTo(384, 128); ctx.lineTo(0, 128); ctx.closePath(); ctx.fill();
+  // Dark silhouetted pines along shoreline
+  ctx.fillStyle = '#1b2632';
+  for (let i = 0; i < 18; i++) {
+    const px = i * 22 + ((i % 3) * 4);
+    const ph = 18 + ((i * 19) % 24);
+    ctx.beginPath(); ctx.moveTo(px - 8, 128); ctx.lineTo(px, 128 - ph); ctx.lineTo(px + 8, 128); ctx.closePath(); ctx.fill();
+  }
+  // Calm glassy evening lake with reflected moon & sunset streaks
+  const lake = ctx.createLinearGradient(0, 128, 0, 224);
+  lake.addColorStop(0, '#c89b8e');
+  lake.addColorStop(0.28, '#4e607c');
+  lake.addColorStop(1, '#1a2840');
+  ctx.fillStyle = lake;
+  ctx.fillRect(0, 128, 384, 96);
+  ctx.fillStyle = 'rgba(255,240,204,0.45)';
+  for (let r = 0; r < 10; r++) {
+    const ry = 136 + r * 8;
+    const rw = 26 + r * 4;
+    ctx.fillRect(272 - rw * 0.5 + Math.sin(r * 1.7) * 5, ry, rw, 2.5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Soft radial warm glow pool painted under lamps & fireplace (warms surrounding floor/walls with zero extra lights!). */
+export function createWarmGlowPoolTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,208,128,0.68)');
+  g.addColorStop(0.45, 'rgba(255,180,96,0.28)');
+  g.addColorStop(1, 'rgba(255,168,72,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /** Winter sky backdrop texture switching cleanly between pale morning & cozy starry evening. */

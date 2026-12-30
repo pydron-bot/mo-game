@@ -791,15 +791,17 @@ export class MoRenderer {
     this.houseView.setTimeOfDay(mode);
     if (!this.houseMode) return;
     if (mode === 'evening') {
-      this.scene.background = new THREE.Color(0x162038);
-      this.hemiLight.color.setHex(0x9ab8e8);
-      this.hemiLight.groundColor.setHex(0x644a34);
-      this.hemiLight.intensity = 0.86;
-      this.keyLight.color.setHex(0xb0ccf4);
-      this.keyLight.intensity = 1.18;
-      this.keyLight.position.set(2.5, 10.5, -5.5);
-      this.rimLight.color.setHex(0xffbe68);
-      this.rimLight.intensity = 1.72;
+      // Cohesive evening twilight balance: one calm wall tone across all wall normals (no tan vs. blue split!).
+      // Local warm glow pools around the fireplace & lamps provide cozy interior warmth (`HouseView.glowPoolMat`).
+      this.scene.background = new THREE.Color(0x1a253b);
+      this.hemiLight.color.setHex(0xb4c4dc);
+      this.hemiLight.groundColor.setHex(0x88725c);
+      this.hemiLight.intensity = 1.28;
+      this.keyLight.color.setHex(0xc8d4e6);
+      this.keyLight.intensity = 0.92;
+      this.keyLight.position.set(1.5, 16.0, -1.5);
+      this.rimLight.color.setHex(0xead8c0);
+      this.rimLight.intensity = 0.48;
     } else {
       this.scene.background = new THREE.Color(0xe6edf4);
       this.hemiLight.color.setHex(0xfffaf2);

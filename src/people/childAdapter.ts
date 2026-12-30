@@ -402,9 +402,9 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       }
     },
     setCamera(camera) {
-      // Ready for Studio's upcoming angle-aware head revision (receives active camera every frame).
       activeCamera = camera;
       actor.group.userData.activeCamera = activeCamera;
+      if (camera && actor.faceCamera) actor.faceCamera(camera);
     },
     lookUp(amount) {
       const b = actor.bones;

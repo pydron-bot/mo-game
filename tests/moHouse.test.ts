@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, WINTER_LIST_ITEMS } from '../src/house/data';
+import { resolveHouseFloorKind } from '../src/house/renderer';
 import {
   FIRST_COLLIDERS,
   ScooterLapTracker,
@@ -86,5 +89,20 @@ describe('Job 214 measured house & Job 215 Vietnamese words', () => {
     expect(canOpenWordDoor('mo', new Set(['dep', 'mo']))).toBe(true);
     expect(wordsDueForDay(1, new Set(['dep'])).some((w) => w.id === 'den')).toBe(true);
     expect(pictureDictionaryEntries(new Set(['dep'])).find((w) => w.id === 'dep')?.learned).toBe(true);
+  });
+
+  it('maps every room floor strictly to docs/house.json with zero wood floor surfaces remaining', () => {
+    for (const room of [...HOUSE_DATA.first.rooms, ...HOUSE_DATA.upper.rooms]) {
+      const kind = resolveHouseFloorKind(room.floor);
+      if (room.floor === 'void') {
+        expect(kind).toBeNull();
+      } else {
+        expect(kind).toBe(room.floor);
+      }
+    }
+    const rendererSrc = readFileSync(resolve('src/house/renderer.ts'), 'utf8');
+    const texturesSrc = readFileSync(resolve('src/house/textures.ts'), 'utf8');
+    expect(rendererSrc).not.toMatch(/WOOD_ROOMS|createWoodFloorTexture|house-wood-/);
+    expect(texturesSrc).not.toMatch(/createWoodFloorTexture/);
   });
 });

@@ -15,20 +15,29 @@ import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId,
 import { faceDir, normalizeFaces } from './faces';
 import {
   createCarpetTexture,
+  createEveningLakePaintingTexture,
   createFridgeMagnetsTexture,
   createGeckoTvTexture,
   createSkyBackdropTexture,
   createStoneCounterTexture,
   createTileFloorTexture,
+  createWarmGlowPoolTexture,
   createWinterLawnTexture,
-  createWoodFloorTexture,
 } from './textures';
 
-const WOOD_ROOMS = new Set(['living', 'dining', 'hall', 'backhall', 'table']);
+/** Maps every room's `floor` field in `docs/house.json` strictly to its surface (zero wood floors anywhere!). */
+export function resolveHouseFloorKind(roomFloor: string): 'carpet' | 'tile' | 'concrete' | 'closet' | null {
+  if (roomFloor === 'carpet') return 'carpet';
+  if (roomFloor === 'tile') return 'tile';
+  if (roomFloor === 'concrete') return 'concrete';
+  if (roomFloor === 'closet') return 'closet';
+  return null;
+}
+
 const FLOOR_COLORS: Record<string, string> = {
-  carpet: '#e5dac8',
-  tile: '#d6cfc4',
-  closet: '#d8cbb8',
+  carpet: '#e2d6c3',
+  tile: '#a9a198',
+  closet: '#dcd0bd',
   concrete: '#c6c2bc',
 };
 
@@ -103,9 +112,11 @@ function finalizeBatch(batch: GeoBatch, material: THREE.Material, name: string):
 interface FoldingWall {
   mesh: THREE.Mesh;
   mat: THREE.MeshLambertNodeMaterial;
-  z: number;
+  z0: number;
+  z1: number;
   x0: number;
   x1: number;
+  isHoriz: boolean;
   floor: HouseFloorId;
   curOpacity: number;
 }
@@ -349,10 +360,61 @@ function pushThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch: GeoBatch, t
     if (face) pushFacePanel(batch, t, opp[face], 0, t.base + 0.72, (face === 'left' || face === 'right' ? sz : sx) * 0.86, 0.56, 0.06, t.color, -0.02);
     return;
   }
-  if (name.includes('long table') || name.includes('family table')) {
+  if (name.includes('long table')) {
+    // Silvery-white tablecloth draped softly over the edges, silver turned legs, 6 gray cushioned high-backed chairs & ring lamp!
+    pushBox(batch, cx, t.top - 0.03, cz, sx + 0.08, 0.06, sz + 0.08, '#eef0f3');
+    // Subtle overhanging cloth drape skirts on all four edges
+    pushBox(batch, cx, t.top - 0.14, cz - sz * 0.5 - 0.03, sx + 0.08, 0.20, 0.025, '#e2e5ea');
+    pushBox(batch, cx, t.top - 0.14, cz + sz * 0.5 + 0.03, sx + 0.08, 0.20, 0.025, '#e2e5ea');
+    pushBox(batch, cx - sx * 0.5 - 0.03, t.top - 0.14, cz, 0.025, 0.20, sz + 0.08, '#e6e9ee');
+    pushBox(batch, cx + sx * 0.5 + 0.03, t.top - 0.14, cz, 0.025, 0.20, sz + 0.08, '#e6e9ee');
+    // Four silver turned legs (`CylinderGeometry` profiles)
+    for (const lx of [-0.40, 0.40]) for (const lz of [-0.40, 0.40]) {
+      const xL = cx + lx * sx;
+      const zL = cz + lz * sz;
+      const shaft = new THREE.CylinderGeometry(0.032, 0.026, h - 0.08, 10);
+      _m.makeTranslation(xL, (t.base + t.top - 0.08) * 0.5, zL);
+      pushGeo(batch, shaft, '#c8cfd6', _m);
+      const knob = new THREE.SphereGeometry(0.048, 8, 6);
+      _m.makeTranslation(xL, t.base + (h - 0.08) * 0.56, zL);
+      pushGeo(batch, knob, '#d6dde4', _m);
+    }
+    // Six gray cushioned high-backed chairs (3 west, 3 east facing the table!)
+    const longZ = sz >= sx;
+    for (let i = 0; i < 3; i++) {
+      for (const side of [-1, 1]) {
+        const u = (i - 1) * (longZ ? sz * 0.30 : sx * 0.30);
+        const chx = longZ ? cx + side * (sx * 0.5 + 0.26) : cx + u;
+        const chz = longZ ? cz + u : cz + side * (sz * 0.5 + 0.26);
+        // Cushioned seat
+        pushBox(batch, chx, t.base + 0.45, chz, 0.42, 0.08, 0.42, '#8b8f94');
+        // Slim dark legs
+        for (const ox of [-0.17, 0.17]) for (const oz of [-0.17, 0.17]) {
+          pushBox(batch, chx + ox, t.base + 0.21, chz + oz, 0.04, 0.42, 0.04, '#565a60');
+        }
+        // High cushioned gray backrest facing inward
+        const bx = longZ ? chx + side * 0.18 : chx;
+        const bz = longZ ? chz : chz + side * 0.18;
+        pushBox(batch, bx, t.base + 0.78, bz, longZ ? 0.07 : 0.42, 0.60, longZ ? 0.42 : 0.07, '#7e8389');
+      }
+    }
+    // Round chandelier / lamp of thin metal rings suspended above the table!
+    for (const [rRing, yRing] of [[0.46, 2.08], [0.30, 1.98], [0.16, 1.90]] as const) {
+      const ring = new THREE.TorusGeometry(rRing, 0.014, 6, 24);
+      _q.setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+      _m.compose(_p.set(cx, yRing, cz), _q, _s);
+      pushGeo(glowBatch, ring, '#e8d8b0', _m);
+    }
+    _q.identity();
+    const rod = new THREE.CylinderGeometry(0.01, 0.01, 0.55, 6);
+    _m.makeTranslation(cx, 2.34, cz);
+    pushGeo(batch, rod, '#b8bec6', _m);
+    return;
+  }
+  if (name.includes('family table')) {
     pushBox(batch, cx, t.top - 0.04, cz, sx, 0.08, sz, t.color);
     for (const lx of [-0.42, 0.42]) for (const lz of [-0.42, 0.42]) {
-      pushBox(batch, cx + lx * sx, (t.base + t.top - 0.08) * 0.5, cz + lz * sz, 0.075, h - 0.08, 0.075, name.includes('family') ? '#5c3424' : '#dedbd2');
+      pushBox(batch, cx + lx * sx, (t.base + t.top - 0.08) * 0.5, cz + lz * sz, 0.075, h - 0.08, 0.075, '#5c3424');
     }
     return;
   }
@@ -528,7 +590,6 @@ function buildFloorMesh(
   data: HouseFloorData,
   mats: {
     solid: THREE.Material;
-    wood: THREE.Material;
     carpet: THREE.Material;
     tile: THREE.Material;
     stone: THREE.Material;
@@ -542,7 +603,6 @@ function buildFloorMesh(
   const group = new THREE.Group();
   group.name = `house-floor-${floor}`;
   const staticBatch = newBatch();
-  const woodBatch = newBatch();
   const carpetBatch = newBatch();
   const tileBatch = newBatch();
   const stoneBatch = newBatch();
@@ -553,21 +613,19 @@ function buildFloorMesh(
   const th = HOUSE_DATA.wall;
   const doorH = HOUSE_DATA.doorHeight;
 
-  // Room floors strictly from measured outlines (`docs/house.json`) mapped to rich repeating textures!
+  // Room floors strictly match `r.floor` in `docs/house.json` (`carpet`, `tile`, `concrete`, `closet`). Zero wood floors!
   for (const r of data.rooms) {
-    const col = FLOOR_COLORS[r.floor];
-    if (!col) continue;
+    const kind = resolveHouseFloorKind(r.floor);
+    if (!kind) continue;
     const shape = new THREE.Shape(r.outline.map((p) => new THREE.Vector2(p[0], -p[1])));
     const sGeo = new THREE.ShapeGeometry(shape);
     sGeo.rotateX(-Math.PI / 2);
-    if (floor === 'first' && WOOD_ROOMS.has(r.id)) {
-      pushGeo(woodBatch, sGeo, '#ffffff');
-    } else if (r.floor === 'carpet' || r.floor === 'closet') {
+    if (kind === 'carpet') {
       pushGeo(carpetBatch, sGeo, '#ffffff');
-    } else if (r.floor === 'tile') {
+    } else if (kind === 'tile') {
       pushGeo(tileBatch, sGeo, '#ffffff');
     } else {
-      pushGeo(staticBatch, sGeo, col);
+      pushGeo(staticBatch, sGeo, FLOOR_COLORS[kind]);
     }
     if (r.accent) {
       const xs = r.outline.map((p) => p[0]);
@@ -577,20 +635,9 @@ function buildFloorMesh(
       const maxZ = Math.max(...zs);
       const midZ = (minZ + maxZ) * 0.5;
       const spanZ = Math.max(0.2, maxZ - minZ - 0.14);
-      // Red dining accent wall broken up with crisp white baseboard, chair rail, crown & recessed frames!
+      // Smooth painted accent wall with a crisp low white baseboard (NO panels, chair rails, or crowns!).
       pushBox(staticBatch, maxX - 0.095, ceil * 0.5, midZ, 0.025, ceil - 0.04, spanZ, r.accent.color);
-      pushBox(staticBatch, maxX - 0.112, 0.09, midZ, 0.022, 0.18, spanZ, '#f6f2ea');
-      pushBox(staticBatch, maxX - 0.112, 0.96, midZ, 0.024, 0.055, spanZ, '#f6f2ea');
-      pushBox(staticBatch, maxX - 0.112, ceil - 0.08, midZ, 0.026, 0.08, spanZ, '#f6f2ea');
-      const panels = 4;
-      const shadeLo = new THREE.Color(r.accent.color).offsetHSL(0, 0, -0.07).getStyle();
-      const shadeHi = new THREE.Color(r.accent.color).offsetHSL(0, 0, -0.04).getStyle();
-      for (let i = 0; i < panels; i++) {
-        const pz = minZ + 0.07 + ((i + 0.5) / panels) * spanZ;
-        const pw = spanZ / panels - 0.18;
-        pushBox(staticBatch, maxX - 0.112, 0.52, pz, 0.018, 0.62, Math.max(0.12, pw), shadeLo);
-        pushBox(staticBatch, maxX - 0.112, 1.72, pz, 0.018, 1.15, Math.max(0.12, pw), shadeHi);
-      }
+      pushBox(staticBatch, maxX - 0.112, 0.06, midZ, 0.022, 0.12, spanZ, '#f2eee8');
     }
   }
 
@@ -602,7 +649,11 @@ function buildFloorMesh(
     if (len < 0.01) continue;
     const rot = -Math.atan2(qz - pz, qx - px);
     const isHoriz = Math.abs(qz - pz) < 0.05;
-    const wallBatch = isHoriz ? newBatch() : staticBatch;
+    const isVert = Math.abs(qx - px) < 0.05;
+    // Fade interior/south horizontal AND vertical partition walls cleanly if between camera & Ella (never cut hollow!).
+    const isExteriorNorth = isHoriz && Math.min(pz, qz) < 0.4;
+    const canFade = (isHoriz && !isExteriorNorth) || (isVert && Math.min(px, qx) > 0.4 && Math.max(px, qx) < 12.2);
+    const wallBatch = canFade ? newBatch() : staticBatch;
     const wallGlass = glassBatch;
     const wCol = '#f6f4ef';
     const isFrontEntryWall = floor === 'first' && w.openings.some((o) => o.kind === 'sidelight');
@@ -694,7 +745,7 @@ function buildFloorMesh(
       put(at, len, 0.11, ceil, wCol);
     }
 
-    if (isHoriz && wallBatch.idx.length > 0) {
+    if (canFade && wallBatch.idx.length > 0) {
       const mat = new THREE.MeshLambertNodeMaterial({
         vertexColors: true,
         side: THREE.FrontSide,
@@ -707,9 +758,11 @@ function buildFloorMesh(
       foldList.push({
         mesh: m,
         mat,
-        z: (pz + qz) * 0.5,
+        z0: Math.min(pz, qz),
+        z1: Math.max(pz, qz),
         x0: Math.min(px, qx),
         x1: Math.max(px, qx),
+        isHoriz,
         floor,
         curOpacity: 1,
       });
@@ -854,7 +907,6 @@ function buildFloorMesh(
   }
 
   group.add(finalizeBatch(staticBatch, mats.solid, `house-static-${floor}`));
-  if (woodBatch.idx.length > 0) group.add(finalizeBatch(woodBatch, mats.wood, `house-wood-${floor}`));
   if (carpetBatch.idx.length > 0) group.add(finalizeBatch(carpetBatch, mats.carpet, `house-carpet-${floor}`));
   if (tileBatch.idx.length > 0) group.add(finalizeBatch(tileBatch, mats.tile, `house-tile-${floor}`));
   if (stoneBatch.idx.length > 0) group.add(finalizeBatch(stoneBatch, mats.stone, `house-stone-${floor}`));
@@ -885,7 +937,6 @@ export class HouseView {
   private readonly viewOpen = uniform(0);
   private readonly dimVeils: RoomDimVeil[] = [];
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
-  private readonly woodMat: THREE.MeshLambertNodeMaterial;
   private readonly carpetMat: THREE.MeshLambertNodeMaterial;
   private readonly tileMat: THREE.MeshLambertNodeMaterial;
   private readonly stoneMat: THREE.MeshLambertNodeMaterial;
@@ -893,8 +944,10 @@ export class HouseView {
   private readonly glowMat: THREE.MeshBasicNodeMaterial;
   private readonly glassMat: THREE.MeshBasicNodeMaterial;
   private readonly dimMat: THREE.MeshBasicNodeMaterial;
+  private readonly glowPoolMat: THREE.MeshBasicNodeMaterial;
+  private readonly lakeTex: THREE.Texture;
+  private readonly glowPoolTex: THREE.Texture;
   private readonly skyTex: ReturnType<typeof createSkyBackdropTexture>;
-  private readonly woodTex: THREE.Texture;
   private readonly carpetTex: THREE.Texture;
   private readonly tileTex: THREE.Texture;
   private readonly stoneTex: THREE.Texture;
@@ -912,17 +965,17 @@ export class HouseView {
     this.group.name = 'mo-measured-house';
     this.group.visible = false;
 
-    this.woodTex = createWoodFloorTexture();
     this.carpetTex = createCarpetTexture();
     this.tileTex = createTileFloorTexture();
     this.stoneTex = createStoneCounterTexture();
     this.lawnTex = createWinterLawnTexture();
+    this.lakeTex = createEveningLakePaintingTexture();
+    this.glowPoolTex = createWarmGlowPoolTexture();
     this.skyTex = createSkyBackdropTexture();
 
     // Zero polygonOffset stippling — clean geometric separations eliminate corner shimmer!
     // Whole walls & occluders fade cleanly to 0 instead of hollow maskNode slicing (`401b1d14`).
     this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
-    this.woodMat = new THREE.MeshLambertNodeMaterial({ map: this.woodTex, side: THREE.FrontSide });
     this.carpetMat = new THREE.MeshLambertNodeMaterial({ map: this.carpetTex, side: THREE.FrontSide });
     this.tileMat = new THREE.MeshLambertNodeMaterial({ map: this.tileTex, side: THREE.FrontSide });
     this.stoneMat = new THREE.MeshLambertNodeMaterial({ map: this.stoneTex, side: THREE.FrontSide });
@@ -930,10 +983,10 @@ export class HouseView {
     this.glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
     this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
     this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x262e3e, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
+    this.glowPoolMat = new THREE.MeshBasicNodeMaterial({ map: this.glowPoolTex, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
 
     const mats = {
       solid: this.solidMat,
-      wood: this.woodMat,
       carpet: this.carpetMat,
       tile: this.tileMat,
       stone: this.stoneMat,
@@ -947,6 +1000,42 @@ export class HouseView {
     this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls, this.occluders);
     this.upperGroup.visible = false;
     this.group.add(this.firstGroup, this.upperGroup);
+
+    // One large black-framed evening lake painting (no people!) hung on the smooth red dining wall.
+    const diningRoom = HOUSE_DATA.first.rooms.find((r) => r.id === 'dining');
+    if (diningRoom) {
+      const maxX = Math.max(...diningRoom.outline.map((p) => p[0]));
+      const minZ = Math.min(...diningRoom.outline.map((p) => p[1]));
+      const maxZ = Math.max(...diningRoom.outline.map((p) => p[1]));
+      const artZ = minZ + (maxZ - minZ) * 0.34;
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 1.08, 1.78),
+        new THREE.MeshLambertNodeMaterial({ color: 0x1a181c }),
+      );
+      frame.position.set(maxX - 0.135, 1.56, artZ);
+      const art = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.62, 0.94),
+        new THREE.MeshBasicNodeMaterial({ map: this.lakeTex }),
+      );
+      art.position.set(maxX - 0.168, 1.56, artZ);
+      art.rotation.y = -Math.PI / 2;
+      this.firstGroup.add(frame, art);
+    }
+
+    // Soft warm glow pools around the living room fireplace & two bay-window lamps (warm what is around them in Evening!).
+    const fp = HOUSE_DATA.first.things.find((th) => th.name.includes('fireplace'));
+    if (fp) {
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.0), this.glowPoolMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(fp.max[0] + 0.95, 0.024, (fp.min[1] + fp.max[1]) * 0.5);
+      this.firstGroup.add(pool);
+    }
+    for (const lp of HOUSE_DATA.first.things.filter((th) => th.name.startsWith('lamp '))) {
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), this.glowPoolMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set((lp.min[0] + lp.max[0]) * 0.5, 0.024, (lp.min[1] + lp.max[1]) * 0.5 + 0.35);
+      this.firstGroup.add(pool);
+    }
 
     // Tiny `depthWrite:false` transparent Lambert probe inside camera frustum so WebGPU prewarm compiles the faded-wall pipeline (`compiledAfterStart = 0`).
     const fadeProbe = new THREE.Mesh(
@@ -1043,9 +1132,10 @@ export class HouseView {
     this.timeOfDay = mode;
     this.skyTex.draw(mode);
     this.dimMat.color.setHex(mode === 'evening' ? 0x0e1424 : 0x262e3e);
-    this.dimMat.opacity = mode === 'evening' ? 0.46 : 0.34;
+    this.dimMat.opacity = mode === 'evening' ? 0.44 : 0.32;
     this.glassMat.color.setHex(mode === 'evening' ? 0x9abbe4 : 0xffffff);
     this.glassMat.opacity = mode === 'evening' ? 0.42 : 0.30;
+    this.glowPoolMat.opacity = mode === 'evening' ? 0.78 : 0.16;
   }
 
   getTimeOfDay(): 'morning' | 'evening' {
@@ -1077,13 +1167,22 @@ export class HouseView {
       v.mesh.visible = !inside;
     }
 
-    // Softly fade horizontal walls sitting between camera and Ella (no sharp fixed-height wedges!).
+    // Softly fade horizontal & vertical partition walls sitting strictly between camera and Ella (zero stray posts!).
     const minCZ = Math.min(ellaZ, camZ);
     const maxCZ = Math.max(ellaZ, camZ);
     for (const fw of this.foldWalls) {
       if (fw.floor !== floor) continue;
-      const inSpan = ellaX > fw.x0 - 1.2 && ellaX < fw.x1 + 1.2;
-      const shouldFade = inSpan && fw.z > minCZ + 0.15 && fw.z < maxCZ - 0.15;
+      let shouldFade = false;
+      if (fw.isHoriz) {
+        const zMid = (fw.z0 + fw.z1) * 0.5;
+        const inSpan = ellaX > fw.x0 - 1.2 && ellaX < fw.x1 + 1.2;
+        shouldFade = inSpan && zMid > minCZ + 0.15 && zMid < maxCZ - 0.15;
+      } else {
+        const xMid = (fw.x0 + fw.x1) * 0.5;
+        const nearX = Math.abs(xMid - ellaX) < 1.8;
+        const inZ = fw.z1 > minCZ + 0.3 && fw.z0 < maxCZ - 0.15 && fw.z1 > ellaZ + 0.15;
+        shouldFade = nearX && inZ;
+      }
       const target = shouldFade ? 0.0 : 1.0;
       fw.curOpacity += (target - fw.curOpacity) * (dt === 0 ? 1 : Math.min(1, dt * 10));
       fw.mat.opacity = fw.curOpacity;
@@ -1158,7 +1257,6 @@ export class HouseView {
       }
     });
     this.solidMat.dispose();
-    this.woodMat.dispose();
     this.carpetMat.dispose();
     this.tileMat.dispose();
     this.stoneMat.dispose();
@@ -1166,13 +1264,15 @@ export class HouseView {
     this.glowMat.dispose();
     this.glassMat.dispose();
     this.dimMat.dispose();
+    this.glowPoolMat.dispose();
     for (const fw of this.foldWalls) fw.mat.dispose();
     for (const oc of this.occluders) oc.mat.dispose();
-    this.woodTex.dispose();
     this.carpetTex.dispose();
     this.tileTex.dispose();
     this.stoneTex.dispose();
     this.lawnTex.dispose();
+    this.lakeTex.dispose();
+    this.glowPoolTex.dispose();
     this.skyTex.texture.dispose();
     this.fridgeMagTex.texture.dispose();
     this.geckoTvTex.texture.dispose();

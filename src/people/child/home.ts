@@ -145,7 +145,7 @@ function sneakers(g: Pattern) {
   }
 }
 export function hoodie(g: Pattern) {
-  const rose = 0xee4d82,
+  const rose = 0xe8507c,
     berry = 0xad2b56,
     navy = 0x244987;
   legs(g, 0x26242b, 'jeans');
@@ -283,7 +283,7 @@ export function hoodie(g: Pattern) {
       const swell = r * Math.sin(theta);
       return [
         s * (71 + swell) * Math.sin(a),
-        901 + 56 * Math.sin(u * Math.PI * 0.74) + r * Math.cos(theta),
+        898 + 41 * Math.sin(u * Math.PI * 0.74) + r * Math.cos(theta),
         (80 + swell) * Math.cos(a) - 5,
       ];
     };
