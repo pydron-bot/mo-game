@@ -1,5 +1,15 @@
 # Changes
 
+## 0.14.1 · 2026-12-30 · A quieter, lighter house, and a new direction
+
+- **The dreams will be stories, not fights.** [The new plan](docs/dreams.md). The fights are still in this version until the first new dream is ready.
+- **Only the rooms one can see are drawn**, so the house costs less.
+- **Sounds at home come from their place** and are muffled behind a wall.
+- The fish tanks have real glass and swimming fish, snow falls outside the windows, and the fire flickers.
+- Ella's hair swings a little when she runs, stops and turns.
+- The title screen shows the version, top right.
+- Falling asleep for the first time no longer hitches, and the dream waits until she has arrived.
+
 ## 0.14.0 · 2026-12-30 · Falling asleep, and joy in the fights
 
 - **Falling asleep has no cut any more.** The dream runs across the room like wet ink, and waking does the same. The two lights stay with her all the way through.

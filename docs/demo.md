@@ -2,6 +2,8 @@
 
 [The whole plan](plan.md) · [Drawings](art/README.md)
 
+> **New direction since December 30, 2026: the dreams are [stories, puzzles and short films](dreams.md), not fights.** Everything below about fights, enemies, weapons, gifts, waves and losing is history and is not built any further. The family, the house, the look, the faith and the Vietnamese words stay as written.
+
 A complete small game, about fifteen minutes of dream plus a house to explore: title, a short story, learning the controls, five levels, an ending. It should look and move like a finished game, at a smooth 60 frames per second from a phone to a strong computer.
 
 ## From the first tap to the end

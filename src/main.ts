@@ -221,6 +221,7 @@ const btnTitleContinue = document.getElementById('btnTitleContinue')!;
 const btnTitleSettings = document.getElementById('btnTitleSettings')!;
 const btnTitleStory = document.getElementById('btnTitleStory')!;
 const titleFootNote = document.getElementById('titleFootNote')!;
+const titleVersion = document.getElementById('titleVersion')!;
 const houseHud = document.getElementById('houseHud')!;
 const houseRoomTag = document.getElementById('houseRoomTag')!;
 const btnHouseTime = document.getElementById('btnHouseTime')!;
@@ -388,7 +389,8 @@ function applySettings() {
   btnTitleSettings.textContent = uiText('titleSettings', vi);
   btnTitleStory.textContent = uiText('titleStory', vi);
   titleDaySub.textContent = dayHeaderText(shellSave.day);
-  titleFootNote.textContent = `${__MO_VERSION__} · ${uiText('draftNote', vi)}`;
+  titleVersion.textContent = `${vi ? 'Phiên bản' : 'Version'} ${__MO_VERSION__}`;
+  titleFootNote.textContent = uiText('draftNote', vi);
   btnStorySkip.textContent = uiText('skip', vi);
   storyNote.textContent = uiText('tapNext', vi);
   btnPause.textContent = uiText('pauseBtn', vi);
