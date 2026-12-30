@@ -45,6 +45,22 @@ try {
   await page.waitForFunction(() => window.mo.lights().shown === 1, null, { timeout: 60000 });
   await shot('home');
   assert.equal(await page.evaluate(() => window.mo.houseTriggerTouch('curtain_table').handMove), 'pull');
+  // Let the seated hands, room-entry attention and day changes reach the screen.
+  for (const [name, day, x, z] of [
+    ['desk', 2, 6.92, 2.95],
+    ['kitchen', 2, 10.51, 2.89],
+    ['color', 2, 1.73, 1.63],
+    ['tree', 3, 1.98, 3.3],
+  ]) {
+    await page.evaluate(async ([day, x, z]) => {
+      window.mo.houseSetDay(day);
+      window.mo.houseMoveTo('first', x, z);
+      for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame);
+    }, [day, x, z]);
+    await shot(name);
+    assert.equal((await stats()).compiledAfterStart, 0);
+    console.log(backend, name);
+  }
   await page.evaluate(() => window.mo.startPlaying());
   for (const [jump, room] of [
     ['jumpStreet', 'lantern_street'],
