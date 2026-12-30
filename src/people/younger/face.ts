@@ -10,82 +10,153 @@ export const flesh = 0xffb680;
 // Everything here is measured on the approved drawing (docs/art/ella-younger.png), in
 // millimetres from the middle of the head. A head is 260 mm high with its hair.
 const face = {
-  baby: { eye: 53, eyeY: 18, brow: -40, nose: 43, mouth: 75, smile: 31, ear: -62, earSize: 31 },
-  toddler: { eye: 50, eyeY: 23, brow: -28, nose: 48, mouth: 79, smile: 29, ear: -70, earSize: 27 },
+  baby: { eye: 53, eyeY: 17, brow: -40, nose: 37, mouth: 71, smile: 31, ear: -66, earSize: 32, earZ: -14 },
+  toddler: { eye: 50, eyeY: 23, brow: -28, nose: 43, mouth: 79, smile: 29, ear: -74, earSize: 28, earZ: -7 },
 };
 const bell = (x: number) => Math.exp(-x * x);
 const mix = T.MathUtils.lerp,
   fade = T.MathUtils.smoothstep;
 
-// Height, half width, how far forward and how far back. The cheeks stay full down to
-// the mouth, then turn into a broad round chin. The back of the head is deep.
-type Ring = [h: number, side: number, front: number, back: number];
+// Height, half width, the front and the back of the head from the side, and where between
+// the two it is widest. The forehead stands upright, the cheeks stay full down to the
+// mouth and turn into a broad round chin, and the back of the head is deep and round.
+type Ring = [h: number, side: number, front: number, back: number, middle: number];
 const heads: Record<Age, Ring[]> = {
   baby: [
-    [122, 0, 0, 0],
-    [112, 47, 47, 52],
-    [96, 74, 77, 87],
-    [72, 95, 99, 112],
-    [44, 105, 112, 125],
-    [16, 109, 114, 130],
-    [-12, 110, 113, 129],
-    [-40, 110, 116, 121],
-    [-62, 108, 118, 108],
-    [-82, 102, 116, 89],
-    [-98, 90, 111, 68],
-    [-112, 72, 100, 44],
-    [-122, 49, 83, 18],
-    [-128, 25, 60, -8],
-    [-130, 0, 30, -30],
+    [122, 0, -26, -26, -26],
+    [113, 48, 28, -72, -24],
+    [98, 73, 58, -98, -22],
+    [74, 94, 84, -126, -20],
+    [50, 104, 98, -141, -18],
+    [26, 109, 105, -149, -16],
+    [2, 110, 107, -152, -15],
+    [-22, 110, 108, -150, -14],
+    [-46, 110, 111, -146, -13],
+    [-68, 107, 116, -139, -12],
+    [-84, 101, 116, -130, -12],
+    [-98, 90, 110, -115, -11],
+    [-109, 76, 99, -99, -10],
+    [-119, 56, 78, -78, -9],
+    [-126, 34, 52, -52, -8],
+    [-130, 0, -6, -6, -6],
   ],
   toddler: [
-    [122, 0, 0, 0],
-    [112, 45, 46, 51],
-    [96, 70, 75, 85],
-    [72, 88, 96, 109],
-    [44, 96, 109, 121],
-    [16, 98, 111, 126],
-    [-12, 98, 110, 124],
-    [-40, 98, 113, 116],
-    [-62, 96, 115, 103],
-    [-82, 89, 113, 85],
-    [-98, 78, 107, 64],
-    [-112, 61, 96, 41],
-    [-122, 41, 79, 16],
-    [-128, 21, 57, -8],
-    [-130, 0, 30, -30],
+    [122, 0, -20, -20, -20],
+    [113, 46, 32, -66, -19],
+    [98, 70, 62, -92, -17],
+    [74, 88, 90, -114, -15],
+    [50, 96, 103, -128, -13],
+    [26, 98, 108, -135, -11],
+    [2, 98, 108, -136, -10],
+    [-22, 98, 107, -133, -9],
+    [-46, 98, 110, -127, -8],
+    [-68, 95, 114, -118, -7],
+    [-84, 88, 115, -108, -6],
+    [-98, 77, 109, -94, -5],
+    [-109, 63, 99, -78, -4],
+    [-119, 45, 82, -58, -3],
+    [-126, 27, 56, -36, -2],
+    [-130, 0, 0, 0, 0],
   ],
 };
+/** Through every row of a table, without swinging past any of them. */
+function between(rows: number[][], at: number[], x: number, k: number) {
+  const n = rows.length - 1;
+  let j = at.findIndex((t) => t >= x);
+  j = j < 0 ? n : Math.max(1, j);
+  const slope = (i: number) => (rows[i][k] - rows[i - 1][k]) / (at[i] - at[i - 1]);
+  const lean = (i: number) => {
+    if (i === 0) return slope(1);
+    if (i === n) return slope(n);
+    const a = slope(i),
+      b = slope(i + 1);
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  };
+  const w = at[j] - at[j - 1],
+    t = T.MathUtils.clamp((x - at[j - 1]) / w, 0, 1),
+    s = 1 - t;
+  return (
+    rows[j - 1][k] * (1 + 2 * t) * s * s +
+    rows[j][k] * t * t * (1 + 2 * s) +
+    w * t * s * (lean(j - 1) * s - lean(j) * t)
+  );
+}
 /** The turn from the crown (0) to under the chin (pi) that belongs to a height. */
 const turn = (h: number) => Math.acos(T.MathUtils.clamp((h + 4) / 126, -1, 1));
-const guides = {} as Record<Age, T.CatmullRomCurve3>;
-function ring(age: Age, h: number) {
-  const rings = heads[age];
-  h = T.MathUtils.clamp(h, -130, 122);
-  const j = Math.max(
-    1,
-    rings.findIndex(([y]) => y <= h),
-  );
-  const guide = (guides[age] ??= new T.CatmullRomCurve3(rings.map(([, w, f, b]) => new T.Vector3(w, f, b))));
-  const a = turn(rings[j - 1][0]),
-    b = turn(rings[j][0]);
-  const p = guide.getPoint((j - 1 + (turn(h) - a) / (b - a)) / (rings.length - 1));
-  return [Math.max(0, p.x), p.y, p.z];
-}
+const turns = Object.fromEntries(Object.entries(heads).map(([k, v]) => [k, v.map(([h]) => turn(h))])) as Record<
+  Age,
+  number[]
+>;
+const ring = (age: Age, h: number) => [1, 2, 3, 4].map((k) => between(heads[age], turns[age], turn(h), k));
+
 /** A point on the head: the angle from the nose, the height, and how far above the skin. */
 export function onHead(age: Age, angle: number, h: number, lift = 0): Point {
-  const [w, f, b] = ring(age, h),
+  const [w, front, back, middle] = ring(age, h),
     c = Math.cos(angle),
     s = Math.sin(angle);
-  const up = T.MathUtils.clamp((h - 40) / 82, 0, 1) ** 2;
+  const up = T.MathUtils.clamp((h - 40) / 82, 0, 1) ** 2,
+    out = lift * (1 - 0.5 * up);
   // Broad in front, so that the eyes look ahead and the cheeks turn late.
-  const deep = c > 0 ? f * c ** 0.86 : b * c;
-  return [
-    (w + lift * (1 - 0.5 * up)) * s,
-    sizes[age].head + h + lift * up,
-    deep + lift * (1 - 0.5 * up) * c,
-  ];
+  const deep = c > 0 ? (front - middle) * c ** 0.86 : (middle - back) * c;
+  return [(w + out) * s, sizes[age].head + h + lift * up, middle + deep + out * c];
 }
+
+// The small turned-up nose and the soft lips, as the outline shows them from the side.
+const noses: Record<Age, number[][]> = {
+  baby: [
+    [14, 0],
+    [21, 2.5],
+    [26, 7],
+    [30, 11.5],
+    [34, 14.5],
+    [38, 15],
+    [42, 13],
+    [46, 8.5],
+    [51, 3.5],
+    [57, 0],
+  ],
+  toddler: [
+    [18, 0],
+    [26, 3],
+    [31, 6.5],
+    [36, 10.5],
+    [40, 13],
+    [44, 13.5],
+    [48, 11.5],
+    [52, 7],
+    [57, 2.5],
+    [62, 0],
+  ],
+};
+const lips: Record<Age, number[][]> = {
+  baby: [
+    [50, 0],
+    [58, 2.8],
+    [64, 4],
+    [70, 1.8],
+    [75, 3],
+    [81, 1.6],
+    [90, 0],
+  ],
+  toddler: [
+    [57, 0],
+    [66, 2.4],
+    [72, 3.2],
+    [78, 1],
+    [84, 2.2],
+    [89, 1],
+    [97, 0],
+  ],
+};
+const relief = (table: number[][], h: number) =>
+  -h <= table[0][0] || -h >= table[table.length - 1][0]
+    ? 0
+    : between(
+        table,
+        table.map(([y]) => y),
+        -h,
+        1,
+      );
 
 // The four paintings share the same spherical coordinates. Moving the texture
 // window leaves both the mesh and the shader alone, even on the first cry.
@@ -204,7 +275,7 @@ export function faces(age: Age, close: boolean) {
     } else if (sleep) dot(0, 0, 5, 4, '#71251d');
     else {
       path(`M${-w} -3 Q0 17 ${w} -3`, null, ink, 2.7);
-      for (const s of [-1, 1]) path(`M${s * (w - 2)} -8 Q${s * (w + 4)} -4 ${s * (w + 1)} 1`, null, ink, 1.8);
+      for (const s of [-1, 1]) path(`M${s * (w - 1)} -6 Q${s * (w + 3)} -4 ${s * (w + 1)} 0`, null, ink, 1.5);
     }
     c.restore();
   }
@@ -216,22 +287,29 @@ export function faces(age: Age, close: boolean) {
 }
 export function portrait(age: Age, close: boolean) {
   const y = sizes[age].head,
-    g = new Pattern(close),
-    nose = -face[age].nose + 2;
+    g = new Pattern(close);
   g.ink = 'skull';
-  const rows = close ? 24 : 14;
+  // Rows follow the nose and the lips, so that the outline runs over them.
+  const low = age === 'baby' ? 0 : -6;
+  const rows = close
+    ? [
+        122, 116, 105, 90, 72, 52, 30, 8, -10, -20,
+        ...[-25, -29, -33, -37, -41, -45, -50, -56, -63, -70, -75, -82].map((h) => h + low),
+        -92, -101, -110, -118, -124, -128, -130,
+      ]
+    : [122, 109, 86, 56, 24, -6, ...[-22, -30, -37, -45, -53, -64, -70, -76].map((h) => h + low), -92, -106, -119, -127, -130];
   g.surface(
-    close ? 44 : 24,
-    rows,
+    close ? 42 : 24,
+    rows.length - 1,
     'head',
     0xffffff,
-    (u, v) => {
-      // More meridians and rows where the nose is.
+    (u, _v, _i, j) => {
       const t = u * 2 * Math.PI,
-        a = t - 0.5 * Math.sin(t);
-      const h = -4 + 126 * Math.cos(Math.PI * v);
+        a = t - 0.55 * Math.sin(t),
+        h = rows[j];
       const p = onHead(age, a, h);
-      if (Math.cos(a) > 0) p[2] += 11 * bell((h - nose) / 10) * bell(p[0] / 10) + 3 * bell((h + 78) / 9) * bell(p[0] / 26);
+      if (Math.cos(a) > 0)
+        p[2] += relief(noses[age], h) * bell(p[0] / 11.5) + relief(lips[age], h) * bell(p[0] / 21);
       return p;
     },
     true,
@@ -243,7 +321,7 @@ export function portrait(age: Age, close: boolean) {
       z = position.getZ(i);
     uv.setXY(
       i,
-      0.5 + T.MathUtils.clamp(Math.atan2(x, z) * 0.32, -0.495, 0.495),
+      0.5 + T.MathUtils.clamp(Math.atan2(x, z + 0.004) * 0.32, -0.495, 0.495),
       0.5 + (position.getY(i) - y * 0.001) * 3.125,
     );
   }
@@ -251,7 +329,7 @@ export function portrait(age: Age, close: boolean) {
 }
 /** Round ears that stand off the head, with a rolled rim around a darker bowl. */
 export function features(g: Pattern, age: Age) {
-  const { ear, earSize: r } = face[age],
+  const { ear, earSize: r, earZ } = face[age],
     y = sizes[age].head + ear,
     [side] = ring(age, ear + 8);
   const cols = g.close ? 18 : 10;
@@ -260,9 +338,9 @@ export function features(g: Pattern, age: Age) {
     const at = (out: number, along: number, up: number): Point => {
       const swing = 0.86;
       return [
-        s * (side - 9 + out * Math.sin(swing) + (r * 0.78 - along) * 0.62 * Math.cos(swing - 0.2)),
+        s * (side - 9 + out * Math.sin(swing) + (r * 0.84 - along) * 0.56 * Math.cos(swing - 0.2)),
         y + up,
-        3 + along * 0.62 + out * 0.3,
+        earZ + along * 0.9 + out * 0.3 - up * 0.12,
       ];
     };
     const shell = (rings: [number, number][], color: number) =>
@@ -276,7 +354,7 @@ export function features(g: Pattern, age: Age) {
             a = 2 * Math.PI * u;
           // A little wider on top than at the lobe.
           const up = k * r * Math.cos(a);
-          return at(out, k * (r * 0.78 + up * 0.14) * Math.sin(a), up);
+          return at(out, k * (r * 0.84 + up * 0.14) * Math.sin(a), up);
         },
         true,
       );
@@ -288,7 +366,7 @@ export function features(g: Pattern, age: Age) {
         [0.38, 5],
         [0.66, 11],
       ],
-      0xe08a5c,
+      0xe99a6b,
     );
     g.part = '';
     g.ink = 'ear';
@@ -311,6 +389,18 @@ export function features(g: Pattern, age: Age) {
       2,
       0.6,
     );
+    // The outline goes all the way round the ear, also where hair lies behind it.
+    if (g.close)
+      g.stroke(
+        'head',
+        line,
+        [-2.3, -1.7, -1.1, -0.5, 0.1, 0.7, 1.25].map((a) => {
+          const up = r * Math.cos(a);
+          return at(13, (r * 0.84 + up * 0.14) * Math.sin(a), up);
+        }),
+        1.3,
+        1.3,
+      );
   }
 }
 
@@ -326,38 +416,48 @@ export function hair(g: Pattern, age: Age) {
   const edge = new T.CatmullRomCurve3(
     (baby
       ? [
-          [-3.15, -100],
-          [-2.2, -98],
-          [-1.84, -76],
-          [-1.5, -18],
-          [-1.24, -6],
-          [-1.0, 40],
-          [-0.62, 74],
-          [-0.1, 88],
-          [0.34, 104],
-          [0.68, 80],
-          [1.0, 42],
-          [1.24, -6],
-          [1.5, -18],
-          [1.84, -76],
-          [2.2, -98],
-          [3.15, -100],
+          [-3.15, -119],
+          [-2.4, -121],
+          [-1.95, -117],
+          [-1.7, -92],
+          [-1.52, -58],
+          [-1.46, -20],
+          [-1.43, 20],
+          [-1.28, 58],
+          [-0.94, 82],
+          [-0.5, 91],
+          [-0.1, 96],
+          [0.34, 107],
+          [0.68, 93],
+          [0.98, 80],
+          [1.28, 58],
+          [1.43, 20],
+          [1.46, -20],
+          [1.52, -58],
+          [1.7, -92],
+          [1.95, -117],
+          [2.4, -121],
+          [3.15, -119],
         ]
       : [
           [-3.15, -112],
           [-2.4, -112],
-          [-1.9, -80],
-          [-1.52, -40],
-          [-1.2, -20],
-          [-0.98, 20],
-          [-0.6, 62],
-          [-0.1, 90],
-          [0.34, 108],
-          [0.62, 84],
-          [0.94, 34],
-          [1.16, -20],
-          [1.52, -40],
-          [1.9, -80],
+          [-1.9, -96],
+          [-1.58, -66],
+          [-1.47, -40],
+          [-1.42, -8],
+          [-1.24, 24],
+          [-0.86, 62],
+          [-0.5, 84],
+          [-0.1, 98],
+          [0.34, 102],
+          [0.66, 92],
+          [0.96, 62],
+          [1.26, 24],
+          [1.42, -8],
+          [1.47, -40],
+          [1.58, -66],
+          [1.9, -96],
           [2.4, -112],
           [3.15, -112],
         ]
@@ -382,11 +482,8 @@ export function hair(g: Pattern, age: Age) {
 
   /** A lock with a round section. `width` is given along its length and ends in a point. */
   function lock(path: Point[], width: number[], color = dark, flat = 0.6, comb = 0, loose = false) {
-    // Hair that falls freely swings from side to side.
-    if (loose)
-      path = path.map(([x, h, z], i) => [x, h, z + (i > 0 && i < 5 ? (i % 2 ? 9 : -7) : 0)]);
     const curve = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
-    const n = Math.ceil((path.length - 1) * (g.close ? 3 : 1.7));
+    const n = Math.ceil((path.length - 1) * (g.close ? 3 : 1.4));
     const spine = curve.getPoints(n);
     const at = (t: number, j: number, pad = 0): Point => {
       const f = (j / n) * (width.length - 1),
@@ -396,7 +493,7 @@ export function hair(g: Pattern, age: Age) {
         b = spine[Math.min(n, j + 1)],
         along = new T.Vector3().subVectors(b, a).normalize();
       // Lay the flat side against the head.
-      const out = new T.Vector3(spine[j].x, 0, spine[j].z + 6).normalize();
+      const out = new T.Vector3(spine[j].x, Math.max(0, spine[j].y - y - 40) * 1.5, spine[j].z + 6).normalize();
       const across = new T.Vector3().crossVectors(along, out).normalize();
       out.crossVectors(across, along).normalize();
       return spine[j]
@@ -424,13 +521,13 @@ export function hair(g: Pattern, age: Age) {
   // Combed lines over the crown, away from the part.
   if (g.close) {
     g.part = 'line';
-    for (const a of baby ? [-2.8, -2.35, -1.95, -1.6, -1.25, 1.2, 1.55, 1.95, 2.4, 2.85] : [-2.9, -2.4, -1.95, 1.9, 2.35, 2.85])
+    for (const a of baby ? [2.98, 2.76, 2.54, 2.32, 2.1, 1.88, 1.66, 1.5].flatMap((v) => [-v, v]) : [-2.7, -2.1, 2.1, 2.7])
       g.stroke(
         'head',
         line,
-        [0.24, 0.42, 0.6, 0.78, 0.93].map((v) => cap(a + 0.16 * Math.sin(v * 5 + a), v, 0.4)),
+        [0.24, 0.42, 0.6, 0.78, 0.93].map((v) => cap(a + 0.3 * Math.sign(a) * Math.sin(v * 3.6 - 0.5), v, 0.4)),
         0.4,
-        1,
+        baby ? 1.5 : 1,
         3,
       );
   }
@@ -442,8 +539,8 @@ export function hair(g: Pattern, age: Age) {
       [-0.1, 63, 0.33, 10],
     ])
       lock(
-        [on(from, 114, 7), on(mix(from, tip, 0.35), 104, 9), on(mix(from, tip, 0.72), mix(104, low, 0.5), 8), on(tip, low, 3)],
-        [6, w, w * 0.8, 0.3],
+        [on(from, 112, -4), on(mix(from, tip, 0.35), 104, 0), on(mix(from, tip, 0.72), mix(104, low, 0.5), 6), on(tip, low, 3)],
+        [2, w, w * 0.8, 0.3],
         tip === -0.42 ? warm : dark,
         0.4,
         1,
@@ -452,56 +549,94 @@ export function hair(g: Pattern, age: Age) {
       [0.72, 62, 9],
       [0.98, 30, 9],
     ])
-      lock([on(0.4, 114, 6), on(mix(0.4, tip, 0.5), 100, 8), on(tip * 0.94, low + 20, 6), on(tip, low, 2)], [5, w, w * 0.8, 0.3], dark, 0.4, 1);
-    // The sides come down in front of the ears.
+      lock([on(0.4, 112, -4), on(mix(0.4, tip, 0.5), 100, 1), on(tip * 0.94, low + 20, 5), on(tip, low, 2)], [2, w, w * 0.8, 0.3], dark, 0.4, 1);
     for (const s of [-1, 1]) {
-      lock([on(s * 0.9, 82, 6), on(s * 1.12, 48, 7), on(s * 1.2, 14, 6), on(s * 1.12, -22, 2)], [8, 14, 11, 0.3], dark, 0.45, 1);
-      lock([on(s * 1.3, 40, 6), on(s * 1.4, 0, 8), on(s * 1.45, -26, 10), on(s * 1.36, -38, 17)], [7, 11, 7, 0.3], warm, 0.45);
-      // Flyaways.
+      // Thin at the temple, then one soft point in front of the ear.
+      lock([on(s * 1.0, 97, 3), on(s * 1.19, 80, 5), on(s * 1.29, 60, 5), on(s * 1.25, 36, 2)], [3, 9, 7, 0.3], dark, 0.4, 1);
+      lock([on(s * 1.36, 66, 4), on(s * 1.46, 30, 6), on(s * 1.5, -8, 6), on(s * 1.42, -34, 4), on(s * 1.3, -52, 2)], [4, 12, 13, 8, 0.3], dark, 0.42, 1);
+      // Flyaways at the side, the crown and the back.
       for (const [a, h, up, out] of [
-        [1.2, 70, 16, 17],
-        [1.45, 34, 8, 18],
-        [0.95, 98, 15, 13],
-        [1.75, 4, -7, 20],
+        [1.45, 74, 14, 15],
+        [1.6, 30, 6, 16],
+        [2.6, 104, 13, 15],
+        [2.95, -44, 8, 20],
+        [2.7, -78, 5, 18],
       ])
-        lock([on(s * a, h, 5), on(s * a, h - 9, 9), on(s * a, h - 12 + up * 0.4, out), on(s * a, h - 8 + up, out + 6)], [3.4, 3, 1.8, 0.3]);
-      // Curls at the nape.
-      for (const a of [2.36, 2.66, 2.95])
-        lock([on(s * a, -40, 4), on(s * a, -76, 7), on(s * (a - 0.04), -101, 8), on(s * (a - 0.06), -112, 14)], [12, 14, 9, 0.3], a === 2.66 ? warm : dark, 0.5, 1);
+        lock([on(s * a, h, 5), on(s * a, h - 9, 9), on(s * a, h - 12 + up * 0.4, out), on(s * a, h - 8 + up, out + 6)], [3.6, 3.2, 2, 0.3]);
+      // Soft curls at the nape.
+      for (const [a, w] of [
+        [1.98, 12],
+        [2.3, 14],
+        [2.62, 14],
+        [2.95, 13],
+      ])
+        lock([on(s * a, -44, 3), on(s * a, -84, 6), on(s * (a - 0.03), -112, 6), on(s * (a - 0.08), -124, 9)], [w * 0.8, w, w * 0.8, 0.4], a === 2.3 || a === 2.95 ? warm : dark, 0.5, 1);
     }
   } else {
-    // The back falls in soft folds to the collar.
+    // The whole mass of hair: it swells over the ears and turns under at the collar.
+    const swell = [
+      [-70, 108, 112],
+      [-40, 115, 130],
+      [-15, 119, 140],
+      [10, 122, 146],
+      [35, 124, 147],
+      [65, 125, 144],
+      [92, 124, 142],
+      [117, 117, 134],
+      [137, 104, 114],
+      [150, 86, 90],
+    ];
+    const deep = swell.map(([h]) => h);
+    const mass = (a: number, h: number, lift = 0): Point => [
+      (between(swell, deep, -h, 1) + lift) * Math.sin(a),
+      y + h,
+      (between(swell, deep, -h, 2) + lift) * Math.cos(a) - 10,
+    ];
     g.ink = 'hair';
     g.part = 'hair';
     g.surface(
-      g.close ? 30 : 16,
-      g.close ? 9 : 5,
+      g.close ? 34 : 18,
+      g.close ? 11 : 7,
       ([, h]) => ['head', 'mane', 1 - fade(h, y - 120, y + 10)],
       dark,
       (u, v) => {
-        const a = mix(1.5, 2 * Math.PI - 1.5, u),
-          h = mix(30, -142 - 9 * Math.sin(u * 27) ** 2, v);
-        const wave = (2 + 5 * v) * Math.sin(u * 27 + v * 3.4) + 5 * Math.sin(v * 7);
-        const [w, , b] = ring(age, Math.max(h, -46)),
-          grow = mix(-8, 13, fade(v, 0, 0.36));
-        return [(w + grow + wave * fade(v, 0, 0.4) - 12 * v * v) * Math.sin(a), y + h, (b + grow + wave * fade(v, 0, 0.4) - 26 * v * v) * Math.cos(a) - 8 * v];
+        const edge = 1.62 + 0.22 * v * v,
+          a = mix(edge, 2 * Math.PI - edge, u);
+        const h = mix(66, -146 + 7 * Math.cos(u * 38), v);
+        return mass(a, h, mix(-14, 0, fade(v, 0, 0.3)) + (1 + 4 * v) * Math.sin(u * 38 + 2.4 * Math.sin(v * 6)) + 3.5 * v * Math.sin(v * 13));
       },
     );
     for (const s of [-1, 1]) {
-      const m = (x: number, h: number, z: number): Point => [s * x, y + h, z];
-      // Loose waves that turn outwards at the ends, from the temple back to the nape.
-      lock([m(66, 92, -14), m(104, 52, -16), m(118, 8, -24), m(122, -26, -36), m(134, -50, -26), m(149, -54, -18), m(156, -42, -16)], [8, 20, 21, 17, 12, 6, 0.4], warm, 0.75, 2, true);
-      lock([m(74, 78, -48), m(112, 18, -52), m(121, -34, -52), m(115, -76, -46), m(122, -104, -30), m(137, -114, -8), m(147, -102, -6)], [10, 24, 25, 21, 15, 8, 0.4], dark, 0.8, 2, true);
-      lock([m(54, 60, -84), m(92, -16, -80), m(101, -74, -62), m(91, -114, -40), m(98, -138, -24), m(114, -145, -16), m(124, -135, -14)], [12, 27, 28, 23, 16, 8, 0.4], warm, 0.8, 2, true);
-      lock([m(34, 10, -110), m(58, -66, -92), m(66, -112, -62), m(56, -138, -40), m(64, -154, -28), m(78, -154, -24)], [12, 27, 26, 18, 10, 0.4], dark, 0.8, 1, true);
+      const m = (a: number, h: number, lift = 1) => mass(s * a, h, lift);
+      const top = (a: number, h: number) => on(s * a, h, 4);
+      // Waves run from the crown round the head, and every end curls outwards.
+      for (const [a, high, low, w, flip, color] of [
+        [1.84, 92, -100, 17, 13, warm],
+        [2.05, 102, -128, 20, 18, dark],
+        [2.3, 105, -138, 22, 14, warm],
+        [2.55, 104, -122, 22, 22, dark],
+        [2.84, 100, -138, 21, 18, warm],
+      ]) {
+        const n = 6,
+          path = [top(a - 0.32, high)];
+        for (let i = 0; i < n; i++) {
+          const t = i / (n - 1);
+          path.push(m(a + (0.045 + 0.05 * t) * Math.sin(i * 1.9 + a * 5), mix(54, low, t), 1 + 7 * t ** 3));
+        }
+        path.push(m(a - 0.13, low - 9, 8 + flip * 0.5), m(a - 0.2, low + 4, 8 + flip));
+        lock(path, [3, w * 0.9, w, w, w * 0.95, w * 0.85, w * 0.62, w * 0.34, 0.4], color, 0.6, 2, true);
+      }
+      // Two curls flick away from the back, where the outline shows them from the side.
+      lock([m(2.9, 66, -6), m(2.98, 26, 5), m(3.0, -14, 9), m(3.02, -42, 13), m(3.05, -58, 24), m(3.08, -48, 34)], [4, 15, 17, 13, 7, 0.4], dark, 0.6, 1, true);
+      lock([m(2.72, -20, -4), m(2.8, -62, 5), m(2.88, -96, 9), m(2.96, -118, 19), m(3.02, -108, 30)], [4, 15, 14, 8, 0.4], warm, 0.6, 1, true);
     }
-    // One wide sweep across the forehead and down in front of the ear.
-    lock([on(0.36, 110, 1), on(0.02, 103, 4), on(-0.46, 80, 10), on(-0.86, 44, 12), on(-1.13, 4, 10), on(-1.36, -26, 7), on(-1.56, -40, 5)], [2, 20, 29, 28, 21, 11, 0.4], warm, 0.42, 3);
-    lock([on(0.38, 109, 1), on(0.18, 99, 5), on(-0.16, 80, 10), on(-0.46, 58, 8), on(-0.68, 34, 3)], [1.5, 12, 13, 9, 0.3], dark, 0.4, 1);
-    lock([on(0.38, 110, 1), on(0.6, 98, 7), on(0.86, 66, 9), on(1.08, 22, 10), on(1.3, -18, 7), on(1.52, -38, 5)], [2, 16, 21, 18, 11, 0.4], warm, 0.45, 2);
+    // One wide sweep from the part, back over the temple to a soft point before the ear.
+    lock([on(0.36, 110, -5), on(0.02, 104, 0), on(-0.46, 88, 4), on(-0.88, 64, 10), on(-1.2, 34, 9), on(-1.42, -6, 8), on(-1.46, -46, 6), on(-1.3, -84, 2)], [2, 17, 25, 27, 24, 18, 11, 0.4], warm, 0.42, 3);
+    lock([on(0.38, 109, -5), on(0.18, 100, -3), on(-0.16, 86, 3), on(-0.48, 66, 7), on(-0.74, 44, 3)], [1.5, 11, 12, 8, 0.3], dark, 0.4, 1);
+    lock([on(0.38, 110, -5), on(0.6, 99, -3), on(0.92, 74, 4), on(1.22, 34, 9), on(1.43, -6, 8), on(1.46, -46, 6), on(1.3, -82, 2)], [2, 14, 20, 20, 16, 10, 0.4], warm, 0.45, 2);
     g.part = 'clip';
-    const [x, h, z] = on(-0.94, 64, 25);
-    bow(g, 'head', x, h, z, 0.6, -0.8);
+    const [x, h, z] = on(-1.27, 58, 24);
+    bow(g, 'head', x, h, z, 0.66, -1.02);
   }
   g.ink = undefined;
   g.part = '';
