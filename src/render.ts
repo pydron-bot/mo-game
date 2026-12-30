@@ -794,7 +794,7 @@ export class MoRenderer {
       // Lamplight indoors, dusk outside. All walls share one warm tone; the rim light keeps a little of the blue evening.
       this.scene.background = new THREE.Color(0x1a253b);
       this.hemiLight.color.setHex(0xfff0e0);
-      this.hemiLight.groundColor.setHex(0x927a6a);
+      this.hemiLight.groundColor.setHex(0xb09684);
       this.hemiLight.intensity = 1.5;
       this.keyLight.color.setHex(0xffe8d0);
       this.keyLight.intensity = 1.0;
@@ -804,8 +804,8 @@ export class MoRenderer {
     } else {
       this.scene.background = new THREE.Color(0xe6edf4);
       this.hemiLight.color.setHex(0xfffaf2);
-      this.hemiLight.groundColor.setHex(0xb8a898);
-      this.hemiLight.intensity = 1.92;
+      this.hemiLight.groundColor.setHex(0xf4e8dc);
+      this.hemiLight.intensity = 2.15;
       this.keyLight.color.setHex(0xfff5e0);
       this.keyLight.intensity = 2.05;
       this.keyLight.position.set(2.5, 11.5, -4.5);

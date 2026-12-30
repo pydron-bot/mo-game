@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { attribute, clamp, float, max, positionGeometry, smoothstep, uniform, varying, vec3 } from 'three/tsl';
+import { paintStretch } from './paint';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId } from './data';
 import {
   asPiece,
@@ -89,6 +90,19 @@ function pushShadowQuad(batch: GeoBatch, x: number, y: number, z: number, sx: nu
   geo.rotateX(-Math.PI / 2);
   const mat4 = new THREE.Matrix4().makeTranslation(x, y, z);
   pushGeo(batch, geo, '#ffffff', mat4);
+}
+
+/** A stretch of wall with its own color on each side. */
+function pushWall(
+  batch: GeoBatch, x: number, y: number, z: number, sx: number, sy: number, sz: number, rot: number, front: string, back: string,
+) {
+  const first = batch.pos.length / 3;
+  pushBox(batch, x, y, z, sx, sy, sz, front, rot);
+  const color = new THREE.Color(back);
+  const nx = Math.sin(rot), nz = Math.cos(rot);
+  for (let i = first; i < batch.pos.length / 3; i++) {
+    if (batch.norm[i * 3] * nx + batch.norm[i * 3 + 2] * nz < -0.5) color.toArray(batch.col, i * 3);
+  }
 }
 
 function buildFloorMesh(
@@ -177,6 +191,15 @@ function buildFloorMesh(
       if (e - s < 0.01) return;
       const top = Math.min(t, ceil);
       if (top <= b) return;
+      if (col === wCol) {
+        // Bare wall: each side has the color of the room it belongs to (`walls` in `docs/house.json`).
+        for (const p of paintStretch(data.rooms, w.from, w.to, s, e, wCol)) {
+          const at = (p.from + p.to) * 0.5 / len;
+          const long = p.to - p.from + (p.from <= 0 ? 0.02 : 0) + (p.to >= len ? 0.02 : 0);
+          pushWall(wallBatch, px + (qx - px) * at, (b + top) * 0.5, pz + (qz - pz) * at, long, top - b, th, rot, p.front, p.back);
+        }
+        return;
+      }
       const d = (s + e) * 0.5 / len;
       const wx = px + (qx - px) * d;
       const wz = pz + (qz - pz) * d;
