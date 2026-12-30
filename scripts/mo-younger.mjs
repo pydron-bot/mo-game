@@ -28,6 +28,27 @@ try {
   const out = process.env.ROADMAP_SHOTS;
   if (out) mkdirSync(out, { recursive: true });
   async function save(name) {
+    await page.waitForFunction(() => !!document.querySelector('canvas').dataset.ready);
+    if (['steps', 'crawl', 'squat', 'look', 'clap', 'draw', 'reach'].includes(name)) {
+      const changed = await page.evaluate(() => {
+        const c = document.querySelector('canvas'),
+          ctx = c.getContext('2d'),
+          q = c.width / 4;
+        const pixels = ctx.getImageData(0, 0, c.width, q).data;
+        let n = 0;
+        for (let y = 0; y < q; y++)
+          for (let x = 0; x < q; x++) {
+            const i = (y * c.width + x) * 4;
+            if (
+              Math.abs(pixels[i + 1] - pixels[i + 1 + 8 * q]) > 20 ||
+              Math.abs(pixels[i + 1] - pixels[i + 1 + 4 * q]) > 20
+            )
+              n++;
+          }
+        return n / (q * q);
+      });
+      assert.ok(changed > 0.006, name + ' motion frames repeated');
+    }
     const url = await page.evaluate(() => document.querySelector('canvas').toDataURL('image/jpeg', 0.95));
     const buf = Buffer.from(url.split(',')[1], 'base64');
     if (out) writeFileSync(out + '/' + name + '.jpg', buf);
@@ -49,6 +70,18 @@ try {
   await save('toddler');
   await page.locator('#family').tap();
   await save('family');
+  for (const age of ['baby', 'toddler']) {
+    await page.selectOption('#age', age);
+    await page.locator('#compare').tap();
+    await save(age + '-compare');
+    for (const clip of await page.locator('#move option').evaluateAll((opts) => opts.map((o) => o.value))) {
+      await page.selectOption('#move', clip);
+      await save(clip);
+    }
+  }
+  await page.locator('#play').tap();
+  await page.waitForFunction(() => document.querySelector('canvas').dataset.ready === 'play');
+  await page.locator('#play').tap();
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

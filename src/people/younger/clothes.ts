@@ -154,6 +154,7 @@ export function clothes(age: Age, close: boolean) {
         foot,
         shirt,
         [
+          [0, 0, 0, x, 20],
           [0, 36, 51, x, 20],
           [6, 45, 60, x, 21],
           [24, 44, 59, x, 21],
@@ -186,6 +187,7 @@ export function clothes(age: Age, close: boolean) {
         foot,
         0xffe7c7,
         [
+          [0, 0, 0, x, 28],
           [0, 45, 73, x, 28],
           [6, 51, 79, x, 28],
           [21, 51, 79, x, 28],

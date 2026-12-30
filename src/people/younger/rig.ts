@@ -47,7 +47,7 @@ export function youngerRig(age: Age) {
   at('chest', 0, d.shoulder - 26);
   at('neck', 0, d.shoulder + 15);
   at('head', 0, d.chin + 36);
-  at('mane', 0, d.head + 20, -65);
+  at('mane', 0, d.head);
   for (const side of sides) {
     const s = side === 'L' ? 1 : -1;
     at(`upperArm${side}`, s * d.arm, d.shoulder);

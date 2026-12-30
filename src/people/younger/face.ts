@@ -151,17 +151,17 @@ export function hair(g: Pattern, age: Age) {
     y = sizes[age].head,
     coffee = 0x422820;
   g.part = 'hair';
-  const bind = ([, v]: Point): ['head', 'mane', number] => [
+  const bind = ([x, v]: Point): ['head', 'mane', number] => [
     'head',
     'mane',
-    baby ? 0 : 1 - T.MathUtils.smoothstep(v, y - 112, y + 19),
+    baby ? 0 : T.MathUtils.smoothstep(Math.abs(x), 36, 91) * (1 - T.MathUtils.smoothstep(v, y - 112, y + 19)),
   ];
   g.ink = 'hair';
   const n = g.close ? 32 : 20;
   g.surface(
     n,
     g.close ? 11 : 7,
-    bind,
+    'head',
     coffee,
     (u, v) => {
       const a = u * Math.PI * 2,

@@ -43,8 +43,15 @@ export function createYounger(age: Age, close = false) {
   const body = attach('Clothes', clothes(age, close)),
     head = attach('Portrait', portrait(age, close), atlas),
     locks = attach('Hair and ears', hairGeometry);
+  // Keep the drawing prop in the same material family at both detail levels.
+  const crayon = new T.CylinderGeometry(0.006, 0.006, 0.09, 6);
+  crayon.translate(0, 0.045, 0);
+  const pencil = new T.Mesh(crayon, new T.MeshLambertNodeMaterial({ color: 0xc22932 }));
+  pencil.visible = false;
+  if (age === 'toddler') group.add(pencil);
   const parts = [body.geometry, head.geometry, locks.geometry];
-  const solid = parts.reduce((n, g) => n + g.index!.count / 3, 0);
+  const solid =
+    (age === 'toddler' ? crayon.index!.count / 3 : 0) + parts.reduce((n, g) => n + g.index!.count / 3, 0);
   const shell = makeShell(parts, (close ? 12000 : 6000) - solid);
   const ink = inkMesh(body, shell);
   group.add(ink);
@@ -62,13 +69,17 @@ export function createYounger(age: Age, close = false) {
     head,
     locks,
     age,
+    close,
     stats,
+    pencil,
     expression,
     dispose() {
       for (const m of [body, head, locks, ink]) {
         m.geometry.dispose();
         m.material.dispose();
       }
+      crayon.dispose();
+      pencil.material.dispose();
       actor.skeleton.dispose();
       atlas?.dispose();
       group.removeFromParent();
