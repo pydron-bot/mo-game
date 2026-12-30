@@ -49,6 +49,8 @@ export interface HouseTree {
   at: [number, number];
   height: number;
   color: string;
+  /** How far a slim tree reaches at its foot. Others follow their height. */
+  radius?: number;
 }
 
 export interface HouseStairs {

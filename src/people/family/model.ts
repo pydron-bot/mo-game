@@ -283,7 +283,7 @@ export function createFamily(who: Person, close = false) {
     if (soft) {
       Object.assign(m, {
         emissiveNode: attribute('color', 'vec3').mul(
-          smoothstep(0.055, 0.15, normalView.z.abs()).mul(0.765).add(0.065),
+          smoothstep(0, 0.3, normalView.z.abs()).mul(0.09).add(0.74),
         ),
       });
       m.color.setScalar(0.19);

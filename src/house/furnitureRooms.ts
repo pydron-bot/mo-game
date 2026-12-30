@@ -150,47 +150,6 @@ export function pushExtraRoomThing(
   const face = faces[0] ?? 'front';
 
   // ---------------- UPSTAIRS HALL (`upperhall`) ----------------
-  if (t.room === 'upperhall' && name.includes('corner shelf')) {
-    pushBox(batch, cx, (t.base + t.top) * 0.5, cz - sz * 0.44, sx, h, 0.03, '#e8e4dc');
-    pushRoundedBox(batch, cx, t.top - 0.02, cz, sx + 0.02, 0.04, sz + 0.02, 0.010, '#ffffff', 0, 1);
-    pushBox(batch, cx, t.base + 0.04, cz, sx, 0.08, sz, '#f0ece4');
-    for (const s of [-1, 1]) pushBox(batch, cx + s * (sx * 0.5 - 0.02), (t.base + t.top) * 0.5, cz, 0.04, h, sz, '#faf8f4');
-    const cols = ['#c85662', '#3c6e8c', '#d8a642', '#52805e', '#866094', '#ebe3d5'];
-    for (let sh = 0; sh < 3; sh++) {
-      const sy = t.base + 0.14 + sh * 0.34;
-      if (sh > 0) pushBox(batch, cx, sy, cz, sx - 0.02, 0.024, sz - 0.04, '#f8f5f0');
-      for (let b = 0; b < 4; b++) {
-        pushRoundedBox(batch, cx - sx * 0.30 + b * 0.08, sy + 0.11, cz + 0.04, 0.055, 0.17 + ((b + sh) % 2) * 0.04, sz * 0.60, 0.008, cols[(b + sh * 2) % cols.length], 0, 1);
-      }
-    }
-    return true;
-  }
-
-  if (t.room === 'upperhall' && name.includes('red velvet chair')) {
-    const legH = 0.14;
-    for (const lx of [-0.36, 0.36]) for (const lz of [-0.36, 0.36]) {
-      pushCyl(batch, cx + lx * sx, t.base + legH * 0.5, cz + lz * sz, 0.026, 0.018, legH, '#3f2c22', 8);
-    }
-    // Deep red velvet frame, plump seat cushion, curved back & rolled arms
-    pushRoundedBox(batch, cx, t.base + legH + 0.14, cz, sx * 0.92, 0.24, sz * 0.92, 0.04, '#8f1824', 0, 1);
-    pushRoundedBox(batch, cx + 0.02, t.base + 0.40, cz, sx * 0.78, 0.12, sz * 0.74, 0.045, '#b22230', 0, 1);
-    pushRoundedBox(batch, cx - sx * 0.34, t.base + 0.60, cz, 0.15, 0.52, sz * 0.92, 0.055, '#a51d2a', 0, 1);
-    for (const s of [-1, 1]) {
-      pushRoundedBox(batch, cx, t.base + 0.48, cz + s * sz * 0.40, sx * 0.84, 0.26, 0.11, 0.045, '#9b1c28', 0, 1);
-    }
-    // Tiny cream teddy bear tucked neatly along the velvet arm (`docs/house.md`!)
-    const bx = cx + 0.05, bz = cz + sz * 0.36, by = t.base + 0.66;
-    const tb = new THREE.SphereGeometry(0.068, 8, 6);
-    _m.makeTranslation(bx, by, bz); pushGeo(batch, tb, '#d8b68c', _m);
-    const th = new THREE.SphereGeometry(0.052, 8, 6);
-    _m.makeTranslation(bx, by + 0.09, bz); pushGeo(batch, th, '#d8b68c', _m);
-    for (const es of [-1, 1]) {
-      const ear = new THREE.SphereGeometry(0.020, 6, 5);
-      _m.makeTranslation(bx, by + 0.14, bz + es * 0.04); pushGeo(batch, ear, '#d8b68c', _m);
-    }
-    return true;
-  }
-
   // ---------------- PARENTS' BATHROOM & TOILET (`parentsbath`, `toilet`) ----------------
   if (t.room === 'parentsbath' && name === 'shower') {
     // Low white shower curb pan + pale tile inner backing + chrome showerhead + translucent framed glass door!

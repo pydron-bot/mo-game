@@ -19,9 +19,9 @@ export function createYounger(age: Age, close = false) {
     const fabric = name === 'Clothes';
     Object.assign(m, {
       emissiveNode: paint.mul(
-        smoothstep(0.055, 0.15, normalView.z.abs())
-          .mul(fabric ? 0.54 : 0.765)
-          .add(0.065),
+        smoothstep(0, 0.3, normalView.z.abs())
+          .mul(0.09)
+          .add(fabric ? 0.515 : 0.74),
       ),
     });
     if (map) m.colorNode = paint.mul(0.19);

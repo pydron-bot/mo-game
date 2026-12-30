@@ -70,7 +70,7 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
   {
     id: 'tv_living',
     floor: 'first', room: 'living', thing: 'television', label: 'TV',
-    spot: [2.56, 3.30], lookAt: [2.56, 1.50, 4.02],
+    spot: [2.62, 3.06], lookAt: [2.56, 1.50, 4.02],
     box: { min: [1.96, 4.00], max: [3.16, 4.12], base: 1.22, top: 2.04 },
     move: 'look', handMove: 'press', sound: 'tv_click',
     changes: 'Toggles screen between live cartoon and dark off glass',
@@ -161,7 +161,7 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
     id: 'fish_living',
     floor: 'first', room: 'living', thing: 'two fish tanks, one above the other', label: 'Fish tanks',
     spot: [5.62, 0.96], lookAt: [5.28, 1.00, 0.52],
-    box: { min: [4.75, 0.12], max: [5.82, 0.56], base: 0.0, top: 1.34 },
+    box: { min: [4.75, 0.12], max: [5.82, 0.56], base: 0.0, top: 1.28 },
     move: 'look', handMove: 'trace', sound: 'fish_splash',
     changes: 'All six fish dart right up to the front glass toward Ella',
     remembers: 'fishCalled', thirdTimeNote: 'They swim a tiny loop together!',
@@ -277,7 +277,7 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
     id: 'books_upperhall',
     floor: 'upper', room: 'upperhall', thing: 'white corner shelf with books', label: 'Books',
     spot: [8.30, 3.12], lookAt: [8.30, 0.86, 2.70],
-    box: { min: [8.05, 2.34], max: [8.54, 2.76], base: 0.0, top: 1.22 },
+    box: { min: [8.05, 2.34], max: [8.56, 2.85], base: 0.0, top: 1.18 },
     move: 'look', handMove: 'reach', sound: 'book_flip',
     changes: 'Pulls out a storybook on the hall shelf and slides it back',
     remembers: 'books.upperhall',
@@ -314,8 +314,8 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
   {
     id: 'tree_backhall',
     floor: 'first', room: 'backhall', thing: 'snowy silver tree', label: 'Ring bulbs',
-    spot: [7.00, 6.32], lookAt: [6.96, 1.15, 5.70],
-    box: { min: [6.60, 5.34], max: [7.32, 6.06], base: 0.0, top: 1.92 },
+    spot: [6.62, 6.32], lookAt: [6.50, 1.15, 5.72],
+    box: { min: [6.22, 5.44], max: [6.78, 6.00], base: 0.0, top: 1.92 },
     move: 'look', handMove: 'reach', sound: 'tree_chime', pitchMul: 1.25,
     changes: 'Chimes the snowy silver tree baubles',
     remembers: 'treeRings.backhall',
@@ -348,6 +348,15 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
     remembers: 'treeRings.ella',
   },
   {
+    id: 'tree_upperhall',
+    floor: 'upper', room: 'upperhall', thing: 'small white tree', label: 'Ring bulbs',
+    spot: [5.62, 4.38], lookAt: [5.09, 1.10, 5.09],
+    box: { min: [4.88, 4.88], max: [5.30, 5.30], base: 0.0, top: 1.76 },
+    move: 'look', handMove: 'reach', sound: 'tree_chime', pitchMul: 1.6,
+    changes: 'Chimes the small white tree beside the red chair',
+    remembers: 'treeRings.upperhall',
+  },
+  {
     id: 'tree_guest',
     floor: 'upper', room: 'guest', thing: 'a dress form as a tree, gold and pink', label: 'Ring bulbs',
     spot: [9.38, 8.70], lookAt: [8.69, 1.04, 8.86],
@@ -373,7 +382,7 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
     spot: [5.62, 0.82], lookAt: [6.15, 0.72, 0.79],
     box: { min: [5.96, 0.58], max: [6.34, 1.00], base: 0.0, top: 1.12 },
     move: 'look', handMove: 'push', sound: 'chair_spin',
-    changes: 'Gives the office chair a smooth playful spin',
+    changes: 'Gives Dad’s office chair a smooth playful spin',
     remembers: 'chairSpins.left', thirdTimeNote: 'Wheee — double spin!',
   },
   {
@@ -382,7 +391,7 @@ export const HOUSE_TOUCH_ROWS: readonly TouchActionRow[] = [
     spot: [8.00, 1.24], lookAt: [7.71, 0.72, 0.79],
     box: { min: [7.52, 0.58], max: [7.90, 1.00], base: 0.0, top: 1.12 },
     move: 'look', handMove: 'push', sound: 'chair_spin',
-    changes: 'Gives Dad’s office chair a smooth swivel spin',
+    changes: 'Gives the office chair a smooth swivel spin',
     remembers: 'chairSpins.right', thirdTimeNote: 'Double spin!',
   },
   {
@@ -642,6 +651,7 @@ export function triggerHouseTouch(state: HouseTouchState, id: string, fingerLoca
     case 'tree_parents':
     case 'tree_ella':
     case 'tree_guest':
+    case 'tree_upperhall':
       state.treeTimers[id] = 2.8;
       return { ...base, toast: 'Ding-a-ling!' };
     case 'pot_kitchen':

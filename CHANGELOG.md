@@ -1,5 +1,17 @@
 # Changes
 
+## 0.13.0 · 2026-12-30 · The house, closer to the real one
+
+- **The page has a door.** It asks for a password before it loads the game, once on each device. The page has no server, so this is a latch and not a safe.
+- **The rainbow dumpling is modeled anew**: a wide, soft body with tie-dye fur, a pink knot, two long arms and two long legs. It sits on the open end of the long seat.
+- **The fish tanks stand as they do at home**: the large planted tank on a black cabinet, the small one on the open shelf below, a lamp over the water and the wall shelf with the carousel above.
+- **Toys by the television**: open toy houses, a tower, little cars, bins, and small things spread over the carpet. The television cabinet has its doors with rings.
+- **The front by the stairs**: a slim snowy tree with a bow, the cabinet with mirror doors, the lamp, a small ballet stage, the triangle shelf and a stocking.
+- **The corner shelf by Ella's room** has slanted fronts full of books, and small trees, a snow globe and a vase of pink twigs on top.
+- **The quiet corner upstairs** has more to see: the red chair with its bears, a white tree, a dress form with wings, a gold shelf and frames on the wall. Ella can light the white tree.
+- **Dad works on the left side of the kitchen table.** On the third day Nana and Paps stand a step farther back, so the toys leave a way through.
+- **No brown rim around a face.** Skin and cloth no longer darken where they turn away from the camera, and the ink line no longer slides sideways near the edge of a wide screen. This helps every person in the game, from the side most of all.
+
 ## 0.12.0 · 2026-12-30 · The house answers, and the dreams are painted
 
 - **Nearly everything in the house does something now.** Curtains, drawers, cupboards, books, the pot on the stove, the office chairs, the seven Christmas trees and the stockings. Ella hugs the rainbow dumpling and tosses it on the rug. Doors swing open in front of her. The hand moves that belong to it: she pulls, pushes, lifts and points.

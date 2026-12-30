@@ -335,13 +335,14 @@ export function createHouseTouchRig(
   firstGroup.add(truckGlowWindow, truckHeadlights);
 
   // ---- 7. Live swimming fish inside both stacked aquariums (`living`) ----
-  const fishGeo = track(new THREE.SphereGeometry(0.036, 7, 5));
+  const fishGeo = track(new THREE.SphereGeometry(0.024, 8, 6));
   fishGeo.scale(1.5, 0.72, 0.5);
   const fishIM = new THREE.InstancedMesh(fishGeo, track(new THREE.MeshBasicNodeMaterial({ color: 0xffaa44 })), 6);
   fishIM.frustumCulled = false;
   const fishPos = [
-    { x: -0.22, y: 0.84, phase: 0.0 }, { x: 0.04, y: 0.80, phase: 1.7 }, { x: 0.25, y: 0.88, phase: 3.1 },
-    { x: -0.18, y: 1.15, phase: 0.8 }, { x: 0.08, y: 1.18, phase: 2.3 }, { x: 0.24, y: 1.12, phase: 4.1 },
+    // Three in the small tank on the lower shelf, three in the large one on the stand.
+    { x: -0.12, y: 0.24, phase: 0.0, mid: -0.08, span: 0.15, z: 0.468 }, { x: 0.0, y: 0.21, phase: 1.7, mid: -0.08, span: 0.13, z: 0.472 }, { x: 0.05, y: 0.28, phase: 3.1, mid: -0.08, span: 0.14, z: 0.466 },
+    { x: -0.18, y: 0.93, phase: 0.8, mid: 0, span: 0.28, z: 0.502 }, { x: 0.08, y: 0.99, phase: 2.3, mid: 0, span: 0.26, z: 0.506 }, { x: 0.24, y: 0.87, phase: 4.1, mid: 0, span: 0.28, z: 0.5 },
   ];
   firstGroup.add(fishIM);
 
@@ -538,15 +539,15 @@ export function createHouseTouchRig(
         truckHeadlights.visible = !truckFolded && state.truckOpen;
 
         // Batch 1 · Live swimming fish
-        const tankCx = 5.286; const tankCz = 0.545;
+        const tankCx = 5.286;
         for (let i = 0; i < fishPos.length; i++) {
           const f = fishPos[i];
-          const homeX = Math.sin(elapsed * 0.65 + f.phase) * 0.30;
-          const targetX = state.fishCallTimer > 0 ? state.fishTargetX * 0.30 + (i % 3 - 1) * 0.08 : homeX;
+          const homeX = f.mid + Math.sin(elapsed * 0.65 + f.phase) * f.span;
+          const targetX = state.fishCallTimer > 0 ? f.mid + state.fishTargetX * f.span * 0.75 + (i % 3 - 1) * f.span * 0.25 : homeX;
           f.x += (targetX - f.x) * (dt === 0 ? 1 : Math.min(1, dt * (state.fishCallTimer > 0 ? 4.5 : 1.5)));
           const swirlY = state.fishSwirlTimer > 0 ? Math.sin(elapsed * 8.0 + f.phase) * 0.075 : Math.sin(elapsed * 2.1 + f.phase) * 0.018;
           tmpQ.setFromAxisAngle(yAxis, targetX >= f.x ? 0 : Math.PI);
-          tmpM.compose(tmpP.set(tankCx + f.x, f.y + swirlY, tankCz), tmpQ, tmpS.set(1, 1, 1));
+          tmpM.compose(tmpP.set(tankCx + f.x, f.y + swirlY * (i < 3 ? 0.55 : 1), f.z), tmpQ, tmpS.set(1, 1, 1));
           fishIM.setMatrixAt(i, tmpM);
         }
         fishIM.instanceMatrix.needsUpdate = true;
@@ -620,7 +621,7 @@ export function createHouseTouchRig(
         // Batch 2 · Ringing Christmas tree bulb ripples
         gFirst = emitTreeGlow(state.treeTimers.tree_living_pink ?? 0, 0.64, 3.57, 2.1, 0xffc6da, b2GlowFirst, gFirst);
         gFirst = emitTreeGlow(state.treeTimers.tree_kitchen ?? 0, 8.29, 0.41, 1.9, 0xffe49c, b2GlowFirst, gFirst);
-        gFirst = emitTreeGlow(state.treeTimers.tree_backhall ?? 0, 6.96, 5.70, 1.9, 0xd6ecff, b2GlowFirst, gFirst);
+        gFirst = emitTreeGlow(state.treeTimers.tree_backhall ?? 0, 6.50, 5.72, 1.9, 0xd6ecff, b2GlowFirst, gFirst);
         gFirst = emitTreeGlow(state.treeTimers.tree_dining ?? 0, 10.31, 9.18, 2.3, 0xffdf7a, b2GlowFirst, gFirst);
 
         // Batch 2 · Parked three-wheeled scooter stand-in when NOT riding (uses real `createRide` mesh when riding!)
@@ -725,6 +726,7 @@ export function createHouseTouchRig(
 
         // Batch 2 · Ringing Christmas trees upstairs
         gUpper = emitTreeGlow(state.treeTimers.tree_parents ?? 0, 0.32, 0.44, 1.8, 0xffe49c, b2GlowUpper, gUpper);
+        gUpper = emitTreeGlow(state.treeTimers.tree_upperhall ?? 0, 5.09, 5.09, 1.72, 0xffe9f0, b2GlowUpper, gUpper);
         gUpper = emitTreeGlow(state.treeTimers.tree_ella ?? 0, 9.05, 0.32, 1.7, 0xffb8d4, b2GlowUpper, gUpper);
         gUpper = emitTreeGlow(state.treeTimers.tree_guest ?? 0, 8.69, 8.86, 1.6, 0xf8d288, b2GlowUpper, gUpper);
       }

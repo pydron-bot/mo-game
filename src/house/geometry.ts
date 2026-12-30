@@ -108,7 +108,7 @@ export function buildFloorBoxes(floor: HouseFloorId): SolidBox[] {
 /** Christmas trees: she may brush the tips of the lowest branches, never the inside. */
 export function buildFloorDiscs(floor: HouseFloorId): SolidDisc[] {
   return HOUSE_DATA[floor].trees.map((t) => ({
-    x: t.at[0], z: t.at[1], r: t.room === 'stairs' ? 0.24 : Math.min(0.4, t.height * 0.17),
+    x: t.at[0], z: t.at[1], r: t.radius ?? (t.room === 'stairs' ? 0.24 : Math.min(0.4, t.height * 0.17)),
   }));
 }
 
