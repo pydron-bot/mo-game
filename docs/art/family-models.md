@@ -6,7 +6,7 @@ From the game checkout, use the engine pinned in package.json. Run `npm run engi
 
 - **Turn** shows eight separate renders of the same rig from left profile to right profile.
 - **Portraits** automatically opens the approved sheet in `docs/art/family.jpg` (2da6e2eb). Open `/src/people/family.html?pairs` to go straight to this view. **Contours** draws the same cyan guides on both sides of each pair. Look at the jawline, eyes, clip and smile. The small profile comes from the full-length figure. The six pairs show front, three quarters, profile, looking up, reverse profile and back. The sheet has three independent face drawings. The fourth pair repeats the three-quarter drawing and the fifth mirrors the profile for proportions. The barrette stays on its own side of the model.
-- **With Ella** plays the selected motion. The two rigs share a floor and a metre scale. Mom stands about 1.66 m tall and Ella about 1.28 m. The seated pose uses the dining bench top from `docs/house.json`. The isolated study leaves the furniture out so the feet and hem stay visible. When calling `mom.pose('sit', seconds, seatTop)`, pass the seat surface height in metres above the floor. The highest point of a chair can be its backrest.
+- **With Ella** plays the selected motion. The two rigs share a floor and a metre scale. `STATURE` in `rig.ts` holds the real heights: Paps 6'2", Dad 5'9", Mom 5'4", Nana 5'2", and Grandma 5'0" until the owner knows better. Ella stands about 1.28 m. The seated pose uses the dining bench top from `docs/house.json`. The isolated study leaves the furniture out so the feet and hem stay visible. When calling `mom.pose('sit', seconds, seatTop)`, pass the seat surface height in metres above the floor. The highest point of a chair can be its backrest.
 
 ```sh
 npm test -- tests/moMom.test.ts
@@ -113,3 +113,9 @@ chin. `tests/moFamilyPosture.test.ts` holds both. Do not undo this in a profile 
 
 Dad's hair (`dad.ts`) follows the owner's own picture, not the family sheet: cropped at the sides, a soft flat top with fine
 points, a straight hairline with rounded temples, sideburns to the middle of the ear.
+
+## Real heights
+
+`STATURE` in [rig.ts](../../src/people/family/rig.ts) holds the heights in feet and inches, and `sizeOf` turns them into the size of the figure, measured from the floor to the top of the hair. Dad's fine points stand a little above that. Grandma's height is a guess.
+
+The engine's `solveTwoBone` measures an arm in the units of the drawing and does not know the size of the figure. Use `reachTo` in [reach.ts](../../src/people/family/reach.ts) for a hand that has to meet a point in the world. Furniture in a scene keeps its own size beside a person of any height.

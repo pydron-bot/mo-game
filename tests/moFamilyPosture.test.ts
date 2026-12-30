@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import * as T from 'three/webgpu';
 import { createFamily, type Person } from '../src/people/family/model';
-import { HEAD_BACK } from '../src/people/family/rig';
+import { reachTo } from '../src/people/family/reach';
+import { HEAD_BACK, STATURE } from '../src/people/family/rig';
 
 for (const who of ['mom', 'grandma', 'dad', 'nana', 'paps'] as Person[])
   it('carries the head of ' + who + ' over the shoulders', () => {
@@ -40,3 +41,33 @@ for (const who of ['mom', 'grandma', 'dad', 'nana', 'paps'] as Person[])
       actor.dispose();
     }
   });
+
+it('stands everyone at the height the owner gave', () => {
+  const inches = { paps: 74, dad: 69, mom: 64, nana: 62 };
+  for (const who of Object.keys(STATURE) as Person[]) {
+    const actor = createFamily(who);
+    const { position } = actor.body.geometry.attributes,
+      parts = actor.body.geometry.userData.parts as string[];
+    let top = 0;
+    for (let i = 0; i < position.count; i++) if (parts[i] === 'hair') top = Math.max(top, position.getY(i));
+    const height = (top * actor.group.scale.y) / 0.0254;
+    expect(Math.abs(height - (STATURE[who][0] * 12 + STATURE[who][1]))).toBeLessThan(0.6);
+    if (who !== 'grandma') expect(Math.abs(height - inches[who])).toBeLessThan(0.6);
+    actor.dispose();
+  }
+});
+
+it('reaches a point with an arm of any size', () => {
+  for (const who of ['paps', 'grandma', 'nana'] as Person[]) {
+    const { group, bones: b, pose, dispose } = createFamily(who);
+    pose('stand', 0);
+    group.updateMatrixWorld(true);
+    const s = group.scale.x;
+    for (const p of [new T.Vector3(-0.1, 1.1, 0.24), new T.Vector3(-0.3, 1.35, 0.2), new T.Vector3(-0.25, 0.95, 0.2)]) {
+      const target = p.clone().multiplyScalar(s);
+      reachTo(b.upperArmR, b.lowerArmR, b.handR, target, new T.Vector3(-0.8, -1, -0.6));
+      expect(b.handR.getWorldPosition(new T.Vector3()).distanceTo(target)).toBeLessThan(0.002);
+    }
+    dispose();
+  }
+});

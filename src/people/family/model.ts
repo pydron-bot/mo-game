@@ -10,7 +10,7 @@ import { gestures } from '../child/gestures';
 import { weightsFor } from '../child/correctives';
 import { inkMesh, makeShell } from '../child/ink';
 import { fade } from '../child/pattern';
-import { familyRig } from './rig';
+import { familyRig, sizeOf } from './rig';
 import { portrait, profileAt, halfWidth, hasProfile, type Profile } from './head';
 import { outfit, knit, cupGeometry, KNIT } from './clothes';
 import { drape } from './cloth';
@@ -256,7 +256,7 @@ export const createMom = (close = false) => createFamily('mom', close);
 export type Person = 'mom' | Relative;
 export function createFamily(who: Person, close = false) {
   const profile = who === 'mom' ? undefined : relatives[who];
-  const scale = profile?.scale ?? 1;
+  const scale = profile?.scale ?? sizeOf('mom');
   const actor = familyRig(),
     { bones, skeleton } = actor;
   const group = new T.Group();
@@ -306,7 +306,7 @@ export function createFamily(who: Person, close = false) {
   // Her neck leans back with the head, and the throat comes forward under the chin.
   const lean = (g: T.BufferGeometry) => {
     const p = g.attributes.position,
-      reach = { mom: 0.004, grandma: 0.004, nana: 0.004, dad: 0.01, paps: 0.01 }[who];
+      reach = { mom: 0.004, grandma: 0.004, nana: 0.004, dad: -0.012, paps: 0.004 }[who];
     for (let i = 0; i < p.count; i++) {
       if (g.userData.parts[i] !== 'neck') continue;
       const z = p.getZ(i),

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
-import { setWorldQuat, solveTwoBone } from 'fresnel-engine/characters';
+import { setWorldQuat } from 'fresnel-engine/characters';
+import { reachTo } from './reach';
 import { Pattern, fade, type Binding, type Point } from '../child/pattern';
 import { skin, torso, oval } from './rig';
 import type { ChildRig } from '../child/skeleton';
@@ -371,7 +372,7 @@ export function kitchen(
         : new T.Vector3(0.188, y + 0.118, 0.287)
       : new T.Vector3(s * 0.187, 0.941, 0.075);
     const pole = new T.Vector3(s, -0.63, -0.72).transformDirection(group.matrixWorld);
-    solveTwoBone(b[`upperArm${k}`], b[`lowerArm${k}`], b[`hand${k}`], wrist.applyMatrix4(group.matrixWorld), pole);
+    reachTo(b[`upperArm${k}`], b[`lowerArm${k}`], b[`hand${k}`], wrist.applyMatrix4(group.matrixWorld), pole);
     const q = new T.Quaternion().setFromEuler(new T.Euler(stir ? -0.75 : -0.57, 0, -s * (stir ? 0.75 : 0.67)));
     setWorldQuat(b[`hand${k}`], q.premultiply(group.getWorldQuaternion(new T.Quaternion())));
   }

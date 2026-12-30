@@ -6,6 +6,12 @@ export const skin = 0xfaaf7e,
   dark = 0x33201d,
   cream = 0xffebcc,
   berry = 0x912f36;
+// Their real heights in feet and inches, from the owner. Grandma's is our guess.
+export const STATURE = { paps: [6, 2], dad: [5, 9], mom: [5, 4], nana: [5, 2], grandma: [5, 0] } as const;
+// From the floor to the top of the hair as each figure is drawn, in metres. Dad's fine points stand above it.
+const DRAWN = { paps: 1.636, dad: 1.642, mom: 1.655, nana: 1.641, grandma: 1.646 };
+/** The size of a figure against its drawing, so that it stands at its real height. */
+export const sizeOf = (who: keyof typeof STATURE) => ((STATURE[who][0] * 12 + STATURE[who][1]) * 0.0254) / DRAWN[who];
 /** How far the head stands behind the place it is drawn in, in metres. */
 export const HEAD_BACK = 0.028;
 export function familyRig() {

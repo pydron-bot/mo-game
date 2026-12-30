@@ -1,18 +1,19 @@
 import { nana } from './nana';
 import { hoodie } from './hoodie';
 import * as T from 'three/webgpu';
-import { solveTwoBone, setWorldQuat } from 'fresnel-engine/characters';
+import { setWorldQuat } from 'fresnel-engine/characters';
+import { reachTo } from './reach';
 import { hands } from '../child/body';
 import { Pattern, fade, type Point, type InkPatch, type Binding } from '../child/pattern';
-import { oval, skin, torso } from './rig';
+import { oval, sizeOf, skin, torso } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
 export type Relative = 'grandma' | 'dad' | 'nana' | 'paps';
 export const relatives = {
-  nana: { label: 'Nana', scale: 0.985, moves: { hips: 3.5, stir: 3.5 } },
-  paps: { label: 'Paps', scale: 1.024, moves: { sign: 3.5, color: 3.5 } },
-  dad: { label: 'Dad', scale: 1.084, moves: { neck: 3.5 } },
-  grandma: { label: 'Grandma', scale: 0.93, moves: { fold: 3.5, cheek: 3.5 } },
+  nana: { label: 'Nana', scale: sizeOf('nana'), moves: { hips: 3.5, stir: 3.5 } },
+  paps: { label: 'Paps', scale: sizeOf('paps'), moves: { sign: 3.5, color: 3.5 } },
+  dad: { label: 'Dad', scale: sizeOf('dad'), moves: { neck: 3.5 } },
+  grandma: { label: 'Grandma', scale: sizeOf('grandma'), moves: { fold: 3.5, cheek: 3.5 } },
 };
 
 // Rounded rectangular rims with empty lenses. A single warm glint runs
@@ -511,7 +512,7 @@ export function perform(actor: ChildRig, group: T.Group, move: string, t: number
     group.updateMatrixWorld(true);
     const wrist = new T.Vector3(-0.096, 1.302 + 0.013 * Math.sin(t * 11), 0.09).applyMatrix4(group.matrixWorld);
     wrist.lerp(b.handR.getWorldPosition(new T.Vector3()), 1 - T.MathUtils.smoothstep(pulse, 0, 0.57));
-    solveTwoBone(
+    reachTo(
       b.upperArmR,
       b.lowerArmR,
       b.handR,
@@ -546,7 +547,7 @@ export function perform(actor: ChildRig, group: T.Group, move: string, t: number
       rot.slerp(new T.Quaternion().setFromEuler(new T.Euler(0.12, 0, -2.3)), pulse);
     }
     const pole = new T.Vector3(s * 0.75, -1, -0.23).transformDirection(group.matrixWorld);
-    solveTwoBone(b[`upperArm${k}`], b[`lowerArm${k}`], b[`hand${k}`], wrist, pole);
+    reachTo(b[`upperArm${k}`], b[`lowerArm${k}`], b[`hand${k}`], wrist, pole);
     setWorldQuat(b[`hand${k}`], rot.premultiply(group.getWorldQuaternion(new T.Quaternion())));
   }
   group.updateMatrixWorld(true);

@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { createChild } from '../child/model';
 import { createFamily } from './model';
 import { measureFace } from './fit';
-import { HEAD_BACK } from './rig';
+import { HEAD_BACK, sizeOf } from './rig';
 import { relatives, type Relative } from './relatives';
 type Action = string;
 
@@ -180,7 +180,7 @@ async function draw(mode = 'pairs', u = 0, move: Action = initial) {
   for (const actor of extras) actor.group.visible = crowd;
   actor.group.position.x = together ? 0.285 : 0;
   if (together) {
-    setFraming((1.94 * w) / h, 0.86, w / h);
+    setFraming((2.08 * w) / h, 0.95, w / h);
     ella.group.position.x = -0.312;
     ella.group.rotation.y = 0.32;
     ella.motion.reset();
@@ -232,11 +232,15 @@ async function draw(mode = 'pairs', u = 0, move: Action = initial) {
     } else if (grandma) {
       actor.group.position.x = turn ? 0 : [0, -0.013, 0.006, -0.007, -0.006, 0][i];
       setFraming(
-        (turn ? 0.395 : [0.393, 0.381, 0.402, 0.381, 0.402, 0.44][i]) * 0.93,
-        (turn ? 1.47 : [1.479, 1.473, 1.474, 1.5, 1.474, 1.453][i]) * 0.93,
+        (turn ? 0.395 : [0.393, 0.381, 0.402, 0.381, 0.402, 0.44][i]) * relatives.grandma.scale,
+        (turn ? 1.47 : [1.479, 1.473, 1.474, 1.5, 1.474, 1.453][i]) * relatives.grandma.scale,
       );
-    } else if (!turn && i === 5) setFraming(0.675, 1.35);
-    else setFraming(0.395, turn ? 1.462 : [1.462, 1.465, 1.465, 1.479, 1.465, 1.462][i]);
+    } else if (!turn && i === 5) setFraming(0.675 * sizeOf('mom'), 1.35 * sizeOf('mom'));
+    else
+      setFraming(
+        0.395 * sizeOf('mom'),
+        (turn ? 1.462 : [1.462, 1.465, 1.465, 1.479, 1.465, 1.462][i]) * sizeOf('mom'),
+      );
     if (!turn) actor.group.position.x += HEAD_BACK * actor.group.scale.x * Math.sin(yaw);
     actor.group.rotation.y = turn ? Math.PI * (i / 7 - 0.5) : yaw;
     actor.bones.head.rotation.set(pitch, 0, roll);

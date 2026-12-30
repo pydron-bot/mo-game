@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
-import { setWorldQuat, solveTwoBone } from 'fresnel-engine/characters';
+import { setWorldQuat } from 'fresnel-engine/characters';
+import { reachTo } from './reach';
 import { Pattern, type Point } from '../child/pattern';
 
 import type { ChildRig } from '../child/skeleton';
@@ -11,6 +12,7 @@ export function silver(g: Pattern) {
     'head',
     0xbdb1ac,
     [
+      [1624, 0.5, 0.5, 0, -2],
       [1622, 5, 14],
       [1611, 64, 69],
       [1598, 89, 94, 0, -6],
@@ -206,11 +208,13 @@ export function personal(
   const b = actor.bones,
     phase = (2 * Math.PI * t) / 3.5,
     pulse = 0.5 - 0.5 * Math.cos(phase);
-  b.chest.rotation.x = sign ? 0 : 0.24;
-  b.head.rotation.set(sign ? -0.05 : 0.54, sign ? -0.15 : -0.11, -0.081 * pulse);
+  b.chest.rotation.x = sign ? 0 : 0.3;
+  b.head.rotation.set(sign ? -0.05 : 0.48, sign ? -0.15 : -0.11, -0.081 * pulse);
   group.updateMatrixWorld(true);
   const [table, pen] = props;
   table.position.set(0, height / group.scale.y, 0.374);
+  // Furniture keeps its real size beside a person of any height.
+  table.scale.setScalar(1 / group.scale.y);
   pen.position
     .copy(table.position)
     .add(new T.Vector3(-0.045 + 0.031 * Math.sin(phase * 7), 0.006, 0.014 - 0.033 * Math.cos(phase)));
@@ -224,7 +228,7 @@ export function personal(
         ? table.position.clone().add(new T.Vector3(0.16, 0.052, -0.053))
         : pen.position.clone().add(new T.Vector3(-0.073, 0.075, -0.024));
     const pole = new T.Vector3(s * 0.79, -1, -0.66).transformDirection(group.matrixWorld);
-    solveTwoBone(b[`upperArm${k}`], b[`lowerArm${k}`], b[`hand${k}`], dest.applyMatrix4(group.matrixWorld), pole);
+    reachTo(b[`upperArm${k}`], b[`lowerArm${k}`], b[`hand${k}`], dest.applyMatrix4(group.matrixWorld), pole);
     const q = sign
       ? new T.Quaternion().setFromEuler(new T.Euler(Math.PI, -1.57, 0.11 * Math.sin(phase), 'YXZ'))
       : new T.Quaternion().setFromEuler(new T.Euler(-0.85, 0, -s * 0.81));
