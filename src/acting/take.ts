@@ -6,7 +6,17 @@ import {
   type DirectorCameraKey,
 } from 'fresnel-engine/experimental';
 import { speech } from './direction';
-export const gestures = ['rest', 'wave', 'listen', 'reach', 'spoon', 'echo', 'smile', 'touch', 'bed'] as const;
+export const gestures = [
+  'rest',
+  'wave',
+  'listen',
+  'reach',
+  'spoon',
+  'echo',
+  'smile',
+  'touch',
+  'bed',
+] as const;
 export const looks = ['partner', 'camera', 'hands', 'away'] as const;
 export interface PerformanceKey extends DirectorActorKey {
   gesture: (typeof gestures)[number];
@@ -71,13 +81,22 @@ export function openingTake(kind: Scene): Take {
     memory = kind === 'memory',
     phone = kind === 'phone';
   const duration = memory ? 7 : 4;
-  const childX = bedtime ? 0 : -0.38;
-  const adultX = bedtime ? 1.95 : 0.38;
-  function key(time: number, x: number, yaw: number, gesture: Gesture, look: Look, words = ''): PerformanceKey {
-    return { time, x, z: 0, yaw, gesture, look, words, action: 'Idle', ease: 'smooth' };
+  const childX = bedtime ? 0 : memory ? -0.329 : -0.38;
+  const adultX = bedtime ? 1.95 : memory ? 0.353 : 0.38;
+  function key(
+    time: number,
+    x: number,
+    yaw: number,
+    gesture: Gesture,
+    look: Look,
+    words = '',
+  ): PerformanceKey {
+    return { time, x, z: memory ? 0.12 : 0, yaw, gesture, look, words, action: 'Idle', ease: 'smooth' };
   }
-  const child = (t: number, g: Gesture, l: Look = 'partner', w = '') => key(t, childX, bedtime ? 0 : 54, g, l, w);
-  const adult = (t: number, g: Gesture, l: Look = 'partner', w = '') => key(t, adultX, -56, g, l, w);
+  const child = (t: number, g: Gesture, l: Look = 'partner', w = '') =>
+    key(t, childX, bedtime ? 0 : memory ? 34 : 54, g, l, w);
+  const adult = (t: number, g: Gesture, l: Look = 'partner', w = '') =>
+    key(t, adultX, memory ? -38 : -56, g, l, w);
   const ella: PerformanceKey[] = bedtime
     ? [child(0, 'bed', 'hands'), child(1.45, 'echo', 'hands'), child(3, 'bed', 'away')]
     : memory
@@ -89,7 +108,11 @@ export function openingTake(kind: Scene): Take {
           child(6, 'smile', 'partner', 'Okay.'),
         ]
       : phone
-        ? [child(0, 'listen', 'camera'), child(0.45, 'wave', 'camera'), child(2.6, 'smile', 'partner', 'Grandma!')]
+        ? [
+            child(0, 'listen', 'camera'),
+            child(0.45, 'wave', 'camera'),
+            child(2.6, 'smile', 'partner', 'Grandma!'),
+          ]
         : [child(0, 'rest', 'hands'), child(1.3, 'listen'), child(2.7, 'reach', 'hands')];
   const partner: PerformanceKey[] = memory
     ? [
@@ -111,10 +134,18 @@ export function openingTake(kind: Scene): Take {
       { kind: 'person', name: 'ella', color: '#ef88a1', keys: ella },
       { kind: 'person', name: memory || phone ? 'grandma' : 'mom', color: '#eabc78', keys: partner },
     ],
-    camera: [
-      lens(0, -0.18, 2.6, bedtime ? 0.78 : 1.08, 39),
-      lens(duration, 0.14, 2.25, bedtime ? 0.88 : 1.09, 37),
-    ],
+    camera: memory
+      ? [
+          lens(0, -0.07, 2.21, 1.114, 30),
+          lens(1.85, -0.036, 2.14, 1.116, 30),
+          lens(3.7, 0.012, 2.09, 1.132, 29),
+          lens(5.6, 0.05, 2.07, 1.145, 29),
+          lens(duration, 0.07, 2.04, 1.16, 29),
+        ]
+      : [
+          lens(0, -0.18, 2.6, bedtime ? 0.78 : 1.08, 39),
+          lens(duration, 0.14, 2.25, bedtime ? 0.88 : 1.09, 37),
+        ],
   };
   checkTake(take);
   return take;

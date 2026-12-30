@@ -92,6 +92,8 @@ export function createStage() {
     set.bed.visible = bed;
     set.table.visible = !bed;
     set.kitchen.visible = kitchen;
+    set.room.visible = set.lights.visible = !kitchen;
+    set.christmas.visible = kitchen;
     set.letter.visible = kind === 'table';
     set.screen.visible = kind === 'phone';
     set.screen.position.set(f.adult.x, 0, f.adult.z);
@@ -104,6 +106,16 @@ export function createStage() {
     camera.lookAt(lens.targetX, lens.targetY, lens.targetZ);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+    if (kitchen) {
+      // Keep the optically soft family portrait behind both actors at every
+      // Director key. At narrower aspects crop the room rather than stretching faces.
+      const depth = 5;
+      const span =
+        2 * depth * Math.tan(T.MathUtils.degToRad(camera.fov * 0.5)) * Math.max(1, (camera.aspect * 9) / 16);
+      set.christmas.position.set(0, 0, -depth).applyMatrix4(camera.matrixWorld);
+      set.christmas.quaternion.copy(camera.quaternion);
+      set.christmas.scale.setScalar(span * 1.003);
+    }
     const b = child.bones;
     for (const bone of child.skeleton.bones) bone.quaternion.identity();
     b.root.position.copy(base);
@@ -128,24 +140,45 @@ export function createStage() {
     const touching =
       !set.screen.visible && !bed && f.child.key.gesture === 'touch' && f.adult.key.gesture === 'touch';
     set.spoon.visible = kitchen;
+    const beat = T.MathUtils.clamp(pulse, 0, 1);
     if (kitchen) {
+      // Anticipate the Director's hand-off key so scrubbing never leaves
+      // a spoon in the air. Once released, both ends rest across the rim.
       const tapping = f.adult.key.gesture === 'spoon';
-      const beat = tapping ? pulse : 0;
-      set.spoon.rotation.z = tapping ? -0.36 + beat * 0.22 : 0.23;
-      set.spoon.position.set(0.15, 0.978 + (tapping ? 0.105 * (1 - beat) : 0), 0.338);
+      const handoff = take.actors[1].keys.find((key) => key.gesture === 'touch')?.time;
+      const rest = handoff === undefined ? 0 : T.MathUtils.smoothstep(t, handoff - 0.34, handoff);
+      set.spoon.rotation.z = T.MathUtils.lerp(tapping ? -0.32 + beat * 0.13 : -0.22, -Math.PI / 2, rest);
+      set.spoon.position
+        .set(0.1, tapping ? 0.989 + 0.075 * (1 - beat) : 0.989, 0.266)
+        .lerp(local.set(-0.104, 0.998, 0.398), rest);
       set.spoon.updateMatrixWorld(true);
-      if (tapping) reach(adult, 'R', set.spoon.localToWorld(goal.set(0, 0.205, 0)));
+      if (rest < 1) reach(adult, 'R', set.spoon.localToWorld(goal.set(0, 0.205, 0)));
+      // Support the right ear of the pot with Grandma's free hand.
+      reach(adult, 'L', goal.set(0.225, 0.928, 0.404));
+      if (!touching) {
+        const replying = f.child.key.gesture === 'echo' || echo > 0;
+        const lift = replying ? 0.075 * (1 - T.MathUtils.clamp(echo, 0, 1)) : 0;
+        reach(child, 'L', goal.set(-0.146, 0.931 + lift, 0.383));
+      }
     }
     if (touching) {
       goal.set((f.child.x + f.adult.x) / 2, 1.025, (f.child.z + f.adult.z) / 2 + 0.05);
       const blend = T.MathUtils.smoothstep(Math.min(f.child.elapsed, f.adult.elapsed), 0, 0.32);
-      reach(child, 'L', local.copy(palm(child, 'L')).lerp(goal, blend));
-      reach(adult, 'R', local.copy(palm(adult, 'R')).lerp(goal, blend));
-    } else {
+      if (kitchen) local.set(-0.146, 0.931, 0.383);
+      else local.copy(palm(child, 'L'));
+      reach(child, 'L', local.lerp(goal, blend));
+      if (kitchen) set.spoon.localToWorld(local.set(0, 0.205, 0));
+      else local.copy(palm(adult, 'R'));
+      reach(adult, 'R', local.lerp(goal, blend));
+    } else if (!kitchen) {
       if (f.child.key.gesture === 'echo' || echo > 0) {
         const tap = bed ? Math.max(0, Math.cos((t - 1.45) * Math.PI * 3.6)) ** 4 : echo;
         const y = bed ? 0.54 : 0.76;
-        reach(child, bed ? 'R' : 'L', goal.set(bed ? -0.17 : -0.27, y + 0.09 * (1 - tap), bed ? 0.18 : 0.287));
+        reach(
+          child,
+          bed ? 'R' : 'L',
+          goal.set(bed ? -0.17 : -0.27, y + 0.09 * (1 - tap), bed ? 0.18 : 0.287),
+        );
       } else if (f.child.key.gesture === 'reach') reach(child, 'L', goal.set(-0.25, 0.78, 0.32));
       if (!bed && f.adult.key.gesture === 'reach') reach(adult, 'R', goal.set(0.18, 1.016, 0.373));
     }
@@ -157,10 +190,11 @@ export function createStage() {
         actor.faceCamera?.(camera);
         if (!dt) actor.skeleton.update();
       }
-    return { child, adult, touching };
+    return { child, adult, touching, spoon: set.spoon, background: set.christmas };
   }
   function dispose() {
     for (const actor of all) actor.dispose();
+    set.christmas.material.map?.dispose();
     for (const mesh of Object.values(set)) {
       mesh.geometry.dispose();
       mesh.material.dispose();
