@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><link
+    rel="icon"
+    href="data:,"
+  />
+  <title>Mơ · Growing up</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1360px;
+      background: #f9ecdf;
+      color: #422422;
+      font: 16px system-ui;
+    }
+    header {
+      padding: 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font: italic 30px Georgia;
+      margin: 0 auto 0 0;
+    }
+    button,
+    select {
+      border-radius: 15px;
+      padding: 0 14px;
+      min-height: 44px;
+      background: #fffaf3;
+      border: 1px solid #dfcaba;
+      font: inherit;
+      color: inherit;
+    }
+    button[aria-pressed='true'] {
+      background: #713748;
+      color: white;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+    }
+    p {
+      margin: 10px 14px;
+      font-size: 14px;
+    }
+  </style>
+  <header>
+    <h1>Mơ · Growing up</h1>
+    <select aria-label="Age" id="age">
+      <option value="baby">Nine months</option>
+      <option value="toddler">Two years</option>
+    </select>
+    <button id="turn">Turnaround</button><button id="family">Together</button>
+  </header>
+  <canvas></canvas>
+  <p>Preparing the study…</p>
+  <script type="module" src="./younger/review.ts"></script>
+</html>

@@ -1,0 +1,56 @@
+import { createServer } from 'vite';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const { launchGpuBrowser } = await import(
+  pathToFileURL(resolve(process.argv[2], 'scripts/headless-gpu.mjs')).href
+);
+const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+let browser;
+try {
+  await server.listen();
+  browser = await launchGpuBrowser();
+  const gl = process.argv.includes('--webgl'),
+    phone = process.argv.includes('--phone');
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 844, height: 390 } });
+  const errors = [];
+  page.on('pageerror', (e) => {
+    console.error(e);
+    errors.push(String(e));
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /device lost|THREE.TSL/i.test(m.text())) {
+      console.error(m.text());
+      errors.push(m.text());
+    }
+  });
+  const out = process.env.ROADMAP_SHOTS;
+  if (out) mkdirSync(out, { recursive: true });
+  async function save(name) {
+    const url = await page.evaluate(() => document.querySelector('canvas').toDataURL('image/jpeg', 0.95));
+    const buf = Buffer.from(url.split(',')[1], 'base64');
+    if (out) writeFileSync(out + '/' + name + '.jpg', buf);
+    assert.ok(buf.length > 15000, name);
+  }
+  await page.goto(
+    server.resolvedUrls.local[0] +
+      'src/people/younger.html?check' +
+      (phone ? '&phone' : '') +
+      (gl ? '&webgl' : ''),
+  );
+  await page.waitForFunction(() => !!window.younger);
+  const { backend, stats } = await page.evaluate(() => window.younger);
+  console.log(backend, stats);
+  assert.equal(backend, gl ? 'WebGL 2' : 'WebGPU');
+  for (const s of stats) assert.ok(s.triangles <= (phone ? 6000 : 12000));
+  await save('baby');
+  await page.selectOption('#age', 'toddler');
+  await save('toddler');
+  await page.locator('#family').tap();
+  await save('family');
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  await server.close();
+}
