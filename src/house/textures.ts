@@ -187,6 +187,24 @@ export function createEveningLakePaintingTexture(): THREE.Texture {
   return tex;
 }
 
+/** Soft round contact shadow texture drawn directly beneath Ella (zero extra lights!). */
+export function createSoftShadowTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  g.addColorStop(0, 'rgba(28,22,20,0.46)');
+  g.addColorStop(0.55, 'rgba(34,26,24,0.22)');
+  g.addColorStop(1, 'rgba(34,26,24,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** Soft radial warm glow pool painted under lamps & fireplace (warms surrounding floor/walls with zero extra lights!). */
 export function createWarmGlowPoolTexture(): THREE.Texture {
   if (typeof document === 'undefined') return makeHeadlessFallback();
