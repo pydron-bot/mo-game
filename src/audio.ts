@@ -56,6 +56,52 @@ export const MO_NIGHT_MOOD: MusicDef = {
   level: 0.62,
 };
 
+export const MO_MARKET_MOOD: MusicDef = {
+  ...MO_NIGHT_MOOD,
+  id: 'mo-morning-market',
+  name: 'Pre-Dawn Market',
+  chords: [
+    { notes: 'E3 B3 F#4', bass: 'E2', bells: 'E5 F#5 A5 B5 D6' },
+    { notes: 'D3 A3 E4', bass: 'D2', bells: 'D5 E5 F#5 A5 B5' },
+    { notes: 'B2 F#3 C#4', bass: 'B1', bells: 'B4 D5 E5 F#5 A5' },
+    { notes: 'A2 E3 B3', bass: 'A1', bells: 'A4 B4 D5 E5 F#5' },
+  ],
+  chordMin: 5.5,
+  chordMax: 7.5,
+  brightness: 0.52,
+  bells: 0.52,
+  bellGapMin: 0.9,
+  bellGapMax: 2.2,
+  air: 0.2,
+  space: 0.42,
+};
+
+export const MO_KITCHEN_MOOD: MusicDef = {
+  ...MO_NIGHT_MOOD,
+  id: 'mo-giant-kitchen',
+  name: 'Warm Giant Kitchen',
+  chords: [
+    { notes: 'G3 D4 A4', bass: 'G2', bells: 'G5 A5 C6 D6 E6' },
+    { notes: 'F3 C4 G4', bass: 'F2', bells: 'F5 G5 A5 C6 D6' },
+    { notes: 'D3 A3 E4', bass: 'D2', bells: 'D5 E5 G5 A5 C6' },
+    { notes: 'C3 G3 D4', bass: 'C2', bells: 'C5 D5 E5 G5 A5' },
+  ],
+  chordMin: 8.5,
+  chordMax: 12.0,
+  brightness: 0.30,
+  bells: 0.38,
+  bellGapMin: 1.6,
+  bellGapMax: 3.8,
+  air: 0.22,
+  space: 0.62,
+};
+
+function roomMoodFor(room?: string): MusicDef | undefined {
+  if (room === 'morning_market') return MO_MARKET_MOOD;
+  if (room === 'giant_kitchen') return MO_KITCHEN_MOOD;
+  return undefined;
+}
+
 export class MoAudio {
   private ctx: AudioContext | null = null;
   private mixer: Mixer | null = null;
@@ -225,13 +271,13 @@ export class MoAudio {
   }
 
   /** Sample once after a batch of simulation ticks. Skip past cues on a dropped frame. */
-  follow(song: RoomSong, notice: boolean) {
+  follow(song: RoomSong, notice: boolean, room?: string) {
     if (!this.ctx || this._muted || this.ctx.state !== 'running') return;
     const {clock, rate} = song;
     if (this.playing !== song || clock.step < this.heard) {
       this.rest();
       this.playing = song;
-      this.startMood(song.score ?? this.mood);
+      this.startMood(song.score ?? roomMoodFor(room) ?? this.mood);
     }
     if (this.rate !== rate || notice !== this.noticeNarrowed) this.cancelAhead();
     this.rate = rate;
@@ -421,6 +467,14 @@ export class MoAudio {
   spoonTap(accent: boolean) {
     this.clack(0.036, accent ? 0.14 : 0.09, accent ? 920 : 1180);
     this.tone('ui', accent ? 587 : 494, accent ? 520 : 440, 0.09, accent ? 0.055 : 0.035, 'sine');
+  }
+
+  /** Warm bamboo pole thump + canvas drop rustle when an awning falls in 4 AM Market. */
+  awningDrop() {
+    this.clack(0.14, 0.16, 420);
+    this.tone('sfx', 180, 68, 0.24, 0.18, 'triangle');
+    this.tone('ui', 440, 330, 0.16, 0.06, 'sine');
+    this.mixer?.duck('music', 0.3, 0.14, 0.35);
   }
 
   /** Soft old-fashioned telephone ring for Christmas morning ending. */

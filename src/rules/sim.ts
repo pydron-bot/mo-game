@@ -5,7 +5,8 @@ import { campaign, campaignLayout, type LevelLayout } from '../campaign';
  */
 import { FlowFieldGrid } from 'fresnel-engine';
 import { DEFAULT_WORDS, DEFAULT_LEVELS } from '../schema/defaults';
-import { RoomSong, worldTrack, type WorldTrack } from './song';
+import { RoomSong, worldTrack, type TrackTheme, type WorldTrack } from './song';
+import { isInDenseSteam } from './roomIdeas';
 import { MO_ON_BEAT_BONUS, MO_ON_BEAT_WINDOW_SEC, MO_INTRO_TAP_BEATS, comboCountLabel } from './beat';
 import { MO_GIFTS, hasWaveHatSynergy } from './gifts';
 import { buildRoomFlowField } from './pieces';
@@ -224,8 +225,13 @@ export class MoSim {
     s.mood = level && original
       ? Object.fromEntries(Object.entries(level.mood).filter(([k,v]) => v !== original.mood[k as keyof typeof level.mood]))
       : undefined;
+    const trackTheme: TrackTheme =
+      kind === 'lantern_street' ? 'street'
+        : kind === 'morning_market' ? 'market'
+          : kind === 'giant_kitchen' ? 'kitchen'
+            : 'pond';
     this.song = new RoomSong(
-      this.music ?? level?.musicCues ?? original?.musicCues ?? worldTrack(),
+      this.music ?? level?.musicCues ?? original?.musicCues ?? worldTrack(trackTheme),
       this.preview ? undefined : campaign?.scores.find(score => score.id === level?.musicId),
     );
     s.lightPulse = s.motionPulse = s.drumPulse = 0;
@@ -788,7 +794,8 @@ export class MoSim {
       s.pvx = s.dashDirX * t.dashSpeed;
       s.pvz = s.dashDirZ * t.dashSpeed;
     } else {
-      const slow = s.chargeTime > 0.08 ? 0.52 : s.attackTimer > 0 ? 0.65 : 1.0;
+      const steamSlow = s.currentRoom === 'giant_kitchen' && isInDenseSteam(s.obstacles, s.px, s.pz, s.time) ? 0.78 : 1.0;
+      const slow = (s.chargeTime > 0.08 ? 0.52 : s.attackTimer > 0 ? 0.65 : 1.0) * steamSlow;
       s.pvx = mx * t.playerSpeed * slow;
       s.pvz = mz * t.playerSpeed * slow;
     }
@@ -1180,8 +1187,15 @@ export class MoSim {
     this.emit('awning_drop', o.x, o.z, true, 48);
     this.state.shakeMag = Math.max(this.state.shakeMag, this.tuning.shakeHeavy);
     for (const e of this.state.enemies) {
-      if (Math.abs(e.x - o.x) < o.hw + 1.4 && Math.abs(e.z - o.z) < o.hh + 1.4) {
-        this.damageEnemy(e, 48, 0, 0, 0, true);
+      if (Math.abs(e.x - o.x) < o.hw + 1.55 && Math.abs(e.z - o.z) < o.hh + 1.55) {
+        const [nx, nz] = norm(e.x - o.x, e.z - o.z);
+        this.damageEnemy(e, 48, nx, nz, 4.2, true);
+        if (e.hp > 0) {
+          e.state = 'recover';
+          e.stateTimer = Math.max(e.stateTimer, 1.3);
+          e.telegraph = undefined;
+          e.vulnerableTimer = Math.max(e.vulnerableTimer, 1.6);
+        }
       }
     }
   }
@@ -1526,7 +1540,8 @@ export class MoSim {
         }
       }
 
-      const slowMul = e.slowTimer > 0 ? t.slowFactor : 1.0;
+      const inKitchenSteam = s.currentRoom === 'giant_kitchen' && isInDenseSteam(s.obstacles, e.x, e.z, s.time);
+      const slowMul = (e.slowTimer > 0 ? t.slowFactor : 1.0) * (inKitchenSteam ? 0.72 : 1.0);
 
       if (e.state === 'windup' && e.telegraph) {
         e.telegraph.elapsed += dt;
@@ -1659,62 +1674,104 @@ export class MoSim {
   }
 
   private startEnemyTelegraph(e: EnemyState, tx: number, tz: number, ux: number, uz: number) {
+    const s = this.state;
     const t = this.tuning;
-    const cdMul = this.state.difficulty === 'brave' ? 0.65 : 1.0;
+    const cdMul = s.difficulty === 'brave' ? 0.65 : 1.0;
+    const isMarket = s.currentRoom === 'morning_market';
+    const isKitchen = s.currentRoom === 'giant_kitchen';
     e.state = 'windup';
     if (e.kind === 'roll_call') {
       e.cooldown = t.rollCallCooldown * cdMul;
-      const firstLong = !this.state.rollCallWarnedOnce;
-      this.state.rollCallWarnedOnce = true;
-      e.telegraph = {
-        kind: 'arc',
-        x: e.x,
-        z: e.z,
-        dirX: ux,
-        dirZ: uz,
-        radius: t.rollCallRange,
-        length: t.rollCallRange,
-        arcRad: 2.05,
-        heavy: true,
-        elapsed: 0,
-        duration: this.song.clock.align(Math.max(0.8, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec), 0.14, 0.8),
-        sourceId: e.id,
-      };
+      const firstLong = !s.rollCallWarnedOnce;
+      s.rollCallWarnedOnce = true;
+      if (isMarket) {
+        // 4 AM Market: Vendor's Calling Arc — draws nearby Whispers inward toward the stall!
+        for (const other of s.enemies) {
+          if (other.id === e.id || other.kind !== 'whisper') continue;
+          const odx = e.x - other.x;
+          const odz = e.z - other.z;
+          const od = dist2D(odx, odz);
+          if (od > 0.9 && od < 5.5) {
+            other.vx += (odx / od) * 3.4;
+            other.vz += (odz / od) * 3.4;
+          }
+        }
+        e.telegraph = {
+          kind: 'arc', x: e.x, z: e.z, dirX: ux, dirZ: uz,
+          radius: t.rollCallRange + 0.55, length: t.rollCallRange + 0.55, arcRad: 2.35,
+          heavy: true, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.8, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec), 0.14, 0.8),
+          sourceId: e.id,
+        };
+      } else if (isKitchen) {
+        // Giant Kitchen: Giant Spoon Sweep — wide heavy ladle ring dropped ahead of Ella.
+        e.telegraph = {
+          kind: 'circle', x: e.x + ux * 1.1, z: e.z + uz * 1.1, dirX: ux, dirZ: uz,
+          radius: 2.35, length: 2.35, arcRad: 0,
+          heavy: true, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.85, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec + 0.1), 0.14, 0.85),
+          sourceId: e.id,
+        };
+      } else {
+        e.telegraph = {
+          kind: 'arc', x: e.x, z: e.z, dirX: ux, dirZ: uz,
+          radius: t.rollCallRange, length: t.rollCallRange, arcRad: 2.05,
+          heavy: true, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.8, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec), 0.14, 0.8),
+          sourceId: e.id,
+        };
+      }
     } else if (e.kind === 'whisper') {
       e.cooldown = t.whisperCooldown * cdMul;
-      e.telegraph = {
-        kind: 'line',
-        x: e.x,
-        z: e.z,
-        dirX: ux,
-        dirZ: uz,
-        radius: 0.72,
-        length: 2.95,
-        arcRad: 0,
-        heavy: false,
-        elapsed: 0,
-        duration: this.song.clock.align(Math.max(0.45, t.whisperTelegraphSec), 0.14, 0.45),
-        sourceId: e.id,
-      };
+      if (isMarket) {
+        // 4 AM Market: Scurry-Sweep — quick angled zip along the stall aisle.
+        const side = e.moveIndex++ % 2 === 0 ? 0.24 : -0.24;
+        const [sx, sz] = norm(ux - uz * side, uz + ux * side);
+        e.telegraph = {
+          kind: 'line', x: e.x, z: e.z, dirX: sx, dirZ: sz,
+          radius: 0.7, length: 3.15, arcRad: 0, heavy: false, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.45, t.whisperTelegraphSec), 0.14, 0.45),
+          sourceId: e.id,
+        };
+      } else if (isKitchen) {
+        // Giant Kitchen: Steam Pounce — longer calm telegraph followed by a slide through steam.
+        e.telegraph = {
+          kind: 'line', x: e.x, z: e.z, dirX: ux, dirZ: uz,
+          radius: 0.72, length: 3.6, arcRad: 0, heavy: false, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.55, t.whisperTelegraphSec + 0.1), 0.14, 0.55),
+          sourceId: e.id,
+        };
+      } else {
+        e.telegraph = {
+          kind: 'line', x: e.x, z: e.z, dirX: ux, dirZ: uz,
+          radius: 0.72, length: 2.95, arcRad: 0, heavy: false, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.45, t.whisperTelegraphSec), 0.14, 0.45),
+          sourceId: e.id,
+        };
+      }
     } else if (e.kind === 'perfect_score') {
       e.cooldown = t.perfectCooldown * cdMul;
-      // Snap smash target to a crisp grid cell near the player (cross-grid seal stamp!).
-      const gx = Math.round(tx / 2) * 2;
-      const gz = Math.round(tz / 2) * 2;
-      e.telegraph = {
-        kind: 'grid',
-        x: gx,
-        z: gz,
-        dirX: 0,
-        dirZ: 1,
-        radius: t.perfectGridRadius,
-        length: t.perfectGridRadius * 2.5,
-        arcRad: 0,
-        heavy: true,
-        elapsed: 0,
-        duration: this.song.clock.align(Math.max(0.8, t.perfectTelegraphSec), 0.14, 0.8),
-        sourceId: e.id,
-      };
+      if (isMarket && e.moveIndex++ % 2 === 1) {
+        // 4 AM Market: Crate-Drop Stomp alternates a fast aisle-line lunge with the cross stamp!
+        e.telegraph = {
+          kind: 'line', x: e.x, z: e.z, dirX: ux, dirZ: uz,
+          radius: 1.05, length: 4.8, arcRad: 0, heavy: true, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.8, t.perfectTelegraphSec - 0.06), 0.14, 0.8),
+          sourceId: e.id,
+        };
+      } else {
+        // Snap smash target to a crisp grid cell near the player (cross-grid seal stamp!).
+        const gx = Math.round(tx / 2) * 2;
+        const gz = Math.round(tz / 2) * 2;
+        e.telegraph = {
+          kind: 'grid', x: gx, z: gz, dirX: 0, dirZ: 1,
+          radius: t.perfectGridRadius,
+          length: t.perfectGridRadius * (isKitchen ? 3.0 : 2.5),
+          arcRad: 0, heavy: true, elapsed: 0,
+          duration: this.song.clock.align(Math.max(0.8, t.perfectTelegraphSec + (isKitchen ? 0.08 : 0)), 0.14, 0.8),
+          sourceId: e.id,
+        };
+      }
     } else {
       // Mirror Girl rotates between fast light sweep, hat throw & heavy slam.
       const useHeavy = e.moveIndex % 3 === 2;
