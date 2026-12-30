@@ -99,8 +99,8 @@ function bob(g: Pattern) {
         [25, 1557, 46],
       ],
       [
-        [3, 1561, 89],
-        [-4, 1571, 132],
+        [-4, 1569, 88],
+        [-12, 1576, 122],
         [-8, 1621, 119],
         [-5, 1657, 52],
         [-33, 1631, -90],
@@ -124,9 +124,9 @@ function bob(g: Pattern) {
       ];
     const ring = (pts: number[][]) => rows.push(pts.map(([x, y, z]) => [s * x, y, z]));
     ring([
-      [78, s < 0 ? 1496 : 1520, 60],
-      [89, s < 0 ? 1508 : 1536, 97],
-      [101, 1554, 113],
+      [78, s < 0 ? 1516 : 1541, 60],
+      [89, s < 0 ? 1530 : 1553, 97],
+      [107, 1576, 105],
       [127, 1570, 23],
       [117, 1550, -99],
       [-10, 1458, -166],
@@ -205,10 +205,14 @@ function bob(g: Pattern) {
       const p = loops[j].getPoint(u),
         v = j / n;
       const f = off + 3.8 * Math.sin(u * 12 * Math.PI + v * 4);
-      return [p.x + s * f * Math.sin(Math.PI * v), p.y + f * (1 - v), p.z + f * Math.cos(Math.PI * u)];
+      return [
+        p.x + s * f * Math.sin(Math.PI * v),
+        p.y + 14 * (1 - fade(p.y, 1345, 1425)) + f * (1 - v),
+        p.z + f * Math.cos(Math.PI * u),
+      ];
     };
     g.ink = 'hair';
-    g.surface(cols, n, 'head', s < 0 ? 0xd0c9c6 : 0xc7bfbd, (u, v, i, j) => at(u, j), true);
+    g.surface(cols, n, 'head', s < 0 ? 0xded8ce : 0xd3cec6, (u, v, i, j) => at(u, j), true);
     g.ink = undefined;
     for (const k of [4, 6, 8, 11, 15, 18]) {
       if (!g.close && k % 2 === 0) continue;

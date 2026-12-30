@@ -39,11 +39,11 @@ const at = (table: number[][], y: number, k: number) => {
 };
 // Rows close together at nose and mouth, and columns close together in the middle of the face.
 const rows = [
-  1606, 1592, 1552, 1504, 1478, 1463, 1454, 1446, 1439, 1433, 1427, 1422, 1417, 1411, 1404, 1397, 1390, 1380, 1369, 1357,
-  1348, 1343.4, 1342,
+  1606, 1592, 1552, 1504, 1478, 1463, 1454, 1446, 1439, 1433, 1427, 1422, 1417, 1411, 1404, 1397, 1390, 1380, 1369,
+  1357, 1348, 1343.4, 1342,
 ];
 // Her profile, height and depth in millimetres, taken point by point from the drawing.
-const line: number[][] = [
+const momLine: number[][] = [
   [1562.1, 128.5],
   [1549.5, 134.0],
   [1533.7, 138.7],
@@ -73,14 +73,62 @@ const line: number[][] = [
   [1350.7, 129.2],
   [1344.4, 121.4],
 ];
+// Coordinates sampled from family.jpg at source resolution. Convert the
+// centre of each outline pixel to model millimetres using the side camera.
+// Interpolate the forehead behind the rims and ignore the rims themselves.
+function trace(
+  cx: number,
+  top: number,
+  size: number,
+  width: number,
+  center: number,
+  shift: number,
+  edge: number[][],
+) {
+  const mm = width / size;
+  return edge.map(([row, col]) => [center + (top + size / 2 - row - 0.5) * mm, (col + 0.5 - cx) * mm - shift]);
+}
+const line = {
+  mom: momLine,
+  grandma: trace(281, 1296, 80, 402, 1474, 6 / 0.93, [
+    [1318, 308],
+    [1320, 309],
+    [1322, 310],
+    [1325, 310],
+    [1329, 310],
+    [1332, 310],
+    [1335, 310],
+    [1337, 311],
+    [1338, 312],
+    [1339, 313],
+    [1341, 313],
+    [1342, 312],
+    [1343, 310],
+    [1344, 309],
+    [1345, 309],
+    [1346, 310],
+    [1347, 310],
+    [1349, 309],
+    [1351, 309],
+    [1353, 308],
+    [1356, 308],
+    [1358, 308],
+    [1359, 307],
+    [1360, 307],
+    [1361, 305],
+    [1362, 303],
+  ]),
+};
+export type Profile = keyof typeof line;
+export const hasProfile = (who: string): who is Profile => Object.hasOwn(line, who);
 const [ROOT, BASE] = [1.47, 1.412];
 /** The way forward of a point of the face in the side view, in metres. The nose stands narrow on a broad face. */
-export function profileAt(x: number, y: number) {
+export function profileAt(x: number, y: number, who: Profile = 'mom') {
   const mm = y * 1000;
   const lead = (h: number) => {
     const [r, d, c] = [1, 2, 3].map((k) => at(rings, h, k));
     // Under the hair and under the chin the head keeps its own shape.
-    return (at(line, h, 1) - surface(0, h, r, d, c)) * fade(h, 1340, 1346) * (1 - fade(h, 1566, 1600));
+    return (at(line[who], h, 1) - surface(0, h, r, d, c)) * fade(h, 1340, 1346) * (1 - fade(h, 1566, 1600));
   };
   const all = lead(mm);
   const t = Math.max(0, Math.min(1, (ROOT - y) / (ROOT - BASE)));
@@ -160,7 +208,15 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
       0.4,
       3,
     );
-    if (!man) oval(g, 'head', who === 'nana' ? 0xffe2b6 : 0xffbb45, [109 * side, 1405, 42], [9, 9, 7], 9);
+    if (!man)
+      oval(
+        g,
+        'head',
+        elder ? 0xfff5e3 : who === 'nana' ? 0xffe2b6 : 0xffbb45,
+        [109 * side, 1405, 42],
+        [9, 9, 7],
+        9,
+      );
     if (!man) oval(g, 'head', cream, [105 * side, 1409, 47], [3, 3, 2], 5, 3);
     g.part = 'eye' + name;
     const lens = (x: number, v: number, z: number) => {
@@ -333,8 +389,12 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
       const name = geo.userData.parts[i];
       if (name !== 'frames') {
         const y = p.getY(i);
-        p.setX(i, p.getX(i) * (1 + 0.12 * (1 - fade(y, 1.395, 1.48))));
-        p.setY(i, y + 0.014 * (1 - fade(y, 1.348, 1.424)));
+        p.setX(
+          i,
+          p.getX(i) *
+            (1 + (name === 'skull' ? 0.27 * (1 - fade(y, 1.365, 1.467)) : 0.06 * (1 - fade(y, 1.39, 1.48)))),
+        );
+        p.setY(i, y + 0.006 * (1 - fade(y, 1.348, 1.424)));
       }
     }
   }
