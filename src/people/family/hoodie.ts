@@ -1,11 +1,11 @@
 import { silver } from './paps';
 import { cropped } from './dad';
 import * as T from 'three/webgpu';
-import { type Pattern, fade, type Point } from '../child/pattern';
+import { type Section, type Pattern, fade, type Point } from '../child/pattern';
 import { torso, skin } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
-export function hoodie(g: Pattern, navy = false) {
+export function hoodie(g: Pattern, navy = false, neck?: 'crew' | 'zip') {
   if (navy) silver(g);
   else cropped(g);
   const fleece = navy ? 0x404353 : 0x947e73,
@@ -49,7 +49,97 @@ export function hoodie(g: Pattern, navy = false) {
     ],
     20,
   );
+  if (neck) {
+    g.part = 'collar';
+    const zip = neck === 'zip';
+    g.loft(
+      'chest',
+      zip ? 0x354535 : 0x22304a,
+      [
+        [zip ? 1324 : 1294, 66, 63],
+        [1284, 82, 75],
+        [1266, 125, 88],
+      ],
+      16,
+    );
+    g.outline = false;
+    if (zip) {
+      g.stroke(
+        torso,
+        0xdfcdaf,
+        [
+          [0, 1323, 64],
+          [0, 1265, 91],
+          [0, 1190, 111],
+          [0, 1067, 120],
+          [0, 1020, 120],
+        ],
+        3,
+      );
+      g.stroke(
+        'chest',
+        0xb58943,
+        [
+          [0, 1271, 92],
+          [1, 1244, 109],
+        ],
+        7,
+      );
+    } else {
+      for (const y of [1120, 1090]) {
+        g.surface(12, 1, torso, 0xd5cabe, (u, v) => {
+          const a = (u - 0.5) * Math.PI;
+          return [185 * Math.sin(a), y + v * 13, 120 * Math.cos(a)];
+        });
+      }
+    }
+  } else hood(g, fleece, hem, navy);
+  for (const s of [-1, 1]) {
+    const k = s === 1 ? 'L' : 'R';
+    g.outline = true;
+    g.part = 'sleeve';
+    g.loft(
+      ([, y]) => [`lowerArm${k}`, `upperArm${k}`, fade(y, 957, 1054)],
+      fleece,
+      [
+        ...(neck
+          ? ([
+              [1253, 0, 0, s * 118],
+              [1243, 31, 39, s * 132],
+              [1227, 43, 50, s * 145],
+              [1204, 52, 62, s * 153],
+              [1178, 58, 67, s * 162],
+            ] as Section[])
+          : ([
+              [1263, 23, 32, s * 133],
+              [1224, 64, 73, s * 151],
+            ] as Section[])),
+        [1115, 58, 68, s * 175],
+        [1021, 57, 59, s * 180],
+        [975, 65, 71, s * 186],
+        [945, 62, 62, s * 184],
+        [841, 57, 62, s * 193],
+        [811, 47, 51, s * 190],
+      ],
+      13,
+    );
+    g.part = 'rib';
+    g.loft(
+      `lowerArm${k}`,
+      hem,
+      [
+        [821, 50, 54, s * 190],
+        [777, 44, 45, s * 190],
+      ],
+      12,
+    );
+    g.outline = false;
+  }
+}
+
+function hood(g: Pattern, fleece: number, hem: number, navy: boolean) {
   g.part = 'hood';
+
   g.loft(
     'chest',
     hem,
@@ -98,7 +188,6 @@ export function hoodie(g: Pattern, navy = false) {
       2,
       4,
     );
-    const k = s === 1 ? 'L' : 'R';
     g.part = 'string';
     g.stroke(
       s === 1 ? 'mane' : 'plait',
@@ -123,34 +212,6 @@ export function hoodie(g: Pattern, navy = false) {
       5,
       6,
     );
-    g.outline = true;
-    g.part = 'sleeve';
-    g.loft(
-      ([, y]) => [`lowerArm${k}`, `upperArm${k}`, fade(y, 957, 1054)],
-      fleece,
-      [
-        [1263, 23, 32, s * 133],
-        [1224, 64, 73, s * 151],
-        [1115, 58, 68, s * 175],
-        [1021, 57, 59, s * 180],
-        [975, 65, 71, s * 186],
-        [945, 62, 62, s * 184],
-        [841, 57, 62, s * 193],
-        [811, 47, 51, s * 190],
-      ],
-      13,
-    );
-    g.part = 'rib';
-    g.loft(
-      `lowerArm${k}`,
-      hem,
-      [
-        [821, 50, 54, s * 190],
-        [777, 44, 45, s * 190],
-      ],
-      12,
-    );
-    g.outline = false;
   }
 }
 
@@ -185,7 +246,9 @@ export function drawstrings(actor: ChildRig, group: T.Group, tails = false) {
       const drift = down.x + 0.23 * b.chest.rotation.y;
       speed[i] += ((drift - angle[i]) * (i ? 112 : 101) - speed[i] * 9) * dt;
       angle[i] = T.MathUtils.clamp(angle[i] + speed[i] * dt, -0.24, 0.24);
-      const swing = tails ? Math.min(0, (i === 0 ? b.thighL : b.thighR).rotation.x) * 0.37 : Math.min(0, -down.z);
+      const swing = tails
+        ? Math.min(0, (i === 0 ? b.thighL : b.thighR).rotation.x) * 0.37
+        : Math.min(0, -down.z);
       p.rotation.set(swing, 0, angle[i]);
     }
     group.updateMatrixWorld(true);
