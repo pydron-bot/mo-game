@@ -23,7 +23,7 @@ import type { Move } from './people/moves';
 import { rollCall } from './people/rollCall';
 import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
-import { buildLacquerPond, ClassroomEnv, LanternStreetEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
+import { buildLacquerPond, ClassroomEnv, GiantKitchenEnv, LanternStreetEnv, MarketEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
 import { createMirrorGirlActor, type MirrorGirlActorHandle } from './people/mirrorGirlAdapter';
 import { HouseView } from './house/renderer';
 import { getHouseCameraFocus } from './house/faces';
@@ -182,6 +182,8 @@ export class MoRenderer {
   private lacquer: LacquerEnv | null = null;
   private street: LanternStreetEnv;
   private classroom: ClassroomEnv;
+  private market: MarketEnv;
+  private giantKitchen: GiantKitchenEnv;
   private river: MotorbikeRiverEnv;
   private hemiLight: THREE.HemisphereLight;
   private keyLight: THREE.DirectionalLight;
@@ -582,6 +584,10 @@ export class MoRenderer {
     this.scene.add(this.street.group);
     this.classroom = new ClassroomEnv();
     this.scene.add(this.classroom.group);
+    this.market = new MarketEnv(this.classroom.solidMat, this.classroom.glowMat);
+    this.scene.add(this.market.group);
+    this.giantKitchen = new GiantKitchenEnv(this.classroom.solidMat, this.classroom.glowMat);
+    this.scene.add(this.giantKitchen.group);
     this.mirrorEnv = new MirrorStageEnv(this.classroom.solidMat, this.classroom.glowMat);
     this.scene.add(this.mirrorEnv.group);
     this.mirrorGirl = createMirrorGirlActor();
@@ -590,7 +596,7 @@ export class MoRenderer {
     this.river = new MotorbikeRiverEnv(false);
     this.scene.add(this.river.group);
     this.dreamOnlyObjects = this.scene.children.filter(
-      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.mirrorEnv.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
+      (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.market.group && c !== this.giantKitchen.group && c !== this.mirrorEnv.group && c !== this.river.group && this.playerGroup !== c && c !== this.camera && !(c as THREE.Light).isLight,
     );
   }
 
@@ -710,6 +716,10 @@ export class MoRenderer {
     ], false);
     this.classroom.setVisible(true);
     this.classroom.sync(0, false);
+    this.market.setVisible(true);
+    this.market.sync(0);
+    this.giantKitchen.setVisible(true);
+    this.giantKitchen.sync(0);
     this.mirrorEnv.setVisible(true);
     this.mirrorEnv.sync(0, 1, false);
     this.river.setVisible(true);
@@ -735,6 +745,8 @@ export class MoRenderer {
     this.houseView.setVisible(false);
     this.street.setVisible(false);
     this.classroom.setVisible(false);
+    this.market.setVisible(false);
+    this.giantKitchen.setVisible(false);
     this.mirrorEnv.setVisible(false);
     this.river.setVisible(false);
 
@@ -805,6 +817,8 @@ export class MoRenderer {
       }
       this.street.setVisible(false);
       this.classroom.setVisible(false);
+      this.market.setVisible(false);
+      this.giantKitchen.setVisible(false);
       this.mirrorEnv.setVisible(false);
       this.river.setVisible(false);
       this.beatRing.visible = false;
@@ -994,6 +1008,8 @@ export class MoRenderer {
     const isMirror = state.currentRoom === 'mirror_stage';
     const isStreet = state.currentRoom === 'lantern_street';
     const isClassroom = state.currentRoom === 'classroom';
+    const isMarket = state.currentRoom === 'morning_market';
+    const isGiantKitchen = state.currentRoom === 'giant_kitchen';
     const isRiver = state.currentRoom === 'motorbike_river';
     const isNewRoom = roomKey !== this.lastRoomKey;
     if (isNewRoom) {
@@ -1046,8 +1062,8 @@ export class MoRenderer {
           ? { height: 4.9 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.15 : 1.48, leadDist: 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
           : isMirror
             ? { height: 4.15 * chorusZoom * phoneMul, offsetZ: 9.4 * chorusZoom * phoneMul, lookY: isPhone ? 1.28 : 1.72, leadDist: 1.35, boundsPadX: 1.8, boundsPadZ: 2.0 }
-            : isStreet || isClassroom || isRiver
-            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom * phoneMul, offsetZ: (isRiver ? 10.2 : 9.6) * chorusZoom * phoneMul, lookY: isPhone ? 1.25 : isClassroom ? 1.78 : isRiver ? 1.5 : 1.82, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
+            : isStreet || isClassroom || isMarket || isGiantKitchen || isRiver
+            ? { height: (isRiver ? 4.45 : 4.15) * chorusZoom * phoneMul, offsetZ: (isRiver ? 10.2 : 9.8) * chorusZoom * phoneMul, lookY: isPhone ? 1.28 : isClassroom ? 1.78 : isRiver ? 1.5 : isGiantKitchen ? 2.05 : 1.88, leadDist: isRiver ? 2.1 : 1.65, boundsPadX: 2.0, boundsPadZ: 2.4 }
             : { height: 5.8 * chorusZoom * phoneMul, offsetZ: 6.9 * chorusZoom * phoneMul, lookY: 0.16, leadDist: 1.65, boundsPadX: 1.2, boundsPadZ: 1.4 },
       );
     }
@@ -1552,9 +1568,11 @@ export class MoRenderer {
 
     this.street.setVisible(isStreet);
     this.classroom.setVisible(isClassroom);
+    this.market.setVisible(isMarket);
+    this.giantKitchen.setVisible(isGiantKitchen);
     this.mirrorEnv.setVisible(isMirror);
     this.river.setVisible(isRiver);
-    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isMirror && !isRiver;
+    if (this.lacquer) this.lacquer.group.visible = !isStreet && !isClassroom && !isMarket && !isGiantKitchen && !isMirror && !isRiver;
     if (isMirror) {
       const mirrorEnemy = state.enemies.find((e) => e.kind === 'mirror_girl');
       const mPhase = mirrorEnemy?.state === 'offer_hand' ? 3 : (mirrorEnemy?.phase ?? 1);
@@ -1562,6 +1580,17 @@ export class MoRenderer {
       this.rimLight.color.setHex(0xffdf96);
       this.rimLight.intensity = 1.52;
       this.mirrorEnv.sync(dt, mPhase, this.calmMode, state.px);
+    } else if (isMarket) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x16182c);
+      this.rimLight.color.setHex(0xffcf88);
+      this.rimLight.intensity = 1.48;
+      if (state.shakeMag > 0.08 || state.chorusTimer > 0) this.market.triggerAwningDrop(state.px, state.pz);
+      this.market.sync(dt);
+    } else if (isGiantKitchen) {
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x2d241e);
+      this.rimLight.color.setHex(0xffe0aa);
+      this.rimLight.intensity = 1.45;
+      this.giantKitchen.sync(dt);
     } else if (isStreet) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x0e1120);
       this.rimLight.color.setHex(0xffd896);
@@ -1641,6 +1670,8 @@ export class MoRenderer {
     this.lacquer?.dispose();
     this.street.dispose();
     this.classroom.dispose();
+    this.market.dispose();
+    this.giantKitchen.dispose();
     this.mirrorEnv.dispose();
     this.mirrorGirl.dispose();
     this.river.dispose();

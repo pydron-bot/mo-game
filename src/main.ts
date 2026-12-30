@@ -1370,6 +1370,22 @@ requestAnimationFrame(frame);
     syncHUD();
   },
   foldDesks: (x = 0, z = -2.2, strength = 1.35) => renderer.triggerDeskFold(x, z, strength),
+  jumpMarket: () => {
+    sim.state.currentRoom = 'morning_market';
+    sim.state.roomHalfW = 12; sim.state.roomHalfH = 7.5;
+    sim.state.px = 0; sim.state.pz = 2.2;
+    sim.state.phase = 'playing'; sim.state.pendingWaves = []; sim.state.roomMessage = '4 AM Market';
+    sim.state.enemies = [{ id: sim.state.nextEntityId++, kind: 'whisper', x: 99, z: 99, vx: 0, vz: 0, facingX: 0, facingZ: 1, radius: 0.44, hp: 20, maxHp: 20, revived: false, slowTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0 }];
+    setShellMode('playing'); renderModalIfNeeded(); syncHUD();
+  },
+  jumpGiantKitchen: () => {
+    sim.state.currentRoom = 'giant_kitchen';
+    sim.state.roomHalfW = 12; sim.state.roomHalfH = 7.5;
+    sim.state.px = 0; sim.state.pz = 2.2;
+    sim.state.phase = 'playing'; sim.state.pendingWaves = []; sim.state.roomMessage = 'Giant Kitchen';
+    sim.state.enemies = [{ id: sim.state.nextEntityId++, kind: 'whisper', x: 99, z: 99, vx: 0, vz: 0, facingX: 0, facingZ: 1, radius: 0.44, hp: 20, maxHp: 20, revived: false, slowTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0 }];
+    setShellMode('playing'); renderModalIfNeeded(); syncHUD();
+  },
   jumpRiver: (showAllThree = false) => {
     sim.state.roomStep = 3;
     sim.state.enemies = [];
