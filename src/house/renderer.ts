@@ -15,7 +15,9 @@ import * as THREE from 'three/webgpu';
 import { attribute, clamp, float, max, modelWorldMatrix, positionGeometry, smoothstep, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { isClosedDoor } from './geometry';
 import { paintStretch, roomAt } from './paint';
-import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId } from './data';
+import { HOUSE_DATA, type HouseFloorData, type HouseFloorId } from './data';
+import type { HouseTouchState, TouchBox } from './interactions';
+import { createHouseTouchRig, type HouseTouchRig } from './touchRig';
 import {
   asPiece,
   bakeFloorAmbientOcclusion,
@@ -659,7 +661,8 @@ function hallBelow(): HouseFloorData {
   };
 }
 
-const _pipColorBright = new THREE.Color(0xf6cf68);
+const _unusedColorRef = 0;
+void _unusedColorRef;
 
 export class HouseView {
   readonly group = new THREE.Group();
@@ -703,7 +706,7 @@ export class HouseView {
   private lastLearnedKey = '';
   private lastTvTick = -1;
   private readonly ringMesh: THREE.Mesh;
-  private readonly dotGroup = new THREE.Group();
+  private readonly touchRig: HouseTouchRig;
   private activeFloor: HouseFloorId = 'first';
   private timeOfDay: 'morning' | 'evening' = 'morning';
 
@@ -841,16 +844,17 @@ export class HouseView {
     // Dynamic magnetic **letters** on fridge front (`faces: "back"` = window side `-z`!)
     this.fridgeMagTex = createFridgeMagnetsTexture();
     const fridgeThing = HOUSE_DATA.first.things.find((th) => th.name === 'fridge');
+    let fridgeMagMesh: THREE.Mesh | null = null;
     if (fridgeThing) {
       const fw = fridgeThing.max[0] - fridgeThing.min[0];
       const fh = fridgeThing.top - fridgeThing.base;
-      const magMesh = new THREE.Mesh(
+      fridgeMagMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(fw * 0.96, fh * 0.96),
         new THREE.MeshBasicNodeMaterial({ map: this.fridgeMagTex.texture }),
       );
-      magMesh.position.set((fridgeThing.min[0] + fridgeThing.max[0]) * 0.5, fridgeThing.base + fh * 0.5, fridgeThing.min[1] - 0.015);
-      magMesh.rotation.y = Math.PI;
-      this.firstGroup.add(magMesh);
+      fridgeMagMesh.position.set((fridgeThing.min[0] + fridgeThing.max[0]) * 0.5, fridgeThing.base + fh * 0.5, fridgeThing.min[1] - 0.015);
+      fridgeMagMesh.rotation.y = Math.PI;
+      this.firstGroup.add(fridgeMagMesh);
     }
 
     // Animated soft gecko family CanvasTexture on living room TV screen (`faces: "back"` = `-z`!)
@@ -918,23 +922,17 @@ export class HouseView {
     // Subtle soft gold glow ring under nearest interactive object
     this.ringMesh = new THREE.Mesh(
       new THREE.RingGeometry(0.32, 0.44, 32),
-      new THREE.MeshBasicNodeMaterial({ color: 0xf4c44e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+      new THREE.MeshBasicNodeMaterial({ color: 0xf4c44e, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
     );
     this.ringMesh.rotation.x = -Math.PI / 2;
     this.ringMesh.visible = false;
     this.group.add(this.ringMesh);
 
-    // Single InstancedMesh of warm gold indicator pips (shrink near camera and show only in her room).
-    const pipGeo = new THREE.OctahedronGeometry(0.082);
-    const pipMat = new THREE.MeshBasicNodeMaterial({ color: 0xffffff });
-    const pipCount = HOUSE_INTERACTIVES.length;
-    const pipIM = new THREE.InstancedMesh(pipGeo, pipMat, pipCount);
-    pipIM.name = 'house-interact-pips';
-    for (let i = 0; i < pipCount; i++) pipIM.setColorAt(i, _pipColorBright);
-    if (pipIM.instanceColor) pipIM.instanceColor.needsUpdate = true;
-    this.dotGroup.add(pipIM);
-    this.dotGroup.userData.pipIM = pipIM;
-    this.group.add(this.dotGroup);
+    // Job 226 Batch 1 in-room interactive animations + soft outline on the thing itself (replaces floating diamond pips!).
+    this.touchRig = createHouseTouchRig(fridgeMagMesh, this.glowPoolTex);
+    this.firstGroup.add(this.touchRig.firstGroup);
+    this.upperGroup.add(this.touchRig.upperGroup);
+    this.group.add(this.touchRig.outlineMesh);
   }
 
   setVisible(v: boolean) {
@@ -975,6 +973,9 @@ export class HouseView {
     camZ = ellaZ + 6.4,
     camX = ellaX,
     camY = ellaY + 2.35,
+    touchState?: HouseTouchState,
+    activeTouchBox: TouchBox | null = null,
+    openView = true,
   ) {
     this.activeFloor = floor;
     this.firstGroup.visible = floor === 'first';
@@ -982,11 +983,15 @@ export class HouseView {
     // Move Ella's soft contact shadow directly beneath her feet (clears 0.020 m rugs cleanly!).
     this.ellaShadowMesh.position.set(ellaX, ellaY + 0.028, ellaZ);
 
+    const tvOn = touchState ? touchState.tvOn : true;
+    const tvBoost = touchState && (touchState.counts.tv_living ?? 0) % 3 === 0 && (touchState.counts.tv_living ?? 0) > 0 ? 1.8 : 1.0;
     const tvStep = Math.floor(elapsed * 12);
-    if (floor === 'first' && tvStep !== this.lastTvTick) {
+    if (floor === 'first' && tvOn && tvStep !== this.lastTvTick) {
       this.lastTvTick = tvStep;
-      this.geckoTvTex.draw(elapsed);
+      this.geckoTvTex.draw(elapsed * tvBoost);
     }
+    void camX;
+    void camY;
 
     // Only the room Ella currently stands in shines at full brightness (1 batched draw per floor!).
     const room = roomAt(HOUSE_DATA[floor].rooms.filter((r) => r.floor !== 'void'), ellaX, ellaZ);
@@ -1020,7 +1025,7 @@ export class HouseView {
       }
     }
 
-    if (nearestX !== null && nearestZ !== null) {
+    if (nearestX !== null && nearestZ !== null && !activeTouchBox) {
       this.ringMesh.visible = true;
       this.ringMesh.position.set(nearestX, ellaY * 0 + 0.04, nearestZ);
       const pulse = 1 + Math.sin(elapsed * 4.5) * 0.08;
@@ -1029,28 +1034,17 @@ export class HouseView {
       this.ringMesh.visible = false;
     }
 
-    // Gold pips shrink smoothly with camera nearness.
-    const pipIM = this.dotGroup.userData.pipIM as THREE.InstancedMesh;
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < HOUSE_INTERACTIVES.length; i++) {
-      const it = HOUSE_INTERACTIVES[i];
-      if (it.floor !== floor) {
-        dummy.position.set(0, -100, 0);
-        dummy.scale.setScalar(0.001);
-      } else {
-        const py = 1.32 + Math.sin(elapsed * 2.6 + i) * 0.05;
-        const dist = Math.hypot(it.x - camX, py - camY, it.z - camZ);
-        const nearScale = Math.max(0.28, Math.min(0.80, (dist - 0.8) / 5.2));
-        const inSameRoom = !activeRoomId || it.room === activeRoomId;
-        dummy.position.set(it.x, py, it.z);
-        // Only the room she is in shows its markers. Dimmed ones look like specks of dirt on the walls.
-        dummy.scale.setScalar(inSameRoom ? nearScale * 0.9 : 0.001);
-      }
-      dummy.rotation.y = elapsed * 1.4 + i * 0.4;
-      dummy.updateMatrix();
-      pipIM.setMatrixAt(i, dummy.matrix);
+    if (touchState) {
+      this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, openView);
     }
-    pipIM.instanceMatrix.needsUpdate = true;
+  }
+
+  drawMirrorStroke(u0: number, v0: number, u1: number, v1: number) {
+    this.touchRig.drawMirrorStroke(u0, v0, u1, v1);
+  }
+
+  clearMirrorStrokes() {
+    this.touchRig.clearMirrorStrokes();
   }
 
   /** Where Ella stands and where the camera is. Pieces between the two fold away (`foldAway`). */
@@ -1098,5 +1092,6 @@ export class HouseView {
     this.skyTex.texture.dispose();
     this.fridgeMagTex.texture.dispose();
     this.geckoTvTex.texture.dispose();
+    this.touchRig.dispose();
   }
 }
