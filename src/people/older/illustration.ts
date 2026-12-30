@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu';
-import { aperture, landmarks as l } from './fit';
+import { aperture, landmarks as l, scale, student } from './fit';
 import type { Expression } from './portrait';
 
 // One projected drawing, rather than two translucent sets of pupils. Interpolate
 // the control points of the strokes, then paint once at the new angle.
-export function illustration(close: boolean) {
+export function illustration(close: boolean, skull: T.BufferGeometry) {
   if (typeof document === 'undefined') return null;
   const page = document.createElement('canvas');
   const unit = close ? 3 : 2;
@@ -41,6 +41,33 @@ export function illustration(close: boolean) {
     c.lineWidth = width;
     c.stroke(new Path2D(path));
   }
+  // Project the actual ring vertices onto the same page as the paint.
+  // A single stroke around their envelope stays continuous over the neck,
+  // where the depth offset of a second shell would clip the line.
+  const pos = skull.attributes.position;
+  const cols = pos.count / student.down.length;
+  function contour(angle: number) {
+    const cs = (Math.cos(angle) * 1000) / scale,
+      sn = (Math.sin(angle) * 1000) / scale;
+    const edge = student.down.map((y, row) => {
+      let left = Infinity,
+        right = -Infinity;
+      for (let k = row * cols; k < (row + 1) * cols; k++) {
+        const x = pos.getX(k) * cs + pos.getZ(k) * sn;
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+      }
+      return { y, left, right };
+    });
+    c.beginPath();
+    for (const { y, left } of edge) c.lineTo(left, y);
+    for (const { y, right } of edge.reverse()) c.lineTo(right, y);
+    c.closePath();
+    c.lineJoin = 'round';
+    c.lineWidth = 4;
+    c.strokeStyle = '#371c14';
+    c.stroke();
+  }
   let previous = '';
   function draw(angle: number, mood: Expression) {
     const key = Math.round(angle * 90) + mood;
@@ -76,7 +103,7 @@ export function illustration(close: boolean) {
         [16, 21, 0.8],
         [-4, 25, 0.8],
       ])
-        disc(xx, yy, r, r, '#c65e40');
+        disc(xx, yy, 0.68 * r, 0.68 * r, '#c76c468c');
       c.translate(0, tired ? 1 : 0);
       // Tapered brows, inside edge first.
       c.save();
@@ -84,9 +111,9 @@ export function illustration(close: boolean) {
       c.rotate(tired ? 0.31 : 0);
       c.translate(5, 0);
       c.scale(1 - 0.29 * side, 1);
-      fill('M-14 -34 Q-14 -41 0 -41 Q19 -40 24 -32 Q6 -37 -9 -33 Q-14 -32 -14 -34', '#432119');
+      fill('M-15 -33 Q-16 -42 -2 -42 Q18 -43 25 -30 Q12 -36 -7 -32 Q-15 -31 -15 -33', '#432119');
       c.restore();
-      const high = mix(-15, -10, side);
+      const high = mix(-17, -11, side);
       if (laugh) fill('M-14 3 Q1 -17 25 -2 Q7 -5 -14 7', ink);
       else {
         c.scale(1, tired ? 0.56 : 1);
@@ -96,7 +123,7 @@ export function illustration(close: boolean) {
           -inner +
           ' ' +
           start +
-          ' Q-12 ' +
+          ' Q-13 ' +
           high +
           ' 5 ' +
           (high + 3) +
@@ -106,27 +133,29 @@ export function illustration(close: boolean) {
           outer +
           ' ' +
           end;
-        const aperture = new Path2D(lash + ' Q7 19 ' + -inner + ' ' + (start + 1) + 'Z');
+        const aperture = new Path2D(
+          lash + ' C' + mix(17, 8, side) + ' 12 -7 15 ' + -inner + ' ' + (start + 1) + 'Z',
+        );
         c.fillStyle = '#fff3df';
         c.fill(aperture);
         c.save();
         c.clip(aperture);
-        const iris = 1 - 0.36 * side;
+        const iris = 1 - 0.29 * side;
         disc(0, 0, 10.9 * iris, 12.4, '#34160e');
         disc(0.5, 3, 8.8 * iris, 9, '#774029');
-        disc(0.3, -2, 6.8 * iris, 9.5, '#25100c');
+        disc(0.3, -0.7, 8.4 * iris, 10.2, '#180d0a');
         disc(sign * 4, -4, 2.35, 2.6, '#fffffa');
         disc(-sign * 4, 5, 1, 1.1, '#ffca95');
         c.restore();
-        fill(lash + ' l4 -2 l-5 6 Q3 ' + (high - 1) + ' ' + -inner + ' ' + (start + 1) + 'Z', ink);
+        fill(lash + ' l4 -2 l-5 5 Q3 ' + (high - 1) + ' ' + -inner + ' ' + (start + 1) + 'Z', ink);
         line(lash, ink, 2.3);
         if (side > 0.05) {
           c.save();
           c.globalAlpha *= side;
-          fill('M-11 6 Q-13 -7 -7 -9 L-7 5Z', ink);
+          fill('M-10 6 Q-12 -6 -8 -8 L-7 5Z', ink);
           c.restore();
         }
-        line('M-14 -5 Q-6 -20 13 -13', '#ac5d3d', 1.15);
+        line('M-14 -7 Q-6 -23 13 -16', '#ac5d3d', 1.15);
       }
       c.restore();
     }
@@ -156,6 +185,7 @@ export function illustration(close: boolean) {
       disc(24, 0, 1.15, 1.35, ink);
     }
     c.restore();
+    contour(angle);
     map.needsUpdate = true;
   }
   draw(0, 'calm');

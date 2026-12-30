@@ -218,6 +218,7 @@ export function locks(g: Pattern, year: Year) {
     g.part = 'ear';
     g.ink = 'ear';
     if (year === 20) {
+      g.ink = undefined;
       g.surface(
         g.close ? 14 : 9,
         7,
@@ -277,8 +278,8 @@ export function locks(g: Pattern, year: Year) {
       const theta = v * T.MathUtils.lerp(2.72 - temple, hairline, T.MathUtils.smoothstep(front, -0.25, 0.9));
       return [
         116 * Math.sin(a) * Math.sin(theta),
-        crown - 142 + 142 * Math.cos(theta),
-        -12 + Math.sin(theta) * front * (front > 0 ? 149 : 141),
+        crown - 142 + (year === 20 ? 146 : 142) * Math.cos(theta),
+        -12 + Math.sin(theta) * front * (front > 0 ? (year === 20 ? 116 : 149) : 141),
       ];
     },
     true,
@@ -293,13 +294,42 @@ export function locks(g: Pattern, year: Year) {
   // Twisting a circular Frenet frame along the S bends would lift the ink.
   type Knot = [x: number, down: number, z: number, radius: number];
   function strand(path: Knot[], color: number, line: number, depth = 1, fringe = false) {
+    // On the adult skull the part is shallow and the barrette follows the
+    // temple. Its guide is independent of the longer teen fringe.
+    if (year === 20 && fringe) {
+      path =
+        color === 0xec5142
+          ? [
+              [-124, 134, -13, 0],
+              [-130, 125, 4, 10],
+              [-124, 111, 33, 10],
+              [-106, 99, 55, 0],
+            ]
+          : color === warm
+            ? [
+                [27, 54, 78, 1],
+                [12, 27, 65, 19],
+                [-21, 35, 74, 29],
+                [-54, 64, 78, 26],
+                [-82, 89, 65, 26],
+                [-108, 113, 34, 26],
+                [-116, 135, -9, 24],
+                [-116, 166, -51, 19],
+                [-100, 204, -81, 0],
+              ]
+            : [
+                [26, 54, 76, 1],
+                [48, 57, 75, 14],
+                [67, 81, 69, 19],
+                [91, 111, 52, 19],
+                [109, 141, 17, 23],
+                [115, 171, -21, 17],
+                [108, 203, -70, 0],
+              ];
+    }
     const n = (path.length - 1) * (g.close ? 4 : 2);
     const guide = new T.CatmullRomCurve3(path.map(([x, y, z]) => new T.Vector3(x, crown - y, z)));
     const spine = guide.getPoints(n);
-    if (year === 20 && fringe && color !== 0xec5142)
-      for (const p of spine) {
-        p.y += 20 * Math.exp(-(((p.z - 39) / 42) ** 2));
-      }
     if (year === 20 && !fringe)
       for (const p of spine) {
         const tuck = T.MathUtils.smoothstep(Math.abs(p.x), 58, 98) * Math.exp(-(((p.y - 1398) / 54) ** 2));

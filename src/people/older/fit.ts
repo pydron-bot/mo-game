@@ -102,10 +102,35 @@ const radii = fit(
   cheeks,
   [0, 2, 4, 6, 7, 9, 10, 11, 12].map((i) => cheeks[i][0]),
 );
-const nose = fit(
-  outline,
-  [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 17, 18, 19, 20, 21].map((i) => outline[i][0]),
-);
+// A pixel in the profile spans 4 mm. Relax the steps at the lip line
+// within half a pixel, then interpolate with continuous tangents. Keep the
+// nose tip and the rounded turn at the base of the chin pinned.
+export function profileCurve(trace: Pair[]) {
+  const knots = trace.map(([h, z], i): Pair => {
+    if (h < 156 || h > 210) return [h, z];
+    const [a, x] = trace[i - 1],
+      [b, y] = trace[i + 1];
+    const chord = x + ((y - x) * (h - a)) / (b - a);
+    return [h, z + Math.max(-1.5, Math.min(1.5, 0.55 * (chord - z)))];
+  });
+  const slope = knots.map((_, i) => {
+    const [a, x] = knots[Math.max(0, i - 1)],
+      [b, y] = knots[Math.min(knots.length - 1, i + 1)];
+    return (y - x) / (b - a);
+  });
+  return (h: number) => {
+    const i = knots.findIndex(([d]) => d >= h);
+    if (i <= 0) return knots[i === 0 ? 0 : knots.length - 1][1];
+    const [a, x] = knots[i - 1],
+      [b, y] = knots[i];
+    const t = (h - a) / (b - a),
+      u = 1 - t;
+    return (
+      x * u * u * (1 + 2 * t) + y * t * t * (1 + 2 * u) + (b - a) * u * t * (u * slope[i - 1] - t * slope[i])
+    );
+  };
+}
+const nose = profileCurve(outline);
 const mean = (a: number, b: number) => (Math.abs(a) + Math.abs(b)) / 2;
 const l = landmarks;
 export const eyes = {
@@ -135,16 +160,12 @@ export const student = {
     const radius =
       mix(childWidth * 0.66, radii(down), (down - 70) / 40) *
       (down > 218 ? Math.sqrt(2 / Math.max(0.01, 220 - down)) : 1);
-    const frontZ = mix(childFront * 0.68, nose(down), (down - 10) / 38);
+    const frontZ = mix(childFront * 0.54, nose(down), (down - 10) / 38);
     const rear = mix(-4, jaw[0][0], (down - 145) / 39);
-    const sideZ =
-      down < 184
-        ? rear
-        : down <= 204
-          ? mix(-8, 12, (down - 184) / 20)
-          : down <= 216
-            ? mix(12, 36, (down - 204) / 12)
-            : mix(36, 56, (down - 216) / 4);
+    // Round the underside toward the chin along a quarter ellipse. At
+    // three quarters the near cheek stays broad below the mouth.
+    const arc = mix(0, 1, (down - 184) / 36);
+    const sideZ = down < 184 ? rear : jaw[3][0] - (jaw[3][0] - jaw[0][0]) * Math.sqrt(1 - arc * arc);
     // Move the child's nose and lips to the fitted heights while keeping
     // the cheeks smooth. Scaling the full section would also emboss the
     // nose and lips across the cheeks when viewed from three quarters.
@@ -153,16 +174,20 @@ export const student = {
     const strength = mix(0, 1, (down - 100) / 14) * mix(1, 0, (down - 181) / 19);
     const prominence = strength * (frontZ - plane);
     const ridge = Math.exp(-((x / (down < 161 ? 21 : 28)) ** 2));
-    const fullness = mix(0, 1, (down - 85) / 28) * mix(1, 0, (down - 188) / 22);
-    const base = mix(sideZ, frontZ - prominence, t + fullness * 0.4 * t * (1 - t));
+    const fullness = mix(0, 1, (down - 85) / 28) * mix(1, 0, (down - 210) / 10);
+    const base = mix(
+      sideZ,
+      frontZ - prominence,
+      t + fullness * (0.43 + 0.52 * mix(0, 1, (down - 145) / 42)) * t * (1 - t),
+    );
 
     const back = mix(0.77, 0, (down - 180) / 40);
     const depth = t > 0 ? base + prominence * ridge : sideZ + (z - childCenter) * back;
     return [((x * radius) / Math.max(0.001, childWidth)) * scale, 1600 - down * scale, depth * scale];
   },
   down: [
-    0, 22, 48, 60, 76, 98, 109, 120, 124, 131, 136, 140, 142, 144, 149, 156, 164, 169, 174, 180, 185, 190,
-    194, 198, 202, 206, 211, 215, 218, 219.5, 220,
+    0, 22, 48, 60, 76, 98, 109, 120, 124, 131, 136, 140, 142, 144, 149, 156, 160, 164, 168, 172, 176, 180,
+    184, 188, 191, 194, 198, 202, 206, 210, 213, 216, 218, 219.5, 220,
   ],
 };
 
@@ -175,7 +200,7 @@ export function aperture(sign: number, angle: number, side: number) {
   const mix = (a: number, b: number) => a + (b - a) * side;
   // Register the near eye against the small three-quarter portrait too.
   // Its pupils sit near x=198 and 211, with the ear at x=180.
-  const oblique = (sign > 0 ? 211 : 198) - 196.5;
+  const oblique = (sign > 0 ? 210 : 198) - 196.5;
   const projection = (a: number, k: number) =>
     sign * eyes.center * Math.cos(a) * (1 - k) + 62 * Math.sin(a) * (1 - k) + l.sidePupil[0] * k;
   const u = (0.71 - 0.48) / (Math.PI / 2 - 0.48);

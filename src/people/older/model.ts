@@ -28,7 +28,8 @@ function daughter(year: Year, close: boolean) {
   const pattern = new Pattern(close);
   wardrobe(pattern, year);
   locks(pattern, year);
-  const fitted = year === 20 ? illustration(close) : null;
+  const skull = year === 20 ? childFace(close, 'rest', student) : portrait(year, close);
+  const fitted = year === 20 ? illustration(close, skull) : null;
   const map = year === 20 ? (fitted?.map ?? null) : paint(year, close);
   let expression: Expression = 'calm';
   const turn = uniform(new T.Vector2(1, 0));
@@ -75,7 +76,7 @@ function daughter(year: Year, close: boolean) {
     return obj;
   };
   const body = attach(pattern.geometry()),
-    head = attach(year === 20 ? childFace(close, 'rest', student) : portrait(year, close), true);
+    head = attach(skull, true);
   const view = new T.Vector3(),
     origin = new T.Vector3(),
     inverse = new T.Quaternion();
@@ -90,7 +91,8 @@ function daughter(year: Year, close: boolean) {
     }
     profile.value = T.MathUtils.smoothstep(Math.abs(view.x), 0.58, 1);
   };
-  const parts = [body.geometry, head.geometry];
+  // The fitted face inks its own projected contour, even across the neck.
+  const parts = year === 20 ? [body.geometry] : [body.geometry, head.geometry];
   const propGroup = new T.Group();
   const notebook = new T.Mesh(
     new T.BoxGeometry(0.26, 0.034, 0.193),
@@ -117,18 +119,6 @@ function daughter(year: Year, close: boolean) {
   const ink = shell.attributes.inkWidth;
   for (let i = 0; i < ink.count; i++)
     if (shell.attributes.position.getY(i) < 1.275) ink.setX(i, ink.getX(i) * 1.54);
-  if (year === 20) {
-    // Recess the shell around the bridge without losing the line under the chin.
-    const recess = new T.Float32BufferAttribute(new Float32Array(ink.count).fill(0.016), 1);
-    const v = shell.attributes.position;
-    for (let i = 0; i < ink.count; i++) {
-      if (v.getY(i) > 1.36 && v.getY(i) < 1.49 && v.getZ(i) > 0.09 && Math.abs(v.getX(i)) < 0.045) {
-        ink.setX(i, ink.getX(i) * 0.66);
-        recess.setX(i, 0.053);
-      }
-    }
-    shell.setAttribute('inkRecess', recess);
-  }
   const edge = inkMesh(body, shell);
   group.add(edge);
   const acting = gestures(rig);

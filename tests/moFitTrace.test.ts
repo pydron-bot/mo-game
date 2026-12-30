@@ -45,3 +45,15 @@ it.each([false, true])('measures the actual fitted vertices at the paper landmar
   expect(Math.max(...feature)).toBeLessThanOrEqual(1.5);
   mesh.dispose();
 });
+
+import { profileCurve } from '../src/people/older/fit';
+it('keeps a continuous slope through the lip and chin landmarks on the four-mm ruler', () => {
+  const sample = profileCurve(outline);
+  const h = 0.001;
+  for (const [d, z] of outline.slice(11, -1)) {
+    expect(Math.abs(sample(d) - z)).toBeLessThanOrEqual(1.51);
+    const left = (sample(d) - sample(d - h)) / h;
+    const right = (sample(d + h) - sample(d)) / h;
+    expect(Math.abs(left - right)).toBeLessThan(0.004);
+  }
+});
