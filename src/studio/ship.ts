@@ -12,6 +12,7 @@ import {
 import { assembleRoomFromPieces, validateRoomLayout } from '../rules/pieces';
 import { SeededRng } from '../rules/rng';
 import { projectTuning } from './preview';
+import { readRoute } from './route';
 import { gameData } from './project';
 import { familyKind, type FamilyDoc } from './family';
 import { storyKind } from './scenes';
@@ -114,6 +115,7 @@ export async function compileCampaign(project: GameProject): Promise<Campaign> {
     throw Error('Expected the table, phone, memory and bed scenes in order');
   return {
     format: 1,
+    route: await readRoute(project),
     data,
     family: family?.rows,
     lights: family?.lights,

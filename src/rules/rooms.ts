@@ -36,6 +36,12 @@ export const DEMO_ROOM_ORDER: readonly RoomKind[] = [
   'mirror_stage',
 ] as const;
 
+export const NIGHT_ORDER = campaign?.route ?? DEMO_ROOM_ORDER;
+/** Resume only the route the player started. A new campaign may have a different stop at this index. */
+export function matchesNight(order:readonly RoomKind[]|undefined, route:readonly RoomKind[]=NIGHT_ORDER){
+  return !!order && order.length===route.length && order.every((room,i)=>room===route[i]);
+}
+
 /** Guard against resuming into empty/non-demo rooms (e.g. morning_market or giant_kitchen). */
 export function isDemoRoomOrder(order: readonly RoomKind[] | undefined): order is readonly RoomKind[] {
   return Array.isArray(order) && order.length > 0 && order.every((r) => DEMO_ROOM_ORDER.includes(r));
@@ -44,9 +50,9 @@ export function isDemoRoomOrder(order: readonly RoomKind[] | undefined): order i
 /** What the corner of the screen says. The chapel is a rest, so it is not counted as a level. */
 export function roomTag(order: readonly RoomKind[], step: number): string {
   const room = order[step];
-  if (room === 'chapel') return 'A quiet moment';
-  const levels = order.filter((r) => r !== 'chapel');
-  const passed = order.slice(0, step + 1).filter((r) => r !== 'chapel').length;
+  if (room === 'chapel'||room==='laughing_pavilion') return 'A quiet moment';
+  const levels = order.filter((r) => r !== 'chapel' && r !== 'laughing_pavilion');
+  const passed = order.slice(0, step + 1).filter((r) => r !== 'chapel' && r !== 'laughing_pavilion').length;
   return `Level ${Math.max(1, Math.min(levels.length, passed))}/${levels.length}`;
 }
 

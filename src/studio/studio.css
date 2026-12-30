@@ -472,3 +472,17 @@ footer.rehearsal {
 .two-lights button {
   margin: 0.5rem 0;
 }
+.route {
+  width: min(94vw, 32rem);
+  max-height: 90dvh;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+}
+.route::backdrop { background: #050d11bf; }
+.route h2 { margin: 0; color: var(--green); }
+.route label { display: grid; grid-template-columns: 4em 1fr; align-items: center; margin-top: 0.5rem; }
+.route select { min-width: 0; width: 100%; }
+.route nav button:last-child { color: var(--green); }
+.route [role=status] { color: #ffd291; }

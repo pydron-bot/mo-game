@@ -1,3 +1,4 @@
+import { routeKind, readRoute } from './route';
 import { HOUSE_PEOPLE } from '../house/family';
 import { campaign } from '../campaign';
 import { familyDocument, familyKind, checkFamily, type FamilyDoc } from './family';
@@ -54,6 +55,7 @@ function kind<T extends { version: number }>(
   };
 }
 export const moKinds = new ProjectKinds().with(
+  routeKind,
   ...additionalKinds,
   effectKind,
   kind(MO_DOC_KINDS.level, 'Level', validateLevelDoc),
@@ -86,6 +88,7 @@ export async function putGame(project: GameProject, bundle = createDefaultMoBund
         if (k === MO_DOC_KINDS.level && !first) first = id;
       }
     }
+    if(campaign?.route)await d.add(routeKind.kind,'Night route',{version:1,rooms:campaign.route});
     for (const score of campaign?.scores ?? []) await d.add('music', score.name, score);
     await d.add(familyKind, 'Family at home', { version: 1, rows: HOUSE_PEOPLE, ...(campaign?.lights && { lights: campaign.lights }) });
     await d.add(MO_DOC_KINDS.words, 'Words', bundle.words);
@@ -133,6 +136,7 @@ export async function gameData(
     }
   }
   if (!words || data.levels.length === 0) throw Error('A game needs words and a level');
+  await readRoute(project);
   checkScenes(scenes, words);
   if (family) checkFamily(family, words);
   const bundle = { ...data, words };

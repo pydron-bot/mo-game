@@ -17,6 +17,7 @@ export interface Campaign {
   scores: MusicDef[];
   tuning: Partial<MoTuning>;
   waves: RoomKind[];
+  route?: RoomKind[];
 }
 export const campaign: Campaign | undefined = 'format' in payload ? (payload as unknown as Campaign) : undefined;
 export interface LevelLayout {

@@ -13,6 +13,7 @@ import {
   type GameProject,
 } from 'fresnel-engine/experimental';
 import { choices, collection } from './collections';
+import { editRoute } from './route';
 import { cuePanel } from './cues';
 import { MO_DOC_KINDS, type LevelDoc, type MoProjectBundle } from '../schema';
 import { moKinds, archive, saveDoc, importGame, putGame, gameData } from './project';
@@ -306,6 +307,10 @@ async function open(p: GameProject) {
   await display(documents.find(([key]) => key === prev)?.[0] ?? entry?.[0] ?? documents[0][0]);
   $<HTMLButtonElement>('#play').disabled = false;
 }
+$('#route').onclick = () => run(async () => {
+  await save();
+  if (await editRoute(project, bundle.levels)) note('Night route saved. Export the project to install it.');
+});
 $('#add-family').onclick = () =>
   run(async () => {
     await save();
