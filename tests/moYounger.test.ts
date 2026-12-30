@@ -5,6 +5,28 @@ import * as T from 'three/webgpu';
 
 for (const age of ['baby', 'toddler'] as const)
   for (const close of [false, true]) {
+    it(`${age} ${close ? 'close' : 'phone'} has a head no wider than drawn, widest at the cheeks, with a round chin`, () => {
+      const a = createYounger(age, close),
+        p = a.head.geometry.attributes.position,
+        at = (from: number, to: number) => {
+          let w = 0;
+          for (let i = 0; i < p.count; i++) {
+            const h = p.getY(i) * 1000 - sizes[age].head;
+            if (h >= from && h <= to) w = Math.max(w, 2000 * Math.abs(p.getX(i)));
+          }
+          return w;
+        };
+      let top = -9,
+        low = 9;
+      for (let i = 0; i < p.count; i++) (top = Math.max(top, p.getY(i))), (low = Math.min(low, p.getY(i)));
+      // The drawing: the baby's head is almost as wide as it is high, the toddler's face is slimmer.
+      const share = at(-140, 140) / 1000 / (top - low);
+      expect(share).toBeLessThan(age === 'baby' ? 0.87 : 0.8);
+      expect(share).toBeGreaterThan(age === 'baby' ? 0.8 : 0.73);
+      expect(at(-85, -75)).toBeLessThan(at(-30, 10) * 0.92);
+      expect(at(-120, -112)).toBeLessThan(at(-30, 10) * 0.6);
+      a.dispose();
+    });
     it(`${age} ${close ? 'close' : 'phone'} stands at the measured height with head above shoulders, including ink`, () => {
       const a = createYounger(age, close);
       a.group.updateMatrixWorld(true);

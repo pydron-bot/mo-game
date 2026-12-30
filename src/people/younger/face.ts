@@ -71,6 +71,12 @@ export function faces(age: Age, close: boolean) {
       if (cry && s < 0) path('M60 17 Q49 29 48 48 C42 63 58 66 55 50 Q52 31 66 16', '#e0f3ff', '#a08179', 1);
       c.restore();
     }
+    const tip = c.createRadialGradient(0, 36, 0, 0, 36, 13);
+    tip.addColorStop(0, '#f08a5e88');
+    tip.addColorStop(1, '#f08a5e00');
+    c.fillStyle = tip;
+    c.fillRect(-14, 22, 28, 28);
+    for (const s of [-1, 1]) dot(s * 5, 43, 2, 1.3, '#93452f');
     if (laugh) {
       path('M-31 53 Q0 61 31 53 C20 104 -17 106 -31 53', '#621e1b', ink, 3);
       path('M-17 78 Q-1 62 18 78 Q1 100 -17 78', '#f57268');
@@ -87,6 +93,18 @@ export function faces(age: Age, close: boolean) {
   map.repeat.set(0.5, 0.5);
   return map;
 }
+/** How wide the head is against a round one, measured on the approved drawing (`docs/art/ella-younger.png`). */
+const width = { baby: 0.9, toddler: 0.82 };
+/** How far the face sits below the middle of the head, mm. */
+const low = { baby: 6, toddler: 11 };
+
+const bump = (h: number, at: number, wide: number) => Math.exp(-(((h - at) / wide) ** 2));
+
+/** Skull, ears and hair narrowed together, normals too. */
+export function slim(g: T.BufferGeometry, age: Age) {
+  g.applyMatrix4(new T.Matrix4().makeScale(width[age], 1, 1));
+  return g;
+}
 export function portrait(age: Age, close: boolean) {
   const d = sizes[age],
     y = d.head;
@@ -94,16 +112,18 @@ export function portrait(age: Age, close: boolean) {
   g.ink = 'skull';
   // A broad forehead, cheeks widest below the eyes, then a short, tucked chin.
   const rings = [
-    [-128, 0, 0, 34],
-    [-123, 42, 46, 32],
-    [-109, 80, 84, 18],
-    [-90, 104, 102, 9],
-    [-63, 118, 114, 6],
-    [-40, 120, 118, 1],
-    [-22, 118, 119, 0],
-    [3, 116, 117, 0],
-    [38, 114, 113, -2],
-    [77, 94, 94, -4],
+    [-130, 0, 0, 34],
+    [-127, 34, 40, 32],
+    [-117, 64, 72, 20],
+    [-101, 87, 92, 11],
+    [-79, 104, 108, 7],
+    [-59, 112, 115, 3],
+    [-48, 115, 117, 2],
+    [-38, 117, 118, 1],
+    [-23, 118, 119, 0],
+    [4, 118, 118, 0],
+    [40, 114, 113, -2],
+    [78, 94, 94, -4],
     [107, 60, 63, -8],
     [119, 0, 0, -8],
   ];
@@ -115,11 +135,17 @@ export function portrait(age: Age, close: boolean) {
     (u, _v, _i, j) => {
       const [h, w, r, z] = rings[j],
         a = u * 2 * Math.PI;
-      return [w * Math.sin(a), y + h, z + r * Math.cos(a)];
+      // From the side: a round forehead, a soft dip at the eyes, a small round chin.
+      const front = Math.max(0, Math.cos(a)) ** 3;
+      const profile = 5 * bump(h, 48, 34) - 5 * bump(h, 2, 24) + 3 * bump(h, -52, 22) + 9 * bump(h, -96, 20);
+      // The nose is part of the skin, so its outline runs over the tip and back into the face.
+      const nose = 8 * bump(h, -43, 11) * bump(Math.sin(a), 0, 0.1) * (Math.cos(a) > 0 ? 1 : 0);
+      return [w * Math.sin(a), y + h, z + r * Math.cos(a) + profile * front + nose];
     },
     true,
   );
-  const skull = g.geometry(),
+  // Slimmer before the face is laid on: the skull gets narrower, the eyes keep their size and their distance.
+  const skull = slim(g.geometry(), age),
     { position, uv } = skull.attributes;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
@@ -127,22 +153,19 @@ export function portrait(age: Age, close: boolean) {
     uv.setXY(
       i,
       0.5 + T.MathUtils.clamp(Math.atan2(x, z) * 0.312, -0.495, 0.495),
-      0.5 + (position.getY(i) - y * 0.001) * 3.125,
+      0.5 + (position.getY(i) - (y - low[age]) * 0.001) * 3.125,
     );
   }
   return skull;
 }
 export function features(g: Pattern, age: Age) {
-  const y = sizes[age].head;
+  const y = sizes[age].head - low[age];
   for (const s of [-1, 1]) {
     g.ink = 'ear';
     oval(g, 'head', skin, [s * 118, y - 51, 24], [23, 33, 26], g.close ? 12 : 8, 5);
     g.ink = undefined;
-    oval(g, 'head', 0xd87553, [s * 129, y - 50, 34], [14, 21, 16], 8, 4);
-    oval(g, 'head', skin, [s * 127, y - 57, 41], [10, 14, 12], 7, 3);
+    oval(g, 'head', 0xe58a62, [s * 131, y - 49, 30], [12, 19, 13], 8, 4);
   }
-  oval(g, 'head', 0xffa875, [0, y - 37, 118], [12, 8, 10], 10, 5);
-  for (const s of [-1, 1]) oval(g, 'head', 0x873e28, [s * 5, y - 41, 126], [1.7, 1.2, 1.3], 5, 3);
 }
 
 // Curved ribbons with a rounded cross-section, finer at the ends than the roots.

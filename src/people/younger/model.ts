@@ -3,7 +3,7 @@ import { attribute, normalView, smoothstep, texture, uniform, uv, vec2 } from 't
 import { makeShell, inkMesh } from '../child/ink';
 import { Pattern } from '../child/pattern';
 import { youngerRig, type Age } from './rig';
-import { faces, portrait, hair, features, moods, type Mood } from './face';
+import { faces, portrait, hair, features, moods, slim, type Mood } from './face';
 import { clothes } from './clothes';
 
 export function createYounger(age: Age, close = false) {
@@ -41,7 +41,7 @@ export function createYounger(age: Age, close = false) {
   const p = new Pattern(close);
   features(p, age);
   hair(p, age);
-  const hairGeometry = p.geometry();
+  const hairGeometry = slim(p.geometry(), age);
   const { color, uv: coords } = hairGeometry.attributes;
   for (let i = 0; i < color.count; i++) {
     if (hairGeometry.userData.parts[i] !== 'hair') continue;
