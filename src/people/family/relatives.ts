@@ -3,7 +3,7 @@ import { hoodie } from './hoodie';
 import * as T from 'three/webgpu';
 import { solveTwoBone, setWorldQuat } from 'fresnel-engine/characters';
 import { hands } from '../child/body';
-import { Pattern, fade, type Point, type Binding } from '../child/pattern';
+import { Pattern, fade, type Point, type InkPatch, type Binding } from '../child/pattern';
 import { oval, skin, torso } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
@@ -83,16 +83,52 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
   );
 }
 
+// Use a single curved ribbon of hair with a rounded underside. The
+// darker underside is painted on the mesh so it follows the part on turns.
+function sweptWave(g: Pattern) {
+  const rail = new T.CatmullRomCurve3(
+    [
+      [48, 1588, 83],
+      [34, 1618, 102],
+      [1, 1619, 111],
+      [-32, 1591, 119],
+      [-73, 1547, 106],
+      [-112, 1528, 84],
+      [-143, 1536, 44],
+    ].map((a) => new T.Vector3(...a)),
+  );
+  const cols = g.close ? 16 : 10;
+  const rows = g.close ? 19 : 11;
+  g.part = 'hair';
+  g.ink = 'hair';
+  g.surface(
+    cols,
+    rows,
+    'head',
+    0xd8c8c1,
+    (u, v) => {
+      const p = rail.getPoint(v),
+        t = rail.getTangent(v);
+      const r = Math.sin(v * Math.PI) ** 0.64;
+      const a = u * Math.PI * 2,
+        w = (34 - 14 * v) * r * Math.cos(a);
+      return [p.x + t.y * w, p.y - t.x * w, p.z + 22 * r * Math.sin(a)];
+    },
+    true,
+  );
+  g.ink = undefined;
+}
+
 // Each curl travels from the part to its own tucked-in tip.
 function bob(g: Pattern) {
   g.part = 'hair';
   for (const s of [-1, 1]) {
     const rows: Point[][] = [
       [
-        [31, 1579, 80],
-        [39, 1603, 111],
-        [39, 1624, 91],
-        [24, 1643, 23],
+        [51, 1592, 79],
+        [54, 1602, 108],
+        [48, 1622, 94],
+        [41, 1623, 30],
         [16, 1620, -68],
         [0, 1561, -136],
         [-4, 1496, -114],
@@ -100,11 +136,11 @@ function bob(g: Pattern) {
         [25, 1557, 46],
       ],
       [
-        [-4, 1569, 88],
-        [-12, 1576, 122],
-        [-8, 1621, 119],
-        [-5, 1657, 52],
-        [-33, 1631, -90],
+        [-8, 1598, 86],
+        [-8, 1599, 108],
+        [-15, 1637, 96],
+        [-27, 1643, 58],
+        [-27, 1623, -77],
         [12, 1501, -163],
         [3, 1461, -115],
         [-36, 1550, -24],
@@ -113,10 +149,10 @@ function bob(g: Pattern) {
     ];
     if (s > 0)
       rows[1] = [
-        [59, 1558, 81],
-        [69, 1581, 93],
+        [65, 1577, 77],
+        [69, 1584, 97],
         [83, 1600, 94],
-        [75, 1631, 24],
+        [75, 1612, 24],
         [56, 1604, -77],
         [-14, 1501, -163],
         [-8, 1463, -113],
@@ -125,10 +161,10 @@ function bob(g: Pattern) {
       ];
     const ring = (pts: number[][]) => rows.push(pts.map(([x, y, z]) => [s * x, y, z]));
     ring([
-      [78, s < 0 ? 1516 : 1541, 60],
-      [89, s < 0 ? 1530 : 1553, 97],
-      [107, 1576, 105],
-      [127, 1570, 23],
+      [78, s < 0 ? 1540 : 1544, 60],
+      [89, s < 0 ? 1559 : 1556, 97],
+      [96, s < 0 ? 1602 : 1586, 92],
+      [125, s < 0 ? 1586 : 1571, 28],
       [117, 1550, -99],
       [-10, 1458, -166],
       [-8, 1420, -108],
@@ -137,8 +173,8 @@ function bob(g: Pattern) {
     ]);
     ring([
       [112, 1474, 7],
-      [119, 1498, 56],
-      [152, 1493, 71],
+      [111, 1498, 51],
+      [154, 1493, 52],
       [145, 1512, -4],
       [145, 1492, -91],
       [-12, 1412, -173],
@@ -148,8 +184,8 @@ function bob(g: Pattern) {
     ]);
     ring([
       [116, 1420, -19],
-      [128, 1434, 7],
-      [163, 1424, 13],
+      [123, 1434, -5],
+      [166, 1424, 31],
       [173, 1437, -36],
       [150, 1436, -119],
       [-9, 1370, -147],
@@ -159,9 +195,9 @@ function bob(g: Pattern) {
     ]);
     ring([
       [83, 1368, 0],
-      [107, 1374, 33],
-      [142, 1371, 17],
-      [157, 1380, -49],
+      [95, 1379, 31],
+      [136, 1373, 29],
+      [156, 1377, -49],
       [114, 1365, -112],
       [-7, 1341, -115],
       [-8, 1343, -90],
@@ -171,8 +207,8 @@ function bob(g: Pattern) {
     ring([
       [63, 1340, -15],
       [76, 1341, 4],
-      [98, 1332, -13],
-      [98, 1336, -46],
+      [78, 1351, 13],
+      [90, 1340, -46],
       [68, 1333, -82],
       [-6, 1330, -87],
       [-4, 1336, -83],
@@ -182,8 +218,8 @@ function bob(g: Pattern) {
     ring([
       [18, 1349, -35],
       [36, 1349, -30],
-      [57, 1348, -32],
-      [57, 1348, -55],
+      [58, 1377, -6],
+      [62, 1375, -51],
       [34, 1347, -62],
       [-4, 1347, -59],
       [-2, 1349, -55],
@@ -192,8 +228,8 @@ function bob(g: Pattern) {
     ]);
     const line = rows[0].map((_, k) => rows.map((row) => row[k]));
     const tracks = line.map((r) => new T.CatmullRomCurve3(r.map((p) => new T.Vector3(...p))));
-    const n = g.close ? 28 : 15,
-      cols = g.close ? 36 : 20;
+    const n = g.close ? 26 : 14,
+      cols = g.close ? 34 : 19;
     const loops = Array.from(
       { length: n + 1 },
       (_, j) =>
@@ -205,7 +241,7 @@ function bob(g: Pattern) {
     const at = (u: number, j: number, off = 0): Point => {
       const p = loops[j].getPoint(u),
         v = j / n;
-      const f = off + 3.8 * Math.sin(u * 12 * Math.PI + v * 4);
+      const f = off + 1.15 * Math.sin(u * 12 * Math.PI + v * 4);
       return [
         p.x + s * f * Math.sin(Math.PI * v),
         p.y + 14 * (1 - fade(p.y, 1345, 1425)) + f * (1 - v),
@@ -213,13 +249,13 @@ function bob(g: Pattern) {
       ];
     };
     g.ink = 'hair';
-    g.surface(cols, n, 'head', s < 0 ? 0xded8ce : 0xd3cec6, (u, v, i, j) => at(u, j), true);
+    g.surface(cols, n, 'head', s < 0 ? 0xd5c5bf : 0xcebbb4, (u, v, i, j) => at(u, j), true);
     g.ink = undefined;
-    for (const k of [4, 6, 8, 11, 15, 18]) {
-      if (!g.close && k % 2 === 0) continue;
+    for (const k of [4, 6, 8, 10, 12, 14, 16, 18, 20]) {
+      if (!g.close && k % 4 === 0) continue;
       const u = Math.round((k / 36) * cols) / cols;
-      g.surface(1, n - 2, 'head', k % 2 ? 0x847a73 : 0xafa49c, (a, v, i, j) =>
-        at(u + (a - 0.5) * 0.009 * Math.sin(v * Math.PI), j + 1, 1),
+      g.surface(1, n - 2, 'head', k % 4 ? 0xb39e97 : 0xbeada5, (a, v, i, j) =>
+        at(u + (a - 0.5) * 0.0035 * Math.sin(v * Math.PI), j + 1, 1),
       );
     }
   }
@@ -232,6 +268,7 @@ export function relativeOutfit(who: Relative, close: boolean) {
   else if (!granny) hoodie(g, who === 'paps');
   else {
     bob(g);
+    sweptWave(g);
     g.part = 'neck';
     g.loft(
       'neck',
@@ -441,6 +478,17 @@ export function relativeOutfit(who: Relative, close: boolean) {
         color.setXYZ(i, color.getX(i) * t, color.getY(i) * t, color.getZ(i) * t);
       }
     }
+  }
+  if (granny) {
+    const { color, position, uv } = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      if (geo.userData.parts[i] !== 'hair') continue;
+      const lane = Math.cos(2 * Math.PI * (close ? 10 : 6) * uv.getX(i) + 1.5 * Math.sin(uv.getY(i) * 5));
+      const shade = 0.32 + 0.68 * fade(position.getY(i), 1.35, 1.436);
+      const t = (1 + 0.19 * lane) * shade;
+      color.setXYZ(i, color.getX(i) * t, color.getY(i) * t, color.getZ(i) * t);
+    }
+    for (const patch of geo.userData.patches as InkPatch[]) if (patch.role === 'hair') patch.exact = true;
   }
   return geo;
 }

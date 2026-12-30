@@ -327,6 +327,9 @@ export function createFamily(who: Person, close = false) {
     const y = position.getY(i);
     // Roll the outline off the crown and the folds at the back so a
     // grazing normal cannot drag ink across the next wave.
+    if (who === 'grandma' && (y > 1.555 || Math.abs(position.getX(i)) > 0.13 || position.getZ(i) < -0.096))
+      inkWidth.setX(i, 0.56);
+    if (who === 'grandma' && y > 1.3 && y < 1.38 && position.getZ(i) < 0.043) inkWidth.setX(i, 0.25);
     if (who === 'mom' && y > 1.14 && (position.getZ(i) < -0.092 || y > 1.57)) {
       inkWidth.setX(i, 0.33);
     }

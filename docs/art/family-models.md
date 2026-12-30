@@ -98,7 +98,7 @@ Run `npm test -- tests/moMomProfile.test.ts tests/moFamilyProfiles.test.ts` to c
 | Actor | Close triangles | Play triangles | Draws |
 | --- | ---: | ---: | ---: |
 | Mom | 28,636 | 11,976 | 4 |
-| Grandma | 24,812 | 11,188 | 3 |
+| Grandma | 25,276 | 11,444 | 3 |
 | Dad | 24,970 | 11,614 | 3 |
 | Nana | 23,240 | 11,218 | 5 |
 | Paps | 25,228 | 11,904 | 5 |
