@@ -36,6 +36,7 @@ export interface MirrorGirlActorHandle {
     elapsed: number;
     dt: number;
   }): void;
+  setCamera(camera: T.Camera | null): void;
   dispose(): void;
 }
 
@@ -43,7 +44,7 @@ export function createMirrorGirlActor(): MirrorGirlActorHandle {
   const actor = createChild('dream', false, 'rest');
   actor.group.name = 'mirror-girl-studio-gold';
 
-  // Hide Studio's thin single-sided hull outline so both girls share the upcoming weighted outline cleanly.
+  // Keep Studio's shared weighted 'Ink' shell visible so both girls share the exact same outline.
   actor.group.traverse((o) => {
     const m = o as T.Mesh;
     if (m.isMesh && m.material && (m.material as T.Material).name === 'fresnel-stylized-outline') {
@@ -84,6 +85,7 @@ export function createMirrorGirlActor(): MirrorGirlActorHandle {
     if (!m.isMesh || !m.visible || !m.material) return;
     const mat = m.material as T.MeshLambertNodeMaterial;
     mats.add(mat);
+    if (m.name === 'Ink' || mat.name === 'Mơ ink') return;
     if (m.name === 'Portrait') {
       // Soft golden-porcelain mirror tint on face while keeping brows/eyes crisp!
       mat.color.setHex(0xe8cf96);
@@ -116,6 +118,10 @@ export function createMirrorGirlActor(): MirrorGirlActorHandle {
       perf.pose(lastAction, frac * dur, dt, elapsed * 2);
       // Subtle mirror-double scale pulse on hit (same 8-year-old age & height as Ella!).
       actor.group.scale.setScalar(hitFlash ? 1.04 : 1.0);
+    },
+    setCamera(camera) {
+      actor.group.userData.activeCamera = camera;
+      if (camera && actor.faceCamera) actor.faceCamera(camera);
     },
     dispose() {
       actor.dispose();

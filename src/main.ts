@@ -183,6 +183,7 @@ const btnTitleStory = document.getElementById('btnTitleStory')!;
 const titleFootNote = document.getElementById('titleFootNote')!;
 const houseHud = document.getElementById('houseHud')!;
 const houseRoomTag = document.getElementById('houseRoomTag')!;
+const btnHouseTime = document.getElementById('btnHouseTime')!;
 const btnHouseNotebook = document.getElementById('btnHouseNotebook')!;
 const btnHouseBed = document.getElementById('btnHouseBed')!;
 const btnHouseExit = document.getElementById('btnHouseExit')!;
@@ -548,6 +549,12 @@ function openHousePanel(item: HouseInteractive | 'notebook') {
 btnTitleDream.onclick = () => (shellSave.storySeen ? startDream(true) : openStory(true));
 btnTitleHouse.onclick = () => openHouse('first', 9.2, 3.2);
 btnTitleContinue.onclick = () => startDream(false);
+let houseTimeOfDay: 'morning' | 'evening' = 'morning';
+btnHouseTime.onclick = () => {
+  houseTimeOfDay = houseTimeOfDay === 'morning' ? 'evening' : 'morning';
+  renderer.setHouseTimeOfDay(houseTimeOfDay);
+  btnHouseTime.textContent = houseTimeOfDay === 'morning' ? 'Evening' : 'Morning';
+};
 btnHouseNotebook.onclick = () => openHousePanel('notebook');
 btnHouseBed.onclick = () => startDream(true);
 btnHouseExit.onclick = () => setShellMode('title');
@@ -937,7 +944,7 @@ function frame(now: number) {
       }
       houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
       btnHouseAct.classList.toggle('show', Boolean(houseNearest));
-      if (houseNearest) btnHouseAct.textContent = `${houseNearest.label} (E)`;
+      if (houseNearest) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? houseNearest.label : `${houseNearest.label} (E)`;
       if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
       renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     } else {
@@ -1043,6 +1050,11 @@ requestAnimationFrame(frame);
   houseSetFocus: (itemId: string | null) => {
     houseFocusItemId = itemId;
     renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  },
+  houseSetTime: (mode: 'morning' | 'evening') => {
+    houseTimeOfDay = mode;
+    renderer.setHouseTimeOfDay(mode);
+    btnHouseTime.textContent = mode === 'morning' ? 'Evening' : 'Morning';
   },
   houseSetReverse: (v: boolean) => {
     houseReverseView = v;

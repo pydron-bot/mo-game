@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu';
 import { uv, step, float, vec3, attribute, normalView, smoothstep } from 'three/tsl';
-import { createStylizedRimController, applyBandedRimShader, addStylizedOutline } from 'fresnel-engine/stylized';
+import { createStylizedRimController, applyBandedRimShader } from 'fresnel-engine/stylized';
+import { correctives } from './correctives';
+import { inkMesh, makeShell } from './ink';
 import { childRig } from './skeleton';
 import { Pattern } from './pattern';
 import { face, type Expression } from './face';
@@ -14,7 +16,7 @@ import { paint } from './prints';
 import { props } from './gear';
 
 export type Outfit = 'dream' | 'pajamas' | 'hoodie' | Dress;
-export function createChild(outfit: Outfit, close = false, expression: Expression = 'rest') {
+export function createChild(outfit: Outfit, close = false, expression: Expression = 'rest', plain = false) {
   const child = childRig(),
     { rig, bones: b, skeleton } = child;
   const dream = outfit === 'dream';
@@ -39,12 +41,14 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     return mesh;
   }
   const g = new Pattern(close);
-  const portrait = attach('Portrait', face(close, expression), true);
+  const head = face(close, expression);
   hair(g, dream);
   if (dream) tunic(g);
   else if (outfit === 'plaid' || outfit === 'santa' || outfit === 'green') dresses(g, outfit);
   const mark = outfit === 'pajamas' ? pajamas(g) : outfit === 'hoodie' ? hoodie(g) : null;
-  const body = attach(outfit, g.geometry());
+  const dressed = g.geometry();
+  const portrait = attach('Portrait', head, true);
+  const body = attach(outfit, dressed);
   if (outfit === 'plaid') {
     // Paint the checks in bind space, including the sleeves. Only pattern
     // pieces with the plaid base dye sample this part of the material.
@@ -58,9 +62,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     body.material.colorNode = vec3(float(1).sub(band.mul(0.43)));
   }
   if (mark) body.material.map = paint(body.geometry, mark);
-  const [outline] = addStylizedOutline(body, 0x321911);
-  outline.geometry.setDrawRange(0, body.geometry.userData.hull);
-  const motion = fabric(group, child, close, outfit);
+  const motion = fabric(group, child, close, outfit, light);
   const acting = gestures(child);
   function stand() {
     for (const joint of Object.values(b)) joint.quaternion.identity();
@@ -89,9 +91,17 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
   stand();
   const gear = dream ? attach('Hat and staff', props(rig, close)) : null;
   const active = [body, portrait, ...motion.cloth, ...(gear ? [gear] : [])];
+  const triangles = active.reduce((sum, mesh) => sum + mesh.geometry.index!.count / 3, 0);
+  const budget = (close ? 30000 : 15000) - triangles;
+  const outline = inkMesh(
+    body,
+    makeShell([body.geometry, portrait.geometry, ...(gear ? [gear.geometry] : [])], budget),
+  );
+  group.add(outline);
+  const faceCamera = plain ? undefined : correctives(b.head, portrait, body, outline, gear, budget, expression);
   const stats = {
-    triangles: active.reduce((sum, mesh) => sum + mesh.geometry.index!.count / 3, 0),
-    outlineTriangles: outline.geometry.drawRange.count / 3,
+    triangles,
+    outlineTriangles: outline.geometry.index!.count / 3,
     draws: active.length + 1,
   };
   return {
@@ -100,6 +110,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
     group,
     body,
     portrait,
+    faceCamera,
     stand,
     motion,
     stats,
@@ -116,7 +127,7 @@ export function createChild(outfit: Outfit, close = false, expression: Expressio
       for (const mesh of [body, portrait, gear, outline])
         if (mesh) {
           mesh.geometry.dispose();
-          if (mesh !== outline) (mesh.material as T.Material).dispose();
+          (mesh.material as T.Material).dispose();
         }
       skeleton.dispose();
       group.removeFromParent();

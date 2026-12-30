@@ -10,19 +10,34 @@
  *   - Glowing gold ring highlights the nearest interactive thing within touch reach
  */
 import * as THREE from 'three/webgpu';
-import { Fn, dot, positionWorld, uniform } from 'three/tsl';
+import { uniform } from 'three/tsl';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId, type HouseThing } from './data';
 import { faceDir, normalizeFaces } from './faces';
-import { createFridgeMagnetsTexture, createGeckoTvTexture } from './textures';
+import {
+  createCarpetTexture,
+  createEveningLakePaintingTexture,
+  createFridgeMagnetsTexture,
+  createGeckoTvTexture,
+  createSkyBackdropTexture,
+  createStoneCounterTexture,
+  createTileFloorTexture,
+  createWarmGlowPoolTexture,
+  createWinterLawnTexture,
+} from './textures';
 
-/** The view opens this far in front of Ella, and this much of a wall or cupboard stays standing (metres). */
-const VIEW_CUT_AHEAD = 0.38;
-const VIEW_CUT_HEIGHT = 0.12;
+/** Maps every room's `floor` field in `docs/house.json` strictly to its surface (zero wood floors anywhere!). */
+export function resolveHouseFloorKind(roomFloor: string): 'carpet' | 'tile' | 'concrete' | 'closet' | null {
+  if (roomFloor === 'carpet') return 'carpet';
+  if (roomFloor === 'tile') return 'tile';
+  if (roomFloor === 'concrete') return 'concrete';
+  if (roomFloor === 'closet') return 'closet';
+  return null;
+}
 
 const FLOOR_COLORS: Record<string, string> = {
-  carpet: '#e5dac8',
-  tile: '#bcb3a6',
-  closet: '#d8cbb8',
+  carpet: '#e2d6c3',
+  tile: '#a9a198',
+  closet: '#dcd0bd',
   concrete: '#c6c2bc',
 };
 
@@ -30,11 +45,12 @@ interface GeoBatch {
   pos: number[];
   norm: number[];
   col: number[];
+  uv: number[];
   idx: number[];
 }
 
 function newBatch(): GeoBatch {
-  return { pos: [], norm: [], col: [], idx: [] };
+  return { pos: [], norm: [], col: [], uv: [], idx: [] };
 }
 
 const _c = new THREE.Color();
@@ -49,6 +65,7 @@ function pushGeo(batch: GeoBatch, geo: THREE.BufferGeometry, colorHex: string, m
   _c.set(colorHex);
   const pAttr = geo.getAttribute('position') as THREE.BufferAttribute;
   const nAttr = geo.getAttribute('normal') as THREE.BufferAttribute;
+  const uvAttr = geo.getAttribute('uv') as THREE.BufferAttribute | undefined;
   const index = geo.getIndex();
   const base = batch.pos.length / 3;
   const nMat = mat4 ? new THREE.Matrix3().getNormalMatrix(mat4) : null;
@@ -62,6 +79,8 @@ function pushGeo(batch: GeoBatch, geo: THREE.BufferGeometry, colorHex: string, m
     batch.pos.push(_p.x, _p.y, _p.z);
     batch.norm.push(_n.x, _n.y, _n.z);
     batch.col.push(_c.r, _c.g, _c.b);
+    if (uvAttr) batch.uv.push(uvAttr.getX(i), uvAttr.getY(i));
+    else batch.uv.push(_p.x * 0.5, _p.z * 0.5);
   }
   if (index) {
     for (let i = 0; i < index.count; i++) batch.idx.push(base + index.getX(i));
@@ -83,6 +102,7 @@ function finalizeBatch(batch: GeoBatch, material: THREE.Material, name: string):
   geo.setAttribute('position', new THREE.Float32BufferAttribute(batch.pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(batch.norm, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(batch.col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uv, 2));
   geo.setIndex(batch.idx);
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = name;
@@ -91,11 +111,25 @@ function finalizeBatch(batch: GeoBatch, material: THREE.Material, name: string):
 
 interface FoldingWall {
   mesh: THREE.Mesh;
-  z: number;
+  mat: THREE.MeshLambertNodeMaterial;
+  z0: number;
+  z1: number;
   x0: number;
   x1: number;
+  isHoriz: boolean;
   floor: HouseFloorId;
-  curScale: number;
+  curOpacity: number;
+}
+
+interface OccluderItem {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshLambertNodeMaterial;
+  cx: number;
+  cz: number;
+  hx: number;
+  hz: number;
+  floor: HouseFloorId;
+  curOpacity: number;
 }
 
 /** Adds a thin detail slab flush against the face side `side` of `t`, oriented strictly by `docs/house.json`. */
@@ -184,8 +218,61 @@ function pushRainbowDumpling(batch: GeoBatch, t: HouseThing) {
   pushBox(batch, cx + dir.dx * 0.455, baseY + 0.48, cz + dir.dz * 0.455, 0.088, 0.026, 0.024, '#8c4c5c');
 }
 
+/** Builds a rich layered evergreen Christmas tree with radial branch boughs (no plain cones!), lights, ornaments & wrapped gifts. */
+function pushBranchedTree(batch: GeoBatch, glowBatch: GeoBatch, x: number, baseY: number, z: number, height: number, tintHex: string) {
+  const ornCols = ['#f4c44e', '#e55c8a', '#59a8e8', '#d94838', '#f0a838'];
+  const baseCol = new THREE.Color(tintHex);
+  const trunk = new THREE.CylinderGeometry(0.065, 0.095, height * 0.24, 7);
+  _m.makeTranslation(x, baseY + height * 0.12, z);
+  pushGeo(batch, trunk, '#4d3626', _m);
+  // 6 staggered whorls of drooping radial branch sprays
+  const tiers = 6;
+  for (let tier = 0; tier < tiers; tier++) {
+    const f = tier / (tiers - 1);
+    const y = baseY + height * (0.22 + f * 0.68);
+    const reach = height * 0.30 * (1 - f * 0.72) + 0.06;
+    const branches = tier < 2 ? 9 : tier < 4 ? 7 : 5;
+    const shade = baseCol.clone().offsetHSL(0, 0, (tier % 2 === 0 ? -0.025 : 0.03) + f * 0.04).getStyle();
+    for (let b = 0; b < branches; b++) {
+      const a = (b / branches) * Math.PI * 2 + tier * 0.57;
+      // Tapered drooping bough wedge + side twig fork!
+      const bough = new THREE.BoxGeometry(reach * 0.92, 0.055 + (1 - f) * 0.035, 0.14 * (1 - f * 0.45));
+      _q.setFromEuler(new THREE.Euler(0, -a, -0.32 - f * 0.08));
+      _m.compose(_p.set(x + Math.cos(a) * reach * 0.44, y - reach * 0.09, z + Math.sin(a) * reach * 0.44), _q, _s);
+      pushGeo(batch, bough, b % 2 === 0 ? shade : tintHex, _m);
+      // Warm fairy-light bulb at outer tip on alternating branches
+      if ((b + tier) % 2 === 0) {
+        const bulb = new THREE.SphereGeometry(0.026, 5, 4);
+        _m.makeTranslation(x + Math.cos(a) * reach * 0.80, y - reach * 0.16, z + Math.sin(a) * reach * 0.80);
+        pushGeo(glowBatch, bulb, '#ffe492', _m);
+      } else if (tier < 5) {
+        const orn = new THREE.SphereGeometry(0.036, 6, 5);
+        _m.makeTranslation(x + Math.cos(a) * reach * 0.72, y - reach * 0.19, z + Math.sin(a) * reach * 0.72);
+        pushGeo(batch, orn, ornCols[(tier + b) % ornCols.length], _m);
+      }
+    }
+  }
+  _q.identity();
+  // Top spire + glowing gold star
+  const tip = new THREE.ConeGeometry(0.075, height * 0.16, 6);
+  _m.makeTranslation(x, baseY + height * 0.90, z);
+  pushGeo(batch, tip, tintHex, _m);
+  const star = new THREE.OctahedronGeometry(0.082);
+  _m.makeTranslation(x, baseY + height * 1.0, z);
+  pushGeo(glowBatch, star, '#ffe078', _m);
+  // Two wrapped gift boxes beneath the boughs
+  for (const [gx, gz, gw, gh, col, rib] of [
+    [-0.24, 0.22, 0.24, 0.16, '#c93a32', '#f4c852'],
+    [0.24, 0.18, 0.20, 0.20, '#3a6ba8', '#faf2e6'],
+  ] as const) {
+    pushBox(batch, x + gx, baseY + gh * 0.5, z + gz, gw, gh, gw * 0.88, col);
+    pushBox(batch, x + gx, baseY + gh * 0.5 + 0.005, z + gz, 0.03, gh + 0.015, gw * 0.90, rib);
+    pushBox(batch, x + gx, baseY + gh * 0.5 + 0.005, z + gz, gw + 0.015, gh + 0.015, 0.03, rib);
+  }
+}
+
 /** Real handcrafted furniture (`things`) oriented strictly by `docs/house.json` `faces`! */
-function pushThing(batch: GeoBatch, t: HouseThing) {
+function pushThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch: GeoBatch, t: HouseThing) {
   const name = t.name.toLowerCase();
   if (name.includes('dumpling')) {
     pushRainbowDumpling(batch, t);
@@ -273,10 +360,61 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
     if (face) pushFacePanel(batch, t, opp[face], 0, t.base + 0.72, (face === 'left' || face === 'right' ? sz : sx) * 0.86, 0.56, 0.06, t.color, -0.02);
     return;
   }
-  if (name.includes('long table') || name.includes('family table')) {
+  if (name.includes('long table')) {
+    // Silvery-white tablecloth draped softly over the edges, silver turned legs, 6 gray cushioned high-backed chairs & ring lamp!
+    pushBox(batch, cx, t.top - 0.03, cz, sx + 0.08, 0.06, sz + 0.08, '#eef0f3');
+    // Subtle overhanging cloth drape skirts on all four edges
+    pushBox(batch, cx, t.top - 0.14, cz - sz * 0.5 - 0.03, sx + 0.08, 0.20, 0.025, '#e2e5ea');
+    pushBox(batch, cx, t.top - 0.14, cz + sz * 0.5 + 0.03, sx + 0.08, 0.20, 0.025, '#e2e5ea');
+    pushBox(batch, cx - sx * 0.5 - 0.03, t.top - 0.14, cz, 0.025, 0.20, sz + 0.08, '#e6e9ee');
+    pushBox(batch, cx + sx * 0.5 + 0.03, t.top - 0.14, cz, 0.025, 0.20, sz + 0.08, '#e6e9ee');
+    // Four silver turned legs (`CylinderGeometry` profiles)
+    for (const lx of [-0.40, 0.40]) for (const lz of [-0.40, 0.40]) {
+      const xL = cx + lx * sx;
+      const zL = cz + lz * sz;
+      const shaft = new THREE.CylinderGeometry(0.032, 0.026, h - 0.08, 10);
+      _m.makeTranslation(xL, (t.base + t.top - 0.08) * 0.5, zL);
+      pushGeo(batch, shaft, '#c8cfd6', _m);
+      const knob = new THREE.SphereGeometry(0.048, 8, 6);
+      _m.makeTranslation(xL, t.base + (h - 0.08) * 0.56, zL);
+      pushGeo(batch, knob, '#d6dde4', _m);
+    }
+    // Six gray cushioned high-backed chairs (3 west, 3 east facing the table!)
+    const longZ = sz >= sx;
+    for (let i = 0; i < 3; i++) {
+      for (const side of [-1, 1]) {
+        const u = (i - 1) * (longZ ? sz * 0.30 : sx * 0.30);
+        const chx = longZ ? cx + side * (sx * 0.5 + 0.26) : cx + u;
+        const chz = longZ ? cz + u : cz + side * (sz * 0.5 + 0.26);
+        // Cushioned seat
+        pushBox(batch, chx, t.base + 0.45, chz, 0.42, 0.08, 0.42, '#8b8f94');
+        // Slim dark legs
+        for (const ox of [-0.17, 0.17]) for (const oz of [-0.17, 0.17]) {
+          pushBox(batch, chx + ox, t.base + 0.21, chz + oz, 0.04, 0.42, 0.04, '#565a60');
+        }
+        // High cushioned gray backrest facing inward
+        const bx = longZ ? chx + side * 0.18 : chx;
+        const bz = longZ ? chz : chz + side * 0.18;
+        pushBox(batch, bx, t.base + 0.78, bz, longZ ? 0.07 : 0.42, 0.60, longZ ? 0.42 : 0.07, '#7e8389');
+      }
+    }
+    // Round chandelier / lamp of thin metal rings suspended above the table!
+    for (const [rRing, yRing] of [[0.46, 2.08], [0.30, 1.98], [0.16, 1.90]] as const) {
+      const ring = new THREE.TorusGeometry(rRing, 0.014, 6, 24);
+      _q.setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+      _m.compose(_p.set(cx, yRing, cz), _q, _s);
+      pushGeo(glowBatch, ring, '#e8d8b0', _m);
+    }
+    _q.identity();
+    const rod = new THREE.CylinderGeometry(0.01, 0.01, 0.55, 6);
+    _m.makeTranslation(cx, 2.34, cz);
+    pushGeo(batch, rod, '#b8bec6', _m);
+    return;
+  }
+  if (name.includes('family table')) {
     pushBox(batch, cx, t.top - 0.04, cz, sx, 0.08, sz, t.color);
     for (const lx of [-0.42, 0.42]) for (const lz of [-0.42, 0.42]) {
-      pushBox(batch, cx + lx * sx, (t.base + t.top - 0.08) * 0.5, cz + lz * sz, 0.075, h - 0.08, 0.075, name.includes('family') ? '#5c3424' : '#dedbd2');
+      pushBox(batch, cx + lx * sx, (t.base + t.top - 0.08) * 0.5, cz + lz * sz, 0.075, h - 0.08, 0.075, '#5c3424');
     }
     return;
   }
@@ -300,7 +438,7 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
     pushGeo(batch, base, '#b8b2a6', _m);
     const shade = new THREE.CylinderGeometry(0.09, 0.14, h * 0.40, 10);
     _m.makeTranslation(cx, t.base + h * 0.74, cz);
-    pushGeo(batch, shade, '#fff0c8', _m);
+    pushGeo(glowBatch, shade, '#fff0c0', _m);
     return;
   }
 
@@ -308,8 +446,15 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
   if (!face) return;
 
   if (name === 'fridge') {
-    // Plain brushed back facing default south camera (actual front doors + letter magnets sit on `fridgeMagMesh`!)
-    pushFacePanel(batch, t, opp[face], 0, t.base + 0.24, sx * 0.78, 0.34, 0.018, '#6c727c', 0.008);
+    // Detailed rear service panel facing default south camera (vents, cord loop, vertical seam!)
+    pushFacePanel(batch, t, opp[face], 0, t.base + h * 0.5, sx * 0.94, h * 0.96, 0.012, '#8b929a', 0.006);
+    pushFacePanel(batch, t, opp[face], 0, t.base + 0.24, sx * 0.80, 0.34, 0.022, '#5a6068', 0.010);
+    for (let v = 0; v < 4; v++) {
+      pushFacePanel(batch, t, opp[face], 0, t.base + 0.12 + v * 0.075, sx * 0.68, 0.022, 0.026, '#3c4046', 0.014);
+    }
+    pushFacePanel(batch, t, opp[face], -sx * 0.32, t.base + h * 0.52, 0.02, h * 0.86, 0.016, '#6e757e', 0.012);
+    pushFacePanel(batch, t, opp[face], sx * 0.32, t.base + h * 0.52, 0.02, h * 0.86, 0.016, '#6e757e', 0.012);
+    pushFacePanel(batch, t, opp[face], 0, t.top - 0.18, sx * 0.82, 0.08, 0.018, '#666d76', 0.010);
     return;
   }
 
@@ -355,7 +500,9 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
     // Carved white mantel, warm glowing firebox, 4 plain white stockings & wide silver mirror above!
     pushFacePanel(batch, t, face, 0, t.top + 0.04, span * 1.06, 0.09, 0.34, '#f8f6f2', 0.08);
     pushFacePanel(batch, t, face, 0, t.base + h * 0.38, span * 0.52, h * 0.56, 0.03, '#261e1a', 0.012);
-    pushFacePanel(batch, t, face, 0, t.base + h * 0.24, span * 0.30, h * 0.28, 0.025, '#f48636', 0.022);
+    // Warm glowing ember logs & animated hearth light (`glowBatch`, zero extra dynamic lights!)
+    pushFacePanel(glowBatch, t, face, 0, t.base + h * 0.22, span * 0.34, h * 0.28, 0.028, '#f58832', 0.024);
+    pushFacePanel(glowBatch, t, face, 0, t.base + h * 0.18, span * 0.20, h * 0.18, 0.032, '#ffd066', 0.030);
     // 4 plain white stockings hanging along the mantel!
     for (let i = 0; i < 4; i++) {
       const u = (i - 1.5) * 0.34;
@@ -366,18 +513,44 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
     pushFacePanel(batch, t, face, 0, t.top + 0.60, span * 0.74, 0.78, 0.05, '#d6dce2', -0.02);
     pushFacePanel(batch, t, face, 0, t.top + 0.60, span * 0.66, 0.68, 0.03, '#c8d8e6', 0.01);
   } else if (name.includes('island')) {
-    // Thick cream stone countertop overhang + recessed dark cabinet panels!
-    pushBox(batch, cx, t.top + 0.025, cz, sx + 0.12, 0.06, sz + 0.14, '#f2eee8');
+    // Textured cream quartz stone countertop overhang + recessed shaker cabinet doors & brass pulls!
+    pushBox(stoneBatch, cx, t.top + 0.03, cz, sx + 0.14, 0.065, sz + 0.16, '#ffffff');
     for (const u of [-0.46, 0, 0.46]) {
       pushFacePanel(batch, t, face, u, t.base + h * 0.46, 0.38, h * 0.72, 0.02, '#443638', 0.012);
       pushFacePanel(batch, t, face, u, t.base + h * 0.68, 0.08, 0.028, 0.026, '#e2c06c', 0.022);
+      // Matching back-side panel seams so default south view never looks plain!
+      pushFacePanel(batch, t, opp[face], u, t.base + h * 0.46, 0.40, h * 0.76, 0.016, '#483a3c', 0.010);
+      pushFacePanel(batch, t, opp[face], u + 0.21, t.base + h * 0.46, 0.018, h * 0.80, 0.020, '#1e1617', 0.012);
     }
+  } else if (name.includes('counter')) {
+    // Textured quartz stone countertop overhang + lower shaker doors, center seam lines & brass pulls!
+    pushBox(stoneBatch, cx, t.top + 0.028, cz, sx + 0.06, 0.058, sz + 0.06, '#ffffff');
+    const doors = Math.max(2, Math.round(span / 0.52));
+    for (let i = 0; i < doors; i++) {
+      const u = ((i + 0.5) / doors - 0.5) * (span - 0.08);
+      pushFacePanel(batch, t, face, u, t.base + h * 0.46, (span / doors) - 0.08, h * 0.76, 0.016, '#403435', 0.010);
+      pushFacePanel(batch, t, face, u, t.base + h * 0.68, 0.06, 0.025, 0.024, '#e2c06c', 0.020);
+      if (i > 0) pushFacePanel(batch, t, face, u - (span / doors) * 0.5, t.base + h * 0.46, 0.018, h * 0.82, 0.020, '#1e1617', 0.012);
+    }
+  } else if (name.includes('glass cabinet')) {
+    // Tall dining cupboard with recessed glass mullion doors, shelves & lower panelled drawers!
+    const doors = 2;
+    for (let i = 0; i < doors; i++) {
+      const u = (i === 0 ? -0.25 : 0.25) * span;
+      pushFacePanel(batch, t, face, u, t.base + h * 0.66, span * 0.42, h * 0.52, 0.020, '#a8c2d2', 0.012);
+      pushFacePanel(batch, t, face, u, t.base + h * 0.66, span * 0.42, 0.03, 0.026, '#4a2820', 0.016);
+      pushFacePanel(batch, t, face, u, t.base + h * 0.22, span * 0.42, h * 0.34, 0.020, '#44241c', 0.012);
+      pushFacePanel(batch, t, face, u + (i === 0 ? 0.14 : -0.14), t.base + h * 0.28, 0.032, 0.075, 0.028, '#e2c06c', 0.022);
+    }
+    pushFacePanel(batch, t, face, 0, t.base + h * 0.5, 0.022, h * 0.92, 0.022, '#2a1612', 0.014);
   } else if (name.includes('wall cabinet')) {
-    // Upper kitchen cabinets with recessed doors & small green Christmas wreaths with red bows!
+    // Upper kitchen cabinets with shaker door seams, handles & small green Christmas wreaths with red bows!
     const wreathCount = span > 1.8 ? 3 : span > 1.0 ? 2 : 1;
     for (let i = 0; i < wreathCount; i++) {
       const u = wreathCount === 1 ? 0 : ((i / (wreathCount - 1)) - 0.5) * (span - 0.55);
       pushFacePanel(batch, t, face, u, t.base + h * 0.5, Math.min(0.46, span / wreathCount - 0.1), h * 0.78, 0.018, '#3f3436', 0.010);
+      if (i > 0) pushFacePanel(batch, t, face, u - (span / wreathCount) * 0.5, t.base + h * 0.5, 0.018, h * 0.88, 0.020, '#1e1617', 0.012);
+      pushFacePanel(batch, t, face, u + 0.14, t.base + h * 0.22, 0.028, 0.08, 0.024, '#e2c06c', 0.018);
       const wDir = faceDir(face);
       const wx = face === 'left' || face === 'right' ? cx + wDir.dx * (sx * 0.5 + 0.035) : cx + u;
       const wz = face === 'front' || face === 'back' ? cz + wDir.dz * (sz * 0.5 + 0.035) : cz + u;
@@ -415,39 +588,60 @@ function pushThing(batch: GeoBatch, t: HouseThing) {
 function buildFloorMesh(
   floor: HouseFloorId,
   data: HouseFloorData,
-  solidMat: THREE.Material,
-  glassMat: THREE.Material,
-  wallMat: THREE.Material,
+  mats: {
+    solid: THREE.Material;
+    carpet: THREE.Material;
+    tile: THREE.Material;
+    stone: THREE.Material;
+    lawn: THREE.Material;
+    glass: THREE.Material;
+    glow: THREE.Material;
+  },
   foldList: FoldingWall[],
+  occluders: OccluderItem[],
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = `house-floor-${floor}`;
   const staticBatch = newBatch();
+  const carpetBatch = newBatch();
+  const tileBatch = newBatch();
+  const stoneBatch = newBatch();
+  const lawnBatch = newBatch();
   const glassBatch = newBatch();
+  const glowBatch = newBatch();
   const ceil = HOUSE_DATA.ceiling;
   const th = HOUSE_DATA.wall;
   const doorH = HOUSE_DATA.doorHeight;
 
-  // Room floors from measured outlines (`docs/house.json`)
+  // Room floors strictly match `r.floor` in `docs/house.json` (`carpet`, `tile`, `concrete`, `closet`). Zero wood floors!
   for (const r of data.rooms) {
-    const col = FLOOR_COLORS[r.floor];
-    if (!col) continue;
+    const kind = resolveHouseFloorKind(r.floor);
+    if (!kind) continue;
     const shape = new THREE.Shape(r.outline.map((p) => new THREE.Vector2(p[0], -p[1])));
     const sGeo = new THREE.ShapeGeometry(shape);
     sGeo.rotateX(-Math.PI / 2);
-    pushGeo(staticBatch, sGeo, col);
+    if (kind === 'carpet') {
+      pushGeo(carpetBatch, sGeo, '#ffffff');
+    } else if (kind === 'tile') {
+      pushGeo(tileBatch, sGeo, '#ffffff');
+    } else {
+      pushGeo(staticBatch, sGeo, FLOOR_COLORS[kind]);
+    }
     if (r.accent) {
       const xs = r.outline.map((p) => p[0]);
       const zs = r.outline.map((p) => p[1]);
       const maxX = Math.max(...xs);
       const minZ = Math.min(...zs);
       const maxZ = Math.max(...zs);
-      // Offset 0.085 m off wall plane (th/2=0.06) to prevent ANY coplanar wall z-fight speckles!
-      pushBox(staticBatch, maxX - 0.095, ceil * 0.5, (minZ + maxZ) * 0.5, 0.025, ceil - 0.04, Math.max(0.2, maxZ - minZ - 0.14), r.accent.color);
+      const midZ = (minZ + maxZ) * 0.5;
+      const spanZ = Math.max(0.2, maxZ - minZ - 0.14);
+      // Smooth painted accent wall with a crisp low white baseboard (NO panels, chair rails, or crowns!).
+      pushBox(staticBatch, maxX - 0.095, ceil * 0.5, midZ, 0.025, ceil - 0.04, spanZ, r.accent.color);
+      pushBox(staticBatch, maxX - 0.112, 0.06, midZ, 0.022, 0.12, spanZ, '#f2eee8');
     }
   }
 
-  // Walls: horizontal south-facing walls become individually foldable; others merge!
+  // Walls: horizontal walls get opaque baseboard trim + independent soft-fade upper wall material!
   for (const w of data.walls) {
     const [px, pz] = w.from;
     const [qx, qz] = w.to;
@@ -455,18 +649,23 @@ function buildFloorMesh(
     if (len < 0.01) continue;
     const rot = -Math.atan2(qz - pz, qx - px);
     const isHoriz = Math.abs(qz - pz) < 0.05;
-    const wallBatch = isHoriz ? newBatch() : staticBatch;
+    const isVert = Math.abs(qx - px) < 0.05;
+    // Fade interior/south horizontal AND vertical partition walls cleanly if between camera & Ella (never cut hollow!).
+    const isExteriorNorth = isHoriz && Math.min(pz, qz) < 0.4;
+    const canFade = (isHoriz && !isExteriorNorth) || (isVert && Math.min(px, qx) > 0.4 && Math.max(px, qx) < 12.2);
+    const wallBatch = canFade ? newBatch() : staticBatch;
     const wallGlass = glassBatch;
     const wCol = '#f6f4ef';
+    const isFrontEntryWall = floor === 'first' && w.openings.some((o) => o.kind === 'sidelight');
 
-    const put = (s: number, e: number, b: number, t: number, col: string, isGlass = false) => {
+    const put = (s: number, e: number, b: number, t: number, col: string, isGlass = false, targetOverride?: GeoBatch) => {
       if (e - s < 0.01) return;
       const top = Math.min(t, ceil);
       if (top <= b) return;
       const d = (s + e) * 0.5 / len;
       const wx = px + (qx - px) * d;
       const wz = pz + (qz - pz) * d;
-      const target = isGlass ? wallGlass : wallBatch;
+      const target = targetOverride ?? (isGlass ? wallGlass : wallBatch);
       const sx = e - s + (s <= 0 ? 0.02 : 0) + (e >= len ? 0.02 : 0);
       pushBox(target, wx, (b + top) * 0.5, wz, sx, top - b, th, col, rot);
     };
@@ -474,44 +673,98 @@ function buildFloorMesh(
     const sorted = [...w.openings].sort((a, b) => a.from - b.from);
     let at = 0;
     for (const o of sorted) {
-      put(at, o.from, 0, ceil, wCol);
+      if (isHoriz) {
+        put(at, o.from, 0, 0.12, '#ebe5da', false, staticBatch);
+        put(at, o.from, 0.12, ceil, wCol);
+      } else {
+        put(at, o.from, 0, 0.11, '#e6e0d4', false, staticBatch);
+        put(at, o.from, 0.11, ceil, wCol);
+      }
       at = Math.max(at, o.to);
       if (o.kind === 'rail') {
-        for (let i = o.from; i <= o.to; i += 0.14) put(i, i + 0.035, 0, 0.9, '#3a2320');
-        put(o.from, o.to, 0.9, 0.97, '#3a2320');
+        for (let i = o.from; i <= o.to; i += 0.14) put(i, i + 0.035, 0, 0.9, '#3a2320', false, staticBatch);
+        put(o.from, o.to, 0.9, 0.97, '#3a2320', false, staticBatch);
       } else if (o.kind === 'window') {
         put(o.from, o.to, 0, 0.78, wCol);
+        // Window sash frame + center mullion move cleanly with their wall batch (no stray posts!).
+        put(o.from, o.to, 0.75, 0.81, '#e8e2d8');
         put(o.from, o.to, 0.78, 2.02, '#a7cce2', true);
+        put((o.from + o.to) * 0.5 - 0.02, (o.from + o.to) * 0.5 + 0.02, 0.78, 2.02, '#f2eee8');
         put(o.from, o.to, 2.02, ceil, wCol);
+        // Warm string fairy lights draped across exterior-side bay windows!
+        if (floor === 'first' && o.to - o.from > 1.2) {
+          const bulbs = 7;
+          for (let b = 0; b < bulbs; b++) {
+            const d = (o.from + 0.15 + ((o.to - o.from - 0.3) * b) / (bulbs - 1)) / len;
+            const bx = px + (qx - px) * d;
+            const bz = pz + (qz - pz) * d;
+            const dip = Math.sin((b / (bulbs - 1)) * Math.PI) * 0.14;
+            const bulb = new THREE.SphereGeometry(0.032, 6, 5);
+            _m.makeTranslation(bx, 1.96 - dip, bz + (bz < 1 ? 0.10 : -0.10));
+            pushGeo(glowBatch, bulb, '#ffe49c', _m);
+          }
+        }
       } else if (o.kind === 'glassdoor' || o.kind === 'sidelight') {
+        put(o.from, o.from + 0.05, 0.02, doorH, '#e8e2d8');
+        put(o.to - 0.05, o.to, 0.02, doorH, '#e8e2d8');
         put(o.from, o.to, 0.02, doorH, '#b8d7ea', true);
         put(o.from, o.to, doorH, ceil, wCol);
       } else if (o.kind === 'lockeddoor') {
-        // Storage room door stays shut forever — plain white panel with no knob highlight!
+        // Storage room door stays completely plain and unremarkable, fading cleanly with its wall.
         put(o.from, o.to, 0.02, doorH, '#ebe7e0');
         put(o.from, o.to, doorH, ceil, wCol);
       } else if (o.kind === 'garagedoor') {
         put(o.from, o.to, 0.02, 2.1, '#f0ede7');
+        for (let row = 1; row <= 3; row++) put(o.from, o.to, row * 0.52, row * 0.52 + 0.025, '#dcd6cc');
         put(o.from, o.to, 2.1, ceil, wCol);
       } else if (o.kind === 'slidingdoor') {
         put(o.from, o.to, doorH, ceil, wCol);
       } else {
-        // Walkable `door` / `open`
+        // Framed doors fade cleanly as a whole unit with their wall — ZERO stray door posts standing alone!
+        if (o.kind === 'door') {
+          put(o.from - 0.04, o.from + 0.04, 0, doorH + 0.06, '#e8e2d8');
+          put(o.to - 0.04, o.to + 0.04, 0, doorH + 0.06, '#e8e2d8');
+          put(o.from - 0.04, o.to + 0.04, doorH, doorH + 0.07, '#e8e2d8');
+          if (isFrontEntryWall) {
+            put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#a4232c');
+            put(o.from + 0.14, o.to - 0.14, 0.20, 0.86, '#871a22');
+            put(o.from + 0.14, o.to - 0.14, 1.06, 1.82, '#871a22');
+            put(o.to - 0.20, o.to - 0.12, 0.96, 1.04, '#e2be68');
+          } else {
+            put(o.from + 0.03, o.from + 0.14, 0.02, doorH, '#ede8df');
+          }
+        }
         put(o.from, o.to, doorH, ceil, wCol);
       }
     }
-    put(at, len, 0, ceil, wCol);
+    if (isHoriz) {
+      put(at, len, 0, 0.12, '#ebe5da', false, staticBatch);
+      put(at, len, 0.12, ceil, wCol);
+    } else {
+      put(at, len, 0, 0.11, '#e6e0d4', false, staticBatch);
+      put(at, len, 0.11, ceil, wCol);
+    }
 
-    if (isHoriz && wallBatch.idx.length > 0) {
-      const m = finalizeBatch(wallBatch, wallMat, `house-hwall-${floor}-${foldList.length}`);
+    if (canFade && wallBatch.idx.length > 0) {
+      const mat = new THREE.MeshLambertNodeMaterial({
+        vertexColors: true,
+        side: THREE.FrontSide,
+        transparent: true,
+        opacity: 1,
+        depthWrite: true,
+      });
+      const m = finalizeBatch(wallBatch, mat, `house-hwall-${floor}-${foldList.length}`);
       group.add(m);
       foldList.push({
         mesh: m,
-        z: (pz + qz) * 0.5,
+        mat,
+        z0: Math.min(pz, qz),
+        z1: Math.max(pz, qz),
         x0: Math.min(px, qx),
         x1: Math.max(px, qx),
+        isHoriz,
         floor,
-        curScale: 1,
+        curOpacity: 1,
       });
     }
   }
@@ -531,34 +784,46 @@ function buildFloorMesh(
   }
 
   // Measured furniture (`things`) oriented strictly by `docs/house.json` `faces`!
+  // Tall items that can sit between low `HOME_VIEW` camera and Ella (`fridge`, `television`, `television cabinet`)
+  // get their own whole-piece fade material so they fade smoothly out of sight instead of slicing hollow!
   for (const t of data.things) {
-    pushThing(staticBatch, t);
+    const tn = t.name.toLowerCase();
+    const isOccluder = tn === 'fridge' || tn === 'television' || tn.includes('television cabinet');
+    if (isOccluder) {
+      const ob = newBatch();
+      pushThing(ob, stoneBatch, glowBatch, t);
+      const oMat = new THREE.MeshLambertNodeMaterial({
+        vertexColors: true,
+        side: THREE.FrontSide,
+        transparent: true,
+        opacity: 1,
+        depthWrite: true,
+      });
+      const oMesh = finalizeBatch(ob, oMat, `house-occ-${floor}-${t.room}-${tn.replace(/\s+/g, '-')}`);
+      group.add(oMesh);
+      occluders.push({
+        mesh: oMesh,
+        mat: oMat,
+        cx: (t.min[0] + t.max[0]) * 0.5,
+        cz: (t.min[1] + t.max[1]) * 0.5,
+        hx: (t.max[0] - t.min[0]) * 0.5,
+        hz: (t.max[1] - t.min[1]) * 0.5,
+        floor,
+        curOpacity: 1,
+      });
+    } else {
+      pushThing(staticBatch, stoneBatch, glowBatch, t);
+    }
   }
 
-  // Christmas trees with colorful ornaments & warm glowing bulbs inside every room (`trees`)
+  // Layered branched Christmas trees (`trees` — NO plain cones!) with warm fairy lights, ornaments & gifts!
   const landingH = HOUSE_DATA.first.stairs.landing.height;
-  const ornCols = ['#f4c44e', '#e55c8a', '#59a8e8', '#fff0b8', '#d94838'];
   for (const t of data.trees) {
     const baseY = t.room === 'stairs' ? landingH : 0;
-    for (let i = 0; i < 4; i++) {
-      const rCone = 0.40 * (t.height * 0.5) * (1 - i * 0.19);
-      const yCone = baseY + t.height * (0.22 + i * 0.19);
-      const cone = new THREE.ConeGeometry(rCone, t.height * 0.36, 10);
-      _m.makeTranslation(t.at[0], yCone, t.at[1]);
-      pushGeo(staticBatch, cone, t.color, _m);
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2 + i * 0.9;
-        const orn = new THREE.SphereGeometry(0.036, 6, 5);
-        _m.makeTranslation(t.at[0] + Math.cos(a) * rCone * 0.72, yCone - 0.04, t.at[1] + Math.sin(a) * rCone * 0.72);
-        pushGeo(staticBatch, orn, ornCols[(i + k) % ornCols.length], _m);
-      }
-    }
-    const star = new THREE.OctahedronGeometry(0.085);
-    _m.makeTranslation(t.at[0], baseY + t.height * 0.98, t.at[1]);
-    pushGeo(staticBatch, star, '#ffe078', _m);
+    pushBranchedTree(staticBatch, glowBatch, t.at[0], baseY, t.at[1], t.height, t.color);
   }
 
-  // Stairs (on first floor, leading up to landing & upper hall)
+  // Carpeted stairs (`docs/house.json`: carpet upstairs & on the stairs!)
   if (floor === 'first') {
     const st = HOUSE_DATA.first.stairs;
     const S = HOUSE_DATA.story;
@@ -568,41 +833,86 @@ function buildFloorMesh(
     const ww = st.lower.max[0] - st.lower.min[0];
     for (let i = 0; i < n; i++) {
       const top = (st.landing.height * (i + 1)) / (n + 1);
-      pushBox(staticBatch, xm, top * 0.5, st.lower.max[1] - dz * (i + 0.5), ww, top, dz, '#d5c4ac');
+      pushBox(carpetBatch, xm, top * 0.5, st.lower.max[1] - dz * (i + 0.5), ww, top, dz, '#ffffff');
     }
     pushBox(
-      staticBatch,
+      carpetBatch,
       (st.landing.min[0] + st.landing.max[0]) * 0.5,
       st.landing.height - 0.1,
       (st.landing.min[1] + st.landing.max[1]) * 0.5,
       ww,
       0.2,
       st.landing.max[1] - st.landing.min[1],
-      '#d5c4ac',
+      '#ffffff',
     );
     const k = st.upper.steps;
     const dx = (st.upper.max[0] - st.upper.min[0]) / k;
     for (let i = 0; i < k; i++) {
       const top = st.landing.height + ((S - st.landing.height) * (i + 1)) / k;
-      pushBox(staticBatch, st.upper.max[0] - dx * (i + 0.5), top - 0.15, (st.upper.min[1] + st.upper.max[1]) * 0.5, dx, 0.3, st.upper.max[1] - st.upper.min[1], '#d5c4ac');
+      pushBox(carpetBatch, st.upper.max[0] - dx * (i + 0.5), top - 0.15, (st.upper.min[1] + st.upper.max[1]) * 0.5, dx, 0.3, st.upper.max[1] - st.upper.min[1], '#ffffff');
     }
+    // Close sky gap under & beside the stairs with solid subfloor + warm plaster bulkhead!
+    pushBox(staticBatch, 6.4, -0.025, 4.9, 13.4, 0.04, 10.6, '#d9d0c2');
+    pushBox(
+      staticBatch,
+      (st.upper.min[0] + st.upper.max[0]) * 0.5,
+      st.landing.height * 0.5,
+      (st.upper.min[1] + st.upper.max[1]) * 0.5,
+      st.upper.max[0] - st.upper.min[0],
+      st.landing.height,
+      st.upper.max[1] - st.upper.min[1],
+      '#e6dfd4',
+    );
+    pushBox(
+      staticBatch,
+      (st.landing.min[0] + st.landing.max[0]) * 0.5,
+      st.landing.height * 0.5,
+      (st.landing.min[1] + st.landing.max[1]) * 0.5,
+      ww,
+      st.landing.height,
+      st.landing.max[1] - st.landing.min[1],
+      '#e6dfd4',
+    );
 
-    // Outside porch, driveway, herb bed, front tree, & frosted backyard lawn (`docs/house.json`)
+    // Outside porch, driveway, herb bed, textured frosty lawns (wide enough that edges never show!), wooden privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
-    pushBox(staticBatch, 6.2, -0.06, -4.2, 22, 0.08, 8.8, '#536455'); // frosty backyard lawn
-    pushBox(staticBatch, 6.2, -0.06, 13.5, 22, 0.08, 9.0, '#6c756c'); // front lawn
+    pushBox(lawnBatch, 6.2, -0.06, 2.0, 68, 0.08, 56.0, '#ffffff');
     pushBox(staticBatch, (out.porch.min[0] + out.porch.max[0]) * 0.5, 0.04, (out.porch.min[1] + out.porch.max[1]) * 0.5, out.porch.max[0] - out.porch.min[0], 0.12, out.porch.max[1] - out.porch.min[1], '#c9c2b6');
     pushBox(staticBatch, (out.driveway.min[0] + out.driveway.max[0]) * 0.5, 0.01, (out.driveway.min[1] + out.driveway.max[1]) * 0.5, out.driveway.max[0] - out.driveway.min[0], 0.04, out.driveway.max[1] - out.driveway.min[1], '#9a9894');
     pushBox(staticBatch, (out.herbs.min[0] + out.herbs.max[0]) * 0.5, out.herbs.height * 0.5, (out.herbs.min[1] + out.herbs.max[1]) * 0.5, out.herbs.max[0] - out.herbs.min[0], out.herbs.height, out.herbs.max[1] - out.herbs.min[1], '#4e6c4e');
-    // Bare front ornament tree
+    // Backyard wooden privacy fence (posts, top/bottom rails & vertical slats)
+    const fz = -9.6;
+    pushBox(staticBatch, 6.2, 0.35, fz, 25.0, 0.09, 0.08, '#7a5c44');
+    pushBox(staticBatch, 6.2, 1.48, fz, 25.0, 0.09, 0.08, '#7a5c44');
+    for (let fx = -6; fx <= 18.4; fx += 0.44) {
+      pushBox(staticBatch, fx, 0.90, fz + 0.04, 0.38, 1.80, 0.04, (Math.round(fx * 2) % 2 === 0) ? '#8d6c50' : '#806046');
+    }
+    for (let pxPost = -6; pxPost <= 18; pxPost += 3.0) {
+      pushBox(staticBatch, pxPost, 0.96, fz - 0.02, 0.14, 1.92, 0.14, '#5e4430');
+    }
+    // Distant winter yard pines behind the fence
+    for (const [tx, tz, thT] of [[-2.4, -10.8, 3.6], [3.6, -11.2, 4.1], [11.2, -10.9, 3.8], [15.8, -11.3, 3.5]] as const) {
+      pushBranchedTree(staticBatch, glowBatch, tx, 0, tz, thT, '#3c5a46');
+    }
+    // Front bare ornament tree
     const ft = out.frontTree;
     const trunk = new THREE.CylinderGeometry(0.16, 0.24, ft.height * 0.5, 8);
     _m.makeTranslation(ft.at[0], ft.height * 0.25, ft.at[1]);
     pushGeo(staticBatch, trunk, '#4e3c32', _m);
   }
 
-  group.add(finalizeBatch(staticBatch, solidMat, `house-static-${floor}`));
-  if (glassBatch.idx.length > 0) group.add(finalizeBatch(glassBatch, glassMat, `house-glass-${floor}`));
+  if (floor === 'upper') {
+    // Solid floor backing under stairwell void so sky never peeks through from upstairs!
+    pushBox(staticBatch, 6.4, -0.06, 4.9, 13.6, 0.06, 10.6, '#3a3430');
+  }
+
+  group.add(finalizeBatch(staticBatch, mats.solid, `house-static-${floor}`));
+  if (carpetBatch.idx.length > 0) group.add(finalizeBatch(carpetBatch, mats.carpet, `house-carpet-${floor}`));
+  if (tileBatch.idx.length > 0) group.add(finalizeBatch(tileBatch, mats.tile, `house-tile-${floor}`));
+  if (stoneBatch.idx.length > 0) group.add(finalizeBatch(stoneBatch, mats.stone, `house-stone-${floor}`));
+  if (lawnBatch.idx.length > 0) group.add(finalizeBatch(lawnBatch, mats.lawn, `house-lawn-${floor}`));
+  if (glassBatch.idx.length > 0) group.add(finalizeBatch(glassBatch, mats.glass, `house-glass-${floor}`));
+  if (glowBatch.idx.length > 0) group.add(finalizeBatch(glowBatch, mats.glow, `house-glow-${floor}`));
   return group;
 }
 
@@ -621,14 +931,27 @@ export class HouseView {
   readonly firstGroup: THREE.Group;
   readonly upperGroup: THREE.Group;
   private readonly foldWalls: FoldingWall[] = [];
+  private readonly occluders: OccluderItem[] = [];
   private readonly viewElla = uniform(new THREE.Vector3());
   private readonly viewToCamera = uniform(new THREE.Vector2(0, 1));
   private readonly viewOpen = uniform(0);
   private readonly dimVeils: RoomDimVeil[] = [];
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
-  private readonly wallMat: THREE.MeshLambertNodeMaterial;
+  private readonly carpetMat: THREE.MeshLambertNodeMaterial;
+  private readonly tileMat: THREE.MeshLambertNodeMaterial;
+  private readonly stoneMat: THREE.MeshLambertNodeMaterial;
+  private readonly lawnMat: THREE.MeshLambertNodeMaterial;
+  private readonly glowMat: THREE.MeshBasicNodeMaterial;
   private readonly glassMat: THREE.MeshBasicNodeMaterial;
   private readonly dimMat: THREE.MeshBasicNodeMaterial;
+  private readonly glowPoolMat: THREE.MeshBasicNodeMaterial;
+  private readonly lakeTex: THREE.Texture;
+  private readonly glowPoolTex: THREE.Texture;
+  private readonly skyTex: ReturnType<typeof createSkyBackdropTexture>;
+  private readonly carpetTex: THREE.Texture;
+  private readonly tileTex: THREE.Texture;
+  private readonly stoneTex: THREE.Texture;
+  private readonly lawnTex: THREE.Texture;
   private readonly fridgeMagTex: ReturnType<typeof createFridgeMagnetsTexture>;
   private readonly geckoTvTex: ReturnType<typeof createGeckoTvTexture>;
   private lastLearnedKey = '';
@@ -636,25 +959,101 @@ export class HouseView {
   private readonly ringMesh: THREE.Mesh;
   private readonly dotGroup = new THREE.Group();
   private activeFloor: HouseFloorId = 'first';
+  private timeOfDay: 'morning' | 'evening' = 'morning';
 
   constructor() {
     this.group.name = 'mo-measured-house';
     this.group.visible = false;
 
+    this.carpetTex = createCarpetTexture();
+    this.tileTex = createTileFloorTexture();
+    this.stoneTex = createStoneCounterTexture();
+    this.lawnTex = createWinterLawnTexture();
+    this.lakeTex = createEveningLakePaintingTexture();
+    this.glowPoolTex = createWarmGlowPoolTexture();
+    this.skyTex = createSkyBackdropTexture();
+
     // Zero polygonOffset stippling — clean geometric separations eliminate corner shimmer!
-    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const open = this.openView();
-    this.solidMat.maskNode = open;
-    this.wallMat.maskNode = open;
+    // Whole walls & occluders fade cleanly to 0 instead of hollow maskNode slicing (`401b1d14`).
+    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
+    this.carpetMat = new THREE.MeshLambertNodeMaterial({ map: this.carpetTex, side: THREE.FrontSide });
+    this.tileMat = new THREE.MeshLambertNodeMaterial({ map: this.tileTex, side: THREE.FrontSide });
+    this.stoneMat = new THREE.MeshLambertNodeMaterial({ map: this.stoneTex, side: THREE.FrontSide });
+    this.lawnMat = new THREE.MeshLambertNodeMaterial({ map: this.lawnTex, side: THREE.FrontSide });
+    this.glowMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
     this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
     this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x262e3e, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
+    this.glowPoolMat = new THREE.MeshBasicNodeMaterial({ map: this.glowPoolTex, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
+
+    const mats = {
+      solid: this.solidMat,
+      carpet: this.carpetMat,
+      tile: this.tileMat,
+      stone: this.stoneMat,
+      lawn: this.lawnMat,
+      glass: this.glassMat,
+      glow: this.glowMat,
+    };
 
     // Lights are owned and retuned by `MoRenderer` (reusing the 3 scene lights avoids 3↔5 light shader recompiles).
-    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
-    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, this.solidMat, this.glassMat, this.wallMat, this.foldWalls);
+    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls, this.occluders);
+    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls, this.occluders);
     this.upperGroup.visible = false;
     this.group.add(this.firstGroup, this.upperGroup);
+
+    // One large black-framed evening lake painting (no people!) hung on the smooth red dining wall.
+    const diningRoom = HOUSE_DATA.first.rooms.find((r) => r.id === 'dining');
+    if (diningRoom) {
+      const maxX = Math.max(...diningRoom.outline.map((p) => p[0]));
+      const minZ = Math.min(...diningRoom.outline.map((p) => p[1]));
+      const maxZ = Math.max(...diningRoom.outline.map((p) => p[1]));
+      const artZ = minZ + (maxZ - minZ) * 0.34;
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 1.08, 1.78),
+        new THREE.MeshLambertNodeMaterial({ color: 0x1a181c }),
+      );
+      frame.position.set(maxX - 0.135, 1.56, artZ);
+      const art = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.62, 0.94),
+        new THREE.MeshBasicNodeMaterial({ map: this.lakeTex }),
+      );
+      art.position.set(maxX - 0.168, 1.56, artZ);
+      art.rotation.y = -Math.PI / 2;
+      this.firstGroup.add(frame, art);
+    }
+
+    // Soft warm glow pools around the living room fireplace & two bay-window lamps (warm what is around them in Evening!).
+    const fp = HOUSE_DATA.first.things.find((th) => th.name.includes('fireplace'));
+    if (fp) {
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.0), this.glowPoolMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(fp.max[0] + 0.95, 0.024, (fp.min[1] + fp.max[1]) * 0.5);
+      this.firstGroup.add(pool);
+    }
+    for (const lp of HOUSE_DATA.first.things.filter((th) => th.name.startsWith('lamp '))) {
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), this.glowPoolMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set((lp.min[0] + lp.max[0]) * 0.5, 0.024, (lp.min[1] + lp.max[1]) * 0.5 + 0.35);
+      this.firstGroup.add(pool);
+    }
+
+    // Tiny `depthWrite:false` transparent Lambert probe inside camera frustum so WebGPU prewarm compiles the faded-wall pipeline (`compiledAfterStart = 0`).
+    const fadeProbe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.001, 0.001, 0.001),
+      new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide, transparent: true, opacity: 0.2, depthWrite: false }),
+    );
+    fadeProbe.position.set(0, 1.3, 0);
+    fadeProbe.frustumCulled = false;
+    fadeProbe.name = 'house-fade-probe';
+    this.firstGroup.add(fadeProbe);
+
+    // Winter sky backdrop planes visible outside the bay window, patio door & north/south horizons!
+    const skyMat = new THREE.MeshBasicNodeMaterial({ map: this.skyTex.texture, side: THREE.DoubleSide });
+    const skyN = new THREE.Mesh(new THREE.PlaneGeometry(48, 16), skyMat);
+    skyN.position.set(6.2, 6.2, -13.0);
+    const skyS = new THREE.Mesh(new THREE.PlaneGeometry(48, 16), skyMat);
+    skyS.position.set(6.2, 6.2, 22.0);
+    this.firstGroup.add(skyN, skyS);
 
     // Dynamic magnetic **letters** on the fridge front (`faces: "back"` = window side `-z`!)
     this.fridgeMagTex = createFridgeMagnetsTexture();
@@ -728,6 +1127,21 @@ export class HouseView {
     this.group.visible = v;
   }
 
+  setTimeOfDay(mode: 'morning' | 'evening') {
+    if (this.timeOfDay === mode) return;
+    this.timeOfDay = mode;
+    this.skyTex.draw(mode);
+    this.dimMat.color.setHex(mode === 'evening' ? 0x0e1424 : 0x262e3e);
+    this.dimMat.opacity = mode === 'evening' ? 0.44 : 0.32;
+    this.glassMat.color.setHex(mode === 'evening' ? 0x9abbe4 : 0xffffff);
+    this.glassMat.opacity = mode === 'evening' ? 0.42 : 0.30;
+    this.glowPoolMat.opacity = mode === 'evening' ? 0.78 : 0.16;
+  }
+
+  getTimeOfDay(): 'morning' | 'evening' {
+    return this.timeOfDay;
+  }
+
   updateFridgeMagnets(learnedWords: readonly string[]) {
     const key = learnedWords.join(',');
     if (key === this.lastLearnedKey) return;
@@ -753,16 +1167,27 @@ export class HouseView {
       v.mesh.visible = !inside;
     }
 
-    // Smoothly fold horizontal walls sitting between active camera and Ella (works from BOTH south and window sides!).
+    // Softly fade horizontal & vertical partition walls sitting strictly between camera and Ella (zero stray posts!).
     const minCZ = Math.min(ellaZ, camZ);
     const maxCZ = Math.max(ellaZ, camZ);
     for (const fw of this.foldWalls) {
       if (fw.floor !== floor) continue;
-      const inSpan = ellaX > fw.x0 - 1.2 && ellaX < fw.x1 + 1.2;
-      const shouldFold = inSpan && fw.z > minCZ + 0.15 && fw.z < maxCZ - 0.15;
-      const target = shouldFold ? 0.06 : 1.0;
-      fw.curScale += (target - fw.curScale) * Math.min(1, dt * 10);
-      fw.mesh.scale.y = fw.curScale;
+      let shouldFade = false;
+      if (fw.isHoriz) {
+        const zMid = (fw.z0 + fw.z1) * 0.5;
+        const inSpan = ellaX > fw.x0 - 1.2 && ellaX < fw.x1 + 1.2;
+        shouldFade = inSpan && zMid > minCZ + 0.15 && zMid < maxCZ - 0.15;
+      } else {
+        const xMid = (fw.x0 + fw.x1) * 0.5;
+        const nearX = Math.abs(xMid - ellaX) < 1.8;
+        const inZ = fw.z1 > minCZ + 0.3 && fw.z0 < maxCZ - 0.15 && fw.z1 > ellaZ + 0.15;
+        shouldFade = nearX && inZ;
+      }
+      const target = shouldFade ? 0.0 : 1.0;
+      fw.curOpacity += (target - fw.curOpacity) * (dt === 0 ? 1 : Math.min(1, dt * 10));
+      fw.mat.opacity = fw.curOpacity;
+      fw.mat.depthWrite = true;
+      fw.mesh.visible = fw.curOpacity > 0.03;
     }
 
     if (nearestX !== null && nearestZ !== null) {
@@ -792,24 +1217,33 @@ export class HouseView {
     pipIM.instanceMatrix.needsUpdate = true;
   }
 
-  /**
-   * Opens the view to Ella: whatever stands nearer to the camera than she does is cut off just
-   * above the floor, as in an open dollhouse. Furniture keeps its place and direction, and everything else stays whole.
-   */
-  private openView() {
-    return Fn(() => {
-      const along = dot(positionWorld.xz.sub(this.viewElla.xz), this.viewToCamera);
-      const above = positionWorld.y.sub(this.viewElla.y);
-      return along.lessThan(VIEW_CUT_AHEAD).or(above.lessThan(VIEW_CUT_HEIGHT)).or(this.viewOpen.lessThan(0.5));
-    })() as unknown as THREE.Node<'bool'>;
-  }
-
-  /** Where Ella stands and where the camera is. `open` is false while the camera looks at one thing up close. */
+  /** Where Ella stands and where the camera is. Fades occluding whole TV/fridge meshes cleanly so Ella is always seen! */
   setView(ellaX: number, ellaY: number, ellaZ: number, camX: number, camZ: number, open: boolean) {
     this.viewElla.value.set(ellaX, ellaY, ellaZ);
-    this.viewToCamera.value.set(camX - ellaX, camZ - ellaZ);
-    if (this.viewToCamera.value.lengthSq() > 1e-6) this.viewToCamera.value.normalize();
+    const vx = camX - ellaX;
+    const vz = camZ - ellaZ;
+    const vLen = Math.hypot(vx, vz) || 1;
+    const dx = vx / vLen;
+    const dz = vz / vLen;
+    this.viewToCamera.value.set(dx, dz);
     this.viewOpen.value = open ? 1 : 0;
+
+    for (const oc of this.occluders) {
+      if (oc.floor !== this.activeFloor) continue;
+      let target = 1.0;
+      if (open) {
+        const ox = oc.cx - ellaX;
+        const oz = oc.cz - ellaZ;
+        const along = ox * dx + oz * dz;
+        const perp = Math.abs(-ox * dz + oz * dx);
+        if (along > 0.12 && along < vLen && perp < Math.max(oc.hx, oc.hz) + 0.65) {
+          target = 0.12;
+        }
+      }
+      oc.curOpacity += (target - oc.curOpacity) * 0.25;
+      oc.mat.opacity = oc.curOpacity;
+      oc.mesh.visible = oc.curOpacity > 0.08;
+    }
   }
 
   get floor(): HouseFloorId {
@@ -823,9 +1257,23 @@ export class HouseView {
       }
     });
     this.solidMat.dispose();
-    this.wallMat.dispose();
+    this.carpetMat.dispose();
+    this.tileMat.dispose();
+    this.stoneMat.dispose();
+    this.lawnMat.dispose();
+    this.glowMat.dispose();
     this.glassMat.dispose();
     this.dimMat.dispose();
+    this.glowPoolMat.dispose();
+    for (const fw of this.foldWalls) fw.mat.dispose();
+    for (const oc of this.occluders) oc.mat.dispose();
+    this.carpetTex.dispose();
+    this.tileTex.dispose();
+    this.stoneTex.dispose();
+    this.lawnTex.dispose();
+    this.lakeTex.dispose();
+    this.glowPoolTex.dispose();
+    this.skyTex.texture.dispose();
     this.fridgeMagTex.texture.dispose();
     this.geckoTvTex.texture.dispose();
   }

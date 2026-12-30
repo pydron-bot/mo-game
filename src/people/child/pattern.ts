@@ -9,7 +9,19 @@ export type Binding = Bone | ((p: Point) => [Bone, Bone, number]);
 export const mix = T.MathUtils.lerp;
 export const fade = T.MathUtils.smoothstep;
 
+export interface InkPatch {
+  base: number;
+  cols: number;
+  rows: number;
+  loop: boolean;
+  role: 'body' | 'skull' | 'ear' | 'hair' | 'bow' | 'gear' | 'hood' | 'finger';
+}
 export class Pattern {
+  private patches: InkPatch[] = [];
+  ink?: InkPatch['role'];
+  part = '';
+  private parts: string[] = [];
+  readonly marks: Record<string, Point> = {};
   readonly points: number[] = [];
   private colors: number[] = [];
   readonly uv: number[] = [];
@@ -35,9 +47,12 @@ export class Pattern {
     const c = new T.Color(color);
     const base = this.points.length / 3;
     const stride = loop ? cols : cols + 1;
+    if (this.ink || (this.outline && loop && cols >= 6))
+      this.patches.push({ base, cols, rows, loop, role: this.ink ?? 'body' });
     for (let j = 0; j <= rows; j++) {
       for (let i = 0; i < stride; i++) {
         const p = at(i / cols, j / rows, i, j);
+        this.parts.push(this.part);
         this.uv.push(i / cols, 1 - j / rows);
         const [a, b, t] = typeof binding === 'string' ? ([binding, binding, 0] as const) : binding(p);
         this.points.push(p[0] * 0.001, p[1] * 0.001, p[2] * 0.001);
@@ -81,6 +96,9 @@ export class Pattern {
     const guide = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
     const steps = (path.length - 1) * (this.close ? 2 : 1);
     const frames = guide.computeFrenetFrames(steps, false);
+    const previous = this.ink;
+    if (typeof binding === 'string' && /^(thumb|middle|index|ring|pinky)/.test(binding) && radius >= 5)
+      this.ink = 'finger';
     this.surface(
       sides,
       steps,
@@ -97,6 +115,7 @@ export class Pattern {
       },
       true,
     );
+    this.ink = previous;
   }
 
   geometry() {
@@ -108,6 +127,9 @@ export class Pattern {
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
     g.setIndex(this.hull.concat(this.triangles));
     g.userData.hull = this.hull.length;
+    g.userData.patches = this.patches;
+    g.userData.parts = this.parts;
+    g.userData.marks = this.marks;
     g.computeVertexNormals();
     return g;
   }
