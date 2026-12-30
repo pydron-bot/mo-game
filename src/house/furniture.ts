@@ -527,24 +527,30 @@ export function pushGarland(
 export function pushPaperFlower(batch: GeoBatch, x: number, y: number, z: number, radius: number, primaryHex: string, centerHex: string, rotY: number) {
   const nx = Math.sin(rotY);
   const nz = Math.cos(rotY);
-  const outerPetals = 8;
-  for (let i = 0; i < outerPetals; i++) {
-    const a = (i / outerPetals) * Math.PI * 2;
-    const p = new THREE.SphereGeometry(radius * 0.42, 7, 5);
-    _q.setFromEuler(new THREE.Euler(0, rotY, a));
-    _m.compose(
-      _p.set(x + nz * Math.cos(a) * radius * 0.48, y + Math.sin(a) * radius * 0.48, z - nx * Math.cos(a) * radius * 0.48),
-      _q,
-      _s.set(0.75, 1.05, 0.26),
-    );
-    pushGeo(batch, p, primaryHex, _m);
+  const shade = `#${new THREE.Color(primaryHex).multiplyScalar(0.72).getHexString()}`;
+  // Three rings of separate pointed petals, each ring smaller, turned and closer to the room than the one behind it.
+  for (const [count, reach, size, lift, turn, col] of [
+    [8, 0.62, 0.40, 0, 0, shade],
+    [7, 0.42, 0.34, 0.16, 0.4, primaryHex],
+    [5, 0.20, 0.24, 0.30, 0.2, shade],
+  ] as const) {
+    for (let i = 0; i < count; i++) {
+      const a = turn + (i / count) * Math.PI * 2;
+      const petal = new THREE.OctahedronGeometry(radius * size, 1);
+      _q.setFromEuler(new THREE.Euler(0, rotY, a, 'YXZ'));
+      const u = Math.cos(a) * radius * reach;
+      _m.compose(
+        _p.set(x + nz * u + nx * radius * lift, y + Math.sin(a) * radius * reach, z - nx * u + nz * radius * lift),
+        _q,
+        _s.set(1, 0.62, 0.3),
+      );
+      pushGeo(batch, petal, col, _m);
+    }
   }
-  const inner = new THREE.SphereGeometry(radius * 0.30, 8, 6);
   _q.setFromAxisAngle(_yAxis, rotY);
-  _m.compose(_p.set(x + nx * 0.02, y, z + nz * 0.02), _q, _s.set(1.0, 1.0, 0.45));
-  pushGeo(batch, inner, centerHex, _m);
+  _m.compose(_p.set(x + nx * radius * 0.4, y, z + nz * radius * 0.4), _q, _s.set(1, 1, 0.6));
+  pushGeo(batch, new THREE.SphereGeometry(radius * 0.13, 7, 5), centerHex, _m);
   _q.identity();
-  _s.set(1, 1, 1);
 }
 
 /** Small plush toy creature (exported so wall shelves inside `renderer.ts` can place plushies on fading walls!). */
@@ -641,9 +647,9 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
       pushFacePanel(batch, t, face ?? 'right', u + 0.024, t.top - 0.24, 0.135, 0.072, 0.044, '#f0e8d6', 0.118, 0.020);
     }
     // Wide bevelled silver-framed mirror + GOLD wreath mounted ABOVE the mirror (never on the glass!)
-    pushRoundedBox(batch, cx + dir.dx * 0.02, t.top + 0.54, cz, 0.055, 0.72, sz * 0.74, 0.018, '#dce2e8', 0, 2);
-    pushBox(batch, cx + dir.dx * 0.042, t.top + 0.54, cz, 0.024, 0.60, sz * 0.65, '#c4d4e4');
-    pushWreath(batch, cx + dir.dx * 0.068, t.top + 1.13, cz, 0.185, Math.PI / 2, true);
+    pushRoundedBox(batch, cx + dir.dx * 0.02, t.top + 0.35, cz, 0.055, 0.52, sz * 0.74, 0.018, '#dce2e8', 0, 2);
+    pushBox(batch, cx + dir.dx * 0.042, t.top + 0.35, cz, 0.024, 0.40, sz * 0.65, '#c4d4e4');
+    pushWreath(batch, cx + dir.dx * 0.068, t.top + 0.84, cz, 0.165, Math.PI / 2, true);
     return;
   }
 

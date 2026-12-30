@@ -9,7 +9,7 @@
  *   - Build-time vertex AO + `aoBatch` soft piece shadows (fold WITH their piece!)
  *   - One soft round contact shadow directly under Ella (zero extra dynamic lights)
  *   - Dollhouse dark wall-top caps on every cut wall edge
- *   - Gold interactive pips shrink when near the camera & fade in other rooms
+ *   - Gold interactive pips shrink near the camera and show only in the room she is in
  */
 import * as THREE from 'three/webgpu';
 import { attribute, clamp, float, max, positionGeometry, smoothstep, uniform, varying, vec3 } from 'three/tsl';
@@ -589,7 +589,6 @@ interface RoomDimDef {
 }
 
 const _pipColorBright = new THREE.Color(0xf6cf68);
-const _pipColorDim = new THREE.Color(0x6e6248);
 
 export class HouseView {
   readonly group = new THREE.Group();
@@ -843,7 +842,7 @@ export class HouseView {
     this.ringMesh.visible = false;
     this.group.add(this.ringMesh);
 
-    // Single InstancedMesh of warm gold indicator pips (shrink near camera & fade in other rooms!).
+    // Single InstancedMesh of warm gold indicator pips (shrink near camera and show only in her room).
     const pipGeo = new THREE.OctahedronGeometry(0.082);
     const pipMat = new THREE.MeshBasicNodeMaterial({ color: 0xffffff });
     const pipCount = HOUSE_INTERACTIVES.length;
@@ -955,7 +954,7 @@ export class HouseView {
       this.ringMesh.visible = false;
     }
 
-    // Gold pips shrink smoothly with camera nearness & fade/shrink further in other rooms!
+    // Gold pips shrink smoothly with camera nearness.
     const pipIM = this.dotGroup.userData.pipIM as THREE.InstancedMesh;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < HOUSE_INTERACTIVES.length; i++) {
@@ -963,22 +962,20 @@ export class HouseView {
       if (it.floor !== floor) {
         dummy.position.set(0, -100, 0);
         dummy.scale.setScalar(0.001);
-        pipIM.setColorAt(i, _pipColorDim);
       } else {
         const py = 1.32 + Math.sin(elapsed * 2.6 + i) * 0.05;
         const dist = Math.hypot(it.x - camX, py - camY, it.z - camZ);
         const nearScale = Math.max(0.28, Math.min(0.80, (dist - 0.8) / 5.2));
         const inSameRoom = !activeRoomId || it.room === activeRoomId;
         dummy.position.set(it.x, py, it.z);
-        dummy.scale.setScalar(nearScale * (inSameRoom ? 0.90 : 0.42));
-        pipIM.setColorAt(i, inSameRoom ? _pipColorBright : _pipColorDim);
+        // Only the room she is in shows its markers. Dimmed ones look like specks of dirt on the walls.
+        dummy.scale.setScalar(inSameRoom ? nearScale * 0.9 : 0.001);
       }
       dummy.rotation.y = elapsed * 1.4 + i * 0.4;
       dummy.updateMatrix();
       pipIM.setMatrixAt(i, dummy.matrix);
     }
     pipIM.instanceMatrix.needsUpdate = true;
-    if (pipIM.instanceColor) pipIM.instanceColor.needsUpdate = true;
   }
 
   /** Where Ella stands and where the camera is. Pieces between the two fold away (`foldAway`). */
