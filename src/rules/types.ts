@@ -311,6 +311,9 @@ export interface MoState {
   songTime: number;
   beatIndex: number;
   beatPulse: number;
+  lightPulse: number;
+  drumPulse: number;
+  motionPulse: number;
   fingersOnly: boolean;
   onBeat: boolean;
   chorusTimer: number;

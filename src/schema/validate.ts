@@ -14,6 +14,8 @@ import {
   type WordsDoc,
 } from './types';
 
+import { validTrack } from '../rules/song';
+
 export interface DocIssue {
   doc: string;
   field: string;
@@ -25,6 +27,8 @@ const isHex = (s: string) => /^#[0-9a-fA-F]{6}$/.test(s);
 export function validateLevelDoc(doc: LevelDoc): DocIssue[] {
   const out: DocIssue[] = [];
   const tag = `level:${doc.id}`;
+  if (doc.musicCues !== undefined && !validTrack(doc.musicCues))
+    out.push({ doc: tag, field: 'musicCues', message: 'Expected tempo, key and four 16-step cue lanes' });
   if (doc.halfW < MO_DOC_LIMITS.minRoomHalfW || doc.halfW > MO_DOC_LIMITS.maxRoomHalfW) {
     out.push({ doc: tag, field: 'halfW', message: `must be within ${MO_DOC_LIMITS.minRoomHalfW}..${MO_DOC_LIMITS.maxRoomHalfW}` });
   }

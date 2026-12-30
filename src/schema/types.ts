@@ -93,6 +93,8 @@ export interface LevelDoc {
   weather: 'clear' | 'rain' | 'steam' | 'chalk';
   mood: LevelMoodColors;
   musicId: string;
+  /** Optional for projects saved before per-level cue editing. */
+  musicCues?: import('../rules/song').WorldTrack;
   introLine: string;
 }
 

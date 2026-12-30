@@ -3,8 +3,9 @@
  * ZERO Three.js, DOM, or `Math.random()` imports — runs identically in Vitest, Node, WebGPU & WebGL 2.
  */
 import { FlowFieldGrid } from 'fresnel-engine';
-import { DEFAULT_WORDS } from '../schema/defaults';
-import { MO_ON_BEAT_BONUS, beatAlignedDuration, comboCountLabel } from './beat';
+import { DEFAULT_WORDS, DEFAULT_LEVELS } from '../schema/defaults';
+import { RoomSong, worldTrack, type WorldTrack } from './song';
+import { MO_ON_BEAT_BONUS, MO_ON_BEAT_WINDOW_SEC, MO_INTRO_TAP_BEATS, comboCountLabel } from './beat';
 import { MO_GIFTS, hasWaveHatSynergy } from './gifts';
 import { buildRoomFlowField } from './pieces';
 import { seedStreetTraps, stepTraps } from './traps';
@@ -38,6 +39,8 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export class MoSim {
   readonly state: MoState;
+  song!: RoomSong;
+  private readonly music?: WorldTrack;
   readonly rng: SeededRng;
   tuning: MoTuning;
   flowField: FlowFieldGrid;
@@ -52,6 +55,7 @@ export class MoSim {
     seed: number,
     tuning: Partial<MoTuning> = {},
     prior?: {
+      music?: WorldTrack;
       losses?: number;
       wins?: number;
       sleepWell?: boolean;
@@ -60,6 +64,7 @@ export class MoSim {
       fixedOrder?: boolean;
     },
   ) {
+    this.music = prior?.music;
     this.rng = new SeededRng(seed);
     this.tuning = { ...DEFAULT_MO_TUNING, ...tuning };
     this.fixedOrder = Boolean(prior?.fixedOrder);
@@ -131,6 +136,7 @@ export class MoSim {
       songTime: 0,
       beatIndex: 0,
       beatPulse: 1,
+      lightPulse: 0, drumPulse: 0, motionPulse: 0,
       fingersOnly: true,
       onBeat: true,
       chorusTimer: 0,
@@ -206,6 +212,8 @@ export class MoSim {
   private enterRoom(kind: RoomKind) {
     const s = this.state;
     s.currentRoom = kind;
+    this.song = new RoomSong(this.music ?? DEFAULT_LEVELS.find(level => level.id === kind)?.musicCues ?? worldTrack());
+    s.lightPulse = s.motionPulse = s.drumPulse = 0;
     const layout = buildRoomLayout(kind, this.rng);
     s.roomHalfW = layout.halfW;
     s.roomHalfH = layout.halfH;
@@ -629,15 +637,16 @@ export class MoSim {
     const focusRamp = !s.noticeActive && s.stillTimer >= 0.12 && s.noticeCharge >= 0.45 ? 0.72 : 1.0;
     const worldDt = s.noticeActive ? dt * t.noticeSlowScale : dt * focusRamp;
     s.songTime += worldDt;
-    const safeSong = s.songTime > 0 ? s.songTime : 0;
-    const rawBeat = safeSong * (108 / 60);
-    const bIdx = rawBeat | 0;
-    const bPhase = rawBeat - bIdx;
-    const bDist = (bPhase < 0.5 ? bPhase : 1 - bPhase) * (60 / 108);
-    s.beatIndex = bIdx;
-    s.beatPulse = Math.exp(-bPhase * 5.2);
-    s.fingersOnly = bIdx < 4;
-    s.onBeat = bDist <= 0.135;
+    const clock = this.song.tick(s.songTime, dt > 0 ? worldDt / dt : 0);
+    s.beatIndex = clock.index;
+    s.beatPulse = clock.pulse;
+    s.fingersOnly = clock.index < MO_INTRO_TAP_BEATS;
+    s.onBeat = clock.nearest <= MO_ON_BEAT_WINDOW_SEC;
+    const cues = this.song.track;
+    const quiet = s.noticeActive ? 0.15 : 1;
+    s.lightPulse = clock.envelope(cues.light, 3.2) * quiet;
+    s.drumPulse = s.fingersOnly ? 0 : clock.envelope(cues.drum, 2.3) * quiet;
+    s.motionPulse = clock.envelope(cues.motion, 3.5) * quiet;
 
     // Aim direction (uses stick/mouse aim or gentle auto-aim toward closest living enemy).
     const alIn = Math.sqrt(aimXIn * aimXIn + aimZIn * aimZIn);
@@ -1649,7 +1658,7 @@ export class MoSim {
         arcRad: 2.05,
         heavy: true,
         elapsed: 0,
-        duration: beatAlignedDuration(Math.max(0.8, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec), this.state.songTime, true),
+        duration: this.song.clock.align(Math.max(0.8, firstLong ? t.firstRollCallWarnSec : t.rollCallTelegraphSec), 0.14, 0.8),
         sourceId: e.id,
       };
     } else if (e.kind === 'whisper') {
@@ -1665,7 +1674,7 @@ export class MoSim {
         arcRad: 0,
         heavy: false,
         elapsed: 0,
-        duration: beatAlignedDuration(Math.max(0.45, t.whisperTelegraphSec), this.state.songTime, false),
+        duration: this.song.clock.align(Math.max(0.45, t.whisperTelegraphSec), 0.14, 0.45),
         sourceId: e.id,
       };
     } else if (e.kind === 'perfect_score') {
@@ -1684,7 +1693,7 @@ export class MoSim {
         arcRad: 0,
         heavy: true,
         elapsed: 0,
-        duration: beatAlignedDuration(Math.max(0.8, t.perfectTelegraphSec), this.state.songTime, true),
+        duration: this.song.clock.align(Math.max(0.8, t.perfectTelegraphSec), 0.14, 0.8),
         sourceId: e.id,
       };
     } else {

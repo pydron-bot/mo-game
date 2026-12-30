@@ -123,7 +123,7 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
         break;
     }
   }
-  const sim = new MoSim(71, tuning, { roomOrder: [level.id], fixedOrder: true });
+  const sim = new MoSim(71, tuning, { roomOrder: [level.id], fixedOrder: true, music: level.musicCues });
   const s = sim.state;
   s.roomHalfW = level.halfW;
   s.roomHalfH = level.halfH;
