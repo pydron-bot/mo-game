@@ -1195,9 +1195,18 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
       pushRoundedBox(batch, cx + ox, t.base + 0.28, cz, 0.024, 0.26, 0.34, 0.008, '#1a1c20', 0, 1);
       pushBox(glowBatch, cx + ox + (ox < 0 ? -0.016 : 0.016), t.base + 0.28, cz, 0.008, 0.22, 0.30, col);
     }
-    // Small open laptop beside monitor
-    pushRoundedBox(batch, cx + 0.20, t.base + 0.014, cz + 0.10, 0.18, 0.018, 0.22, 0.006, '#a8b0b8', 0, 1);
-    pushRoundedBox(batch, cx + 0.28, t.base + 0.09, cz + 0.10, 0.014, 0.16, 0.22, 0.006, '#262a30', 0, 1, 0, -0.22);
+    // Two workstations in the existing table batch. Lids face their own
+    // office chair and leave the walking and touch targets unchanged.
+    for (const side of [-1, 1]) {
+      const x = cx + side * 0.36, z = cz + 0.038;
+      pushRoundedBox(batch, x, t.base + 0.009, z, 0.21, 0.018, 0.33, 0.006, '#a8b0b8', 0, 1);
+      pushRoundedBox(batch, x - side * 0.102, t.base + 0.109, z, 0.014, 0.19, 0.33, 0.006, '#262a30', 0, 1);
+      pushBox(glowBatch, x - side * 0.094, t.base + 0.11, z, 0.004, 0.162, 0.301, side < 0 ? '#e7bc96' : '#9cbede');
+      for (let j = 0; j < 4; j++) {
+        pushBox(batch, x + side * (0.015 - j * 0.025), t.base + 0.02, z, 0.02, 0.004, 0.288, '#333643');
+      }
+      pushBox(batch, x + side * 0.064, t.base + 0.019, z, 0.049, 0.002, 0.115, '#7b8694');
+    }
     return;
   }
 

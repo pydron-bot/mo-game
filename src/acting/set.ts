@@ -69,7 +69,11 @@ export function scenery() {
   }
   const lights = batch();
   lights.material.dispose();
-  lights.material = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0xffab47, emissiveIntensity: 0.45 });
+  lights.material = new T.MeshLambertMaterial({
+    vertexColors: true,
+    emissive: 0xffab47,
+    emissiveIntensity: 0.45,
+  });
   box(wood, 0, 0.63, 0.66, 2.95, 0.13, 0.74);
   box(0xc48055, 0, 0.715, 0.66, 3.06, 0.055, 0.79);
   for (let i = 0; i < 7; i++) box(0x9f573c, 0, 0.744, 0.34 + i * 0.11, 3, 0.002, 0.003);
@@ -82,7 +86,33 @@ export function scenery() {
   for (const s of [-1, 1]) box(0x452a28, 0.16 + s * 0.185, 0.91, 0.47, 0.082, 0.04, 0.067);
   pot(cream, -0.3, 0.793, 0.52, 0.095, 0.09);
   pot(teal, -0.3, 0.83, 0.52, 0.099, 0.014);
+  // Brass rim, two side grips and floating scallions catch light at close range.
+  shape(new T.TorusGeometry(0.155, 0.006, 5, 36).rotateX(Math.PI / 2), 0xffc27d, 0.16, 0.974, 0.47);
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.4,
+      r = 0.033 + (0.081 * (i % 6)) / 5;
+    pot(
+      i % 3 === 0 ? 0x7e8839 : 0xffb04b,
+      0.16 + r * Math.cos(a),
+      0.982,
+      0.47 + r * Math.sin(a),
+      0.009,
+      0.003,
+    );
+  }
   const kitchen = batch();
+  kitchen.position.set(-0.12, 0, -0.065);
+  const plate =
+    typeof document === 'undefined'
+      ? null
+      : new T.TextureLoader().load(new URL('./christmas-home.jpg', import.meta.url).href);
+  if (plate) plate.colorSpace = T.SRGBColorSpace;
+  const christmas = new T.Mesh(
+    new T.PlaneGeometry(16 / 9, 1),
+    new T.MeshBasicMaterial({ map: plate, toneMapped: false }),
+  );
+  christmas.name = 'Last Christmas';
+  christmas.visible = false;
   box(0xffe4b6, -0.25, 0.755, 0.46, 0.34, 0.012, 0.31);
   for (let i = 0; i < 5; i++) box(0x886c75, -0.26, 0.762, 0.35 + i * 0.05, 0.18, 0.002, 0.01);
   box(0x322c3f, 0.18, 0.885, 0.42, 0.152, 0.253, 0.038);
@@ -90,11 +120,11 @@ export function scenery() {
   dot(0x9887b8, 0.18, 0.964, 0.441, 0.015);
   const letter = batch();
   // The phone call is framed as a portrait so Grandma is never in this room.
-  box(0x28243a, 0, 1.19, -0.18, 0.69, 1.07, 0.07);
-  box(0x496c79, 0, 1.19, -0.14, 0.62, 0.96, 0.025);
-  box(0x28243a, 0, 0.76, 0.19, 0.69, 0.073, 0.043);
-  box(cream, 0, 0.768, 0.217, 0.12, 0.012, 0.008);
-  dot(0x151724, 0, 1.699, -0.139, 0.019);
+  box(0x28243a, 0, 1.19, -0.32, 0.86, 1.07, 0.07);
+  box(0x496c79, 0, 1.19, -0.28, 0.79, 0.96, 0.025);
+  box(0x28243a, 0, 0.755, 0.24, 0.76, 0.155, 0.043);
+  box(cream, 0, 0.786, 0.267, 0.12, 0.012, 0.008);
+  dot(0x151724, 0, 1.699, -0.279, 0.019);
   const screen = batch();
   box(wood, 0, 0.31, -0.19, 1.87, 0.3, 0.7);
   box(0xf6cf96, 0, 0.485, -0.19, 1.9, 0.09, 0.72);
@@ -111,5 +141,5 @@ export function scenery() {
   pot(0xb57244, 0, 0.149, 0, 0.015, 0.3);
   shape(new T.SphereGeometry(1, 14, 10).scale(0.045, 0.058, 0.017), 0xd99352, 0, 0.008, 0);
   const spoon = batch();
-  return { room, lights, table, kitchen, letter, screen, bed, spoon };
+  return { room, lights, table, kitchen, letter, screen, bed, spoon, christmas };
 }

@@ -5,7 +5,10 @@
 import * as THREE from 'three/webgpu';
 import { createFamily } from '../people/family/model';
 import { peopleOn, type HouseMove, type HousePersonId, type HousePersonRow, type TalkLine } from './family';
-import type { HouseFloorId } from './data';
+import { HOUSE_DATA, type HouseFloorId } from './data';
+import { wallBetween } from './geometry';
+import { roomAt } from './paint';
+import { typing } from './everyday';
 
 const WHO: readonly HousePersonId[] = ['mom', 'dad', 'nana', 'paps'];
 /** Seconds that one move takes to flow into the next. */
@@ -25,6 +28,8 @@ class Figure {
   private clock: number;
   private head = 0;
   private near = 0;
+  private wasHere = false;
+  private glance = 0;
 
   constructor(readonly who: HousePersonId, order: number, shadow: THREE.Mesh) {
     this.model = createFamily(who);
@@ -44,7 +49,8 @@ class Figure {
     this.shadow.position.set(row.at[0], 0.017, row.at[1]);
     this.move = row.move;
     this.flow = 1;
-    this.head = this.near = 0;
+    this.head = this.near = this.glance = 0;
+    this.wasHere = false;
     this.sync(0, row.at[0], row.at[1] + 9, null);
     this.model.motion.reset();
   }
@@ -53,7 +59,7 @@ class Figure {
     const row = this.row;
     if (!row) return;
     const { group, bones: b, motion } = this.model;
-    this.clock += dt;
+
     const free = row.seat === undefined && !row.busy;
     const wanted = line?.who === this.who && line.move ? line.move : row.move;
     if (wanted !== this.move) {
@@ -63,24 +69,36 @@ class Figure {
     }
     // Come near, and they look up. Those with free hands turn all the way around when she talks to them.
     const dx = ellaX - group.position.x, dz = ellaZ - group.position.z;
-    const close = line || Math.hypot(dx, dz) < 1.9 ? 1 : 0;
+    const visible = Math.hypot(dx, dz) < 5 && !wallBetween(group.position.x, group.position.z, ellaX, ellaZ, row.floor);
+    const here = visible && roomAt(HOUSE_DATA[row.floor].rooms, ellaX, ellaZ)?.id === row.room;
+    if (here && !this.wasHere) this.glance = 1.6;
+    this.wasHere = here;
+    this.glance = Math.max(0, this.glance - dt);
+    const close = line || (visible && (this.glance > 0 || Math.hypot(dx, dz) < 1.9)) ? 1 : 0;
     this.near += (close - this.near) * Math.min(1, dt * 5);
     const body = line && free ? Math.atan2(dx, dz) : row.yaw;
     group.rotation.y += angle(body - group.rotation.y) * Math.min(1, dt * 5);
     const seen = THREE.MathUtils.clamp(angle(Math.atan2(dx, dz) - group.rotation.y), -1.05, 1.05) * this.near;
     this.head += (seen - this.head) * Math.min(1, dt * 6);
 
-    this.model.pose(this.move, this.clock, row.seat);
+    // Slow down together with the prop. Restarting the clip would jump the
+    // spoon or pencil to the beginning of a stroke when Ella walked away.
+    const busy = this.move === 'color' || this.move === 'stir';
+    const pause = busy ? THREE.MathUtils.smoothstep(Math.sin(this.clock * 1.46), 0.78, 1) : 0;
+    this.clock += dt * (busy ? (1 - this.near * 0.85) * (1 - 0.72 * pause) : 1);
+    const atKeys = this.move === 'type';
+    this.model.pose(this.move === 'type' ? 'sit' : this.move, this.clock, row.seat);
+    if (atKeys) typing(this.model, this.clock, this.near);
     if (this.flow < 1) {
       this.flow = Math.min(1, this.flow + dt / FLOW);
       this.mix(this.flow * this.flow * (3 - 2 * this.flow));
     }
     const turn = this.head * (this.move === 'color' ? 0.8 : 1);
-    b.chest.rotation.y += turn * (row.busy || this.move === 'color' ? 0 : 0.16);
+    b.chest.rotation.y += turn * (row.busy || atKeys || this.move === 'color' ? 0 : 0.16);
     b.neck.rotation.y += turn * 0.34;
     b.head.rotation.y += turn * 0.5;
     // Ella is small. Eyes go down to her, and up from the work.
-    if (this.move === 'color' || this.move === 'stir') b.head.rotation.x -= 0.3 * this.near;
+    if (busy) b.head.rotation.x -= 0.3 * this.near + 0.065 * pause;
     else if (row.seat === undefined) b.head.rotation.x += 0.13 * this.near;
     if (line?.who === this.who && this.move !== 'laugh') {
       const t = this.clock;
