@@ -155,11 +155,11 @@ export const HOUSE_PEOPLE: readonly HousePersonRow[] = [
   },
 ];
 
-export const peopleOn = (day: number): HousePersonRow[] => HOUSE_PEOPLE.filter((p) => p.day === day);
+export const peopleOn = (day: number, rows = HOUSE_PEOPLE): HousePersonRow[] => rows.filter((p) => p.day === day);
 
 /** Those who stand on open floor. The others are inside a chair or sofa that already stops her. */
-export function peopleDiscs(day: number, floor: HouseFloorId): SolidDisc[] {
-  return peopleOn(day).filter((p) => p.floor === floor).flatMap((p) => [
+export function peopleDiscs(day: number, floor: HouseFloorId, rows = HOUSE_PEOPLE): SolidDisc[] {
+  return peopleOn(day, rows).filter((p) => p.floor === floor).flatMap((p) => [
     ...(p.seat === undefined ? [{ x: p.at[0], z: p.at[1], r: 0.2 }] : []),
     ...(p.brings ? [p.brings] : []),
   ]);
@@ -175,14 +175,15 @@ export const TALK_REACH = 1.6;
 /** The person she would talk to. Turned toward someone, she means them and not the lamp beside them. */
 export function findNearestPerson(
   x: number, z: number, floor: HouseFloorId, day: number, nearestThing = Infinity,
-  facingX = 0, facingZ = 0,
+  facingX = 0, facingZ = 0, rows = HOUSE_PEOPLE,
 ): HousePersonRow | null {
   let best: HousePersonRow | null = null;
   let bestD = TALK_REACH;
-  for (const p of peopleOn(day)) {
+  for (const p of rows) {
+    if (p.day !== day || p.floor !== floor) continue;
     const d = Math.hypot(p.at[0] - x, p.at[1] - z);
     const meant = ((p.at[0] - x) * facingX + (p.at[1] - z) * facingZ) / (d || 1) > 0.6;
-    if (p.floor === floor && d <= bestD && d <= nearestThing + (meant ? 0.7 : 0.2) && !wallBetween(x, z, p.at[0], p.at[1], floor)) {
+    if (d <= bestD && d <= nearestThing + (meant ? 0.7 : 0.2) && !wallBetween(x, z, p.at[0], p.at[1], floor)) {
       best = p;
       bestD = d;
     }
@@ -241,7 +242,7 @@ export interface TalkView {
 }
 
 /** Both of them from the side, a little from the front of the house, where the walls fold away. */
-export function talkView(person: HousePersonRow, ellaX: number, ellaZ: number, aspect: number): TalkView {
+export function talkView(person: HousePersonRow, ellaX: number, ellaZ: number, aspect: number, rows = HOUSE_PEOPLE): TalkView {
   const [px, pz] = person.at;
   const dx = px - ellaX, dz = pz - ellaZ;
   const len = Math.hypot(dx, dz) || 1;
@@ -257,7 +258,7 @@ export function talkView(person: HousePersonRow, ellaX: number, ellaZ: number, a
   // Seen from the middle and from a shoulder's width outside of both of them.
   const ux = (dx / len) * 0.35, uz = (dz / len) * 0.35;
   const seen = [[mx, mz], [ellaX - ux, ellaZ - uz], [px + ux, pz + uz]];
-  const others = peopleOn(person.day).filter((o) => o !== person && o.floor === person.floor);
+  const others = peopleOn(person.day, rows).filter((o) => o !== person && o.floor === person.floor);
   for (const r of [far, far * 0.88, far * 0.76, far * 0.64]) {
     for (let turn = -1.5; turn <= 1.501; turn += 0.15) {
       const sx = Math.sin(south + turn), sz = Math.cos(south + turn);

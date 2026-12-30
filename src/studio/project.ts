@@ -1,3 +1,5 @@
+import { HOUSE_PEOPLE } from '../house/family';
+import { familyDocument, familyKind, checkFamily, type FamilyDoc } from './family';
 import { effectKind } from './piece-art';
 import { additionalKinds } from './studio-kinds';
 import { OPENING_STORY_BEATS, type StoryBeatDef } from '../shell/story';
@@ -60,6 +62,7 @@ export const moKinds = new ProjectKinds().with(
   kind(MO_DOC_KINDS.gift, 'Gift', validateGiftDoc),
   kind(MO_DOC_KINDS.words, 'Words', validateWordsDoc),
   sceneDocument,
+  familyDocument,
 );
 const lists = {
   [MO_DOC_KINDS.level]: 'levels',
@@ -82,6 +85,7 @@ export async function putGame(project: GameProject, bundle = createDefaultMoBund
         if (k === MO_DOC_KINDS.level && !first) first = id;
       }
     }
+    await d.add(familyKind, 'Family at home', { version: 1, rows: HOUSE_PEOPLE });
     await d.add(MO_DOC_KINDS.words, 'Words', bundle.words);
     for (const [index, beat] of OPENING_STORY_BEATS.entries()) {
       await d.add(storyKind, String(index + 1) + ' · ' + beat.kind, beat);
@@ -98,9 +102,16 @@ export async function gameData(
 ): Promise<MoProjectBundle> {
   const data: Omit<MoProjectBundle, 'words'> = { levels: [], pieces: [], weapons: [], gifts: [], enemies: [] };
   let words: MoProjectBundle['words'] | undefined;
+  let family: FamilyDoc | undefined;
   const seen = new Set<string>();
   const scenes: StoryBeatDef[] = [];
   for (const [id, entry] of Object.entries(project.manifest.documents)) {
+    if (entry.kind === familyKind) {
+      if (family) throw Error('Choose one family schedule');
+      family = change?.id === id ? (change.value as FamilyDoc) : await project.read<FamilyDoc>(id);
+      if (!family) throw Error('Missing family schedule');
+      continue;
+    }
     if (entry.kind === storyKind) {
       scenes.push(change?.id === id ? (change.value as StoryBeatDef) : await project.read<StoryBeatDef>(id));
       continue;
@@ -121,6 +132,7 @@ export async function gameData(
   }
   if (!words || data.levels.length === 0) throw Error('A game needs words and a level');
   checkScenes(scenes, words);
+  if (family) checkFamily(family, words);
   const bundle = { ...data, words };
   check(validateMoBundle(bundle));
   const enemies = new Set(bundle.enemies.map((e) => e.id));
@@ -148,7 +160,14 @@ export async function gameData(
 }
 export async function saveDoc(project: GameProject, id: string, value: unknown) {
   const entry = project.manifest.documents[id];
-  if (!entry || !(entry.kind === storyKind || Object.values<string>(MO_DOC_KINDS).includes(entry.kind)))
+  if (
+    !entry ||
+    !(
+      entry.kind === familyKind ||
+      entry.kind === storyKind ||
+      Object.values<string>(MO_DOC_KINDS).includes(entry.kind)
+    )
+  )
     throw Error('Select a game document');
   await gameData(project, { id, value });
   return project.commit('Edit ' + entry.name, (d) => d.write(id, value));

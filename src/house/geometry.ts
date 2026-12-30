@@ -118,7 +118,9 @@ const BOUNDS = { minX: 0.25, maxX: 11.98, minZ: 0.25, maxZ: { first: 11.9, upper
 /** The family at home stands in the way like furniture. `family.ts` puts them here for each day. */
 let people: Record<HouseFloorId, SolidDisc[]> = { first: [], upper: [] };
 export function placePeople(at: Record<HouseFloorId, SolidDisc[]>) {
+  const previous = people;
   people = at;
+  return previous;
 }
 
 /** Push the nearest point `(cx, cz)` of a solid away until `reach` lies between it and `p`. Returns the overlap. */
