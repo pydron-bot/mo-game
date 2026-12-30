@@ -12,9 +12,26 @@ export function designerServer(checkout, port = 5173) {
   const editor = realpathSync(resolve(engine, 'tools/editor'));
   return createServer({
     configFile: false,
+    cacheDir: 'node_modules/.vite-desk',
+    // Let Mơ provide its own cast without copying or patching the Studio editor.
+    plugins: [
+      {
+        name: 'mo-motion-cast',
+        enforce: 'pre',
+        resolveId(id, importer) {
+          if (id === './preview' && importer === resolve(studio, 'motion/editor.ts'))
+            return resolve('src/studio/cast-preview.js');
+        },
+      },
+    ],
     define: { 'import.meta.env.MO_DESIGNERS': 'true', __MO_VERSION__: JSON.stringify(pkg.version) },
     resolve: {
-      alias: { '@desk': studio, '@editor': editor, './studio-kinds': resolve('src/studio/addons.js') },
+      alias: {
+        '@acting-animation': resolve(engine, 'src/animation/index.ts'),
+        '@desk': studio,
+        '@editor': editor,
+        './studio-kinds': resolve('src/studio/addons.js'),
+      },
       dedupe: ['three', 'fresnel-engine'],
     },
     server: {

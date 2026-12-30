@@ -1,4 +1,4 @@
-import { createStage } from '../acting/stage';
+import { createStage, palm } from '../acting/stage';
 import { openingTake } from '../acting/take';
 import { viewport } from './viewport';
 import { SpoonRhythmTracker, type StoryBeatDef } from '../shell/story';
@@ -19,9 +19,15 @@ export async function playStory(beats: StoryBeatDef[], start: number, words: Wor
   const view = await viewport(canvas, cast.group);
   status.dataset.backend = canvas.dataset.backend;
   let frame = 0;
+  let resized = false;
+  const observer = new ResizeObserver(() => {
+    resized = true;
+  });
+  observer.observe(canvas);
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) {
       cancelAnimationFrame(frame);
+      observer.disconnect();
       cast.dispose();
       view.dispose();
     }
@@ -63,14 +69,23 @@ export async function playStory(beats: StoryBeatDef[], start: number, words: Wor
       elapsed.value = clock.toFixed(2) + ' s';
       const pulse =
         beat.rhythm && !rhythm.completed ? rhythm.demoPulse : Math.max(0, 1 - Math.abs(clock - 3.45) * 6);
-      cast.sample(beat.kind, take, clock, dt, view.camera, pulse, rhythm.lastTapFlash);
+      const { child, adult, touching } = cast.sample(
+        beat.kind,
+        take,
+        clock,
+        dt,
+        view.camera,
+        pulse,
+        rhythm.lastTapFlash,
+      );
+      if (!dt) canvas.dataset.palmGap = touching ? String(palm(child, 'L').distanceTo(palm(adult, 'R'))) : '';
       view.render();
     };
     time.oninput = () => {
       running = false;
       pause.textContent = 'Play';
       clock = time.valueAsNumber;
-      render(0);
+      seek = true;
     };
     pause.onclick = () => {
       if (clock >= take.duration) {
@@ -93,6 +108,11 @@ export async function playStory(beats: StoryBeatDef[], start: number, words: Wor
           pause.textContent = 'Replay';
         }
       }
+      if (!running && (seek || resized)) {
+        render(0);
+        seek = false;
+      }
+      resized = false;
       frame = requestAnimationFrame(animate);
     }
     frame = requestAnimationFrame(animate);

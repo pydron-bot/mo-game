@@ -155,6 +155,7 @@ export function createStage() {
         if (dt > 0) actor.motion.step(Math.min(dt, 0.05));
         else actor.motion.reset();
         actor.faceCamera?.(camera);
+        if (!dt) actor.skeleton.update();
       }
     return { child, adult, touching };
   }

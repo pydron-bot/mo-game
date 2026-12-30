@@ -157,6 +157,8 @@ try {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
   );
+  const gap = await page.locator('canvas.take').getAttribute('data-palm-gap');
+  assert.ok(gap && Number(gap) < 0.018);
   await shot('palms');
   await page.locator('#seek-take').fill('0.2');
   assert.equal(await page.locator('#stage h1').textContent(), 'Listen first');
