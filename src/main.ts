@@ -265,7 +265,7 @@ function applySettings() {
   btnTitleSettings.textContent = uiText('titleSettings', vi);
   btnTitleStory.textContent = uiText('titleStory', vi);
   titleDaySub.textContent = dayHeaderText(shellSave.day);
-  titleFootNote.textContent = uiText('draftNote', vi);
+  titleFootNote.textContent = `${__MO_VERSION__} · ${uiText('draftNote', vi)}`;
   btnStorySkip.textContent = uiText('skip', vi);
   storyNote.textContent = uiText('tapNext', vi);
   btnPause.textContent = uiText('pauseBtn', vi);

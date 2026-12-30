@@ -1,5 +1,10 @@
 # Changes
 
+## 0.8.1 · 2026-12-30
+
+- **The game is published** at https://deeek.org/mo-game/ from every checked version on main. It is not linked from the main page and asks search engines not to list it.
+- The title shows the version, and an installed game notices a new one.
+
 ## 0.8.0 · 2026-12-30
 
 - **Every room in the house is furnished:** both bathrooms upstairs and the one below, the laundry, the parents' room, the guest room, the closet, the halls and the dining room.
