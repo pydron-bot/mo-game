@@ -65,7 +65,7 @@ ROADMAP_SHOTS=/tmp/dad node scripts/mo-family.mjs "$ENGINE" --person=dad
 ROADMAP_SHOTS=/tmp/dad-play node scripts/mo-family.mjs "$ENGINE" --person=dad --phone --webgl
 ```
 
-See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 24,020 triangles close up and 11,316 in play including ink.
+See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 24,970 triangles close up and 11,614 in play including ink.
 
 ## Nana
 
@@ -99,7 +99,7 @@ Run `npm test -- tests/moMomProfile.test.ts tests/moFamilyProfiles.test.ts` to c
 | --- | ---: | ---: | ---: |
 | Mom | 28,636 | 11,976 | 4 |
 | Grandma | 24,812 | 11,188 | 3 |
-| Dad | 24,020 | 11,316 | 3 |
+| Dad | 24,970 | 11,614 | 3 |
 | Nana | 23,240 | 11,218 | 5 |
 | Paps | 25,228 | 11,904 | 5 |
 

@@ -425,7 +425,24 @@ export function relativeOutfit(who: Relative, close: boolean) {
     g.points[i] += 0.041 * Math.sign(g.points[i]);
     g.points[i + 1] = 0.783 + (g.points[i + 1] - 0.546) * 1.16;
   }
-  return g.geometry();
+  const geo = g.geometry();
+  if (who === 'dad') {
+    // Shade the neck itself. A second surface can cut into it on a turn.
+    const { position, color, uv } = geo.attributes;
+    const shade = new T.Color(0xd88559);
+    for (let i = 0; i < position.count; i++) {
+      const part = geo.userData.parts[i];
+      if (part === 'neck') {
+        const shadow = fade(position.getY(i), 1.302, 1.334) * fade(position.getZ(i), -0.04, 0.04);
+        const c = new T.Color(0xffc29c).lerp(shade, shadow);
+        color.setXYZ(i, c.r, c.g, c.b);
+      } else if (part === 'hair') {
+        const t = 1.04 + 0.21 * Math.cos(uv.getX(i) * 4 * Math.PI + uv.getY(i) * 2);
+        color.setXYZ(i, color.getX(i) * t, color.getY(i) * t, color.getZ(i) * t);
+      }
+    }
+  }
+  return geo;
 }
 
 export function perform(actor: ChildRig, group: T.Group, move: string, t: number, target?: T.Vector3) {

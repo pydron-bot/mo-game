@@ -48,7 +48,11 @@ function knitMask(geometry: T.BufferGeometry) {
     if (geometry.userData.parts[i] !== 'sweater') continue;
     fibers[i] = 1;
 
-    coords.setXY(i, position.getX(i) * KNIT.around + position.getZ(i) * 0.45, (position.getY(i) - KNIT.from) / KNIT.height);
+    coords.setXY(
+      i,
+      position.getX(i) * KNIT.around + position.getZ(i) * 0.45,
+      (position.getY(i) - KNIT.from) / KNIT.height,
+    );
   }
   geometry.setAttribute('knit', new T.BufferAttribute(fibers, 1));
 }
@@ -127,10 +131,11 @@ function key(geometry: T.BufferGeometry, index: number) {
       // The sweep over her forehead stands as far forward as the forehead.
       const sweep =
         drawn && !part ? 0.026 * fade(y, 1.535, 1.565) * (1 - fade(y, 1.565, 1.64)) * fade(z, 0.03, 0.09) : 0;
-      const tuck = { mom: 0.08, dad: 0.044, grandma: 0.028, nana: 0.032, paps: 0.034 };
+      const tuck = { mom: 0.08, dad: 0.02, grandma: 0.028, nana: 0.032, paps: 0.034 };
       const retreat = drawn ? tuck[who] : profile ? 0.059 : up ? 0.016 : 0;
       // Seen from the side her hair hangs behind the shoulder and leaves the neck free.
-      const behind = drawn && !part && who === 'mom' ? 0.75 * Math.max(0, z + 0.035) * (1 - fade(y, 1.36, 1.45)) : 0;
+      const behind =
+        drawn && !part && who === 'mom' ? 0.75 * Math.max(0, z + 0.035) * (1 - fade(y, 1.36, 1.45)) : 0;
       p.setZ(i, z + blend * shift - behind + sweep - (part ? 0 : retreat * temple));
     } else if (name === 'skull' || name === 'whiskers' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
@@ -141,9 +146,11 @@ function key(geometry: T.BufferGeometry, index: number) {
         // At the base of the square chin the last two rings turn back
         // underneath. Keep the lower beard edge on the same arc.
         const chin =
-          who === 'paps'
-            ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
-            : 0;
+          who === 'dad'
+            ? 0.018 * fade(z, 0.025, 0.066) * (1 - fade(z, 0.074, 0.097)) * (1 - fade(y, 1.34, 1.368))
+            : who === 'paps'
+              ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
+              : 0;
         p.setZ(i, z + front * profileAt(x, y, who) + chin);
         // The chin is round, and the jaw climbs from it to the ear in one arc.
         p.setY(
@@ -152,7 +159,7 @@ function key(geometry: T.BufferGeometry, index: number) {
             (who === 'grandma' || who === 'nana' ? 0.02 : JAW) *
               (1 - fade(z, -0.04, 0.09)) *
               (1 - fade(y, 1.345, 1.42)) +
-            (who === 'dad' ? 0.019 : 0.006) * (1 - fade(y, 1.342, 1.385)),
+            (who === 'dad' ? 0.015 : 0.006) * (1 - fade(y, 1.342, 1.385)),
         );
         continue;
       }
