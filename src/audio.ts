@@ -310,26 +310,34 @@ export class MoAudio {
       this.tone('sfx', f, f, 0.115, 0.052, 'sine', this.ctx.currentTime + song.clock.accentDelay(song.rate));
     }
     if (heavy) {
-      this.tone('sfx', 135, 52, 0.18, 0.18, 'sine');
-      this.clack(0.08, 0.14, 900);
+      this.tone('sfx', 146, 56, 0.18, 0.18, 'sine');
+      this.tone('ui', 523.25, 659.25, 0.11, 0.055, 'triangle');
+      this.clack(0.08, 0.14, 920);
       this.mixer?.duck('music', 0.28, 0.16, 0.35);
     } else {
-      this.clack(0.045, 0.10, 1350);
+      this.clack(0.045, 0.10, 1380);
+      this.tone('ui', 587.33, 659.25, 0.06, 0.032, 'sine');
     }
   }
 
   beatHit(step: number) {
-    const notes = [440, 523.25, 659.25];
-    const f = this.playing?.pitch(69 + (step % 3) * 3) ?? notes[step % 3];
-    this.tone('ui', f, f, 0.09, 0.055, 'triangle');
+    // Follow room song key when playing (0.12.0); fallback to pentatonic steps (C5-D5-E5-G5-A5).
+    const notes = [523.25, 587.33, 659.25, 783.99, 880.0];
+    const midiSteps = [72, 74, 76, 79, 81];
+    const f = this.playing?.pitch(midiSteps[step % midiSteps.length]) ?? notes[step % notes.length];
+    this.tone('ui', f, f * 1.02, 0.11, 0.062, 'triangle');
   }
 
   chorusBeat(finale: boolean) {
     if (finale) {
+      // Grand joyful major-pentatonic shimmer chord!
       this.tone('sfx', 196, 98, 0.38, 0.2, 'sine');
-      this.tone('ui', 587.33, 880, 0.32, 0.1, 'triangle');
+      this.tone('ui', 523.25, 523.25, 0.36, 0.085, 'triangle');
+      this.tone('ui', 659.25, 659.25, 0.36, 0.075, 'triangle');
+      this.tone('ui', 783.99, 1046.5, 0.38, 0.095, 'sine');
     } else {
       this.tone('sfx', 293.66, 146.83, 0.14, 0.12, 'sine');
+      this.tone('ui', 587.33, 880.0, 0.12, 0.045, 'triangle');
       this.clack(0.05, 0.09, 1520);
     }
   }
@@ -339,13 +347,16 @@ export class MoAudio {
   }
 
   kill() {
-    this.tone('sfx', 180, 58, 0.22, 0.16, 'triangle');
-    this.tone('sfx', 440, 660, 0.11, 0.055, 'sine');
+    // Gentle paper-fold chime arpeggio matching the trouble turning into a paper boat!
+    this.tone('sfx', 220, 146.83, 0.16, 0.11, 'sine');
+    this.tone('ui', 523.25, 659.25, 0.14, 0.065, 'triangle');
+    this.tone('ui', 783.99, 1046.5, 0.18, 0.055, 'sine');
     this.mixer?.duck('music', 0.34, 0.2, 0.45);
   }
 
   dash() {
-    this.clack(0.09, 0.065, 620);
+    this.clack(0.085, 0.07, 680);
+    this.tone('ui', 392, 587.33, 0.10, 0.036, 'sine');
   }
 
   throwHat(empowered: boolean) {
