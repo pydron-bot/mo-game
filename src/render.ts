@@ -1,3 +1,7 @@
+import { createStage } from './acting/stage';
+import type { Take } from './acting/take';
+import type { StoryBeatKind } from './shell/story';
+import { speech } from './acting/direction';
 /**
  * Fresnel Engine renderer for Mơ (Jobs 205 b follow-up + 207 a + 208):
  *  - Stands on `GamePipeline` (`src/webgpu/game/gamePipeline.ts`: tiers, prewarming, subtle glow, loss recovery).
@@ -190,6 +194,32 @@ export class MoRenderer {
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private houseView: HouseView;
+  private readonly cast=createStage();
+  private readonly storyVisibility=new Map<THREE.Object3D,boolean>();
+  private previousFov=42;
+
+  setStoryMode(active:boolean){
+    if(active===this.cast.group.visible)return;
+    if(active){
+      this.previousFov=this.camera.fov;
+      for(const obj of this.scene.children){
+        if(obj===this.cast.group||obj===this.camera||(obj as THREE.Light).isLight)continue;
+        this.storyVisibility.set(obj,obj.visible);
+        obj.visible=false;
+      }
+    }else{
+      for(const [obj,visible] of this.storyVisibility)obj.visible=visible;
+      this.storyVisibility.clear();
+      this.camera.fov=this.previousFov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.cast.group.visible=active;
+  }
+
+  syncStory(kind:StoryBeatKind,take:Take,time:number,dt:number,pulse:number,echo:number,calm:boolean){
+    this.cast.sample(kind,take,time,dt,this.camera,pulse,echo,calm);
+    this.pipeline.render(dt);
+  }
   private readonly homeAim = new THREE.Vector3();
   private houseMode = false;
   /** Her little sister and Grandpa, as lights. They keep her company and are never part of a fight. */
@@ -605,6 +635,8 @@ export class MoRenderer {
     this.dreamOnlyObjects = this.scene.children.filter(
       (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.mirrorEnv.group && c !== this.river.group && c !== this.playerGroup && c !== this.camera && !(c as THREE.Light).isLight,
     );
+    this.scene.add(this.cast.group);
+    this.cast.group.visible=false;
     this.scene.add(this.lights.group);
     this.materialCount += 1;
   }
@@ -734,6 +766,7 @@ export class MoRenderer {
       { id: 1, x: 0, z: -1, baseZ: -1, speed: 5, halfLen: 0.9, halfWidth: 0.4, partOffsetZ: 0, hitCooldown: 0 },
     ]);
     if (this.lacquer) this.lacquer.setPondVisible(true);
+    this.cast.group.visible=true;
     await this.pipeline.prewarm({
       includeHidden: true,
       batches: 1,
@@ -742,6 +775,7 @@ export class MoRenderer {
       settleFrames: 1,
       awaitGpu: true,
     });
+    this.cast.group.visible=false;
     if (this.lacquer) {
       this.lacquer.setPondVisible(false);
       this.pipeline.render(1 / 60);
@@ -849,16 +883,19 @@ export class MoRenderer {
 
   /** Who is at home. Changes only from one day to the next. */
   setHouseDay(day: number, schedule?: readonly HousePersonRow[]) {
+    this.talkShot = undefined;
     this.houseSchedule = schedule;
     this.houseView.family.setDay(day, schedule);
   }
 
   /** The conversation that the camera follows, or null. */
   setHouseTalk(person: HousePersonRow | null, line: TalkLine | null = null) {
-    this.houseTalk = person && line ? { person, line } : null;
+    this.houseTalk = person && line ? { person, line, seconds:0 } : null;
+    this.talkShot = undefined;
   }
   private houseSchedule?: readonly HousePersonRow[];
-  private houseTalk: { person: HousePersonRow; line: TalkLine } | null = null;
+  private talkShot?: {x:number;z:number;aspect:number;view:ReturnType<typeof talkView>};
+  private houseTalk: { person: HousePersonRow; line: TalkLine; seconds:number } | null = null;
 
   syncHouse(
     x: number,
@@ -882,7 +919,12 @@ export class MoRenderer {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
     const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
-    const view = talk ? talkView(talk.person, x, z, this.camera.aspect, this.houseSchedule) : null;
+    const aspect=this.camera.aspect;
+    if(talk&&(!this.talkShot||this.talkShot.x!==x||this.talkShot.z!==z||this.talkShot.aspect!==aspect)){
+      this.talkShot={x,z,aspect,view:talkView(talk.person,x,z,aspect,this.houseSchedule)};
+    }
+    const view=talk?this.talkShot?.view:null;
+    const mouth=talk?speech(talk.seconds+=dt,talk.line.text):0;
     const focus = view
       ? {
           floor, ellaX: x, ellaZ: z, lookX: view.look[0], lookY: view.look[1], lookZ: view.look[2],
@@ -910,7 +952,7 @@ export class MoRenderer {
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
       if (talk) {
         // She faces the person, and looks up at those who stand.
-        this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt);
+        this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt, talk.line.who === 'ella' ? mouth : 0);
       } else if (sitting) {
         this.ellaHome.applyMove('sit', this.idlePhase, dt);
       } else if (lookOverride) {
@@ -949,7 +991,7 @@ export class MoRenderer {
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
     this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk));
-    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line } : null);
+    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line, mouth } : null);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
     this.homeFloor = floor;
@@ -1131,7 +1173,9 @@ export class MoRenderer {
     if (this.lacquer) {
       this.lacquer.setPondVisible(isPondRoom);
       this.lacquer.setReveal(this.revealTime / 1.25);
-      this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera);
+      const amplitude = this.calmMode ? 0.22 : 1;
+      this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera,
+        state.lightPulse * amplitude, state.drumPulse * amplitude);
     }
     // Expanding soft ripple rings around Ella's feet on the pond water (1 InstancedMesh draw!).
     let ripCount = 0;
@@ -1210,7 +1254,11 @@ export class MoRenderer {
           moveFrac = this.idlePhase;
         }
         this.ellaDream.group.scale.setScalar(ELLA_SCALE);
-        this.ellaDream.applyMove(moveName, moveFrac, dt, this.elapsedSec * 2);
+        this.ellaDream.applyMove(moveName, moveFrac, dt, state.songBeat);
+        // A small nod on authored accents without sliding the planted feet.
+        if (moveName === 'ready') {
+          this.ellaDream.actor.bones.head.rotation.x += state.motionPulse * (this.calmMode ? 0.012 : 0.057);
+        }
         // Apply the same gentle `lookUp` in Levels 1-5 when Ella faces the elevated camera.
         if (moveName !== 'beaten') {
           this.ellaDream.lookUp(THREE.MathUtils.clamp(state.facingZ * 1.4 - 0.35, 0, 1));
@@ -1637,7 +1685,7 @@ export class MoRenderer {
       if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
         this.street.gust(state.px, state.pz, state.chorusTimer > 0 ? 4.5 : 2.2);
       }
-      this.street.sync(dt, state.traps ?? [], this.calmMode);
+      this.street.sync(dt, state.traps ?? [], this.calmMode, state.lightPulse);
     } else if (isClassroom) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1c2f4c);
       this.rimLight.color.setHex(0xc8e4ff);
@@ -1663,6 +1711,17 @@ export class MoRenderer {
       this.rimLight.color.setHex(this.lacquerMode ? 0xbedaff : 0xffe0aa);
       this.rimLight.intensity = this.lacquerMode ? 1.28 : 0.9;
       this.scene.background.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
+    }
+    const mood = state.mood;
+    if (mood?.background && this.scene.background instanceof THREE.Color) this.scene.background.set(mood.background);
+    if (mood?.rim) this.rimLight.color.set(mood.rim);
+    if (mood?.key) this.keyLight.color.set(mood.key);
+    else this.keyLight.color.setHex(this.lacquerMode ? 0xfff0cc : 0xffffff);
+    if (mood?.ambient) this.hemiLight.color.set(mood.ambient);
+    else this.hemiLight.color.setHex(this.lacquerMode ? 0xfcf2dc : 0xf3f4f6);
+    if (this.scene.fog) {
+      if (mood?.fog) this.scene.fog.color.set(mood.fog);
+      else this.scene.fog.color.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
     }
     this.lightsInDream(dt, state, this.playerGroup.position.y);
     this.pipeline.render(dt);
@@ -1705,6 +1764,7 @@ export class MoRenderer {
 
   dispose(): void {
     this.edgeLayer?.remove();
+    this.cast.dispose();
     this.ellaDream?.dispose();
     this.ellaHome?.dispose();
     this.lacquer?.dispose();

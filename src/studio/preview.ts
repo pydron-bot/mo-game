@@ -14,7 +14,7 @@ export function previewLevel(data: MoProjectBundle, kind: string, id: string) {
   return data.levels.find((d) => d.id === room) ?? data.levels[0];
 }
 
-export function previewGame(data: MoProjectBundle, kind: string, id: string) {
+export function projectTuning(data: MoProjectBundle, kind = '', id = '') {
   const tuning: Partial<MoTuning> = {};
   for (const d of data.enemies) {
     if (d.id === 'roll_call')
@@ -74,9 +74,6 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
         hatCooldown: w.cooldownSec,
       });
   }
-  const piece = data.pieces.find((d) => kind === MO_DOC_KINDS.piece && d.id === id);
-  const enemy = data.enemies.find((d) => kind === MO_DOC_KINDS.enemy && d.id === id);
-  const level = previewLevel(data, kind, id);
   const weapon = data.weapons.find((w) => kind === MO_DOC_KINDS.weapon && w.id === id);
   if (weapon) {
     tuning.chorusDurationSec = weapon.chorus.durationSec;
@@ -123,7 +120,22 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
         break;
     }
   }
-  const sim = new MoSim(71, tuning, { roomOrder: [level.id], fixedOrder: true });
+  return tuning;
+}
+
+export function previewGame(data: MoProjectBundle, kind: string, id: string) {
+  const tuning = projectTuning(data, kind, id);
+  const weapon = data.weapons.find((w) => kind === MO_DOC_KINDS.weapon && w.id === id);
+  const gift = data.gifts.find((g) => kind === MO_DOC_KINDS.gift && g.id === id);
+  const piece = data.pieces.find((d) => kind === MO_DOC_KINDS.piece && d.id === id);
+  const enemy = data.enemies.find((d) => kind === MO_DOC_KINDS.enemy && d.id === id);
+  const level = previewLevel(data, kind, id);
+  const sim = new MoSim(71, tuning, {
+    roomOrder: [level.id],
+    fixedOrder: true,
+    music: level.musicCues,
+    layout: { level, pieces: data.pieces },
+  });
   const s = sim.state;
   s.roomHalfW = level.halfW;
   s.roomHalfH = level.halfH;

@@ -1,3 +1,4 @@
+import { campaignLayout, type LevelLayout } from '../campaign';
 /**
  * Pure-data procedural room pieces for Mơ (Job 207 a).
  * ZERO Three.js, DOM, or rendering imports — every piece is plain geometry/data assembled
@@ -497,8 +498,8 @@ function tryPlacePiece(
 }
 
 /** Assemble a room deterministically from handcrafted pieces for the given seed. */
-export function assembleRoomFromPieces(kind: RoomKind, rng: SeededRng): AssembledRoom {
-  const size = getRoomSize(kind);
+export function assembleRoomFromPieces(kind: RoomKind, rng: SeededRng, project: LevelLayout | undefined = campaignLayout(kind)): AssembledRoom {
+  const size = project?.level ?? getRoomSize(kind);
   const { halfW, halfH } = size;
   const obstacles: RectObstacle[] = [];
   const lanes: HazardLane[] = [];
@@ -519,8 +520,16 @@ export function assembleRoomFromPieces(kind: RoomKind, rng: SeededRng): Assemble
   }
 
   const isPond = kind === 'water_puppet_stage';
-  const pool = isPond ? [...POND_PIECES] : GRAY_ROOM_PIECES.filter((p) => p.rooms.includes(kind));
-  const wantCount = isPond ? rng.int(4, 6) : rng.int(2, 3);
+  const pool: readonly PieceDef[] = project
+    ? project.level.pieceIds.map(id => {
+        const piece = project.pieces.find(p => p.id === id);
+        if (!piece || !piece.rooms.includes(kind)) throw Error(kind + ' cannot use ' + id);
+        return piece;
+      })
+    : isPond ? [...POND_PIECES] : GRAY_ROOM_PIECES.filter((p) => p.rooms.includes(kind));
+  const wantCount = project
+    ? rng.int(project.level.pieceCountMin, project.level.pieceCountMax)
+    : isPond ? rng.int(4, 6) : rng.int(2, 3);
   const slots = slotCoordsFor(size);
   const usedSlots = new Set<AnchorSlot>();
   const shuffled = rng.shuffle([...pool]);

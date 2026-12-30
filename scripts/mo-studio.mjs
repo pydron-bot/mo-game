@@ -145,9 +145,22 @@ try {
   await select('mo-scene');
   await page.locator('#doc').selectOption({ index: 2 });
   await page.waitForFunction(() => !document.querySelector('main').inert);
+  await page.getByLabel('Look at').selectOption('partner');
+  await page.getByRole('button', { name: 'Insert after', exact: true }).tap();
+  await page.getByLabel('Gesture', { exact: true }).selectOption('smile');
+  await shot('performance-keys');
   await page.getByLabel('Caption', { exact: true }).fill('Listen first');
   await page.tap('#play');
   await page.waitForSelector('#spoon');
+  assert.equal(await page.locator('canvas.take').getAttribute('data-backend'), backend);
+  await page.locator('#seek-take').fill('5.1');
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
+  );
+  const gap = await page.locator('canvas.take').getAttribute('data-palm-gap');
+  assert.ok(gap && Number(gap) < 0.018);
+  await shot('palms');
+  await page.locator('#seek-take').fill('0.2');
   assert.equal(await page.locator('#stage h1').textContent(), 'Listen first');
   for (let i = 0; i < 3; i++) await page.tap('#spoon');
   assert.match(await page.locator('#translation').textContent(), /_____/);

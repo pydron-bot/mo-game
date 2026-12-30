@@ -28,7 +28,7 @@
       "path": "Prefabs/shore_lantern_islet.mo-piece.json"
     },
     "d-3su56bptbzbyxw7u": {
-      "hash": "2d1bb52337a228bd65b7678cbf7a459fc916e43345b12c4efb1e66a4f6600381",
+      "hash": "14fbcb7dab50073a29c7c969c92468890ea4443a7db9c22267a9c7af3f6f4c1d",
       "kind": "mo-level",
       "name": "Christmas Eve Street",
       "path": "Worlds/lantern_street.mo-level.json"
@@ -190,7 +190,7 @@
       "path": "Characters/whisper.mo-enemy.json"
     },
     "d-i3yu585g3qsy9fut": {
-      "hash": "469a29db139e6a1c2e2bed25e320948cc2ab5e0ac5c0563ff160533b569f210d",
+      "hash": "698a01e6aed80cdaf433af9453428eae1de63affc31c68a9bc7250db079a26f7",
       "kind": "mo-level",
       "name": "Moon Pond",
       "path": "Worlds/water_puppet_stage.mo-level.json"

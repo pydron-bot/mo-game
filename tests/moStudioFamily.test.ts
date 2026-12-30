@@ -1,3 +1,4 @@
+import { campaign } from '../src/campaign';
 import { LIGHTS } from '../src/people/lights/motion';
 import { lightGroups, checkLights } from '../src/studio/light-controls';
 import { HOUSE_DATA } from '../src/house/data';
@@ -79,7 +80,7 @@ it('checks word changes too, retains edits in archives and keeps rejected change
   doc.rows[0].lines = [];
   await expect(saveDoc(p, id(familyKind), doc)).rejects.toThrow(/Ella/);
   await p.undo();
-  expect((await p.read<FamilyDoc>(id(familyKind))).lights).toBeUndefined();
+  expect((await p.read<FamilyDoc>(id(familyKind))).lights).toEqual(campaign?.lights);
   expect((await p.read<FamilyDoc>(id(familyKind))).rows).toEqual(HOUSE_PEOPLE);
 });
 

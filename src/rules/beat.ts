@@ -1,3 +1,4 @@
+import { MusicClock } from 'fresnel-engine/experimental';
 /**
  * Pure deterministic fight beat & song structure (`mo-game/src/rules/beat.ts`).
  * - Starts with Ella's fingers tapping alone for the first 4 beats before instruments join.
@@ -28,17 +29,13 @@ export interface BeatSample {
 }
 
 export function sampleBeat(songTimeSec: number): BeatSample {
-  const safe = Math.max(0, songTimeSec);
-  const beat = safe / MO_BEAT_SEC;
-  const index = Math.floor(beat);
-  const phase = beat - index;
-  const distToNearest = Math.min(phase, 1 - phase) * MO_BEAT_SEC;
+  const {beat,index,phase,pulse,nearest: distToNearest} = new MusicClock(MO_BPM).seek(songTimeSec);
   return {
     beat,
     index,
     inBar: index % 4,
     phase,
-    pulse: Math.exp(-phase * 5.2),
+    pulse,
     fingersOnly: index < MO_INTRO_TAP_BEATS,
     onBeat: distToNearest <= MO_ON_BEAT_WINDOW_SEC,
   };
@@ -49,13 +46,7 @@ export function sampleBeat(songTimeSec: number): BeatSample {
  * while never violating the minimum telegraph rules (`>= 0.45 s` light, `>= 0.80 s` heavy).
  */
 export function beatAlignedDuration(baseDuration: number, songTimeSec: number, heavy: boolean): number {
-  const minDur = heavy ? 0.8 : 0.45;
-  const landBeat = (songTimeSec + baseDuration) / MO_BEAT_SEC;
-  const snapped = Math.round(landBeat) * MO_BEAT_SEC - songTimeSec;
-  // Blend softly: snap if within +/- 0.14 s of baseDuration so pacing stays natural & responsive!
-  const delta = snapped - baseDuration;
-  const chosen = Math.abs(delta) <= 0.14 ? snapped : baseDuration;
-  return Math.max(minDur, chosen);
+  return new MusicClock(MO_BPM).seek(songTimeSec).align(baseDuration, 0.14, heavy ? 0.8 : 0.45);
 }
 
 /** Counting cue shown subtly on combo swings / chorus (`Một · Hai · Ba!`). */

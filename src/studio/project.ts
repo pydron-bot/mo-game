@@ -1,4 +1,5 @@
 import { HOUSE_PEOPLE } from '../house/family';
+import { campaign } from '../campaign';
 import { familyDocument, familyKind, checkFamily, type FamilyDoc } from './family';
 import { effectKind } from './piece-art';
 import { additionalKinds } from './studio-kinds';
@@ -85,7 +86,8 @@ export async function putGame(project: GameProject, bundle = createDefaultMoBund
         if (k === MO_DOC_KINDS.level && !first) first = id;
       }
     }
-    await d.add(familyKind, 'Family at home', { version: 1, rows: HOUSE_PEOPLE });
+    for (const score of campaign?.scores ?? []) await d.add('music', score.name, score);
+    await d.add(familyKind, 'Family at home', { version: 1, rows: HOUSE_PEOPLE, ...(campaign?.lights && { lights: campaign.lights }) });
     await d.add(MO_DOC_KINDS.words, 'Words', bundle.words);
     for (const [index, beat] of OPENING_STORY_BEATS.entries()) {
       await d.add(storyKind, String(index + 1) + ' · ' + beat.kind, beat);

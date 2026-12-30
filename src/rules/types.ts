@@ -249,6 +249,7 @@ export interface MoState {
   roomStep: number; // 0..4 normal rooms, 5 = mirror_stage boss
   roomOrder: RoomKind[]; // 5 chosen of 8 + mirror_stage
   currentRoom: RoomKind;
+  mood?: Partial<import('../schema/types').LevelMoodColors>;
   doorChoices: RoomKind[];
   giftChoices: GiftId[];
   gifts: GiftId[];
@@ -310,7 +311,11 @@ export interface MoState {
   // Song beat & weapon chorus (Job 209)
   songTime: number;
   beatIndex: number;
+  songBeat: number;
   beatPulse: number;
+  lightPulse: number;
+  drumPulse: number;
+  motionPulse: number;
   fingersOnly: boolean;
   onBeat: boolean;
   chorusTimer: number;
