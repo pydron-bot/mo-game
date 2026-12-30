@@ -1,5 +1,19 @@
 # Changes
 
+## 0.8.0 · 2026-12-30
+
+- **Every room in the house is furnished:** both bathrooms upstairs and the one below, the laundry, the parents' room, the guest room, the closet, the halls and the dining room.
+- **Christmas details:** garlands over the kitchen cupboards and the sliding door, stockings on the mantel, a gold wreath above the mirror, paper flowers on Ella's gold wall.
+- Gold markers show only in the room Ella is in.
+- The family drawing with a slimmer Paps and an older Grandma is approved and in `docs/art/family.md`.
+
+## 0.7.0 · 2026-12-30
+
+- **Real furniture in the living room, the kitchen and Ella's room:** cushions with creases, drawers with gaps and handles, a sink and a stove, books, a bed with a blanket and a stuffed friend. Corners and the floor under things are softly shaded. The other rooms are next.
+- **Christmas trees with full branches**, baubles and lights in place of flat boards.
+- **Every room has its own wall color from the plan.** Ella's room is pink with one gold wall. The mornings are brighter.
+- **"Wake up" in the pause menu** ends a dream and opens the house. Losing the last night shows a card before the days begin again. G takes a gift, L still works.
+
 ## 0.6.0 · 2026-12-30
 
 - **The rooms follow the plan more closely.** Carpet, and laminate printed with a stone tile pattern in the front hall, kitchen, laundry and bathrooms. The red and gold walls are smooth. The dining room has a long table with six gray high-backed chairs, a ring lamp and an evening lake on the wall.

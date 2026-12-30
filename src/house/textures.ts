@@ -1,24 +1,9 @@
 /**
- * Dynamic CanvasTextures for `HouseView` (Job 219):
- *   - Colorful magnetic **letters** on the fridge spelling the Vietnamese words Ella has learned
- *     (always starting with `đẹp`, plus any newly learned word ids).
+ * Dynamic CanvasTextures for `HouseView` (Job 219 / 224):
+ *   - Colorful non-readable kids' drawings, papers & dot magnets on the fridge front.
  *   - Soft animated **gecko family** creeping & leaping off a golden mango on the living room TV.
  */
 import * as THREE from 'three/webgpu';
-
-const WORD_LABELS: Record<string, string> = {
-  dep: 'đẹp',
-  lam: 'lắm',
-  nuoc: 'nước',
-  xanh: 'xanh',
-  hong: 'hồng',
-  mo: 'mở',
-  den: 'đèn',
-  trau: 'trâu',
-  thuong: 'thương',
-  ba_grandma: 'bà',
-  con: 'con',
-};
 
 const MAGNET_PALETTE = ['#e54e8a', '#3b82d6', '#e6a828', '#48a45e', '#d95338', '#8a58c8'];
 
@@ -93,26 +78,38 @@ export function createTileFloorTexture(): THREE.Texture {
   return finalizeRepeatTex(c, 0.55, 0.55);
 }
 
-/** Speckled cream quartz stone countertop texture for the kitchen island & counters. */
+/** Pale gray and white veined marble countertop texture for kitchen counters & island. */
 export function createStoneCounterTexture(): THREE.Texture {
   if (typeof document === 'undefined') return makeHeadlessFallback();
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 128;
+  c.width = 256; c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#f2eee7';
-  ctx.fillRect(0, 0, 128, 128);
-  // Soft grey marble veins
-  ctx.strokeStyle = 'rgba(155,150,145,0.22)';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(0, 24); ctx.bezierCurveTo(42, 40, 82, 12, 128, 56); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, 88); ctx.bezierCurveTo(50, 72, 92, 110, 128, 96); ctx.stroke();
+  ctx.fillStyle = '#f8f7f5';
+  ctx.fillRect(0, 0, 256, 256);
+  // Soft pale gray sweeping marble veins (layered broad wisps + crisp fine veins)
+  const drawVein = (pts: [number, number, number, number, number, number, number, number], col: string, lw: number) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0], pts[1]);
+    ctx.bezierCurveTo(pts[2], pts[3], pts[4], pts[5], pts[6], pts[7]);
+    ctx.stroke();
+  };
+  drawVein([0, 42, 68, 74, 148, 12, 256, 98], 'rgba(155,160,168,0.22)', 10);
+  drawVein([0, 42, 68, 74, 148, 12, 256, 98], 'rgba(116,122,130,0.34)', 2.4);
+  drawVein([0, 178, 86, 134, 162, 214, 256, 164], 'rgba(150,156,164,0.20)', 9);
+  drawVein([0, 178, 86, 134, 162, 214, 256, 164], 'rgba(110,116,124,0.30)', 2.0);
+  drawVein([32, 0, 118, 92, 198, 64, 256, 232], 'rgba(130,136,144,0.22)', 1.8);
+  drawVein([0, 112, 74, 168, 180, 108, 256, 24], 'rgba(168,172,178,0.28)', 1.4);
+  drawVein([140, 256, 188, 178, 210, 140, 256, 110], 'rgba(128,132,140,0.24)', 1.6);
   let seed = 99;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 240; i++) {
-    ctx.fillStyle = rnd() > 0.4 ? 'rgba(130,126,122,0.18)' : 'rgba(255,255,255,0.45)';
-    ctx.fillRect(rnd() * 128, rnd() * 128, 2, 2);
+  for (let i = 0; i < 180; i++) {
+    ctx.fillStyle = rnd() > 0.45 ? 'rgba(145,150,156,0.10)' : 'rgba(255,255,255,0.40)';
+    ctx.fillRect(rnd() * 256, rnd() * 256, 3, 2);
   }
-  return finalizeRepeatTex(c, 1.4, 1.4);
+  return finalizeRepeatTex(c, 1.1, 1.1);
 }
 
 /** Pale frosted winter lawn texture (never dark summer green!). */
@@ -181,6 +178,24 @@ export function createEveningLakePaintingTexture(): THREE.Texture {
     const rw = 26 + r * 4;
     ctx.fillRect(272 - rw * 0.5 + Math.sin(r * 1.7) * 5, ry, rw, 2.5);
   }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Soft round contact shadow texture drawn directly beneath Ella (zero extra lights!). */
+export function createSoftShadowTexture(): THREE.Texture {
+  if (typeof document === 'undefined') return makeHeadlessFallback();
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  g.addColorStop(0, 'rgba(28,22,20,0.46)');
+  g.addColorStop(0.55, 'rgba(34,26,24,0.22)');
+  g.addColorStop(1, 'rgba(34,26,24,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -275,62 +290,87 @@ export function createFridgeMagnetsTexture(): {
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
 
-  const draw = (learnedIds: readonly string[]) => {
+  const draw = (_learnedIds: readonly string[]) => {
     ctx.clearRect(0, 0, c.width, c.height);
-    // Clean brushed stainless French-door background (zero seams behind letters)
-    ctx.fillStyle = '#dde2e8';
+    // Clean brushed stainless French-door background
+    ctx.fillStyle = '#d6dce2';
     ctx.fillRect(0, 0, c.width, c.height);
-    // Center French-door split line
-    ctx.fillStyle = '#707882';
-    ctx.fillRect(126, 0, 4, 260);
-    // Lower freezer seam
+    // Subtle vertical brush sheen
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(14, 0, 28, 260);
+    ctx.fillRect(144, 0, 24, 260);
+    // Center French-door split line & lower freezer seam
     ctx.fillStyle = '#6c747e';
+    ctx.fillRect(126, 0, 4, 260);
     ctx.fillRect(0, 260, 256, 5);
-    // Sleek stainless handles tucked right near the center seam
-    ctx.fillStyle = '#f6f8fa';
+    // Sleek stainless handles near center seam
+    ctx.fillStyle = '#f2f5f8';
     ctx.fillRect(111, 88, 9, 118);
     ctx.fillRect(136, 88, 9, 118);
     ctx.fillRect(72, 274, 112, 9);
 
-    // Build letter rows strictly from learned words (always includes `đẹp`, plus sample starter line)
-    const words = learnedIds.length > 0
-      ? learnedIds.slice(0, 6).map((id) => WORD_LABELS[id] || id)
-      : ['đẹp'];
-    if (!words.includes('đẹp')) words.unshift('đẹp');
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 34px "Be Vietnam Pro", "Noto Sans", sans-serif';
-    let colorIdx = 0;
-
-    // Upper left door: learned words spelled letter-by-letter in tilted fridge magnets!
-    const drawWord = (word: string, startX: number, y: number) => {
-      const chars = [...word];
-      const step = Math.min(26, 94 / Math.max(1, chars.length));
-      chars.forEach((ch, idx) => {
-        const mx = startX + idx * step;
-        const my = y + ((colorIdx % 3) - 1) * 3;
-        ctx.save();
-        ctx.translate(mx, my);
-        ctx.rotate((((colorIdx * 37) % 13) - 6) * 0.028);
-        // White magnet backing halo for crisp legibility
-        ctx.fillStyle = 'rgba(255,255,255,0.88)';
-        ctx.fillRect(-13, -18, 26, 36);
-        ctx.fillStyle = MAGNET_PALETTE[colorIdx % MAGNET_PALETTE.length];
-        ctx.fillText(ch, 0, 2);
-        ctx.restore();
-        colorIdx++;
-      });
-    };
-
-    words.forEach((w, i) => {
-      const doorX = i % 2 === 0 ? 18 : 158;
-      const rowY = 50 + Math.floor(i / 2) * 62;
-      if (rowY < 240) drawWord(w, doorX, rowY);
+    // Many small colorful papers (drawings/notes with abstract marks only — zero readable words!)
+    const paperColors = ['#fffdf4', '#fce4ec', '#e3f2fd', '#fff8d4', '#e8f5e9', '#f3e5f5', '#ffe8d6'];
+    const papers: Array<[number, number, number, number, number, number]> = [
+      [22, 26, 36, 44, -0.08, 0],
+      [66, 22, 34, 42, 0.06, 1],
+      [18, 86, 42, 34, 0.09, 2],
+      [64, 84, 38, 46, -0.05, 3],
+      [24, 146, 34, 40, -0.04, 4],
+      [68, 152, 36, 44, 0.07, 5],
+      [152, 28, 38, 46, 0.05, 6],
+      [202, 24, 36, 40, -0.07, 0],
+      [154, 92, 42, 38, -0.06, 1],
+      [206, 88, 34, 44, 0.08, 3],
+      [156, 152, 36, 42, 0.04, 2],
+      [202, 154, 38, 40, -0.09, 4],
+      [34, 294, 44, 34, -0.06, 3],
+      [96, 300, 38, 36, 0.05, 1],
+      [154, 292, 42, 38, -0.04, 2],
+      [208, 302, 32, 34, 0.08, 6],
+    ];
+    papers.forEach(([x, y, w, h, rot, pi], idx) => {
+      ctx.save();
+      ctx.translate(x + w * 0.5, y + h * 0.5);
+      ctx.rotate(rot);
+      ctx.fillStyle = 'rgba(40,46,54,0.16)';
+      ctx.fillRect(-w * 0.5 + 2, -h * 0.5 + 2, w, h);
+      ctx.fillStyle = paperColors[pi];
+      ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+      // Simple abstract color marks (sun, heart, squiggle, hill — strictly unreadable!)
+      const mCol = MAGNET_PALETTE[idx % MAGNET_PALETTE.length];
+      ctx.fillStyle = mCol;
+      if (idx % 4 === 0) {
+        ctx.beginPath(); ctx.arc(0, -2, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#58a862'; ctx.fillRect(-w * 0.35, h * 0.18, w * 0.7, 5);
+      } else if (idx % 4 === 1) {
+        ctx.fillRect(-w * 0.32, -h * 0.22, w * 0.64, 3);
+        ctx.fillRect(-w * 0.32, -h * 0.04, w * 0.50, 3);
+        ctx.fillRect(-w * 0.32, h * 0.14, w * 0.58, 3);
+      } else if (idx % 4 === 2) {
+        ctx.beginPath(); ctx.arc(-4, -3, 4.5, 0, Math.PI * 2); ctx.arc(4, -3, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-8, -1); ctx.lineTo(0, 8); ctx.lineTo(8, -1); ctx.fill();
+      } else {
+        ctx.strokeStyle = mCol; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, 4, 9, Math.PI, 0); ctx.stroke();
+      }
+      // Small bright round magnet holding each paper corner
+      ctx.fillStyle = MAGNET_PALETTE[(idx + 2) % MAGNET_PALETTE.length];
+      ctx.beginPath(); ctx.arc(0, -h * 0.42, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     });
-    // Bottom row: spare colorful vowel/tone magnets on freezer drawer
-    ['đ', 'ă', 'â', 'ê', 'ô', 'ơ', 'ư'].forEach((ch, i) => {
-      drawWord(ch, 24 + i * 32, 304);
+
+    // Scattered tiny colorful dot & bar magnets
+    const dots: Array<[number, number]> = [
+      [18, 212], [38, 224], [62, 218], [88, 228], [164, 214], [186, 228], [218, 220], [234, 210],
+      [20, 352], [46, 356], [78, 352], [116, 358], [146, 350], [184, 356], [220, 350],
+      [104, 52], [148, 62], [102, 134], [148, 138],
+    ];
+    dots.forEach(([dx, dy], i) => {
+      ctx.fillStyle = MAGNET_PALETTE[i % MAGNET_PALETTE.length];
+      ctx.beginPath();
+      ctx.arc(dx, dy, i % 3 === 0 ? 5.2 : 4.2, 0, Math.PI * 2);
+      ctx.fill();
     });
     texture.needsUpdate = true;
   };

@@ -26,11 +26,15 @@ import type { InputState } from './rules/types';
 import { DEFAULT_WORDS } from './schema/defaults';
 import { MemoryBackdrop } from './shell/memoryView';
 import {
+  DAY_CYCLE_RESET_TEXT,
   DEFAULT_MO_SETTINGS,
   DEFAULT_SHELL_SAVE,
   advanceDayAfterLoss,
   dayHeaderText,
+  isGiftKeyPressed,
   migrateMoSave,
+  resetDreamForWakeUp,
+  shouldShowCycleResetCard,
   wakeStoryBySource,
   type MoSettings,
   type MoShellSave,
@@ -500,10 +504,35 @@ function renderPauseModal() {
     modalFooter.appendChild(b);
   };
   mk(uiText('resume', vi), true, () => setShellMode('playing'));
+  mk(uiText('wakeUpBtn', vi), false, () => renderWakeUpConfirmModal());
   mk(uiText('titleSettings', vi), false, () => optsDrawer.classList.add('show'));
   mk(uiText('titleStory', vi), false, () => openStory(true));
   mk(uiText('newNight', vi), false, () => startDream(true));
   mk(uiText('backToTitle', vi), false, () => setShellMode('title'));
+}
+
+function renderWakeUpConfirmModal() {
+  const vi = settings.fullVietnamese;
+  overlay.classList.add('show');
+  modalViBlock.style.display = 'none';
+  modalTitle.textContent = uiText('wakeUpConfirmTitle', vi);
+  modalBody.textContent = uiText('wakeUpConfirmBody', vi);
+  modalCards.innerHTML = '';
+  modalFooter.innerHTML = '';
+  const mk = (label: string, primary: boolean, fn: () => void) => {
+    const b = document.createElement('button');
+    b.className = `pill${primary ? ' primary' : ''}`;
+    b.textContent = label;
+    b.onclick = fn;
+    modalFooter.appendChild(b);
+  };
+  mk(uiText('wakeUpBtn', vi), true, () => {
+    shellSave = resetDreamForWakeUp(shellSave);
+    lastSavedStep = -1;
+    persist();
+    openHouse('upper', 10.1, 2.2);
+  });
+  mk(uiText('stayInDream', vi), false, () => renderPauseModal());
 }
 
 function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
@@ -712,7 +741,7 @@ function gatherInput(): InputState {
   const dashEdge = inputMgr.consumeEdge('Space') || inputMgr.consumeEdge('ShiftLeft') || inputMgr.consumeEdge('ShiftRight');
   const attackEdge = inputMgr.consumeEdge('KeyJ');
   const throwEdge = inputMgr.consumeEdge('KeyK') || snap.interactPressed;
-  const giftEdge = inputMgr.consumeEdge('KeyL') || snap.ragdollPressed;
+  const giftEdge = isGiftKeyPressed((code) => inputMgr.consumeEdge(code), snap.ragdollPressed);
   const swapEdge = inputMgr.consumeEdge('KeyQ');
   const chooseIndex = inputMgr.consumeEdge('Digit1') ? 0 : inputMgr.consumeEdge('Digit2') ? 1 : inputMgr.consumeEdge('Digit3') ? 2 : pending.choose;
 
@@ -743,6 +772,8 @@ function gatherInput(): InputState {
 }
 
 // ---- Modals (Gift, Door, Waking 3-Day Arc, Christmas Morning Ending) ----
+let pendingCycleResetCard = false;
+let handledWakeLossSeedTick = '';
 function renderModalIfNeeded() {
   if (shellMode !== 'playing') return;
   const s = sim.state;
@@ -777,24 +808,41 @@ function renderModalIfNeeded() {
       modalCards.appendChild(b);
     });
   } else if (s.phase === 'woke_lost') {
-    shellSave.day = advanceDayAfterLoss(shellSave.day);
-    shellSave.losses = s.losses;
-    shellSave.lastWakeSource = s.lastWakeSource || '';
-    persist(sim);
-    const wake = wakeStoryBySource(shellSave.lastWakeSource, shellSave.day, s.sleepWell);
+    const lossKey = `${s.seed}:${s.losses}:${s.tick}`;
+    if (handledWakeLossSeedTick !== lossKey) {
+      handledWakeLossSeedTick = lossKey;
+      const prevDay = shellSave.day;
+      shellSave.day = advanceDayAfterLoss(prevDay);
+      shellSave.losses = s.losses;
+      shellSave.lastWakeSource = s.lastWakeSource || '';
+      pendingCycleResetCard = shouldShowCycleResetCard(prevDay, shellSave.day);
+      persist(sim);
+    }
     overlay.classList.add('show');
-    modalTitle.textContent = `${wake.title} · ${dayHeaderText(shellSave.day)}`;
-    modalBody.textContent = `${wake.body} ${wake.keptStrength}`;
     modalCards.innerHTML = '';
-    const sleepCard = document.createElement('button');
-    sleepCard.className = 'card';
-    sleepCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('backToSleep', vi)}</div><div class="desc">Jump right back in (5 s).</div>`;
-    sleepCard.onclick = () => startDream(true);
-    const houseCard = document.createElement('button');
-    houseCard.className = 'card';
-    houseCard.innerHTML = `<div class="from">Measured house</div><div class="title">Walk through the house</div><div class="desc">Visit the kitchen, bathroom mirror, or Ella’s bed.</div>`;
-    houseCard.onclick = () => openHouse('upper', 10.1, 2.2);
-    modalCards.append(sleepCard, houseCard);
+    if (pendingCycleResetCard) {
+      const resetMsg = vi ? uiText('dayCycleResetBody', true) : DAY_CYCLE_RESET_TEXT;
+      modalTitle.textContent = uiText('wokeTitle', vi);
+      modalBody.textContent = resetMsg;
+      const resetCard = document.createElement('button');
+      resetCard.className = 'card';
+      resetCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('beginDayOne', vi)}</div><div class="desc">${resetMsg}</div>`;
+      resetCard.onclick = () => { pendingCycleResetCard = false; startDream(true); };
+      modalCards.appendChild(resetCard);
+    } else {
+      const wake = wakeStoryBySource(shellSave.lastWakeSource, shellSave.day, s.sleepWell);
+      modalTitle.textContent = `${wake.title} · ${dayHeaderText(shellSave.day)}`;
+      modalBody.textContent = `${wake.body} ${wake.keptStrength}`;
+      const sleepCard = document.createElement('button');
+      sleepCard.className = 'card';
+      sleepCard.innerHTML = `<div class="from">${dayHeaderText(shellSave.day)}</div><div class="title">${uiText('backToSleep', vi)}</div><div class="desc">Jump right back in (5 s).</div>`;
+      sleepCard.onclick = () => startDream(true);
+      const houseCard = document.createElement('button');
+      houseCard.className = 'card';
+      houseCard.innerHTML = `<div class="from">Measured house</div><div class="title">Walk through the house</div><div class="desc">Visit the kitchen, bathroom mirror, or Ella’s bed.</div>`;
+      houseCard.onclick = () => openHouse('upper', 10.1, 2.2);
+      modalCards.append(sleepCard, houseCard);
+    }
   } else if (s.phase === 'woke_won') {
     // Christmas morning! The sentence comes back whole for the first time.
     for (const w of ['ba_grandma', 'thuong', 'con']) {
