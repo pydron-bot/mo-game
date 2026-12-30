@@ -1,5 +1,15 @@
 # Changes
 
+## 0.14.0 · 2026-12-30 · Falling asleep, and joy in the fights
+
+- **Falling asleep has no cut any more.** The dream runs across the room like wet ink, and waking does the same. The two lights stay with her all the way through.
+- **Drawings come alive**: small crayon friends hop at the edge of every dream room. A trouble that is beaten unfolds into a paper boat and floats away.
+- **Fights feel more like music**: Ella and the troubles squash and stretch, warnings glow in time, hits ring in one scale, and the big chorus rains paper.
+- **The Christmas memory** is a warm, close picture: Grandma and Ella at the pot, Mom and Dad soft in the background. Ella is glad when she sees Grandma, and nobody frowns.
+- **The family has a day of its own**: they pause, look up when she comes in, and go back to work.
+- **The two cars are finished**: curved lamps, spoked wheels, roof rails and door seams.
+- Built on Fresnel Engine 9.0.0-rc.108.
+
 ## 0.13.1 · 2026-12-30 · Cars in the garage
 
 - **The family's two cars are in the garage**: seen from the laundry room, a big silver family car with three rows on the left and a small gold sedan on the right. Both are solid, with room to walk between them. No badges, and the plates are blank.

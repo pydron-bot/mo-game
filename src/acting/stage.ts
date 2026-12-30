@@ -35,7 +35,8 @@ function direct(actor: Rig, pose: Pose, t: number, isElla: boolean) {
   actor.group.position.set(pose.x, 0, pose.z);
   actor.group.rotation.y = pose.yaw;
   const eyes = key.look === 'camera' ? -pose.yaw : key.look === 'away' ? (isElla ? -0.95 : 0.92) : 0;
-  const pitch = key.look === 'hands' ? 0.41 : key.look === 'partner' ? (isElla ? -0.31 : 0.21) : 0;
+  // Looking down is mostly the eyes: a deeply bent head turns level brows into a frown.
+  const pitch = key.look === 'hands' ? 0.2 : key.look === 'partner' ? (isElla ? -0.31 : 0.21) : 0;
   b.neck.rotation.y = eyes * 0.3;
   b.head.rotation.y = eyes * 0.53;
   b.head.rotation.x += pitch + 0.022 * Math.sin(t * 3.2) + 0.024 * mouth;
@@ -44,9 +45,9 @@ function direct(actor: Rig, pose: Pose, t: number, isElla: boolean) {
   actor.detail({
     openMouth: mouth,
     horizontal: eyes * 0.62,
-    vertical: -pitch,
+    vertical: key.look === 'hands' ? -0.6 : -pitch,
     blink: Math.max(0, 1 - Math.abs(((t * 0.26) % 1) - 0.6) * 36),
-    liftBrow: key.gesture === 'smile' ? 0.84 : 0.2,
+    liftBrow: key.gesture === 'smile' ? 0.84 : key.look === 'hands' ? 0.9 : 0.4,
     grip: key.gesture === 'spoon' ? 0.92 : 0,
   });
   if (!isElla) b.mouth.position.y -= mouth * 0.009;
@@ -64,15 +65,17 @@ function direct(actor: Rig, pose: Pose, t: number, isElla: boolean) {
 export function createStage() {
   const group = new T.Group();
   const set = scenery();
-  const child = createChild('hoodie', false);
+  // Her everyday face for the letter and bedtime, her glad one whenever Grandma is there.
+  const everyday = createChild('hoodie', false),
+    glad = createChild('hoodie', false, 'smile');
   const grandma = createFamily('grandma', false),
     mom = createFamily('mom', false);
-  const all = [child, grandma, mom];
+  const all = [everyday, glad, grandma, mom];
   const scales = { grandma: grandma.group.scale.x, mom: mom.group.scale.x };
   group.add(...Object.values(set), ...all.map((a) => a.group));
   const goal = new T.Vector3();
   const local = new T.Vector3();
-  const base = child.bones.root.position.clone();
+  const base = everyday.bones.root.position.clone();
   function sample(
     kind: StoryBeatKind,
     take: Take,
@@ -87,6 +90,9 @@ export function createStage() {
     const adult = take.actors[1].name === 'mom' ? mom : grandma;
     const bed = kind === 'bed',
       kitchen = kind === 'memory';
+    const child = adult === grandma && !bed ? glad : everyday;
+    everyday.group.visible = child === everyday;
+    glad.group.visible = child === glad;
     mom.group.visible = !bed && adult === mom;
     grandma.group.visible = !bed && adult === grandma;
     set.bed.visible = bed;
