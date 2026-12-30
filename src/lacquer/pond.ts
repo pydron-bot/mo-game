@@ -267,25 +267,31 @@ function makeArchedCard(w: number, h: number, bend: number): T.BufferGeometry {
   return g;
 }
 
-/** Delicate floating paper oil-lamp blossom (saucer + 6 curved cream-gold petals + inner flame). */
-function pushOilLantern(out: T.BufferGeometry[], x: number, z: number) {
-  const saucer = new T.CylinderGeometry(0.18, 0.13, 0.045, 8);
-  out.push(makeGeo(saucer, matTRS(x, 0.025, z), { tint: [0.46, 0.32, 0.16] }));
-  saucer.dispose();
-
-  const pet = new T.ConeGeometry(0.06, 0.16, 4);
-  pet.scale(1, 1, 0.35);
-  pet.translate(0, 0.075, 0);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const m = matTRS(x, 0.04, z, 0, a, 0).multiply(matTRS(0, 0, 0.08, 0.92, 0, 0));
-    out.push(makeGeo(pet, m, { tint: [0.96, 0.84, 0.56] }));
+/** Small folded paper boat (*thuyền giấy*) carrying a warm candle light (no temple/lotus lamp motif). */
+function pushPaperBoat(out: T.BufferGeometry[], x: number, z: number, rot = 0.25) {
+  const bM = matTRS(x, 0.01, z, 0, rot, 0);
+  const addB = (g: T.BufferGeometry, lx: number, ly: number, lz: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, tint?: [number, number, number]) => {
+    out.push(makeGeo(g, bM.clone().multiply(matTRS(lx, ly, lz, rx, ry, rz, sx, sy, sz)), { tint }));
+    g.dispose();
+  };
+  // Tapered folded paper hull (keel + flared angled sides + pointed bow & stern!)
+  addB(new T.BoxGeometry(0.46, 0.05, 0.19), 0, 0.025, 0, 0, 0, 0, 1, 1, 1, [0.76, 0.69, 0.56]);
+  for (const side of [-1, 1]) {
+    addB(new T.BoxGeometry(0.48, 0.12, 0.026), 0, 0.085, side * 0.105, side * 0.34, 0, 0, 1, 1, 1, [0.92, 0.86, 0.72]);
   }
-  pet.dispose();
-
-  const flame = new T.ConeGeometry(0.068, 0.21, 7);
-  out.push(makeGeo(flame, matTRS(x, 0.16, z), { tint: [1.0, 0.94, 0.72] }));
-  flame.dispose();
+  // Pointed triangular bow & stern peaks
+  for (const end of [-1, 1]) {
+    const prow = new T.ConeGeometry(0.11, 0.24, 4);
+    addB(prow, end * 0.27, 0.11, 0, 0, 0, end * -1.16, 0.75, 1.0, 0.88, [0.89, 0.83, 0.68]);
+  }
+  // Central folded triangular paper sail/cabin crease
+  const peak = new T.ConeGeometry(0.115, 0.20, 4);
+  addB(peak, 0, 0.145, 0, 0, Math.PI / 4, 0, 1.0, 1.0, 0.56, [0.96, 0.90, 0.76]);
+  // Tiny warm glowing candle sitting softly inside the boat
+  const candle = new T.CylinderGeometry(0.032, 0.034, 0.085, 6);
+  addB(candle, 0.02, 0.09, 0.05, 0, 0, 0, 1, 1, 1, [0.96, 0.84, 0.54]);
+  const flame = new T.ConeGeometry(0.042, 0.14, 6);
+  addB(flame, 0.02, 0.185, 0.05, 0, 0, 0, 1, 1, 1, [1.0, 0.92, 0.64]);
 }
 
 export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerEnv {
@@ -368,14 +374,14 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     const fd: N = wp.xz.sub(vec2(fx, fz)).mul(vec2(2.6, 0.85)).length();
     fireGlow = fireGlow.add(smoothstep(1.2, 0.0, fd).mul(0.28));
   }
-  // Delicate concentric golden ripples & soft candlelight halos around floating oil-lamp blossoms
+  // Soft candlelit halos & faint ripples around floating paper boats (~1/3 previous brightness!)
   for (let i = 0; i < floatLanterns.length; i++) {
     const [lx, lz] = floatLanterns[i];
     const phase = i * 0.42;
     const ld: N = wp.xz.sub(vec2(lx, lz)).length();
-    const lGlow: N = smoothstep(2.1, 0.0, ld).mul(0.36);
-    const r1: N = smoothstep(0.048, 0.0, abs(ld.sub(0.56).sub(sin(uTime.mul(0.75).add(phase)).mul(0.05)))).mul(0.32);
-    const r2: N = smoothstep(0.040, 0.0, abs(ld.sub(1.04).sub(cos(uTime.mul(0.62).add(phase)).mul(0.06)))).mul(0.18);
+    const lGlow: N = smoothstep(1.85, 0.0, ld).mul(0.12);
+    const r1: N = smoothstep(0.042, 0.0, abs(ld.sub(0.54).sub(sin(uTime.mul(0.75).add(phase)).mul(0.04)))).mul(0.10);
+    const r2: N = smoothstep(0.036, 0.0, abs(ld.sub(0.98).sub(cos(uTime.mul(0.62).add(phase)).mul(0.05)))).mul(0.06);
     fireGlow = fireGlow.add(lGlow).add(r1).add(r2);
   }
 
@@ -452,10 +458,10 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
 
   const reflMat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
   const rRip: N = sin(wp.z.mul(13.0).add(uTime.mul(1.4))).mul(0.011);
-  const rLine: N = smoothstep(0.06, 0.56, sin(wp.z.mul(20.0).add(sin(wp.x.mul(2.1)).mul(1.8)).sub(uTime.mul(1.1))).mul(0.5).add(0.5));
+  const rLine: N = smoothstep(0.04, 0.52, sin(wp.z.mul(19.0).add(sin(wp.x.mul(2.0)).mul(1.6)).sub(uTime.mul(1.05))).mul(0.5).add(0.5));
   const rSample: N = texture(reflTex, vec2(uv().x.add(rRip), uv().y));
-  reflMat.colorNode = rSample.rgb;
-  reflMat.opacityNode = rSample.a.mul(rLine.mul(0.75).add(0.25)).mul(0.90);
+  reflMat.colorNode = rSample.rgb.mul(1.22);
+  reflMat.opacityNode = rSample.a.mul(rLine.mul(0.45).add(0.55)).mul(0.98);
 
   // ---- Non-pond fallback floor ----
   const otherFloor = new T.Mesh(new T.PlaneGeometry(1, 1), otherFloorMat);
@@ -540,8 +546,8 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     clearStatic();
     const isWide = hw > 15;
     const pavX = isWide ? -3.4 : -1.8;
-    const chX = isWide ? 7.8 : 6.4;
-    const chZ = -hh - 3.65;
+    const chX = isWide ? 8.9 : 7.0;
+    const chZ = -hh - 5.8;
 
     const rimParts: T.BufferGeometry[] = [];
     const bambooParts: T.BufferGeometry[] = [];
@@ -608,12 +614,12 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
       roofParts.push(makeGeo(unitBox, matTRS(pavX + side * (roofW * 0.5 + 0.06), pavH + 0.26, pz + 1.15, 0.22, 0, side * 0.28, 0.36, 0.10, 0.34), { tint: [1.02, 0.88, 0.76] }));
     }
 
-    // Pavilion reflection (left half of reflTex, crisp above water surface!)
-    const pavReflG = makeGeo(unitPlane, matTRS(pavX, -0.002, -hh + 1.95, -Math.PI / 2, 0, 0, 7.6, 4.1, 1), { uvRect: [0, 0, 0.5, 1] });
+    // Pavilion reflection (lifted richly across the water!)
+    const pavReflG = makeGeo(unitPlane, matTRS(pavX, -0.001, -hh + 2.15, -Math.PI / 2, 0, 0, 7.9, 4.5, 1), { uvRect: [0, 0, 0.5, 1] });
     reflParts.push(pavReflG);
 
-    // 3. Detailed Phát Diệm stone church & bell tower — POSITIVE rotY shows 4 arched side nave windows just like stage-a.jpg!
-    const chM = matTRS(chX, 0.14, chZ, 0, 0.50, 0, isWide ? 0.72 : 0.62, isWide ? 0.72 : 0.62, isWide ? 0.72 : 0.62);
+    // 3. Phát Diệm stone church & taller bell tower — 1/3 larger relative to old toy size, slightly farther back, cross clears frame top!
+    const chM = matTRS(chX, 0.14, chZ, 0, 0.50, 0, isWide ? 0.79 : 0.68, isWide ? 0.79 : 0.68, isWide ? 0.79 : 0.68);
     const addCh = (target: T.BufferGeometry[], g: T.BufferGeometry, lx: number, ly: number, lz: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, tint?: [number, number, number]) => {
       const m = chM.clone().multiply(matTRS(lx, ly, lz, rx, ry, rz, sx, sy, sz));
       target.push(makeGeo(g, m, { tint, aoBottomY: 0.0, aoTopY: 3.8, aoBottom: 0.70, aoTop: 1.0 }));
@@ -655,30 +661,30 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
       addCh(stoneParts, unitBox, -1.56, 0.59, wz, 0, 0, 0, 0.14, 0.10, 0.54, [0.98, 0.95, 0.88]);
     }
     archDisc.dispose();
-    // Square bell tower with cornice band, arched belfry openings, bronze bell silhouette, cap & cross
-    addCh(stoneParts, unitBox, 1.65, 2.15, -1.05, 0, 0, 0, 1.24, 4.30, 1.24);
-    addCh(stoneParts, unitBox, 1.65, 2.72, -1.05, 0, 0, 0, 1.42, 0.16, 1.42, [0.92, 0.89, 0.82]);
-    addCh(stoneParts, unitBox, 1.65, 4.28, -1.05, 0, 0, 0, 1.40, 0.18, 1.40, [0.92, 0.89, 0.82]);
+    // Taller graceful square bell tower with cornice bands, arched belfry openings, bronze bell silhouette, cap & cross
+    addCh(stoneParts, unitBox, 1.65, 2.50, -1.05, 0, 0, 0, 1.26, 5.00, 1.26);
+    addCh(stoneParts, unitBox, 1.65, 3.22, -1.05, 0, 0, 0, 1.44, 0.18, 1.44, [0.92, 0.89, 0.82]);
+    addCh(stoneParts, unitBox, 1.65, 4.98, -1.05, 0, 0, 0, 1.44, 0.18, 1.44, [0.92, 0.89, 0.82]);
     // Belfry opening front & left face
-    addCh(woodParts, unitBox, 1.65, 3.45, -0.41, 0, 0, 0, 0.58, 0.92, 0.08);
-    addCh(woodParts, unitBox, 1.01, 3.45, -1.05, 0, 0, 0, 0.08, 0.92, 0.58);
+    addCh(woodParts, unitBox, 1.65, 4.08, -0.40, 0, 0, 0, 0.60, 1.00, 0.08);
+    addCh(woodParts, unitBox, 1.00, 4.08, -1.05, 0, 0, 0, 0.08, 1.00, 0.60);
     // Bronze bell silhouette hung inside the belfry
-    const bellG = new T.CylinderGeometry(0.14, 0.28, 0.44, 8);
-    addCh(rimParts, bellG, 1.65, 3.42, -0.42, 0, 0, 0, 1, 1, 1, [1.22, 0.98, 0.56]);
+    const bellG = new T.CylinderGeometry(0.15, 0.29, 0.48, 8);
+    addCh(rimParts, bellG, 1.65, 4.04, -0.41, 0, 0, 0, 1, 1, 1, [1.22, 0.98, 0.56]);
     bellG.dispose();
-    const capG = new T.ConeGeometry(0.98, 0.62, 4);
-    addCh(stoneParts, capG, 1.65, 4.65, -1.05, 0, Math.PI / 4, 0, 1, 1, 1, [0.96, 0.93, 0.86]);
+    const capG = new T.ConeGeometry(1.00, 0.66, 4);
+    addCh(stoneParts, capG, 1.65, 5.38, -1.05, 0, Math.PI / 4, 0, 1, 1, 1, [0.96, 0.93, 0.86]);
     capG.dispose();
     // Crisp upright Catholic stone cross (architectural landmark, never a weapon or target)
-    addCh(stoneParts, unitBox, 1.65, 5.36, -1.05, 0, 0, 0, 0.12, 0.92, 0.12, [1.04, 1.02, 0.96]);
-    addCh(stoneParts, unitBox, 1.65, 5.52, -1.05, 0, 0, 0, 0.58, 0.12, 0.12, [1.04, 1.02, 0.96]);
+    addCh(stoneParts, unitBox, 1.65, 6.10, -1.05, 0, 0, 0, 0.12, 0.90, 0.12, [1.04, 1.02, 0.96]);
+    addCh(stoneParts, unitBox, 1.65, 6.26, -1.05, 0, 0, 0, 0.56, 0.12, 0.12, [1.04, 1.02, 0.96]);
 
-    // Church reflection (right half of reflTex, crisp & unobstructed!)
-    reflParts.push(makeGeo(unitPlane, matTRS(chX - 0.10, -0.002, -hh + 2.35, -Math.PI / 2, 0, 0, 5.8, 5.2, 1), { uvRect: [0.5, 0, 1, 1] }));
+    // Church reflection (right half of reflTex, lifted & broadened to match taller church!)
+    reflParts.push(makeGeo(unitPlane, matTRS(chX - 0.15, -0.001, -hh + 2.85, -Math.PI / 2, 0, 0, 7.6, 6.2, 1), { uvRect: [0.5, 0, 1, 1] }));
 
     // 4. Sculpted mossy church islet + undulating far bank KEPT STRICTLY NORTH of pond curb (never buries reflections!)
-    const isletG = new T.CylinderGeometry(3.8, 4.5, 0.36, 14);
-    bankParts.push(makeGeo(isletG, matTRS(chX, -0.04, chZ - 0.15, 0, 0, 0, 1.15, 1.0, 0.62), { aoBottomY: -0.25, aoTopY: 0.22, aoBottom: 0.50, aoTop: 1.0 }));
+    const isletG = new T.CylinderGeometry(4.6, 5.4, 0.36, 14);
+    bankParts.push(makeGeo(isletG, matTRS(chX, -0.04, chZ - 0.2, 0, 0, 0, 1.22, 1.0, 0.66), { aoBottomY: -0.25, aoTopY: 0.22, aoBottom: 0.50, aoTop: 1.0 }));
     isletG.dispose();
     // Overlapping soft mossy shoreline berms strictly north of z = -hh - 0.58!
     const bermG = new T.CylinderGeometry(4.8, 5.8, 0.36, 12);
@@ -827,14 +833,15 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
       pushWaterLily(padParts, lx, lz, sc, open);
     }
 
-    // 8. Delicate floating paper oil-lamp blossoms (all lamps share saucer+petals+flame!)
-    for (const [lx, lz] of floatLanterns) {
-      pushOilLantern(flameParts, lx * (isWide ? 1 : 0.62), lz * (isWide ? 1 : 0.65));
-    }
+    // 8. Small folded paper boats with warm candle lights (no temple/lotus lamps!)
+    const boatRots = [0.35, -0.28, 0.18, -0.42, 0.22];
+    floatLanterns.forEach(([lx, lz], i) => {
+      pushPaperBoat(flameParts, lx * (isWide ? 1 : 0.62), lz * (isWide ? 1 : 0.65), boatRots[i % boatRots.length]);
+    });
     const sx = isWide ? 1 : 0.64;
-    for (const [fx, fz] of fireCoords) {
-      pushOilLantern(flameParts, fx * sx, fz * sx);
-    }
+    fireCoords.forEach(([fx, fz], i) => {
+      pushPaperBoat(flameParts, fx * sx, fz * sx, -0.2 + i * 0.35);
+    });
 
     unitBox.dispose();
     unitPlane.dispose();
@@ -859,9 +866,9 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     addMerged(flameParts, flameMat);
 
     // Update sky, moon & instanced cloud ribbon positions (moon clear & high!)
-    skyBackdrop.position.set(0, 4.4, -hh - 9.4);
-    moon.position.set(isWide ? 5.6 : 4.2, isWide ? 4.35 : 3.85, -hh - 7.6);
-    moon.scale.setScalar(0.92);
+    skyBackdrop.position.set(0, 4.8, -hh - 10.6);
+    moon.position.set(isWide ? 4.4 : 3.8, isWide ? 4.75 : 4.05, -hh - 8.8);
+    moon.scale.setScalar(0.95);
 
     cloudDefs.length = 0;
     const cSpecs = isWide

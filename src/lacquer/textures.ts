@@ -624,47 +624,43 @@ export function createReflectionTexture(): T.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
 
-  // Left half: thủy đình reflection (bamboo bays + 4 red pillars + terracotta tiled roof overhang)
+  // Left half: thủy đình reflection (lifted bamboo bays + 4 red pillars + terracotta tiled roof overhang)
   const gPav = ctx.createLinearGradient(0, 0, 0, h * 0.65);
-  gPav.addColorStop(0.0, 'rgba(136,134,80,0.68)');
-  gPav.addColorStop(0.70, 'rgba(116,112,68,0.44)');
-  gPav.addColorStop(1.0, 'rgba(154,68,42,0.38)');
+  gPav.addColorStop(0.0, 'rgba(164,162,98,0.86)');
+  gPav.addColorStop(0.70, 'rgba(138,132,80,0.64)');
+  gPav.addColorStop(1.0, 'rgba(184,82,48,0.58)');
   ctx.fillStyle = gPav;
-  ctx.fillRect(26, 0, 204, 118);
-  // Dark slat reflection strokes
+  ctx.fillRect(26, 0, 204, 122);
   ctx.fillStyle = 'rgba(24,22,12,0.28)';
-  for (let sy = 8; sy < 118; sy += 9) ctx.fillRect(26, sy, 204, 2);
-  // 4 crisp vermilion pillars
-  ctx.fillStyle = 'rgba(176,62,38,0.72)';
-  for (const px of [24, 92, 160, 224]) ctx.fillRect(px, 0, 10, 126);
-  // Red tiled roof band
-  ctx.fillStyle = 'rgba(162,60,36,0.56)';
-  ctx.fillRect(10, 118, 236, 54);
-  ctx.fillStyle = 'rgba(222,172,94,0.18)';
-  ctx.fillRect(10, 118, 236, 4);
+  for (let sy = 8; sy < 122; sy += 9) ctx.fillRect(26, sy, 204, 2);
+  ctx.fillStyle = 'rgba(198,68,40,0.92)';
+  for (const px of [24, 92, 160, 224]) ctx.fillRect(px, 0, 11, 130);
+  ctx.fillStyle = 'rgba(192,72,42,0.80)';
+  ctx.fillRect(10, 120, 236, 58);
+  ctx.fillStyle = 'rgba(238,194,114,0.28)';
+  ctx.fillRect(10, 120, 236, 5);
 
-  // Right half: Phát Diệm church & bell tower reflection
-  ctx.fillStyle = 'rgba(218,210,188,0.52)';
+  // Right half: Phát Diệm church & tall bell tower reflection (lifted clearly!)
+  ctx.fillStyle = 'rgba(236,228,204,0.78)';
   ctx.beginPath();
-  ctx.moveTo(282, 0); ctx.lineTo(392, 0); ctx.lineTo(392, 74); ctx.lineTo(337, 124); ctx.lineTo(282, 74);
+  ctx.moveTo(280, 0); ctx.lineTo(392, 0); ctx.lineTo(392, 74); ctx.lineTo(336, 126); ctx.lineTo(280, 74);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = 'rgba(20,14,10,0.52)';
-  ctx.fillRect(326, 0, 22, 46);
-  ctx.beginPath(); ctx.arc(337, 74, 8, 0, Math.PI * 2); ctx.fill();
-  // Tall bell tower + belfry + cross
-  ctx.fillStyle = 'rgba(220,212,192,0.56)';
-  ctx.fillRect(408, 0, 42, 186);
-  ctx.fillStyle = 'rgba(20,14,10,0.54)';
-  ctx.fillRect(419, 116, 20, 34);
-  ctx.fillStyle = 'rgba(224,216,194,0.48)';
-  ctx.fillRect(426, 186, 6, 38);
-  ctx.fillRect(415, 202, 28, 6);
+  ctx.fillStyle = 'rgba(20,14,10,0.60)';
+  ctx.fillRect(324, 0, 24, 48);
+  ctx.beginPath(); ctx.arc(336, 74, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(238,230,208,0.82)';
+  ctx.fillRect(408, 0, 44, 206);
+  ctx.fillStyle = 'rgba(20,14,10,0.60)';
+  ctx.fillRect(419, 132, 22, 38);
+  ctx.fillStyle = 'rgba(242,234,212,0.74)';
+  ctx.fillRect(427, 206, 6, 40);
+  ctx.fillRect(416, 222, 28, 6);
 
   ctx.globalCompositeOperation = 'destination-in';
   const fade = ctx.createLinearGradient(0, 0, 0, h);
-  fade.addColorStop(0.0, 'rgba(255,255,255,0.92)');
-  fade.addColorStop(0.55, 'rgba(255,255,255,0.50)');
+  fade.addColorStop(0.0, 'rgba(255,255,255,0.96)');
+  fade.addColorStop(0.60, 'rgba(255,255,255,0.62)');
   fade.addColorStop(1.0, 'rgba(255,255,255,0)');
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, w, h);
