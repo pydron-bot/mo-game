@@ -342,6 +342,20 @@ function buildFloorMesh(
       pushPlush(wallBatch, px + 0.14, 1.80, 1.06, 0.056, '#d4c0e4', 'bear', Math.PI / 2);
       pushPlush(wallBatch, px + 0.14, 1.80, 1.38, 0.054, '#bce4c8', 'bunny', Math.PI / 2);
     }
+    if (floor === 'upper' && isHoriz && Math.abs(pz - 7.618) < 0.05 && px < 0.5 && qx > 5.0) {
+      // Parents' bath wide mirror, 4 frosted globe lamps, blank tiny paper notes & red velvet bow garland (fades with south wall!)
+      pushRoundedBox(wallBatch, 2.21, 1.46, pz - 0.10, 1.72, 0.88, 0.036, 0.012, '#dce2e8', 0, 1);
+      pushBox(wallBatch, 2.21, 1.46, pz - 0.115, 1.60, 0.76, 0.018, '#c6d8e4');
+      for (const lx of [1.56, 2.00, 2.42, 2.86]) {
+        const bulb = new THREE.SphereGeometry(0.055, 8, 6);
+        pushGeo(wallBatch, bulb, '#fff4d4', new THREE.Matrix4().makeTranslation(lx, 2.04, pz - 0.13));
+      }
+      pushGarland(wallBatch, 1.40, pz - 0.125, 3.02, pz - 0.125, 1.92, 0.05, false);
+      // Tiny blank colored paper notes stuck around mirror edge (zero readable words!)
+      for (const [nx, ny, col] of [[1.44, 1.38, '#fff4b8'], [1.46, 1.56, '#ffd8e4'], [2.98, 1.42, '#d8f0ff'], [2.96, 1.60, '#fff4b8']] as const) {
+        pushBox(wallBatch, nx, ny, pz - 0.128, 0.08, 0.08, 0.008, col);
+      }
+    }
     if (floor === 'upper' && isHoriz && Math.abs(pz - 3.055) < 0.05 && px > 9.2 && qx > 11.5) {
       // Ella's ribbon board hangs on her south fading wall — fades cleanly with it!
       const rb = data.things.find((thR) => thR.room === 'ella' && thR.name.includes('ribbon board'));

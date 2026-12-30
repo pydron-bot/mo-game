@@ -12,6 +12,7 @@
 import * as THREE from 'three/webgpu';
 import type { HouseFloorData, HouseThing } from './data';
 import { faceDir, normalizeFaces } from './faces';
+import { pushExtraRoomThing } from './furnitureRooms';
 
 export interface GeoBatch {
   pos: number[];
@@ -213,7 +214,7 @@ export function pushRoundedBox(
   _q.identity();
 }
 
-function pushCyl(
+export function pushCyl(
   batch: GeoBatch,
   x: number,
   y: number,
@@ -262,7 +263,7 @@ export function pushFacePanel(
 }
 
 /** Builds a dark recessed drawer or cabinet door panel with subtle gap border and brass/gold pull. */
-function pushShakerDoor(
+export function pushShakerDoor(
   batch: GeoBatch,
   t: HouseThing,
   side: 'front' | 'back' | 'left' | 'right',
@@ -1335,6 +1336,8 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
   }
 
   // ---------------- REMAINING ROOMS ----------------
+  if (pushExtraRoomThing(batch, stoneBatch, glowBatch, t)) return;
+
   if (name.includes('chair')) {
     pushBox(batch, cx, t.base + 0.42, cz, sx * 0.88, 0.07, sz * 0.88, t.color);
     for (const lx of [-0.36, 0.36]) for (const lz of [-0.36, 0.36]) {
