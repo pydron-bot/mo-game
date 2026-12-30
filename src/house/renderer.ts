@@ -5,19 +5,21 @@
  * Lives as a toggled `THREE.Group` inside the shared `MoRenderer` scene so:
  *   - ZERO extra GPU context, ZERO extra shader compiles when switching to the dream
  *   - Bed launches Level 1 immediately (already loaded!)
- *   - Whole walls fade smoothly; whole furniture pieces fold down via `foldAway`
+ *   - Cut open in front of Ella: walls glide down to a low edge, furniture folds down via `foldAway`
  *   - Build-time vertex AO + `aoBatch` soft piece shadows (fold WITH their piece!)
  *   - One soft round contact shadow directly under Ella (zero extra dynamic lights)
  *   - Dollhouse dark wall-top caps on every cut wall edge
  *   - Gold interactive pips shrink near the camera and show only in the room she is in
  */
 import * as THREE from 'three/webgpu';
-import { attribute, clamp, float, max, positionGeometry, smoothstep, uniform, varying, vec3 } from 'three/tsl';
-import { paintStretch } from './paint';
+import { attribute, clamp, float, max, modelWorldMatrix, positionGeometry, smoothstep, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { isClosedDoor } from './geometry';
+import { paintStretch, roomAt } from './paint';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId } from './data';
 import {
   asPiece,
   bakeFloorAmbientOcclusion,
+  currentPiece,
   newBatch,
   pushBox,
   pushBranchedTree,
@@ -79,15 +81,18 @@ interface FoldingWall {
   mesh: THREE.Mesh;
   /** Panes of this wall. They go when the wall goes, or they would hang in the air. */
   glass: THREE.Mesh | null;
-  mat: THREE.MeshLambertNodeMaterial;
   z0: number;
   z1: number;
   x0: number;
   x1: number;
   isHoriz: boolean;
   floor: HouseFloorId;
-  curOpacity: number;
+  /** 0 stands, 1 is down. */
+  down: number;
 }
+
+/** What is left of a wall that is down: a low edge that still shows the plan of the rooms. */
+const WALL_STUB = 0.07;
 
 function pushShadowQuad(batch: GeoBatch, x: number, y: number, z: number, sx: number, sz: number) {
   const geo = new THREE.PlaneGeometry(sx, sz);
@@ -121,8 +126,11 @@ function buildFloorMesh(
     glass: THREE.Material;
     glow: THREE.Material;
     ao: THREE.Material;
+    wall: THREE.Material;
   },
   foldList: FoldingWall[],
+  /** A piece of the floor below, seen from above through the opening of the stairs. Nothing in it moves. */
+  below = false,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = `house-floor-${floor}`;
@@ -186,7 +194,13 @@ function buildFloorMesh(
     const isHoriz = Math.abs(qz - pz) < 0.05;
     const isVert = Math.abs(qx - px) < 0.05;
     const isExteriorNorth = isHoriz && Math.min(pz, qz) < 0.4;
-    const canFade = (isHoriz && !isExteriorNorth) || (isVert && Math.min(px, qx) > 0.4 && Math.max(px, qx) < 12.2);
+    const canFade = !below && ((isHoriz && !isExteriorNorth) || (!isHoriz && !isVert && Math.min(pz, qz) > 1) || (isVert && Math.min(px, qx) > 0.4 && Math.max(px, qx) < 12.2));
+    /** What spans a way through sinks under the floor, or a beam would lie across the doorway when the wall is down. */
+    const lintel = (push: () => void) => {
+      currentPiece.top = 1;
+      push();
+      currentPiece.top = 0;
+    };
     const wallBatch = canFade ? newBatch() : staticBatch;
     const wallGlass = canFade ? newBatch() : glassBatch;
     const wCol = '#f6f4ef';
@@ -299,22 +313,27 @@ function buildFloorMesh(
         for (let row = 1; row <= 3; row++) put(o.from, o.to, row * 0.52, row * 0.52 + 0.025, '#dcd6cc');
         put(o.from, o.to, 2.1, ceil, wCol);
       } else if (o.kind === 'slidingdoor') {
-        put(o.from, o.to, doorH, ceil, wCol);
+        lintel(() => put(o.from, o.to, doorH, ceil, wCol));
       } else {
+        const closed = isClosedDoor(floor, w, o);
+        const over = closed ? (push: () => void) => push() : lintel;
         if (o.kind === 'door') {
           put(o.from - 0.04, o.from + 0.04, 0, doorH + 0.06, '#e8e2d8');
           put(o.to - 0.04, o.to + 0.04, 0, doorH + 0.06, '#e8e2d8');
-          put(o.from - 0.04, o.to + 0.04, doorH, doorH + 0.07, '#e8e2d8');
+          over(() => put(o.from - 0.04, o.to + 0.04, doorH, doorH + 0.07, '#e8e2d8'));
           if (isFrontEntryWall) {
             put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#a4232c');
             put(o.from + 0.14, o.to - 0.14, 0.20, 0.86, '#871a22');
             put(o.from + 0.14, o.to - 0.14, 1.06, 1.82, '#871a22');
             put(o.to - 0.20, o.to - 0.12, 0.96, 1.04, '#e2be68');
+          } else if (closed) {
+            put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#ebe7e0');
+            put(o.to - 0.16, o.to - 0.1, 0.96, 1.02, '#c9b27a', false, undefined, th + 0.07);
           } else {
             put(o.from + 0.03, o.from + 0.14, 0.02, doorH, '#ede8df');
           }
         }
-        put(o.from, o.to, doorH, ceil, wCol);
+        over(() => put(o.from, o.to, doorH, ceil, wCol));
       }
     }
     if (isHoriz) {
@@ -326,9 +345,20 @@ function buildFloorMesh(
     }
 
     // Thin darker dollhouse top cap along the entire cut wall top edge (fades with its wall!).
-    const mx = (px + qx) * 0.5;
-    const mz = (pz + qz) * 0.5;
-    pushBox(wallBatch, mx, ceil + WALL_CAP_HEIGHT * 0.5 - 0.002, mz, len + 0.04, WALL_CAP_HEIGHT, th + 0.014, WALL_CAP_COLOR, rot);
+    const cap = (s: number, e: number) => {
+      if (e - s < 0.01) return;
+      const mid = (s + e) * 0.5 / len;
+      pushBox(wallBatch, px + (qx - px) * mid, ceil + WALL_CAP_HEIGHT * 0.5 - 0.002, pz + (qz - pz) * mid, e - s, WALL_CAP_HEIGHT, th + 0.014, WALL_CAP_COLOR, rot);
+    };
+    let capAt = -0.02;
+    for (const o of sorted) {
+      const way = o.kind === 'open' || o.kind === 'slidingdoor' || o.kind === 'rail' || (o.kind === 'door' && !isClosedDoor(floor, w, o));
+      if (!way) continue;
+      cap(capAt, o.from);
+      lintel(() => cap(o.from, o.to));
+      capAt = o.to;
+    }
+    cap(capAt, len + 0.02);
 
     // Wall-mounted items attached directly to their wall so they fade cleanly WITH that wall!
     if (floor === 'upper' && isVert && Math.abs(px - 8.732) < 0.05 && pz < 0.2) {
@@ -399,28 +429,20 @@ function buildFloorMesh(
     }
 
     if (canFade && wallBatch.idx.length > 0) {
-      const mat = new THREE.MeshLambertNodeMaterial({
-        vertexColors: true,
-        side: THREE.FrontSide,
-        transparent: true,
-        opacity: 1,
-        depthWrite: true,
-      });
-      const m = finalizeBatch(wallBatch, mat, `house-hwall-${floor}-${foldList.length}`);
+      const m = finalizeBatch(wallBatch, mats.wall, `house-hwall-${floor}-${foldList.length}`);
       group.add(m);
       const glass = wallGlass.idx.length > 0 ? finalizeBatch(wallGlass, mats.glass, `house-hglass-${floor}-${foldList.length}`) : null;
       if (glass) group.add(glass);
       foldList.push({
         mesh: m,
         glass,
-        mat,
         z0: Math.min(pz, qz),
         z1: Math.max(pz, qz),
         x0: Math.min(px, qx),
         x1: Math.max(px, qx),
         isHoriz,
         floor,
-        curOpacity: 1,
+        down: 0,
       });
     }
   }
@@ -499,7 +521,7 @@ function buildFloorMesh(
         pushBox(carpetBatch, st.upper.max[0] - dx * (i + 0.5), top - 0.15, (st.upper.min[1] + st.upper.max[1]) * 0.5, dx, 0.3, st.upper.max[1] - st.upper.min[1], '#ffffff');
       }
     });
-    pushBox(staticBatch, 6.4, -0.025, 4.9, 13.4, 0.04, 10.6, '#d9d0c2');
+    if (!below) pushBox(staticBatch, 6.4, -0.025, 4.9, 13.4, 0.04, 10.6, '#d9d0c2');
     asPiece(st.upper.min, st.upper.max, S, () => pushBox(
       staticBatch,
       (st.upper.min[0] + st.upper.max[0]) * 0.5,
@@ -521,6 +543,8 @@ function buildFloorMesh(
       '#e6dfd4',
     ));
 
+  }
+  if (floor === 'first' && !below) {
     // Outside porch, driveway, herb bed, textured frosty lawns, privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
     pushBox(lawnBatch, 6.2, -0.06, 2.0, 68, 0.08, 56.0, '#ffffff');
@@ -545,7 +569,21 @@ function buildFloorMesh(
   }
 
   if (floor === 'upper') {
-    pushBox(staticBatch, 6.4, -0.06, 4.9, 13.6, 0.06, 10.6, '#3a3430');
+    // The floor itself, with the opening over the stairs and the hall.
+    const [hx0, hz0, hx1, hz1] = STAIR_OPENING;
+    const slab = (x0: number, z0: number, x1: number, z1: number, y: number, h: number, col: string) =>
+      pushBox(staticBatch, (x0 + x1) * 0.5, y, (z0 + z1) * 0.5, x1 - x0, h, z1 - z0, col);
+    for (const [x0, z0, x1, z1] of [[-0.06, -0.02, 12.27, hz0], [hx0, hz1, 12.27, 9.84], [-0.06, hz0, hx0, 7.69], [hx1, hz0, 12.27, hz1]] as const) {
+      slab(x0, z0, x1, z1, -0.06, 0.06, '#d6c9b4');
+    }
+    // The front of the house under it, and the snow on the garage roof.
+    slab(hx0 - 0.08, 9.8, 12.27, 9.84, -1.5, 2.86, '#cfc8bc');
+    slab(-0.1, 7.69, hx0 - 0.08, 12.3, -0.2, 0.2, '#eef2f6');
+    // Its cut edge, as thick as the floor is.
+    const deep = HOUSE_DATA.story - HOUSE_DATA.ceiling;
+    slab(hx0 - 0.04, hz0 - 0.04, hx1 + 0.04, hz0, -deep / 2 - 0.004, deep, '#f2eee8');
+    slab(hx0 - 0.04, hz0, hx0, hz1, -deep / 2 - 0.004, deep, '#f2eee8');
+    slab(hx1, hz0, hx1 + 0.04, hz1, -deep / 2 - 0.004, deep, '#f2eee8');
     // Ella's round bedroom ceiling lamp with hanging glass drops (folds away cleanly if blocking camera!)
     asPiece([9.8, 0.9], [11.2, 2.0], 2.35, () => {
       const lx = 10.55, lz = 1.45;
@@ -566,6 +604,7 @@ function buildFloorMesh(
 
   // Bake build-time soft ambient occlusion directly into vertex colors (self-AO folds cleanly with pieces!).
   bakeFloorAmbientOcclusion(data, [staticBatch, carpetBatch, tileBatch, stoneBatch]);
+  if (below) for (const b of [staticBatch, carpetBatch, stoneBatch, glowBatch, aoBatch]) b.pieceTop.fill(0);
 
   group.add(finalizeBatch(staticBatch, mats.solid, `house-static-${floor}`));
   if (carpetBatch.idx.length > 0) group.add(finalizeBatch(carpetBatch, mats.carpet, `house-carpet-${floor}`));
@@ -588,6 +627,38 @@ interface RoomDimDef {
   maxZ: number;
 }
 
+/** How far it is from a point of a room to the end of the room, straight towards the camera (`dir` 1 is +z). */
+export function roomAhead(outline: ReadonlyArray<readonly [number, number]>, x: number, z: number, dir: number): number {
+  let ahead = Infinity;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [ax, az] = outline[i], [bx, bz] = outline[j];
+    if (ax > x === bx > x) continue;
+    const d = (az + ((x - ax) / (bx - ax)) * (bz - az) - z) * dir;
+    if (d > 0) ahead = Math.min(ahead, d);
+  }
+  return Number.isFinite(ahead) ? ahead : 0;
+}
+
+/** The opening in the upper floor over the stairs and the front hall: x0, z0, x1, z1. */
+const STAIR_OPENING = [6.302, 4.33, 8.356, 9.712] as const;
+
+/** The part of the first floor that one sees from upstairs through the opening. */
+function hallBelow(): HouseFloorData {
+  const d = HOUSE_DATA.first;
+  const rooms = ['hall', 'backhall', 'dining'];
+  return {
+    ...d,
+    rooms: d.rooms.filter((r) => rooms.includes(r.id)),
+    walls: d.walls.filter((w) => {
+      const xs = [w.from[0], w.to[0]], zs = [w.from[1], w.to[1]];
+      // The front wall and the garage turn their backs to the camera.
+      return Math.min(...xs) > 4 && Math.max(...xs) < 8.5 && Math.min(...zs) > 4.2 && Math.max(...zs) < 9.75 && Math.min(...zs) < 9;
+    }),
+    things: d.things.filter((t) => t.room === 'hall' || t.name === 'dark bench' || t.name === 'long table'),
+    trees: d.trees.filter((t) => t.room === 'stairs' || t.room === 'backhall'),
+  };
+}
+
 const _pipColorBright = new THREE.Color(0xf6cf68);
 
 export class HouseView {
@@ -599,6 +670,10 @@ export class HouseView {
   private readonly viewToCamera = uniform(new THREE.Vector2(0, 1));
   private readonly viewLength = uniform(4.8);
   private readonly viewOpen = uniform(0);
+  /** How far in front of Ella her room ends. What stands beyond is in another room. */
+  private readonly viewRoomEnd = uniform(9);
+  private roomFront = 9;
+  private readonly wallMat: THREE.MeshLambertNodeMaterial;
   private readonly activeRoomIdxU = uniform(-1);
   private readonly dimDefs: RoomDimDef[] = [];
   private readonly dimMeshFirst: THREE.Mesh;
@@ -648,7 +723,11 @@ export class HouseView {
       .mul(float(1).sub(smoothstep(this.viewLength.sub(0.2), this.viewLength.add(0.3), nearEdge)))
       .mul(float(1).sub(smoothstep(0.3, 0.6, sideGap)))
       .mul(smoothstep(0, 0.12, top.sub(sight)));
-    const stands = varying(clamp(float(1).sub(hides.mul(this.viewOpen)), 0, 1));
+    // Furniture of the rooms in front goes with their walls, and her own room is seen whole.
+    const beyond = smoothstep(this.viewRoomEnd.sub(0.3), this.viewRoomEnd.add(0.05), nearEdge)
+      .mul(float(1).sub(smoothstep(4.5, 5.5, sideGap)))
+      .mul(smoothstep(0.2, 0.3, top));
+    const stands = varying(clamp(float(1).sub(max(hides, beyond).mul(this.viewOpen)), 0, 1));
     mat.positionNode = vec3(positionGeometry.x, positionGeometry.y.mul(stands), positionGeometry.z);
     mat.maskNode = stands.greaterThan(0.06);
   }
@@ -682,7 +761,15 @@ export class HouseView {
 
     for (const mat of [this.solidMat, this.carpetMat, this.stoneMat, this.glowMat, this.aoMat]) this.foldAway(mat);
 
+    // Walls go down as a whole: `scale.y` of the mesh is what is left of their height.
+    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
+    const left = modelWorldMatrix.mul(vec4(0, 1, 0, 0)).y;
+    const spans = attribute<'float'>('pieceTop', 'float');
+    const under = float(1).sub(left).div(1 - WALL_STUB).mul(spans);
+    this.wallMat.positionNode = vec3(positionGeometry.x, positionGeometry.y.mul(float(1).sub(under)).sub(under.mul(0.08).div(left)), positionGeometry.z);
+
     const mats = {
+      wall: this.wallMat,
       solid: this.solidMat,
       carpet: this.carpetMat,
       tile: this.tileMat,
@@ -695,6 +782,10 @@ export class HouseView {
 
     this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls);
     this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls);
+    const hall = buildFloorMesh('first', hallBelow(), mats, [], true);
+    hall.name = 'house-hall-below';
+    hall.position.y = -HOUSE_DATA.story;
+    this.upperGroup.add(hall);
     this.upperGroup.visible = false;
     this.group.add(this.firstGroup, this.upperGroup);
 
@@ -740,16 +831,6 @@ export class HouseView {
     }
     if (poolBatch.idx.length > 0) this.firstGroup.add(finalizeBatch(poolBatch, this.glowPoolMat, 'house-glow-pools'));
 
-    // Tiny `depthWrite:false` transparent Lambert probe inside camera frustum so WebGPU prewarm compiles faded-wall pipeline (`compiledAfterStart = 0`).
-    const fadeProbe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.001, 0.001, 0.001),
-      new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide, transparent: true, opacity: 0.2, depthWrite: false }),
-    );
-    fadeProbe.position.set(0, 1.3, 0);
-    fadeProbe.frustumCulled = false;
-    fadeProbe.name = 'house-fade-probe';
-    this.firstGroup.add(fadeProbe);
-
     // Winter sky backdrop planes merged into ONE draw outside bay window, patio door & horizons!
     const skyMat = new THREE.MeshBasicNodeMaterial({ map: this.skyTex.texture, side: THREE.DoubleSide });
     const skyBatch = newBatch();
@@ -794,6 +875,7 @@ export class HouseView {
       const roomIdx: number[] = [];
       const idx: number[] = [];
       for (const r of fData.rooms) {
+        if (r.floor === 'void') continue;
         const xs = r.outline.map((p) => p[0]);
         const zs = r.outline.map((p) => p[1]);
         const shape = new THREE.Shape(r.outline.map((p) => new THREE.Vector2(p[0], -p[1])));
@@ -907,42 +989,35 @@ export class HouseView {
     }
 
     // Only the room Ella currently stands in shines at full brightness (1 batched draw per floor!).
-    let activeRoomId = '';
-    let activeIdx = -1;
-    for (const d of this.dimDefs) {
-      if (d.floor !== floor) continue;
-      if (ellaX >= d.minX && ellaX <= d.maxX && ellaZ >= d.minZ && ellaZ <= d.maxZ) {
-        activeRoomId = d.id;
-        activeIdx = d.idx;
-        break;
-      }
-    }
-    this.activeRoomIdxU.value = activeIdx;
+    const room = roomAt(HOUSE_DATA[floor].rooms.filter((r) => r.floor !== 'void'), ellaX, ellaZ);
+    const activeRoomId = room?.id ?? '';
+    this.activeRoomIdxU.value = this.dimDefs.find((d) => d.floor === floor && d.id === activeRoomId)?.idx ?? -1;
     this.dimMeshFirst.visible = floor === 'first';
     this.dimMeshUpper.visible = floor === 'upper';
 
-    // Softly fade horizontal & vertical partition walls between camera and Ella.
-    const minCZ = Math.min(ellaZ, camZ);
-    const maxCZ = Math.max(ellaZ, camZ);
+    // The house is cut open in front of Ella like a dollhouse: every wall between her and the camera glides down to a
+    // low edge, and the furniture of those rooms with it. Her own room and all behind it stay whole. In a doorway the
+    // room she left still counts.
+    const toCam = camZ >= ellaZ ? 1 : -1;
+    const onStairs = Math.abs(ellaY) > 0.05;
+    if (onStairs) this.roomFront = 0.9;
+    else if (room) this.roomFront = roomAhead(room.outline, ellaX, ellaZ, toCam);
+    const ease = dt === 0 ? 1 : Math.min(1, dt * 7);
+    this.viewRoomEnd.value += ((onStairs && floor === 'first' ? 9 : this.roomFront) - this.viewRoomEnd.value) * ease;
+    const step = dt === 0 ? 1 : dt / 0.32;
     for (const fw of this.foldWalls) {
       if (fw.floor !== floor) continue;
-      let shouldFade = false;
-      if (fw.isHoriz) {
-        const zMid = (fw.z0 + fw.z1) * 0.5;
-        const inSpan = ellaX > fw.x0 - 1.2 && ellaX < fw.x1 + 1.2;
-        shouldFade = inSpan && zMid > minCZ + 0.15 && zMid < maxCZ - 0.15;
-      } else {
-        const xMid = (fw.x0 + fw.x1) * 0.5;
-        const nearX = Math.abs(xMid - ellaX) < 1.8;
-        const inZ = fw.z1 > minCZ + 0.3 && fw.z0 < maxCZ - 0.15 && fw.z1 > ellaZ + 0.15;
-        shouldFade = nearX && inZ;
+      const near = (toCam > 0 ? fw.z0 : -fw.z1) - ellaZ * toCam;
+      const far = (toCam > 0 ? fw.z1 : -fw.z0) - ellaZ * toCam;
+      // A wall across: in front of her or not. A wall along the way she looks: only when it belongs to the rooms in front.
+      const down = fw.isHoriz ? near > 0.02 : near > this.roomFront - 0.85 && far > 0.3;
+      fw.down = Math.max(0, Math.min(1, fw.down + (down ? step : -step)));
+      const left = 1 - (1 - WALL_STUB) * fw.down * fw.down * (3 - 2 * fw.down);
+      fw.mesh.scale.y = left;
+      if (fw.glass) {
+        fw.glass.scale.y = left;
+        fw.glass.visible = fw.down < 0.9;
       }
-      const target = shouldFade ? 0.0 : 1.0;
-      fw.curOpacity += (target - fw.curOpacity) * (dt === 0 ? 1 : Math.min(1, dt * 10));
-      fw.mat.opacity = fw.curOpacity;
-      fw.mat.depthWrite = true;
-      fw.mesh.visible = fw.curOpacity > 0.03;
-      if (fw.glass) fw.glass.visible = fw.curOpacity > 0.5;
     }
 
     if (nearestX !== null && nearestZ !== null) {
@@ -1012,7 +1087,7 @@ export class HouseView {
     this.aoMat.dispose();
     this.ellaShadowMat.dispose();
     this.glowPoolMat.dispose();
-    for (const fw of this.foldWalls) fw.mat.dispose();
+    this.wallMat.dispose();
     this.carpetTex.dispose();
     this.tileTex.dispose();
     this.stoneTex.dispose();

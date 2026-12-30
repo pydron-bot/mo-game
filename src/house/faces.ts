@@ -106,7 +106,3 @@ export function getHouseCameraFocus(itemId: string | null | undefined): HouseCam
   if (!itemId) return null;
   return HOUSE_BACK_FOCUS[itemId] ?? null;
 }
-
-export function isSoftNoColliderThing(t: HouseThing): boolean {
-  return t.name.toLowerCase().includes('dumpling') || t.name.toLowerCase().includes('stuffed');
-}

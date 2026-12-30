@@ -1,5 +1,24 @@
 # Changes
 
+## 0.9.0 · 2026-12-30
+
+The house can be walked in properly.
+
+- **Nothing to walk through any more.** Ella stops at every piece of furniture, tree, railing and closed door, and slides along them. A slow frame cannot carry her through either. Tests walk the whole house: every room and everything she can touch can be reached.
+- **The stairs are open.** From upstairs one looks down over the railing to the steps and the front hall. The floor that covered them is gone, and the camera goes up and down without a jump.
+- **The house opens like a dollhouse.** Walls between the camera and Ella glide down to a low edge, with the furniture of the rooms in front, in place of turning see-through.
+- Ella walks and runs at a child's speed, her feet keep to the floor, and she turns smoothly.
+- The front door, the yard door and the closet under the stairs are drawn closed, and are closed.
+
+## 0.8.2 · 2026-12-30
+
+- **Hitting fast no longer zooms the page on an iPhone.** Pinches and long presses are kept out of the game too.
+
+## 0.8.1 · 2026-12-30
+
+- **The game is published** at https://deeek.org/mo-game/ from every checked version on main. It is not linked from the main page and asks search engines not to list it.
+- The title shows the version, and an installed game notices a new one.
+
 ## 0.8.0 · 2026-12-30
 
 - **Every room in the house is furnished:** both bathrooms upstairs and the one below, the laundry, the parents' room, the guest room, the closet, the halls and the dining room.

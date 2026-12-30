@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSE_DATA } from '../src/house/data';
-import { findHouseThing, getHouseCameraFocus, isSoftNoColliderThing, normalizeFaces } from '../src/house/faces';
+import { findHouseThing, getHouseCameraFocus, normalizeFaces } from '../src/house/faces';
 import { resolveHousePosition } from '../src/house/geometry';
 
 describe('House furniture facing & rainbow dumpling (docs/house.json)', () => {
@@ -28,13 +28,13 @@ describe('House furniture facing & rainbow dumpling (docs/house.json)', () => {
     expect(getHouseCameraFocus('kitchen_bear')).toBeNull();
   });
 
-  it('includes the soft rainbow dumpling on the sofa long seat with no collider', () => {
+  it('includes the soft rainbow dumpling on the sofa long seat, and Ella stops in front of it', () => {
     const d = findHouseThing('first', 'rainbow dumpling');
     expect(d).toBeDefined();
-    expect(isSoftNoColliderThing(d!)).toBe(true);
     const cx = (d!.min[0] + d!.max[0]) * 0.5;
     const cz = (d!.min[1] + d!.max[1]) * 0.5;
     const resolved = resolveHousePosition(cx, cz, 'first', 0.24);
-    expect(Math.hypot(resolved.x - cx, resolved.z - cz)).toBeLessThan(0.01);
+    const gap = Math.hypot(Math.max(d!.min[0] - resolved.x, 0, resolved.x - d!.max[0]), Math.max(d!.min[1] - resolved.z, 0, resolved.z - d!.max[1]));
+    expect(gap).toBeGreaterThan(0.2);
   });
 });

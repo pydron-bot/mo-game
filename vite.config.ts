@@ -1,12 +1,14 @@
 import { defineConfig } from 'vitest/config';
 import { offlineApp } from 'fresnel-engine/vite';
+import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
   base: './',
+  define: { __MO_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     offlineApp({
       id: 'mo-game',
-      version: '0.4.0',
+      version: pkg.version,
       manifest: './public/manifest.webmanifest',
     }),
   ],

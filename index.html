@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0c0806" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Mơ" />
+  <meta name="robots" content="noindex, nofollow" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/icon-192.png" />
   <title>Mơ — A Dream Game</title>
@@ -33,6 +34,7 @@
       user-select: none; -webkit-user-select: none; touch-action: none;
     }
     body.large-text { --scale: 1.24; }
+    button { touch-action: manipulation; }
     #stage { position: fixed; inset: 0; }
     #stage canvas { display: block; width: 100vw; height: 100vh; }
 
@@ -359,7 +361,7 @@
 
   <!-- Modal for Pause / Gift / Door / Waking / Christmas Morning Ending -->
   <div class="overlay" id="overlay">
-    <div class="modal">
+    <div class="modal" data-scroll>
       <h2 id="modalTitle"></h2>
       <p id="modalBody"></p>
       <div class="vi-block" id="modalViBlock" style="display:none;margin-bottom:12px">
@@ -372,7 +374,7 @@
   </div>
 
   <!-- Full Settings Drawer (reachable from Title & Pause & HUD) -->
-  <div class="drawer" id="optsDrawer">
+  <div class="drawer" id="optsDrawer" data-scroll>
     <h3><span id="lblSettingsTitle">Settings</span> <button class="pill" id="closeOpts">Close</button></h3>
 
     <div class="set-sec" id="secSound">Sound</div>
@@ -434,7 +436,7 @@
     </div>
   </div>
 
-  <div class="drawer" id="tuneDrawer">
+  <div class="drawer" id="tuneDrawer" data-scroll>
     <h3>Live Tuning (?tune) <button class="pill" id="resetTune">Reset</button></h3>
     <div id="tuneRows"></div>
   </div>

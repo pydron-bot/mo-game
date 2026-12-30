@@ -53,7 +53,10 @@ describe('Job 214 measured house & Job 215 Vietnamese words', () => {
     expect(land.y).toBeCloseTo(1.85, 2);
     const top = updateStairFloor(6.42, 4.8, 'first');
     expect(top.floor).toBe('upper');
-    expect(top.y).toBe(0);
+    // Six centimetres below the hall on the last step: she walks up to it, she does not jump.
+    expect(top.y).toBeLessThanOrEqual(0);
+    expect(top.y).toBeGreaterThan(-0.06);
+    expect(updateStairFloor(6.2, 4.8, 'upper').y).toBe(0);
   });
 
   it('finds nearby interactive things and tracks full scooter laps around the stair ring', () => {

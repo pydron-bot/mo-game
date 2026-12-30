@@ -228,7 +228,7 @@ export const HOUSE_INTERACTIVES: readonly HouseInteractive[] = [
   },
   {
     id: 'backyard_putt', floor: 'first', room: 'table', label: 'Backyard putt & herbs',
-    x: 6.2, z: -0.35, kind: 'putt',
+    x: 6.15, z: 0.4, kind: 'putt',
     dayLines: ['Paps’ putter and a warm coffee cup on the frosty back steps. Putt into the mug!', 'Frost sparkles along Mom’s herb bed.', 'One more clean putt before evening.'],
     afterDreamLine: 'Fore! Clean wooden tock echoes in the dream.',
   },
@@ -266,7 +266,7 @@ export const HOUSE_INTERACTIVES: readonly HouseInteractive[] = [
   },
   {
     id: 'ella_toys', floor: 'upper', room: 'ella', label: 'Mountain of plushies',
-    x: 11.15, z: 0.85, kind: 'toy_pick',
+    x: 11.3, z: 1.7, kind: 'toy_pick',
     dayLines: ['It looks like a pile, yet she knows every single name. Pick one to bring tonight!', 'The chosen plush waits right beside her pillow.', 'Ready for Christmas Eve.'],
     afterDreamLine: 'Your chosen friend stayed close all night.',
     learnWord: 'trau',
