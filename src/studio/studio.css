@@ -354,3 +354,53 @@ footer.rehearsal {
   color: #082325;
   font-weight: 650;
 }
+
+.story canvas.take {
+  width: 100%;
+  aspect-ratio: 1.65;
+  border-radius: 12px;
+}
+.story nav {
+  margin-top: 0.55rem;
+}
+.story input[type='range'] {
+  flex: 1;
+  min-width: 5rem;
+  accent-color: var(--green);
+}
+.story nav output {
+  font-variant-numeric: tabular-nums;
+}
+
+.take-editor {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1rem;
+  background: var(--panel);
+  border-radius: 12px;
+}
+.take-editor nav {
+  align-items: end;
+}
+.cue-rail {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow: auto;
+  padding: 3px;
+}
+.cue-rail span {
+  flex: none;
+  min-width: 4.5rem;
+  color: var(--green);
+  text-transform: capitalize;
+}
+.cue-rail button {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+.take-editor .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+}

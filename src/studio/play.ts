@@ -35,7 +35,7 @@ async function start() {
       .filter(([, m]) => m.kind === storyKind)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     const story = await Promise.all(beats.map(([key]) => project.read<StoryBeatDef>(key)));
-    playStory(
+    await playStory(
       story,
       beats.findIndex(([key]) => key === id),
       data.words,

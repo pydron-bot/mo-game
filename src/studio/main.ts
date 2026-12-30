@@ -1,3 +1,5 @@
+import { editTake } from './take-editor';
+import type { StoryBeatDef } from '../shell/story';
 import { HOUSE_PEOPLE } from '../house/family';
 import { familyEditor } from './family-editor';
 import { familyKind, checkFamily, type FamilyDoc } from './family';
@@ -119,6 +121,9 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
     parent.append(buttons);
   }
   if (!path && kind.value === storyKind) {
+    editTake(parent, source as unknown as StoryBeatDef, changed);
+    const takeKey = items.findIndex(([k]) => k === 'take');
+    if (takeKey >= 0) items.splice(takeKey, 1);
     for (const key of ['lineId', 'rhythm', 'ellaReply'])
       if (!Object.hasOwn(source, key)) items.push([key, key === 'rhythm' ? false : '']);
   }
