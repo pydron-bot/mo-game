@@ -90,6 +90,38 @@ function trace(
 }
 const line = {
   mom: momLine,
+  paps: trace(294, 985, 80, 398, 1476, -5 / 1.024, [
+    [1006, 318],
+    [1009, 319],
+    [1012, 320],
+    [1014, 320],
+    [1016, 320],
+    [1018, 321],
+    [1020, 321],
+    [1022, 322],
+    [1023, 323],
+    [1024, 324],
+    [1025, 326],
+    [1027, 327],
+    [1029, 326],
+    [1030, 326],
+    [1031, 324],
+    [1032, 324],
+    [1034, 324],
+    [1035, 324],
+    [1037, 323],
+    [1039, 324],
+    [1040, 324],
+    [1042, 323],
+    [1044, 323],
+    [1045, 324],
+    [1047, 324],
+    [1048, 324],
+    [1050, 323],
+    [1051, 322],
+    [1052, 321],
+    [1053, 320],
+  ]),
   nana: trace(292, 669, 84, 414, 1468, 6 / 0.985, [
     [692, 316],
     [694, 317],
@@ -186,12 +218,13 @@ const [ROOT, BASE] = [1.47, 1.412];
 export function profileAt(x: number, y: number, who: Profile = 'mom') {
   const mm = y * 1000;
   const lead = (h: number) => {
-    const base = who === 'dad' ? h + 17 * (1 - fade(h, 1332, 1454)) : h;
+    const base =
+      who === 'paps' ? h + 12 * (1 - fade(h, 1337, 1454)) : who === 'dad' ? h + 17 * (1 - fade(h, 1332, 1454)) : h;
     const [r, d, c] = [1, 2, 3].map((k) => at(rings, base, k));
     // Under the hair and under the chin the head keeps its own shape.
     return (
       (at(line[who], h, 1) - surface(0, base, r, d, c)) *
-      (who === 'dad' ? fade(h, 1325, 1331) : fade(h, 1340, 1346)) *
+      (who === 'paps' ? fade(h, 1330, 1337) : who === 'dad' ? fade(h, 1325, 1331) : fade(h, 1340, 1346)) *
       (1 - fade(h, 1566, 1600))
     );
   };
@@ -420,7 +453,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   g.stroke('mouth', 0xce7550, [skinAt(-15, 1391, 3), skinAt(0, 1389, 4), skinAt(15, 1391, 3)], 0.98, 0.24, 3);
   if (who === 'nana') spectacles(g, 0x241819, 1.07, true);
   if (who === 'paps') {
-    beard(g);
+    beard(g, skinAt);
     spectacles(g, 0x382021, 0.67);
   } else if (man) spectacles(g, 0x221b1d, 0.48, false, true);
   if (elder) spectacles(g, 0x482721);
@@ -445,10 +478,10 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
       // ears and frames with the forehead for the frontal view.
       if (who === 'dad') p.setX(i, p.getX(i) * (0.905 + 0.046 * (1 - fade(p.getY(i), 1.37, 1.47))));
       if (name === 'frames') p.setY(i, p.getY(i) + 0.009);
-      if (name === 'skull' || name === 'mouth' || name === 'nose') {
+      if (name === 'skull' || name === 'whiskers' || name === 'mouth' || name === 'nose') {
         const jaw = 1 - fade(p.getY(i), 1.349, 1.454);
-        p.setY(i, p.getY(i) - (who === 'paps' ? 0.009 : 0.017) * jaw);
-        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.17 : 0.19) * jaw));
+        p.setY(i, p.getY(i) - (who === 'paps' ? 0.012 : 0.017) * jaw);
+        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.24 : 0.19) * jaw));
       }
     }
   }

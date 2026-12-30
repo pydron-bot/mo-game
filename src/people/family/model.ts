@@ -70,11 +70,7 @@ function key(geometry: T.BufferGeometry, index: number) {
       y = p.getY(i),
       z = p.getZ(i);
     const near = x * side > 0;
-    if (name === 'whiskers') {
-      const lip = y > 1.39;
-      p.setZ(i, z + (profile ? (lip ? 0.012 : 0.032) : 0));
-      p.setY(i, y + (lip ? 0 : up ? 0.018 : profile ? 0.016 : 0));
-    } else if (name === 'frames') {
+    if (name === 'frames') {
       if (drawn && z > 0.103) {
         // The near rim turns back toward the temple. Keep its inside edge
         // clear of the cheek so the complete lens surrounds the eye.
@@ -131,16 +127,22 @@ function key(geometry: T.BufferGeometry, index: number) {
       // The sweep over her forehead stands as far forward as the forehead.
       const sweep =
         drawn && !part ? 0.026 * fade(y, 1.535, 1.565) * (1 - fade(y, 1.565, 1.64)) * fade(z, 0.03, 0.09) : 0;
-      const tuck = { mom: 0.08, dad: 0.044, grandma: 0.028, nana: 0.032 };
+      const tuck = { mom: 0.08, dad: 0.044, grandma: 0.028, nana: 0.032, paps: 0.034 };
       const retreat = drawn ? tuck[who] : profile ? 0.059 : up ? 0.016 : 0;
       p.setZ(i, z + blend * shift + sweep - (part ? 0 : retreat * temple));
-    } else if (name === 'skull' || name === 'mouth' || name === 'nose') {
+    } else if (name === 'skull' || name === 'whiskers' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
       p.setY(i, y + jaw * (up ? 0.017 : profile ? 0.009 : 0.001));
       p.setX(i, x * (1 + jaw * (profile ? -0.025 : -0.018)));
-      if (drawn && name === 'skull') {
+      if (drawn && (name === 'skull' || name === 'whiskers')) {
         const front = fade(z, 0.02, 0.07);
-        p.setZ(i, z + front * profileAt(x, y, who));
+        // At the base of the square chin the last two rings turn back
+        // underneath. Keep the lower beard edge on the same arc.
+        const chin =
+          who === 'paps'
+            ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
+            : 0;
+        p.setZ(i, z + front * profileAt(x, y, who) + chin);
         // The chin is round, and the jaw climbs from it to the ear in one arc.
         p.setY(
           i,
