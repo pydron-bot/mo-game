@@ -24,57 +24,133 @@ export function plaid() {
 }
 function bob(g: Pattern) {
   g.part = 'hair';
-  // Open the front progressively from the part over the eyebrow to the jaw.
-  const n = g.close ? 44 : 24,
-    m = g.close ? 22 : 13;
-  const path = new T.CatmullRomCurve3(
-    [
-      [1, 1642, 4],
-      [82, 1623, 0],
-      [121, 1584, -6],
-      [137, 1537, -11],
-      [151, 1469, -15],
-      [158, 1391, -21],
-      [151, 1344, -14],
-      [117, 1326, -6],
-      [96, 1355, -14],
-    ].map((p) => new T.Vector3(...p)),
-  );
-  const surface = (u: number, v: number, detail = 0): Point => {
-    const p = path.getPoint(v);
-    const a = (2 * u - 1) * (Math.PI - (1.08 + 0.24 * fade(v, 0.62, 0.99)) * fade(v, 0.195, 0.465)) + Math.PI;
-    const radius = p.x + 3 * Math.cos(44 * Math.PI * u + v * 3) + detail;
-    const edge = Math.pow(Math.abs(2 * u - 1), 8);
-    return [
-      radius * Math.sin(a) + 23 * (1 - fade(v, 0.04, 0.39)),
-      p.y + edge * 5 * Math.sin(v * Math.PI),
-      p.z + radius * Math.cos(a) + edge * (6 - 6 * v),
-    ];
-  };
-  g.ink = 'hair';
-  g.surface(n, m, 'head', 0xffc682, (u, v) => surface(u, v));
-  g.ink = undefined;
-  g.outline = true;
+  // Each half runs from a common off-centre part to the jaw. A closed
+  // section returns up the inside of the curl, hiding the cut ends.
+  const cols = g.close ? 32 : 16,
+    rows = g.close ? 27 : 15;
   for (const s of [-1, 1]) {
+    const left = s < 0;
+    const guides: Point[][] = [
+      [
+        [46, 1598, 91],
+        [48, 1611, 108],
+        [40, 1613, 83],
+        [34, 1626, 18],
+        [19, 1611, -60],
+        [0, 1579, -112],
+        [2, 1508, -84],
+        [0, 1524, 0],
+      ],
+      left
+        ? [
+            [-6, 1585, 103],
+            [-4, 1633, 121],
+            [-12, 1640, 98],
+            [-23, 1640, 30],
+            [-26, 1622, -87],
+            [0, 1531, -151],
+            [3, 1473, -109],
+            [-32, 1554, 20],
+          ]
+        : [
+            [60, 1575, 87],
+            [78, 1595, 105],
+            [84, 1609, 89],
+            [72, 1622, 24],
+            [65, 1605, -95],
+            [0, 1531, -151],
+            [-3, 1473, -109],
+            [32, 1554, 20],
+          ],
+    ];
+    const ring = (a: Point[]) => guides.push(a.map(([x, y, z]) => [x * s, y, z]));
+    ring([
+      [94, left ? 1511 : 1537, 79],
+      [105, 1548, 106],
+      [113, 1577, 80],
+      [126, 1571, 22],
+      [123, 1542, -103],
+      [0, 1487, -170],
+      [-6, 1455, -114],
+      [81, 1491, -6],
+    ]);
+    ring([
+      [124, 1456, 31],
+      [132, 1493, 83],
+      [142, 1506, 69],
+      [145, 1495, 5],
+      [128, 1472, -116],
+      [0, 1438, -170],
+      [-6, 1414, -109],
+      [98, 1446, -14],
+    ]);
+    ring([
+      [121, 1395, 0],
+      [136, 1421, 65],
+      [150, 1420, 62],
+      [156, 1410, 0],
+      [142, 1416, -113],
+      [0, 1379, -163],
+      [-6, 1375, -113],
+      [99, 1394, -48],
+    ]);
+    ring([
+      [102, 1355, -3],
+      [128, 1355, 56],
+      [153, 1354, 55],
+      [161, 1354, 0],
+      [134, 1343, -106],
+      [0, 1330, -135],
+      [0, 1357, -109],
+      [95, 1351, -24],
+    ]);
+    ring([
+      [87, 1342, -34],
+      [99, 1326, 23],
+      [134, 1321, 35],
+      [127, 1318, -4],
+      [102, 1318, -82],
+      [0, 1323, -126],
+      [0, 1347, -116],
+      [77, 1340, -59],
+    ]);
+    ring([
+      [103, 1369, -44],
+      [112, 1365, -29],
+      [119, 1372, -22],
+      [121, 1376, -33],
+      [96, 1373, -77],
+      [0, 1372, -121],
+      [0, 1372, -114],
+      [69, 1375, -73],
+    ]);
+    const rails = guides[0].map((_, i) => new T.CatmullRomCurve3(guides.map((row) => new T.Vector3(...row[i]))));
+    const loops = Array.from(
+      { length: rows + 1 },
+      (_, j) =>
+        new T.CatmullRomCurve3(
+          rails.map((a) => a.getPoint(j / rows)),
+          true,
+        ),
+    );
+    g.ink = 'hair';
     g.surface(
-      g.close ? 10 : 6,
-      m,
+      cols,
+      rows,
       'head',
-      0xf1b36f,
-      (u, v) => {
-        const [x, y, z] = surface(s > 0 ? 0 : 1, v);
-        const a = u * Math.PI * 2,
-          r = 16 * Math.sin(v * Math.PI);
-        return [x + s * r * (0.45 + Math.cos(a)), y, z + r * Math.sin(a)];
+      left ? 0xffc884 : 0xf6b974,
+      (u, v, i, j) => {
+        const p = loops[j].getPoint(u);
+        // The two sections share the back rail. Turn the cut end inside the hair.
+        if (u === 5 / 8) p.x = 0;
+        if (u > 5 / 8 && p.z < -75) p.x = s * Math.abs(p.x);
+        if (j === rows) p.set(s * 114, 1387, -61);
+        return p.toArray();
       },
       true,
     );
+    g.ink = undefined;
   }
-  g.outline = false;
-  if (g.close)
-    for (let i = 1; i < 22; i++) {
-      g.surface(1, m, 'head', i % 2 ? 0xde985a : 0xffcf83, (u, v) => surface(i / 22 + (u - 0.5) * 0.004, v, 3));
-    }
 }
 export function nana(g: Pattern) {
   bob(g);

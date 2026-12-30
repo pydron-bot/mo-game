@@ -331,6 +331,11 @@ export function createFamily(who: Person, close = false) {
       inkWidth.setX(i, 0.56);
     if (who === 'grandma' && y > 1.3 && y < 1.38 && position.getZ(i) < 0.043) inkWidth.setX(i, 0.25);
     if (who === 'paps' && (y > 1.565 || (position.getZ(i) < -0.085 && y > 1.36))) inkWidth.setX(i, 0.58);
+    if (
+      who === 'nana' &&
+      (y > 1.55 || Math.abs(position.getX(i)) > 0.13 || (y > 1.3 && y < 1.36 && position.getZ(i) < 0.061))
+    )
+      inkWidth.setX(i, 0.44);
     if (who === 'mom' && y > 1.14 && (position.getZ(i) < -0.092 || y > 1.57)) {
       inkWidth.setX(i, 0.33);
     }

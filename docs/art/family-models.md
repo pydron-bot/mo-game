@@ -100,7 +100,7 @@ Run `npm test -- tests/moMomProfile.test.ts tests/moFamilyProfiles.test.ts` to c
 | Mom | 28,636 | 11,976 | 4 |
 | Grandma | 25,276 | 11,444 | 3 |
 | Dad | 24,970 | 11,614 | 3 |
-| Nana | 23,240 | 11,218 | 5 |
+| Nana | 23,596 | 11,266 | 5 |
 | Paps | 22,722 | 11,214 | 5 |
 
 The counts include ink and the props shown during warm-up. Subtract the empty frame from the solo frame to reproduce them.

@@ -484,12 +484,15 @@ export function relativeOutfit(who: Relative, close: boolean) {
       }
     }
   }
-  if (granny) {
+  if (granny || who === 'nana') {
     const { color, position, uv } = geo.attributes;
     for (let i = 0; i < position.count; i++) {
       if (geo.userData.parts[i] !== 'hair') continue;
       const lane = Math.cos(2 * Math.PI * (close ? 10 : 6) * uv.getX(i) + 1.5 * Math.sin(uv.getY(i) * 5));
-      const shade = 0.32 + 0.68 * fade(position.getY(i), 1.35, 1.436);
+      const shade = granny
+        ? 0.32 + 0.68 * fade(position.getY(i), 1.35, 1.436)
+        : (1 - 0.56 * (1 - fade(uv.getX(i), 0, 0.12) + fade(uv.getX(i), 0.6, 0.74))) *
+          (0.55 + 0.45 * fade(uv.getY(i), 0.05, 0.19));
       const t = (1 + 0.19 * lane) * shade;
       color.setXYZ(i, color.getX(i) * t, color.getY(i) * t, color.getZ(i) * t);
     }
