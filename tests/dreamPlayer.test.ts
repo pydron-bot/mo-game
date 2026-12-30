@@ -64,6 +64,16 @@ describe('dreamPlayer (Job 266)', () => {
     expect(fresh.stepIndex).toBe(0);
     expect(fresh.completedStepIds).toEqual([]);
   });
+
+  it('supports sooner and off hint timings per docs/dreams.md', () => {
+    const fast = createDreamPlayerState(MOON_POND_DREAM, 0, 'sooner');
+    expect(tickDreamPlayer(fast, 8)).toBe('look');
+    expect(tickDreamPlayer(fast, 10)).toBe('gold_line');
+    expect(tickDreamPlayer(fast, 18)).toBe('offer_help');
+
+    const off = createDreamPlayerState(MOON_POND_DREAM, 0, 'off');
+    expect(tickDreamPlayer(off, 120)).toBe('none');
+  });
 });
 
 describe('Moon Pond rules (Job 267)', () => {

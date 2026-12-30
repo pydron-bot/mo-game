@@ -13,31 +13,41 @@ import {
   type DreamStep,
 } from './types';
 
+export type DreamHintTiming = 'normal' | 'sooner' | 'off';
+
 export interface DreamPlayerState {
   readonly dreamId: string;
   stepIndex: number;
   idleSec: number;
   hintStage: DreamHintStage;
+  hintTiming: DreamHintTiming;
   completedStepIds: string[];
   finished: boolean;
   /** How many times the player accepted the gentle 90 s help offer. */
   helpedCount: number;
 }
 
-export function hintStageForIdle(idleSec: number): DreamHintStage {
-  if (idleSec >= HINT_OFFER_HELP_SEC) return 'offer_help';
-  if (idleSec >= HINT_GOLD_LINE_SEC) return 'gold_line';
-  if (idleSec >= HINT_LOOK_SEC) return 'look';
+export function hintStageForIdle(idleSec: number, timing: DreamHintTiming = 'normal'): DreamHintStage {
+  if (timing === 'off') return 'none';
+  const k = timing === 'sooner' ? 0.4 : 1;
+  if (idleSec >= HINT_OFFER_HELP_SEC * k) return 'offer_help';
+  if (idleSec >= HINT_GOLD_LINE_SEC * k) return 'gold_line';
+  if (idleSec >= HINT_LOOK_SEC * k) return 'look';
   return 'none';
 }
 
-export function createDreamPlayerState(doc: DreamDocument, startStepIndex = 0): DreamPlayerState {
+export function createDreamPlayerState(
+  doc: DreamDocument,
+  startStepIndex = 0,
+  hintTiming: DreamHintTiming = 'normal',
+): DreamPlayerState {
   const clamped = Math.max(0, Math.min(doc.steps.length - 1, Math.floor(startStepIndex)));
   return {
     dreamId: doc.id,
     stepIndex: clamped,
     idleSec: 0,
     hintStage: 'none',
+    hintTiming,
     completedStepIds: [],
     finished: false,
     helpedCount: 0,
@@ -50,9 +60,9 @@ export function currentDreamStep(doc: DreamDocument, state: DreamPlayerState): D
 
 /** Advance idle timer and promote hint stage automatically (never punishes or resets). */
 export function tickDreamPlayer(state: DreamPlayerState, dt: number): DreamHintStage {
-  if (state.finished || !(dt > 0)) return state.hintStage;
+  if (state.finished || !(dt > 0) || state.hintTiming === 'off') return state.hintStage;
   state.idleSec += dt;
-  const stage = hintStageForIdle(state.idleSec);
+  const stage = hintStageForIdle(state.idleSec, state.hintTiming);
   if (stageRank(stage) > stageRank(state.hintStage)) {
     state.hintStage = stage;
   }

@@ -709,6 +709,13 @@ export class MoonPondView {
       this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const step = currentDreamStep(this.doc, this.state);
 
+      if (step.kind === 'film') {
+        // Every film offers a gentle touch response (`docs/dreams.md` rule 6).
+        this.audio.playNote(659.25 + (this.state.stepIndex * 60), 0.055, 0.55);
+        this.leafGlowMats.forEach((m) => { m.opacity = 0.72; });
+        return;
+      }
+
       if (step.kind === 'listen') {
         setNdc(e.clientX, e.clientY);
         const hits = this.raycaster.intersectObjects(this.leafMeshes, false);
