@@ -7,7 +7,21 @@ import assert from 'node:assert/strict';
 const { launchGpuBrowser } = await import(
   pathToFileURL(resolve(process.argv[2], 'scripts/headless-gpu.mjs')).href
 );
-const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+const server = await createServer({
+  plugins: [
+    {
+      name: 'garage-three',
+      resolveId(id) {
+        if (id === '/garage-three.js') return id;
+      },
+      load(id) {
+        if (id === '/garage-three.js') return "export * from 'three/webgpu';";
+      },
+    },
+  ],
+  server: { port: 0, host: '127.0.0.1', hmr: false },
+  logLevel: 'error',
+});
 let browser;
 try {
   await server.listen();
@@ -28,7 +42,7 @@ try {
       import('/src/house/data.ts'),
       import('/src/house/furniture.ts'),
       import('/src/house/pieces.ts'),
-      import('/node_modules/three/build/three.webgpu.js'),
+      import('/garage-three.js'),
     ]);
     const r = new T.WebGPURenderer({ antialias: true, forceWebGL });
     await r.init();
@@ -84,18 +98,34 @@ try {
       geo.dispose();
       mesh.material.dispose();
     }
+    const { HouseView } = await import('/src/house/renderer.ts');
+    const house = new HouseView();
+    scene.add(house.group);
+    house.group.visible = true;
+    const eye = new T.PerspectiveCamera(48, 16 / 9, 0.05, 50);
+    eye.position.set(3.25, 3.85, 3.25);
+    eye.lookAt(3.2, 0.6, 8.84);
+    house.sync(3.18, 0, 8.6, 'first', null, null, 0, 0, eye.position.z, eye.position.x, eye.position.y);
+    house.setView(3.18, 0, 8.6, eye.position.x, eye.position.z, true);
+    r.setSize(1152, 648, false);
+    await r.compileAsync(scene, eye);
+    r.render(scene, eye);
+    const room = r.domElement.toDataURL('image/jpeg', 0.93).split(',')[1];
+    house.dispose();
     const backend = r.backend instanceof T.WebGLBackend ? 'WebGL 2' : 'WebGPU';
     r.dispose();
-    return { backend, counts, jpg: sheet.toDataURL('image/jpeg', 0.94).split(',')[1] };
+    return { backend, counts, room, jpg: sheet.toDataURL('image/jpeg', 0.94).split(',')[1] };
   }, gl);
   console.log(result.backend, result.counts.map((n) => n.toFixed(2)).join(' '), errors);
   assert.equal(result.backend, gl ? 'WebGL 2' : 'WebGPU');
+  assert(result.room.length > 18000, 'Garage scene did not render');
   assert.equal(result.counts.length, 8);
   assert(result.counts.every((v) => v > 0.09 && v < 0.9));
   assert.deepEqual(errors, []);
   const out = process.env.ROADMAP_SHOTS;
   if (out) {
     mkdirSync(out, { recursive: true });
+    writeFileSync(resolve(out, 'room.jpg'), Buffer.from(result.room, 'base64'));
     writeFileSync(resolve(out, 'garage.jpg'), Buffer.from(result.jpg, 'base64'));
   }
 } finally {
