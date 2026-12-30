@@ -1,4 +1,5 @@
 import { campaignLayout, type LevelLayout } from '../campaign';
+import { KITCHEN_CORE_STEAM, MARKET_CORE_AWNINGS } from './roomIdeas';
 /**
  * Pure-data procedural room pieces for Mơ (Job 207 a).
  * ZERO Three.js, DOM, or rendering imports — every piece is plain geometry/data assembled
@@ -553,7 +554,31 @@ export function assembleRoomFromPieces(kind: RoomKind, rng: SeededRng, project: 
     }
   }
 
-  if (kind === 'motorbike_river') {
+  if (kind === 'morning_market') {
+    // Guarantee at least 3 interactive stall awnings inside the combat lanes so the room idea always plays.
+    let existing = obstacles.filter((o) => o.kind === 'awning').length;
+    for (const a of MARKET_CORE_AWNINGS) {
+      if (existing >= 3) break;
+      const overlaps = obstacles.some(
+        (o) => Math.abs(o.x - a.x) < o.hw + a.hw + 0.6 && Math.abs(o.z - a.z) < o.hh + a.hh + 0.6,
+      );
+      if (overlaps) continue;
+      obstacles.push({ x: a.x, z: a.z, hw: a.hw, hh: a.hh, kind: 'awning', hp: 1, fallen: false });
+      existing++;
+    }
+  } else if (kind === 'giant_kitchen') {
+    // Guarantee 3 breathing steam banks framing the tile floor so steam always shapes movement & fights.
+    let existing = obstacles.filter((o) => o.kind === 'steam').length;
+    for (const st of KITCHEN_CORE_STEAM) {
+      if (existing >= 3) break;
+      const overlaps = obstacles.some(
+        (o) => o.kind === 'steam' && Math.abs(o.x - st.x) < o.hw + st.hw + 0.4 && Math.abs(o.z - st.z) < o.hh + st.hh + 0.4,
+      );
+      if (overlaps) continue;
+      obstacles.push({ x: st.x, z: st.z, hw: st.hw, hh: st.hh, kind: 'steam' });
+      existing++;
+    }
+  } else if (kind === 'motorbike_river') {
     // 3 headlight lanes spanning full 40 m room width (leaving generous clear gaps at north/south & center!)
     lanes.push(
       { z: -5.8, speed: 7.4, x: rng.range(-16, -2), halfLen: 1.6, halfWidth: 0.65 },

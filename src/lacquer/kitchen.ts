@@ -13,6 +13,8 @@
  */
 import * as THREE from 'three/webgpu';
 import { texture, uv, vec2 } from 'three/tsl';
+import { steamDensityAt } from '../rules/roomIdeas';
+import type { RectObstacle } from '../rules/types';
 
 interface GeoBatch { pos: number[]; norm: number[]; col: number[]; idx: number[]; }
 const _c = new THREE.Color();
@@ -222,14 +224,15 @@ export class GiantKitchenEnv {
     stCtx.fillStyle = sg; stCtx.fillRect(0, 0, 128, 128);
     const stTex = new THREE.CanvasTexture(stC);
     const stGeo = new THREE.PlaneGeometry(2.6, 2.2);
-    this.steamIM = new THREE.InstancedMesh(stGeo, new THREE.MeshBasicNodeMaterial({ map: stTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 10);
+    // 10 backdrop rice-cooker plumes + up to 24 arena floor steam-bank puffs (reusing 1 InstancedMesh = 0 extra draws/compiles!).
+    this.steamIM = new THREE.InstancedMesh(stGeo, new THREE.MeshBasicNodeMaterial({ map: stTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 34);
     this.steamIM.frustumCulled = false;
     this.group.add(this.steamIM);
   }
 
   setVisible(v: boolean) { this.group.visible = v; }
 
-  sync(dt: number) {
+  sync(dt: number, obstacles: readonly RectObstacle[] = [], roomTime = this.elapsed) {
     this.elapsed += dt;
     for (let i = 0; i < 10; i++) {
       if (i < 6) {
@@ -242,6 +245,28 @@ export class GiantKitchenEnv {
         _m.compose(_p.set(sx, 2.8 + (k % 2) * 1.1, -5.2), _q.identity(), _s.set(2.0, 0.65, 1));
       }
       this.steamIM.setMatrixAt(i, _m);
+    }
+    // Breathing floor steam banks tied straight to `state.obstacles` (`kind === 'steam'`).
+    let idx = 10;
+    let sZone = 0;
+    for (let i = 0; i < obstacles.length && idx + 3 < 34; i++) {
+      const o = obstacles[i];
+      if (o.kind !== 'steam') continue;
+      const density = steamDensityAt(sZone++, roomTime);
+      for (let p = 0; p < 4; p++) {
+        const ox = ((p % 2 === 0 ? -0.45 : 0.45) * o.hw) + Math.sin(roomTime * 0.7 + p + sZone) * 0.26;
+        const oz = ((p < 2 ? -0.35 : 0.35) * o.hh) + Math.cos(roomTime * 0.6 + p) * 0.22;
+        const sc = (0.55 + density * 0.95) * (p < 2 ? 1.1 : 0.9);
+        const y = 0.32 + density * 0.62 + (p % 2) * 0.18;
+        _e.set(p === 0 ? -Math.PI * 0.42 : -0.18, 0, 0);
+        _q.setFromEuler(_e);
+        _m.compose(_p.set(o.x + ox, y, o.z + oz), _q, _s.set(sc * 1.15, sc * 0.78, 1));
+        this.steamIM.setMatrixAt(idx++, _m);
+      }
+    }
+    while (idx < 34) {
+      _m.compose(_p.set(0, -40, 0), _q.identity(), _s.set(0.001, 0.001, 0.001));
+      this.steamIM.setMatrixAt(idx++, _m);
     }
     this.steamIM.instanceMatrix.needsUpdate = true;
   }
