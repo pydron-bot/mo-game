@@ -21,6 +21,13 @@ import {
   pictureDictionaryEntries,
   recognizeTone,
 } from '../words/engine';
+import {
+  FRIDGE_DRAWINGS_KEY,
+  MOON_POND_DREAM,
+  dreamSaveKey,
+  parseDreamSave,
+  parseFridgeDrawings,
+} from '../dreams/index';
 import type { ViTone } from '../schema/types';
 
 export interface HousePanelContext {
@@ -58,12 +65,23 @@ export function renderHousePanel(
     titleEl.textContent = 'Picture Dictionary (Draft VI)';
     bodyEl.textContent = 'Every Vietnamese word Ella finds fills Grandma’s memories everywhere.';
     const dreamRow = document.createElement('div');
-    dreamRow.style.cssText = 'display:flex;justify-content:flex-start;margin-bottom:10px';
+    dreamRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap';
+    let pondDone = false;
+    try {
+      const saved = parseDreamSave(localStorage.getItem(dreamSaveKey('pond')), MOON_POND_DREAM);
+      pondDone = !!saved && saved.completedStepIds.includes('ending');
+    } catch { /* ignore storage errors */ }
     const pondBtn = document.createElement('button');
     pondBtn.className = 'pill';
-    pondBtn.textContent = 'The Moon Pond';
+    pondBtn.textContent = pondDone ? 'The Moon Pond ✓' : 'The Moon Pond';
     pondBtn.onclick = () => { location.search = '?dream=pond&step=0'; };
     dreamRow.appendChild(pondBtn);
+    if (pondDone) {
+      const gapNote = document.createElement('span');
+      gapNote.style.cssText = 'color:#f4c44e;font-size:0.86em';
+      gapNote.textContent = '1 of 5 words remembered';
+      dreamRow.appendChild(gapNote);
+    }
     extraEl.appendChild(dreamRow);
     const learnedSet = new Set(ctx.learnedWords);
     const grid = document.createElement('div');
@@ -226,6 +244,50 @@ export function renderHousePanel(
     });
     updateGoal();
     wrap.append(wordsRow, goal, accentsRow, feedback);
+    try {
+      const pinned = parseFridgeDrawings(localStorage.getItem(FRIDGE_DRAWINGS_KEY));
+      if (pinned.length > 0) {
+        const pinLabel = document.createElement('div');
+        pinLabel.style.cssText = 'color:#f4ebd8;font-size:0.85em;margin-top:8px';
+        pinLabel.textContent = 'Pinned on the fridge:';
+        const pinRow = document.createElement('div');
+        pinRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:4px';
+        for (const drw of pinned.slice(-3)) {
+          const thumb = document.createElement('canvas');
+          thumb.width = 96;
+          thumb.height = 60;
+          thumb.style.cssText = 'background:#fbf5e6;border:1.5px solid #c9b998;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,0.28)';
+          const tctx = thumb.getContext('2d');
+          if (tctx) {
+            tctx.fillStyle = '#fbf5e6';
+            tctx.fillRect(0, 0, thumb.width, thumb.height);
+            tctx.strokeStyle = '#2d241e';
+            tctx.fillStyle = '#2d241e';
+            tctx.lineWidth = 2.6;
+            tctx.lineCap = 'round';
+            tctx.lineJoin = 'round';
+            for (const stroke of drw.strokes) {
+              if (stroke.length === 1) {
+                tctx.beginPath();
+                tctx.arc((stroke[0].x * 0.45 + 0.5) * thumb.width, (-stroke[0].y * 0.45 + 0.5) * thumb.height, 2.5, 0, Math.PI * 2);
+                tctx.fill();
+              } else if (stroke.length > 1) {
+                tctx.beginPath();
+                stroke.forEach((p, idx) => {
+                  const sx = (p.x * 0.45 + 0.5) * thumb.width;
+                  const sy = (-p.y * 0.45 + 0.5) * thumb.height;
+                  if (idx === 0) tctx.moveTo(sx, sy);
+                  else tctx.lineTo(sx, sy);
+                });
+                tctx.stroke();
+              }
+            }
+          }
+          pinRow.appendChild(thumb);
+        }
+        wrap.append(pinLabel, pinRow);
+      }
+    } catch { /* ignore storage errors */ }
     extraEl.appendChild(wrap);
     return;
   }

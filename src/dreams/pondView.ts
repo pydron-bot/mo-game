@@ -999,13 +999,18 @@ export class MoonPondView {
     const nextSeq = expectedLeafId(this.leafStep, this.leafState);
     this.leafMeshes.forEach((pad, idx) => {
       const def = this.leafStep.leaves[idx];
-      const dip = this.leafState.dipLeafId === def.id ? -Math.sin((this.leafState.dipTimer / 0.65) * Math.PI) * 0.12 : 0;
+      const dipping = this.leafState.dipLeafId === def.id && this.leafState.dipTimer > 0;
+      const dipT = dipping ? 1 - this.leafState.dipTimer / 0.65 : 0;
+      const dip = dipping ? -Math.sin(dipT * Math.PI) * 0.14 : 0;
       pad.position.y = 0.05 + Math.sin(this.elapsed * 1.4 + def.id) * 0.015 + dip;
       const isHumNow = step.kind === 'listen' && activeSlot >= 0 && this.leafStep.sequence[activeSlot] === def.id;
       const isNextHint = step.kind === 'listen' && this.state.hintStage !== 'none' && def.id === nextSeq;
-      const targetOp = isHumNow ? 0.85 : isNextHint ? 0.52 : step.kind === 'listen' ? 0.14 : 0.0;
-      this.leafGlowMats[idx].opacity += (targetOp - this.leafGlowMats[idx].opacity) * Math.min(1, dt * 8);
-      this.leafRings[idx].position.y = pad.position.y + 0.05;
+      const rippleOp = dipping ? (1 - dipT) * 0.78 : 0;
+      const targetOp = Math.max(rippleOp, isHumNow ? 0.85 : isNextHint ? 0.52 : step.kind === 'listen' ? 0.14 : 0.0);
+      this.leafGlowMats[idx].opacity += (targetOp - this.leafGlowMats[idx].opacity) * Math.min(1, dt * (dipping ? 18 : 8));
+      this.leafRings[idx].position.y = dipping ? 0.05 : pad.position.y + 0.05;
+      const ringScale = def.radius * (dipping ? 1.0 + dipT * 0.65 : 1.0);
+      this.leafRings[idx].scale.set(ringScale, ringScale, 1);
     });
 
     // Frog turns away & puffs slightly when offended on a wrong leaf tap
