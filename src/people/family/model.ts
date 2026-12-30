@@ -1,3 +1,4 @@
+import { drawstrings } from './hoodie';
 import { relatives, perform, relativeOutfit, type Relative } from './relatives';
 import { actions } from './movement';
 import * as T from 'three/webgpu';
@@ -73,7 +74,7 @@ function key(geometry: T.BufferGeometry, index: number) {
         const dx = x * side - 0.109,
           dz = z - 0.025;
         p.setX(i, side * (0.144 + 0.435 * dx + 0.9 * dz));
-        p.setZ(i, 0.033 - 0.9 * dx + 0.435 * dz);
+        p.setZ(i, (geometry.userData.shortHair ? -0.007 : 0.033) - 0.9 * dx + 0.435 * dz);
       } else {
         p.setZ(i, z + (up && near ? 0.026 : 0.006));
       }
@@ -106,21 +107,25 @@ function key(geometry: T.BufferGeometry, index: number) {
           i,
           z +
             0.018 * jaw +
-            0.012 * (1 - fade(y, 1.344, 1.377)) * fade(z, 0.015, 0.082) +
-            nose * (0.146 - z) * 0.83 +
+            (geometry.userData.shortHair
+              ? 0.01 * fade(z, 0.08, 0.116) * Math.exp(-(((y - 1.378) / 0.024) ** 2))
+              : 0) +
+            (geometry.userData.shortHair ? 0.026 : 0.012) * (1 - fade(y, 1.344, 1.377)) * fade(z, 0.015, 0.082) +
+            nose * ((geometry.userData.shortHair ? 0.164 : 0.146) - z) * 0.83 +
             0.003 * Math.exp(-(((y - 1.397) / 0.011) ** 2)) * fade(z, 0.071, 0.11),
         );
         if (y < 1.39)
           p.setY(
             i,
             p.getY(i) +
+              (geometry.userData.shortHair ? 0.012 * (1 - fade(y, 1.34, 1.372)) : 0) +
               (0.012 * (1 - fade(z, 0.014, 0.098)) - 0.004 * fade(z, 0.093, 0.125)) * (1 - fade(y, 1.348, 1.39)),
           );
         continue;
       }
       if (name === 'mouth' && up) p.setX(i, x + side * 0.009);
       if (name === 'mouth' && profile) {
-        const lip = y < 1.393 ? -0.012 : 0;
+        const lip = geometry.userData.shortHair ? 0.007 : y < 1.393 ? -0.012 : 0;
         p.setZ(i, z + 0.018 * jaw + 0.0026 + lip);
         continue;
       }
@@ -182,6 +187,7 @@ export function createFamily(who: Person, close = false) {
   group.name = profile?.label ?? 'Mom';
   group.scale.setScalar(scale);
   group.add(actor.rig.root);
+  const strings = who === 'dad' ? drawstrings(actor, group) : undefined;
   const light = createStylizedRimController(0, 0, 1),
     fabric = knit();
   const attach = (name: string, g: T.BufferGeometry, soft: boolean) => {
@@ -223,7 +229,7 @@ export function createFamily(who: Person, close = false) {
       who === 'mom' ? outfit(close) : relativeOutfit(who, close),
       false,
     ),
-    head = attach('Portrait', portrait(close, who === 'grandma'), true);
+    head = attach('Portrait', portrait(close, who), true);
   const cup = new T.Mesh(cupGeometry(), new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide }));
   if (!profile) group.add(cup);
   const triangles = (profile ? [body, head] : [body, head, cup]).reduce(
@@ -253,15 +259,17 @@ export function createFamily(who: Person, close = false) {
     if (custom) perform(actor, group, move, time, target);
   }
   pose('stand', 0);
-  const motion = profile
-    ? {
-        reset() {
-          group.updateMatrixWorld(true);
-        },
-        step(_dt: number, _x = 0, _z = 0) {},
-        dispose() {},
-      }
-    : drape(group, actor);
+  const motion =
+    strings ??
+    (profile
+      ? {
+          reset() {
+            group.updateMatrixWorld(true);
+          },
+          step(_dt: number, _x = 0, _z = 0) {},
+          dispose() {},
+        }
+      : drape(group, actor));
   motion.reset();
   return {
     ...actor,

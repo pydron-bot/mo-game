@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { createFamily, type Person } from '../src/people/family/model';
 import { joints } from '../src/people/child/skeleton';
 
-const people: Person[] = ['grandma'];
+const people: Person[] = ['grandma', 'dad'];
 for (const who of people)
   it.each([false, true])('poses ' + who + ' on the common rig, close=%s', (close) => {
     const m = createFamily(who, close);
@@ -19,6 +19,15 @@ for (const who of people)
           if (m.skeleton.bones.some((b) => !b.matrixWorld.elements.every(Number.isFinite)))
             throw Error(name + ' ' + i);
         }
+      }
+      if (who === 'dad') {
+        m.pose('neck', 1.75);
+        expect(
+          m.bones.handR
+            .getWorldPosition(new T.Vector3())
+            .distanceTo(m.bones.neck.getWorldPosition(new T.Vector3())),
+        ).toBeLessThan(0.16);
+        expect(m.portrait.geometry.userData.parts).toContain('frames');
       }
       if (who === 'grandma') {
         m.pose('fold', 1);

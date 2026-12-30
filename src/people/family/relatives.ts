@@ -1,3 +1,4 @@
+import { hoodie } from './hoodie';
 import * as T from 'three/webgpu';
 import { solveTwoBone, setWorldQuat } from 'fresnel-engine/characters';
 import { hands } from '../child/body';
@@ -5,14 +6,17 @@ import { Pattern, fade, type Point, type Binding } from '../child/pattern';
 import { oval, skin, torso } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
-export type Relative = 'grandma';
-export const relatives = { grandma: { label: 'Grandma', scale: 0.93, moves: { fold: 3.5, cheek: 3.5 } } };
+export type Relative = 'grandma' | 'dad';
+export const relatives = {
+  dad: { label: 'Dad', scale: 1.084, moves: { neck: 3.5 } },
+  grandma: { label: 'Grandma', scale: 0.93, moves: { fold: 3.5, cheek: 3.5 } },
+};
 
 // Rounded rectangular rims with empty lenses. A single warm glint runs
 // just inside each upper corner, clear of the pupils even in profile.
-export function spectacles(g: Pattern, frame: number) {
+export function spectacles(g: Pattern, frame: number, shape = 0.79) {
   g.part = 'frames';
-  const signed = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), 0.79);
+  const signed = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), shape);
   for (const side of [-1, 1]) {
     const rim = (t: number): Point => {
       const x = side * (54 + 46 * signed(Math.cos(t)));
@@ -215,115 +219,126 @@ function bob(g: Pattern) {
 
 export function relativeOutfit(who: Relative, close: boolean) {
   const g = new Pattern(close);
-  bob(g);
-  g.part = 'neck';
-  g.loft(
-    'neck',
-    skin,
-    [
-      [1394, 51, 53],
-      [1303, 61, 58],
-      [1240, 91, 76],
-    ],
-    14,
-  );
-  const pants = 0x352f30,
-    coat = 0x862f34,
-    trim = 0x372628;
-  g.part = 'jacket';
-  g.outline = true;
-  g.loft(
-    torso,
-    coat,
-    [
-      [1310, 66, 65],
-      [1284, 98, 75],
-      [1247, 167, 101],
-      [1150, 181, 123, 0, 7],
-      [1050, 171, 125, 0, 8],
-      [915, 174, 133],
-      [795, 183, 128],
-      [775, 181, 125],
-    ],
-    22,
-  );
-  g.loft(
-    'chest',
-    0x72242b,
-    [
-      [1329, 63, 64],
-      [1306, 81, 77],
-      [1272, 104, 88],
-    ],
-    16,
-  );
-  g.outline = false;
-  g.stroke(
-    torso,
-    trim,
-    [
-      [0, 1326, 65],
-      [0, 1292, 83],
-      [0, 1247, 104],
-      [0, 1150, 134],
-      [0, 1050, 137],
-      [0, 915, 137],
-      [0, 795, 131],
-      [0, 775, 127],
-    ],
-    9,
-    10,
-    6,
-  );
-  for (const s of [-1, 1]) {
-    g.stroke(
-      'chest',
-      trim,
-      [
-        [s * 60, 1325, 26],
-        [s * 55, 1311, 61],
-        [s * 21, 1286, 82],
-        [0, 1261, 96],
-      ],
-      3.8,
-      6,
-      6,
-    );
-    const k = s > 0 ? 'L' : 'R';
-    const sleeve: Binding = ([, y]) => [`lowerArm${k}`, `upperArm${k}`, fade(y, 950, 1044)];
-    const leg: Binding = ([, y]) => [`shin${k}`, `thigh${k}`, fade(y, 391, 496)];
-    g.outline = true;
-    g.part = 'sleeve';
+  const granny = who === 'grandma';
+  if (!granny) hoodie(g);
+  else {
+    bob(g);
+    g.part = 'neck';
     g.loft(
-      sleeve,
-      coat,
+      'neck',
+      skin,
       [
-        [1270, 12, 25, s * 125],
-        [1242, 54, 58, s * 151],
-        [1180, 59, 64, s * 167],
-        [1030, 57, 62, s * 180],
-        [966, 63, 65, s * 184],
-        [818, 53, 57, s * 191],
-        [792, 48, 48, s * 190],
+        [1394, 51, 53],
+        [1303, 61, 58],
+        [1240, 91, 76],
       ],
       14,
     );
+    const coat = 0x862f34,
+      trim = 0x372628;
+    g.part = 'jacket';
+    g.outline = true;
     g.loft(
-      `lowerArm${k}`,
-      0x69212b,
+      torso,
+      coat,
       [
-        [818, 54, 59, s * 191],
-        [780, 49, 52, s * 190],
+        [1310, 66, 65],
+        [1284, 98, 75],
+        [1247, 167, 101],
+        [1150, 181, 123, 0, 7],
+        [1050, 171, 125, 0, 8],
+        [915, 174, 133],
+        [795, 183, 128],
+        [775, 181, 125],
       ],
-      10,
+      22,
     );
+    g.loft(
+      'chest',
+      0x72242b,
+      [
+        [1329, 63, 64],
+        [1306, 81, 77],
+        [1272, 104, 88],
+      ],
+      16,
+    );
+    g.outline = false;
+    g.stroke(
+      torso,
+      trim,
+      [
+        [0, 1326, 65],
+        [0, 1292, 83],
+        [0, 1247, 104],
+        [0, 1150, 134],
+        [0, 1050, 137],
+        [0, 915, 137],
+        [0, 795, 131],
+        [0, 775, 127],
+      ],
+      9,
+      10,
+      6,
+    );
+    for (const s of [-1, 1]) {
+      g.stroke(
+        'chest',
+        trim,
+        [
+          [s * 60, 1325, 26],
+          [s * 55, 1311, 61],
+          [s * 21, 1286, 82],
+          [0, 1261, 96],
+        ],
+        3.8,
+        6,
+        6,
+      );
+      const k = s > 0 ? 'L' : 'R';
+      const sleeve: Binding = ([, y]) => [`lowerArm${k}`, `upperArm${k}`, fade(y, 950, 1044)];
+      g.outline = true;
+      g.part = 'sleeve';
+      g.loft(
+        sleeve,
+        coat,
+        [
+          [1270, 12, 25, s * 125],
+          [1242, 54, 58, s * 151],
+          [1180, 59, 64, s * 167],
+          [1030, 57, 62, s * 180],
+          [966, 63, 65, s * 184],
+          [818, 53, 57, s * 191],
+          [792, 48, 48, s * 190],
+        ],
+        14,
+      );
+      g.loft(
+        `lowerArm${k}`,
+        0x69212b,
+        [
+          [818, 54, 59, s * 191],
+          [780, 49, 52, s * 190],
+        ],
+        10,
+      );
+    }
+    g.part = 'watch';
+    oval(g, 'lowerArmL', 0x332425, [191, 807, 0], [59, 24, 62]);
+    oval(g, 'lowerArmL', 0xeac999, [238, 810, 19], [12, 22, 21], 10, 6);
+  }
+  const pants = granny ? 0x352f30 : 0x394766;
+  for (const s of [-1, 1]) {
+    const k = s > 0 ? 'L' : 'R';
+    const leg: Binding = ([, y]) => [`shin${k}`, `thigh${k}`, fade(y, 391, 496)];
+    g.outline = true;
     g.part = 'trousers';
     g.loft(
       leg,
       pants,
       [
-        [837, 82, 92, s * 82],
-        [745, 89, 112, s * 83],
+        [837, granny ? 82 : 66, granny ? 92 : 68, s * (granny ? 82 : 78)],
+        [granny ? 745 : 727, granny ? 89 : 83, granny ? 112 : 91, s * 83],
         [590, 79, 91, s * 84],
         [446, 75, 82, s * 87],
         [375, 76, 81, s * 88],
@@ -337,7 +352,7 @@ export function relativeOutfit(who: Relative, close: boolean) {
       leg,
       0x221e21,
       [
-        [s * 90, 756, 111],
+        [s * 90, granny ? 756 : 718, granny ? 111 : 94],
         [s * 89, 592, 93],
         [s * 91, 443, 83],
         [s * 93, 160, 73],
@@ -348,7 +363,7 @@ export function relativeOutfit(who: Relative, close: boolean) {
     );
     g.loft(
       `shin${k}`,
-      skin,
+      granny ? skin : pants,
       [
         [161, 41, 44, s * 93],
         [70, 44, 52, s * 93],
@@ -358,9 +373,9 @@ export function relativeOutfit(who: Relative, close: boolean) {
     g.outline = true;
     g.loft(
       `foot${k}`,
-      0x272128,
+      granny ? 0x272128 : 0x72432c,
       [
-        [84, 49, 69, s * 93],
+        [granny ? 84 : 143, 49, 69, s * 93],
         [69, 55, 103, s * 93, 33],
         [39, 61, 116, s * 93, 44],
         [9, 57, 115, s * 93, 45],
@@ -369,10 +384,31 @@ export function relativeOutfit(who: Relative, close: boolean) {
       ],
       14,
     );
+    if (!granny) {
+      g.loft(
+        `foot${k}`,
+        0x361f1c,
+        [
+          [24, 62, 118, s * 93, 44],
+          [3, 61, 118, s * 93, 44],
+        ],
+        14,
+      );
+      for (const y of [69, 82, 95])
+        g.stroke(
+          `foot${k}`,
+          0x45291d,
+          [
+            [s * 93 - 35, y, 133 - (y - 69) * 1.32],
+            [s * 93, y + 4, 142 - (y - 69) * 1.32],
+            [s * 93 + 35, y, 133 - (y - 69) * 1.32],
+          ],
+          3,
+          3,
+          4,
+        );
+    }
   }
-  g.part = 'watch';
-  oval(g, 'lowerArmL', 0x332425, [191, 807, 0], [59, 24, 62]);
-  oval(g, 'lowerArmL', 0xeac999, [238, 810, 19], [12, 22, 21], 10, 6);
   const start = g.points.length;
   g.part = 'hand';
   hands(g, false);
@@ -386,6 +422,28 @@ export function relativeOutfit(who: Relative, close: boolean) {
 export function perform(actor: ChildRig, group: T.Group, move: string, t: number, target?: T.Vector3) {
   const b = actor.bones,
     pulse = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 3.5);
+  if (move === 'neck') {
+    b.head.rotation.set(0.13 * pulse, -0.16 * pulse, -0.15 * pulse);
+    group.updateMatrixWorld(true);
+    const wrist = new T.Vector3(-0.096, 1.302 + 0.013 * Math.sin(t * 11), 0.09).applyMatrix4(group.matrixWorld);
+    wrist.lerp(b.handR.getWorldPosition(new T.Vector3()), 1 - T.MathUtils.smoothstep(pulse, 0, 0.57));
+    solveTwoBone(
+      b.upperArmR,
+      b.lowerArmR,
+      b.handR,
+      wrist,
+      new T.Vector3(-0.77, -1, 0.24).transformDirection(group.matrixWorld),
+    );
+    const hand = new T.Quaternion().setFromEuler(new T.Euler(2.1, -0.06, 0.41));
+    setWorldQuat(
+      b.handR,
+      b.handR
+        .getWorldQuaternion(new T.Quaternion())
+        .slerp(hand.premultiply(group.getWorldQuaternion(new T.Quaternion())), pulse),
+    );
+    group.updateMatrixWorld(true);
+    return;
+  }
   const reach = move === 'cheek';
   if (reach) {
     b.chest.rotation.y = -0.44 * pulse;

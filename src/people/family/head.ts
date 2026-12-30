@@ -49,7 +49,9 @@ function skinAt(x: number, y: number, z = 0): Point {
   const [_, r, d, c] = a.map((v, j) => v + (b[j] - v) * t);
   return [x, y, surface(x, y, r, d, c) + z];
 }
-export function portrait(close: boolean, elder = false) {
+export function portrait(close: boolean, who: 'mom' | import('./relatives').Relative = 'mom') {
+  const elder = who === 'grandma',
+    man = who === 'dad';
   const g = new Pattern(close);
   g.part = 'skull';
   g.ink = 'skull';
@@ -90,8 +92,8 @@ export function portrait(close: boolean, elder = false) {
       0.4,
       3,
     );
-    oval(g, 'head', 0xffbb45, [109 * side, 1405, 42], [9, 9, 7], 9);
-    oval(g, 'head', cream, [105 * side, 1409, 47], [3, 3, 2], 5, 3);
+    if (!man) oval(g, 'head', 0xffbb45, [109 * side, 1405, 42], [9, 9, 7], 9);
+    if (!man) oval(g, 'head', cream, [105 * side, 1409, 47], [3, 3, 2], 5, 3);
     g.part = 'eye' + name;
     const lens = (x: number, v: number, z: number) => {
       const arch = Math.max(0, 1 - x * x);
@@ -116,11 +118,15 @@ export function portrait(close: boolean, elder = false) {
     });
     const lid = Array.from({ length: 10 }, (_, i) => lens((2 * i) / 9 - 1, 1, 8));
     g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 2.65, 3.65);
-    if (close) g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
+    if (close && !man)
+      g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
     g.surface(n, 1, 'brows', elder ? 0x86716a : 0x392219, (u, v) =>
       skinAt(
         side * (24 + 60 * u),
-        1525 + Math.sin(u * 3.24) * 9 - 4 * u + (v - 0.5) * (15 - 8 * u) * Math.sin(u * Math.PI) ** 0.31,
+        1525 +
+          Math.sin(u * 3.24) * 9 -
+          4 * u +
+          (v - 0.5) * ((man ? 19 : 15) - 8 * u) * Math.sin(u * Math.PI) ** 0.31,
         4,
       ),
     );
@@ -219,6 +225,7 @@ export function portrait(close: boolean, elder = false) {
   );
   g.stroke('head', 0xde8d60, [skinAt(-10, 1428, 4), skinAt(0, 1426, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
   g.stroke('mouth', 0xce7550, [skinAt(-15, 1391, 3), skinAt(0, 1389, 4), skinAt(15, 1391, 3)], 0.98, 0.24, 3);
+  if (man) spectacles(g, 0x221b1d, 0.48);
   if (elder) spectacles(g, 0x482721);
   const geo = g.geometry();
   const { color, position: p } = geo.attributes;
@@ -231,6 +238,18 @@ export function portrait(close: boolean, elder = false) {
     const bridge = bell((x - 0.013) / 0.009) * bell((y - 1.44) / 0.021);
     const shade = 0.105 * blush + 0.13 * bridge + 0.11 * bell((y - 1.427) / 0.006) * bell(x / 0.016);
     color.setXYZ(i, color.getX(i), color.getY(i) * (1 - shade), color.getZ(i) * (1 - shade * 0.72));
+  }
+  if (man) {
+    geo.userData.shortHair = true;
+    for (let i = 0; i < p.count; i++) {
+      const name = geo.userData.parts[i];
+      if (name === 'frames') p.setY(i, p.getY(i) + 0.009);
+      if (name === 'skull' || name === 'mouth' || name === 'nose') {
+        const jaw = 1 - fade(p.getY(i), 1.349, 1.454);
+        p.setY(i, p.getY(i) - 0.017 * jaw);
+        p.setX(i, p.getX(i) * (1 + 0.105 * jaw));
+      }
+    }
   }
   if (elder) {
     for (let i = 0; i < p.count; i++) {

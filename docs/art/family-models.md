@@ -53,3 +53,16 @@ ROADMAP_SHOTS=/tmp/grandma-play node scripts/mo-family.mjs "$ENGINE" --person=gr
 ```
 
 Inspect `fold.jpg` and `cheek.jpg`. Call `createFamily('grandma', false)` for the play mesh. The `moves` property lists each loop in seconds. Both personal gestures start and end with folded hands. The fourth argument of `pose('cheek', seconds, seatTop, target)` accepts a world-space wrist target just outside the cheek. The reach peaks at 1.75 seconds. Adjust the approach to keep the cheek within arm's reach. The test checks the wrist on a target in reach. The two borrowed views and the rear view follow the same comparison convention as Mom.
+
+## Dad
+
+Use `createFamily('dad', close)` or open `/src/people/family.html?person=dad&pairs`. The spiky tufts, square open frames, taupe pullover, denim and laced shoes follow the second row of the approved sheet. The small drawing is tilted and turned slightly. The large portrait supplies the second and raised views. Use **Turn** for the unposed silhouette. The profile is reflected for the reverse view.
+
+Use `pose('neck', seconds)` for the neck rub. The wrist moves up the right side, rubs twice and releases over the 3.5 s loop. Call `motion.step(1 / 60)` after posing for the two spring-driven drawstrings. Their pivots reuse the spare long-hair joints. After a seek call `motion.reset()`.
+
+```sh
+ROADMAP_SHOTS=/tmp/dad node scripts/mo-family.mjs "$ENGINE" --person=dad
+ROADMAP_SHOTS=/tmp/dad-play node scripts/mo-family.mjs "$ENGINE" --person=dad --phone --webgl
+```
+
+See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 23,396 triangles close up and 11,028 in play including ink.
