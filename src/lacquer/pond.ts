@@ -51,7 +51,7 @@ export interface LacquerEnv {
   setPondVisible(visible: boolean): void;
   setRoomSize(halfW: number, halfH: number): void;
   setProps(props: readonly LacquerPieceSpec[], pondVisible: boolean): void;
-  update(time: number, camX: number, camera?: T.Camera): void;
+  update(time: number, camX: number, camera?: T.Camera, light?: number, drum?: number): void;
   dispose(): void;
 }
 
@@ -315,6 +315,8 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
   const otherFloorTex = createOtherRoomFloorTexture();
 
   const uTime: N = uniform(0);
+  const lamp: N = uniform(0);
+  const ring: N = uniform(0);
   const uCamX: N = uniform(0);
   const arrival = createLacquerArrival(1.0, Math.hypot(initialHalfW, initialHalfH) + 2.5);
 
@@ -381,8 +383,8 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     const phase = i * 0.42;
     const ld: N = wp.xz.sub(vec2(lx, lz)).length();
     const lGlow: N = smoothstep(1.85, 0.0, ld).mul(0.12);
-    const r1: N = smoothstep(0.042, 0.0, abs(ld.sub(0.54).sub(sin(uTime.mul(0.75).add(phase)).mul(0.04)))).mul(0.10);
-    const r2: N = smoothstep(0.036, 0.0, abs(ld.sub(0.98).sub(cos(uTime.mul(0.62).add(phase)).mul(0.05)))).mul(0.06);
+    const r1: N = smoothstep(0.042, 0.0, abs(ld.sub(0.54).add(ring.mul(0.24)).sub(sin(uTime.mul(0.75).add(phase)).mul(0.04)))).mul(0.10);
+    const r2: N = smoothstep(0.036, 0.0, abs(ld.sub(0.98).add(ring.mul(0.36)).sub(cos(uTime.mul(0.62).add(phase)).mul(0.05)))).mul(0.06);
     fireGlow = fireGlow.add(lGlow).add(r1).add(r2);
   }
 
@@ -401,7 +403,7 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     jade
       .add(color(0xd8b058).mul(goldDust))
       .add(moonStrokes)
-      .add(color(0xe3b454).mul(fireGlow))
+      .add(color(0xe3b454).mul(fireGlow).mul(lamp.mul(0.85).add(1)))
       .add(color(0xe89a46).mul(pavWarmLight)),
     color(0x4f5a50),
     mistAmt,
@@ -1015,7 +1017,9 @@ export function buildLacquerPond(initialHalfW = 22, initialHalfH = 14): LacquerE
     },
     setRoomSize,
     setProps,
-    update(time: number, camX: number, camera?: T.Camera) {
+    update(time: number, camX: number, camera?: T.Camera, light = 0, drum = 0) {
+      lamp.value = light;
+      ring.value = drum;
       uTime.value = time;
       uCamX.value = camX;
       if (camera) moon.lookAt(camera.position);

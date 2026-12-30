@@ -310,6 +310,7 @@ export interface MoState {
   // Song beat & weapon chorus (Job 209)
   songTime: number;
   beatIndex: number;
+  songBeat: number;
   beatPulse: number;
   lightPulse: number;
   drumPulse: number;

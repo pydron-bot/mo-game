@@ -1063,7 +1063,9 @@ export class MoRenderer {
     if (this.lacquer) {
       this.lacquer.setPondVisible(isPondRoom);
       this.lacquer.setReveal(this.revealTime / 1.25);
-      this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera);
+      const amplitude = this.calmMode ? 0.22 : 1;
+      this.lacquer.update(this.elapsedSec, this.camera.position.x, this.camera,
+        state.lightPulse * amplitude, state.drumPulse * amplitude);
     }
     // Expanding soft ripple rings around Ella's feet on the pond water (1 InstancedMesh draw!).
     let ripCount = 0;
@@ -1142,7 +1144,11 @@ export class MoRenderer {
           moveFrac = this.idlePhase;
         }
         this.ellaDream.group.scale.setScalar(ELLA_SCALE);
-        this.ellaDream.applyMove(moveName, moveFrac, dt, this.elapsedSec * 2);
+        this.ellaDream.applyMove(moveName, moveFrac, dt, state.songBeat);
+        // A small nod on authored accents without sliding the planted feet.
+        if (moveName === 'ready') {
+          this.ellaDream.actor.bones.head.rotation.x += state.motionPulse * (this.calmMode ? 0.012 : 0.057);
+        }
         // Apply the same gentle `lookUp` in Levels 1-5 when Ella faces the elevated camera.
         if (moveName !== 'beaten') {
           this.ellaDream.lookUp(THREE.MathUtils.clamp(state.facingZ * 1.4 - 0.35, 0, 1));
@@ -1569,7 +1575,7 @@ export class MoRenderer {
       if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
         this.street.gust(state.px, state.pz, state.chorusTimer > 0 ? 4.5 : 2.2);
       }
-      this.street.sync(dt, state.traps ?? [], this.calmMode);
+      this.street.sync(dt, state.traps ?? [], this.calmMode, state.lightPulse);
     } else if (isClassroom) {
       if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1c2f4c);
       this.rimLight.color.setHex(0xc8e4ff);

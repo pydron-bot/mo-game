@@ -432,6 +432,7 @@ function vibrate(ms: number) {
 // ---- Mode Switching (Title / Story / Memory / Playing / Paused) ----
 function setShellMode(mode: ShellMode) {
   shellMode = mode;
+  if (mode !== 'playing') audio.rest();
   document.body.classList.toggle('shell-open', mode !== 'playing');
   document.body.classList.toggle('in-house', mode === 'house');
   titleScreen.classList.toggle('show', mode === 'title');
@@ -1069,7 +1070,7 @@ setShellMode(shellMode);
 let acc = 0;
 let lastNow = performance.now();
 let frames = 0;
-let lastBeatIdx = -1;
+
 const emaMs = { v: 16.6 };
 
 function frame(now: number) {
@@ -1181,15 +1182,9 @@ function frame(now: number) {
       sim.step(inp, MO_DT);
       tutorial.observe(sim.state, MO_DT);
       const s = sim.state;
-      audio.setInstrumentsActive(!s.fingersOnly);
-      audio.setNotice(s.noticeActive);
-      if (s.phase === 'playing' && !s.roomCleared && s.beatIndex !== lastBeatIdx) {
-        lastBeatIdx = s.beatIndex;
-        audio.tapBeat(s.fingersOnly, s.beatIndex % 4);
-      }
       for (const ev of s.events) {
         const isPond = s.currentRoom === 'water_puppet_stage' || s.currentRoom === 'mirror_stage';
-        if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
+        if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy, sim.song); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
         else if (ev.kind === 'enemy_kill') { audio.kill(); renderer.spawnBurst(ev.x, ev.z, 16, true, 'default'); vibrate(20); }
         else if (ev.kind === 'player_hit') { audio.playerHit(); renderer.spawnBurst(ev.x, ev.z, 8, true, 'default'); vibrate(35); }
         else if (ev.kind === 'dash') audio.dash();
@@ -1203,6 +1198,8 @@ function frame(now: number) {
       }
       acc -= MO_DT;
     }
+    if (sim.state.phase === 'playing' && !sim.state.roomCleared) audio.follow(sim.song, sim.state.noticeActive);
+    else audio.rest();
   } else {
     // Title / Pause: still poll gamepad Start edge so controller can unpause cleanly.
     const gp = sampleGamepad();

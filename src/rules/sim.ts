@@ -135,6 +135,7 @@ export class MoSim {
 
       songTime: 0,
       beatIndex: 0,
+      songBeat: 0,
       beatPulse: 1,
       lightPulse: 0, drumPulse: 0, motionPulse: 0,
       fingersOnly: true,
@@ -254,6 +255,7 @@ export class MoSim {
     s.roomClearTime = 0;
     s.songTime = 0;
     s.beatIndex = 0;
+    s.songBeat = 0;
     s.beatPulse = 1;
     s.fingersOnly = true;
     s.onBeat = true;
@@ -639,6 +641,7 @@ export class MoSim {
     s.songTime += worldDt;
     const clock = this.song.tick(s.songTime, dt > 0 ? worldDt / dt : 0);
     s.beatIndex = clock.index;
+    s.songBeat = clock.beat;
     s.beatPulse = clock.pulse;
     s.fingersOnly = clock.index < MO_INTRO_TAP_BEATS;
     s.onBeat = clock.nearest <= MO_ON_BEAT_WINDOW_SEC;
