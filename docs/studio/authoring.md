@@ -5,11 +5,19 @@ Use Node 22 or newer. In the neighbouring Fresnel checkout use the engine revisi
 ```sh
 (cd ../fresnel-engine && npm ci)
 npm run engine -- ../fresnel-engine
-npm install
+npm ci
 node scripts/mo-desk.mjs ../fresnel-engine
 ```
 
 Open the local URL the script prints. Keep using the same address and port to see the same IndexedDB projects. The server binds to loopback. The document page at `/src/studio/index.html` also runs with the game's normal Vite server. Use the authoring server above to include the source designers and motion graph validator. They stay out of the production game bundle.
+
+## Open the current game
+
+The first visit creates a versioned copy of the bundled Mơ data and opens its entry level, Moon Pond. Later visits resume your saved project. After updating the game, choose **New from game** to save any valid pending edit and open a separate copy of the updated defaults. Switch back with **Project**. A failed validation keeps you in the current document. Use **Open** for a Studio ZIP.
+
+Mơ 0.9 includes nine room definitions, 25 room pieces, four enemies, two weapons, 14 gifts, one vocabulary and dialogue collection and four opening beats. The demo uses a subset of those rooms. The room pieces are gameplay elements such as Timber Jetty and road obstacles.
+
+**Play here** rehearses a single document. The simulation still assembles a whole room with its built-in layout rules. To check changed obstacles and pickups, play the individual piece. Empty wave lists use the game's own encounters. The Chapel and Laughing Pavilion enter their choice states and the rehearsal has no campaign choice screens. Scene rehearsal covers text and rhythm. Editing a furnished house, directing a family performance, changing the campaign order and publishing project edits back into the game are outside this page.
 
 ## Try an edit
 
@@ -30,6 +38,7 @@ Open the local URL the script prints. Keep using the same address and port to se
 npm run typecheck
 npm test -- tests/moStudio*.test.ts tests/moSchema.test.ts
 node scripts/mo-studio.mjs ../fresnel-engine --webgl
+node scripts/mo-studio.mjs ../fresnel-engine
 node scripts/mo-designers.mjs ../fresnel-engine --webgl
 node scripts/mo-designers.mjs ../fresnel-engine
 ```

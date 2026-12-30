@@ -4,6 +4,7 @@ import {
   MemoryProjectBackend,
   IndexedProjectBackend,
   ProjectStore,
+  projectRef,
   type GameProject,
 } from 'fresnel-engine/experimental';
 import { choices, collection } from './collections';
@@ -277,7 +278,9 @@ async function open(p: GameProject) {
   picker.value = p.manifest.id;
   localStorage.setItem(last, p.manifest.id);
   const prev = sessionStorage.getItem(last + '/' + p.manifest.id);
-  await display(entries().find(([id]) => id === prev)?.[0] ?? entries()[0][0]);
+  const documents = entries();
+  const entry = documents.find(([key, d]) => projectRef(d.kind, key) === p.manifest.entry);
+  await display(documents.find(([key]) => key === prev)?.[0] ?? entry?.[0] ?? documents[0][0]);
   $<HTMLButtonElement>('#play').disabled = false;
 }
 $('#opening').onclick = () =>
@@ -366,6 +369,19 @@ file.onchange = () =>
     await open(await importGame(store, input));
   });
 
+// Prepare the complete bundle in memory so a validation failure cannot leave
+// a half-created project in IndexedDB. Existing copies keep their own edits.
+async function newGame() {
+  const p = await new ProjectStore(new MemoryProjectBackend(), { kinds: moKinds }).create('Mơ ' + __MO_VERSION__);
+  await putGame(p);
+  await open(await store.add(p.contents()));
+}
+$('#new-game').onclick = () =>
+  run(async () => {
+    await save();
+    await newGame();
+  });
+
 void run(async () => {
   const saved = localStorage.getItem(last);
   const projects = (await store.list()).filter((p) => p.deleted === undefined && !p.problem);
@@ -374,7 +390,5 @@ void run(async () => {
     await open((await store.open(key)).project);
     return;
   }
-  const p = await new ProjectStore(new MemoryProjectBackend(), { kinds: moKinds }).create('Mơ');
-  await putGame(p);
-  await open(await store.add(p.contents()));
+  await newGame();
 });

@@ -3,6 +3,7 @@ import { createServer } from 'vite';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pkg from '../package.json' with { type: 'json' };
 
 export function designerServer(checkout, port = 5173) {
   if (!checkout) throw Error('Run node scripts/mo-desk.mjs <Fresnel engine checkout>');
@@ -11,7 +12,7 @@ export function designerServer(checkout, port = 5173) {
   const editor = realpathSync(resolve(engine, 'tools/editor'));
   return createServer({
     configFile: false,
-    define: { 'import.meta.env.MO_DESIGNERS': 'true' },
+    define: { 'import.meta.env.MO_DESIGNERS': 'true', __MO_VERSION__: JSON.stringify(pkg.version) },
     resolve: {
       alias: { '@desk': studio, '@editor': editor, './studio-kinds': resolve('src/studio/addons.js') },
       dedupe: ['three', 'fresnel-engine'],

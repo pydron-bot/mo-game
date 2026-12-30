@@ -38,6 +38,7 @@ try {
   await page.waitForFunction(() => document.querySelector('h1')?.textContent || document.querySelector('.error'));
   console.log(await page.locator('[role=status]').textContent());
   await shot('desk');
+  assert.equal(await page.locator('h1').textContent(), 'Moon Pond');
   assert.equal(await page.locator('#kind option').count(), 7);
   const waves = page
     .locator('summary')
@@ -102,6 +103,20 @@ try {
   await project.selectOption(copy);
   await page.waitForFunction(() => !document.querySelector('main').inert);
   assert.equal(await hp.inputValue(), '98');
+  // Open this checkout's game without overwriting the selected project.
+  await hp.fill('99');
+  await page.tap('#new-game');
+  await page.waitForFunction(
+    () => document.querySelector('#project').options.length === 3 && !document.querySelector('main').inert,
+  );
+  assert.equal(await page.locator('h1').textContent(), 'Moon Pond');
+  assert.equal(await page.locator('#doc option').count(), 9);
+  await select('mo-enemy');
+  assert.equal(await hp.inputValue(), original);
+  await project.selectOption(copy);
+  await page.waitForFunction(() => !document.querySelector('main').inert);
+  assert.equal(await hp.inputValue(), '99');
+  console.log('Current game and saved edits are independent');
   await select('mo-words');
   await page.locator('summary').filter({ hasText: /Lines/ }).first().click();
   await page.locator('details[open] details summary').first().click();

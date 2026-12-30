@@ -1,6 +1,33 @@
 import { it, expect } from 'vitest';
 import { createDefaultMoBundle, MO_DOC_KINDS as kinds } from '../src/schema';
 import { previewGame } from '../src/studio/preview';
+import { MemoryProjectBackend, ProjectStore } from 'fresnel-engine/experimental';
+import { EMPTY_INPUT } from '../src/rules/types';
+import { MO_DT } from '../src/rules/sim';
+import { ROOM_DEFS } from '../src/rules/rooms';
+import { archive, gameData, importGame, moKinds, putGame } from '../src/studio/project';
+
+it('rehearses every shipped room and piece from the reopened game archive', async () => {
+  const store = new ProjectStore(new MemoryProjectBackend(), { kinds: moKinds });
+  const project = await store.create('Mơ');
+  await putGame(project);
+  const data = await gameData(await importGame(store, (await archive(project)).blob));
+  expect(data.levels.map((l) => l.id).sort()).toEqual(Object.keys(ROOM_DEFS).sort());
+  for (const level of data.levels) {
+    const sim = previewGame(data, kinds.level, level.id);
+    expect(sim.state.currentRoom).toBe(level.id);
+    expect([sim.state.px, sim.state.pz]).toEqual([level.startX, level.startZ]);
+    for (let i = 0; i < 60; i++) sim.step(EMPTY_INPUT, MO_DT);
+    expect(Number.isFinite(sim.state.px + sim.state.pz)).toBe(true);
+    expect(sim.state.currentRoom).toBe(level.id);
+  }
+  for (const piece of data.pieces) {
+    const sim = previewGame(data, kinds.piece, piece.id);
+    expect(sim.state.pieceIds).toEqual([piece.id]);
+    expect(sim.state.obstacles).toEqual(piece.obstacles);
+    expect(sim.state.props).toEqual(piece.props);
+  }
+});
 
 it('tests the edited gift independently of the simulation defaults', () => {
   const data = createDefaultMoBundle();

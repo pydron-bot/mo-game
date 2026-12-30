@@ -156,7 +156,17 @@ summary {
 details > .grid {
   padding: 0 0.9rem 1rem;
 }
-aside label + label {
+#project-row {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#project-row label {
+  flex: 1 1 9rem;
+}
+aside label + label,
+#project-row + label {
   margin-top: 0.8rem;
 }
 #library {
@@ -214,7 +224,8 @@ aside label + label {
   #library {
     display: none;
   }
-  aside label + label {
+  aside label + label,
+  #project-row + label {
     margin: 0;
   }
   .toolbar {
