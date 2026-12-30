@@ -1483,4 +1483,30 @@ requestAnimationFrame(frame);
       });
     }
   },
+  stageFight: (opts: {
+    telegraphFrac?: number;
+    dash?: boolean;
+    hitFlash?: boolean;
+    chorus?: boolean;
+    attack?: boolean;
+    scooterJump?: number;
+  }) => {
+    const s = sim.state;
+    if (opts.dash) { s.dashTimer = sim.tuning.dashDuration; s.pvx = 8; s.pvz = 0; }
+    if (opts.attack) { s.attackTimer = sim.tuning.staffSwingDuration; s.comboStep = 2; }
+    if (opts.chorus) { s.chorusTimer = sim.tuning.chorusDurationSec; s.chorusWeapon = 'hat'; s.beatPulse = 0.95; }
+    if (opts.scooterJump !== undefined && s.scooter) { s.scooter.active = true; s.scooter.jumpY = opts.scooterJump; }
+    if (opts.telegraphFrac !== undefined || opts.hitFlash) {
+      const e = s.enemies[0];
+      if (e) {
+        if (opts.hitFlash) e.hitFlash = 0.22;
+        if (opts.telegraphFrac !== undefined) {
+          e.state = 'windup';
+          e.telegraph = { kind: 'circle', x: e.x, z: e.z, dirX: 0, dirZ: 1, radius: 2.2, length: 2.2, arcRad: Math.PI * 2, sourceId: e.id, elapsed: opts.telegraphFrac * 0.9, duration: 0.9, heavy: true };
+        }
+      }
+    }
+    renderer.sync(s, sim.tuning, 0.016);
+  },
+  burstAtPlayer: (heavy = true) => renderer.spawnBurst(sim.state.px, sim.state.pz, heavy ? 16 : 8, heavy, heavy ? 'beat' : 'default'),
 };

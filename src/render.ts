@@ -217,6 +217,15 @@ export class MoRenderer {
   private tmpV = new THREE.Vector3();
   private shakeX = 0;
   private shakeZ = 0;
+  // Job 242: joyful motion feel state (0 extra materials/draws)
+  private playerSquashY = 1;
+  private playerSquashVel = 0;
+  private prevDashing = false;
+  private prevScooterAir = false;
+  private prevAttackActive = false;
+  private chorusPetalTimer = 0;
+  private enemyPrevArc = new Map<number, number>();
+  private enemyLandingSquash = new Map<number, number>();
 
   // Lightweight pre-allocated DOM gold screen-edge markers for off-screen enemies
   private edgeLayer: HTMLDivElement | null = null;
@@ -1155,7 +1164,7 @@ export class MoRenderer {
     const shakeMul = this.calmMode || this.shakeMode === 'none' ? 0.0 : this.shakeMode === 'less' ? 0.35 : 1.0;
     this.shakeX += (state.shakeX * shakeMul - this.shakeX) * Math.min(1, 24 * dt);
     this.shakeZ += (state.shakeZ * shakeMul - this.shakeZ) * Math.min(1, 24 * dt);
-    const chorusZoom = state.chorusTimer > 0 && shakeMul > 0 ? 0.88 : 1.0;
+    const chorusZoom = state.chorusTimer > 0 && shakeMul > 0 ? 0.82 : 1.0;
     if (this.titleMode) {
       // Gentle living moonlit pond vista behind the creeping lacquer "Mơ" title.
       const driftX = Math.sin(this.elapsedSec * 0.16) * 2.2;
@@ -1218,6 +1227,38 @@ export class MoRenderer {
     this.rippleIM.visible = ripCount > 0;
     if (ripCount > 0) this.rippleIM.instanceMatrix.needsUpdate = true;
 
+    // Job 242: damped spring squash & stretch on dash launch, dash/scooter landing & swings (0 steady tilt!).
+    const isDashing = state.dashTimer > 0;
+    const scooterAir = isRiver && Boolean(state.scooter?.active && state.scooter.jumpY > 0.04);
+    const attackNow = state.attackTimer > 0;
+    if (isDashing && !this.prevDashing) {
+      this.playerSquashY = 1.16;
+      this.playerSquashVel = -0.4;
+      this.spawnBurst(state.px, state.pz, 6, false, 'water');
+    } else if (!isDashing && this.prevDashing) {
+      this.playerSquashY = 0.84;
+      this.playerSquashVel = 0.8;
+      this.spawnBurst(state.px, state.pz, 4, false, 'default');
+    }
+    if (!scooterAir && this.prevScooterAir) {
+      this.playerSquashY = 0.78;
+      this.playerSquashVel = 1.4;
+      this.spawnBurst(state.px, state.pz, 8, false, 'beat');
+    }
+    if (attackNow && !this.prevAttackActive) {
+      this.playerSquashY = state.comboStep === 2 ? 1.18 : 1.09;
+      this.playerSquashVel = -0.6;
+    }
+    this.prevDashing = isDashing;
+    this.prevScooterAir = scooterAir;
+    this.prevAttackActive = attackNow;
+    const sqForce = (1 - this.playerSquashY) * 140 - this.playerSquashVel * 16;
+    this.playerSquashVel += sqForce * dt;
+    this.playerSquashY = THREE.MathUtils.clamp(this.playerSquashY + this.playerSquashVel * dt, 0.72, 1.24);
+    const sqXZ = this.calmMode ? 1.0 : 1 / Math.sqrt(Math.max(0.5, this.playerSquashY));
+    const sqY = this.calmMode ? 1.0 : this.playerSquashY;
+    this.playerGroup.scale.set(sqXZ, sqY, sqXZ);
+
     // Update player with fluid bone-level pose blending (`createPoseBlender`).
     const scJumpY = isRiver && state.scooter?.active ? state.scooter.jumpY : 0;
     const scLean = isRiver && state.scooter?.active ? state.scooter.lean : 0;
@@ -1225,7 +1266,6 @@ export class MoRenderer {
     this.playerGroup.rotation.set(0, Math.atan2(state.facingX, state.facingZ), 0);
     if (this.ellaDream) this.ellaDream.group.rotation.z = 0;
     const speed = Math.hypot(state.pvx, state.pvz);
-    const isDashing = state.dashTimer > 0;
     if (this.ellaDream) {
       this.ellaDream.setCamera(this.camera);
       if (isRiver && state.scooter?.active) {
@@ -1317,12 +1357,23 @@ export class MoRenderer {
       this.drawFill.material = state.weapon === 'hat' ? this.mats.nose : this.mats.ellaBlue;
     }
 
-    // Playable 4 s chorus whirlwind ring.
+    // Playable 4 s chorus whirlwind ring — joyful grand celebration with petal fountain & counter-rotating beat ring!
     this.chorusRing.visible = state.chorusTimer > 0 && !this.calmMode;
     if (this.chorusRing.visible) {
-      this.chorusRing.rotation.z = this.elapsedSec * 9.5;
+      this.chorusRing.rotation.z = this.elapsedSec * 10.5;
       this.chorusRing.material = state.chorusWeapon === 'hat' ? this.mats.nose : this.mats.ellaBlue;
-      this.chorusRing.scale.setScalar(0.9 + state.beatPulse * 0.25);
+      this.chorusRing.scale.setScalar(0.95 + state.beatPulse * 0.34);
+      this.beatRing.scale.setScalar(1.22 + Math.sin(this.elapsedSec * 9.0) * 0.22);
+      this.beatRing.material = this.mats.telegraphGold;
+      this.chorusPetalTimer -= dt;
+      if (this.chorusPetalTimer <= 0) {
+        this.chorusPetalTimer = 0.16;
+        this.spawnBurst(state.px, state.pz, 9, true, 'beat');
+      }
+      this.keyLight.intensity = (this.lacquerMode ? 1.92 : 1.35) * (1.16 + state.beatPulse * 0.12);
+    } else if (!this.houseMode) {
+      this.chorusPetalTimer = 0;
+      this.keyLight.intensity = this.lacquerMode ? 1.92 : 1.35;
     }
 
     // Thin gold *Để ý* sight lines to announced blows, swarm leader & weak spot (1 InstancedMesh draw!).
@@ -1492,33 +1543,57 @@ export class MoRenderer {
         const u = 1 - Math.min(1, e.arcTimer / e.arcDur);
         arcY = 4 * (e.arcHeight ?? 2.4) * u * (1 - u);
       }
+      const prevArc = this.enemyPrevArc.get(e.id) ?? 0;
+      if (prevArc > 0.25 && arcY <= 0.04) {
+        this.enemyLandingSquash.set(e.id, 1.0);
+        this.spawnBurst(e.x, e.z, 6, false, 'default');
+      }
+      this.enemyPrevArc.set(e.id, arcY);
+      const lSq = Math.max(0, (this.enemyLandingSquash.get(e.id) ?? 0) - dt * 4.5);
+      if (lSq > 0) this.enemyLandingSquash.set(e.id, lSq);
+      else this.enemyLandingSquash.delete(e.id);
+
       const eYaw = Math.atan2(e.facingX, e.facingZ);
       const windup = e.state === 'windup';
-      const flashScale = e.hitFlash > 0 ? 1.12 : 1.0;
+      const hitRecoil = e.hitFlash > 0;
+      const moveSpd = Math.hypot(e.vx, e.vz);
+      const walkBob = Math.min(1, moveSpd / 2.2);
+      const calmMul = this.calmMode ? 0.25 : 1.0;
+
+      // Volume-preserving squash/stretch: recoil squash on hit, anticipation coil on windup, spring on land!
+      const recoilY = hitRecoil ? 0.78 : windup ? 0.88 : 1 - lSq * 0.24;
+      const recoilXZ = 1 / Math.sqrt(Math.max(0.5, recoilY));
 
       if (e.kind === 'whisper' && this.whisperFlock && wCount < MAX_WHISPERS) {
-        const sc = 1.78 * flashScale;
-        this.tmpPos.set(e.x, 0.72 + arcY + Math.sin(this.elapsedSec * 4.2 + e.id) * 0.08, e.z);
-        this.tmpEuler.set(windup ? -0.24 : 0, eYaw, 0);
+        const baseSc = 1.78;
+        const jiggle = windup ? Math.sin(this.elapsedSec * 28 + e.id * 3) * 0.14 * calmMul : 0;
+        const bob = Math.sin(this.elapsedSec * (5.2 + walkBob * 3.0) + e.id) * 0.11;
+        const tilt = Math.sin(this.elapsedSec * 6.4 + e.id) * 0.12 * walkBob;
+        this.tmpPos.set(e.x, 0.72 + arcY + bob, e.z);
+        this.tmpEuler.set(windup ? -0.34 : 0.1 * walkBob, eYaw + jiggle, tilt);
         this.tmpQ.setFromEuler(this.tmpEuler);
-        this.tmpScale.setScalar(sc);
+        this.tmpScale.set(baseSc * recoilXZ, baseSc * recoilY, baseSc * recoilXZ);
         this.tmpMat4.compose(this.tmpPos, this.tmpQ, this.tmpScale);
         this.whisperFlock.mesh.setMatrixAt(wCount++, this.tmpMat4);
         aux.hpRoot.position.set(e.x, 1.38 + arcY, e.z);
       } else if (e.kind === 'roll_call' && rcCount < MAX_ROLL_CALLS) {
         const m = this.rollCallPool[rcCount++];
         m.visible = true;
-        m.position.set(e.x, arcY, e.z);
-        m.rotation.set(windup ? -0.18 : 0, eYaw, 0);
-        m.scale.setScalar(1.02 * flashScale);
+        const waddle = Math.sin(this.elapsedSec * 7.5 + e.id) * 0.13 * walkBob * calmMul;
+        const hop = Math.abs(Math.sin(this.elapsedSec * 7.5 + e.id)) * 0.08 * walkBob;
+        m.position.set(e.x, arcY + hop, e.z);
+        m.rotation.set(windup ? -0.26 : hitRecoil ? -0.18 : 0.04 * walkBob, eYaw, waddle);
+        m.scale.set(1.02 * recoilXZ, 1.02 * recoilY, 1.02 * recoilXZ);
         aux.hpRoot.position.set(e.x, 1.98 + arcY, e.z);
       } else if (e.kind === 'perfect_score' && psCount < MAX_SCORES) {
         const m = this.scorePool[psCount++];
         m.visible = true;
-        m.position.set(e.x, (windup ? 0.55 : 0) + arcY, e.z);
-        m.rotation.set(0, eYaw, 0);
-        m.scale.setScalar(1.22 * flashScale);
-        aux.hpRoot.position.set(e.x, 2.15 + arcY, e.z);
+        const stompHover = windup ? 0.68 + Math.sin(this.elapsedSec * 16 + e.id) * 0.08 * calmMul : Math.abs(Math.sin(this.elapsedSec * 4.2 + e.id)) * 0.14 * walkBob;
+        const rock = windup ? Math.sin(this.elapsedSec * 12 + e.id) * 0.12 * calmMul : Math.sin(this.elapsedSec * 4.2 + e.id) * 0.08 * walkBob;
+        m.position.set(e.x, stompHover + arcY, e.z);
+        m.rotation.set(windup ? -0.12 : 0, eYaw, rock);
+        m.scale.set(1.22 * recoilXZ, 1.22 * recoilY, 1.22 * recoilXZ);
+        aux.hpRoot.position.set(e.x, 2.15 + arcY + stompHover * 0.4, e.z);
       } else if (e.kind === 'mirror_girl') {
         hasMirror = true;
         this.mirrorGirl.group.visible = true;
@@ -1534,8 +1609,8 @@ export class MoRenderer {
           flakeAmount: hpLost,
           offerHand: e.state === 'offer_hand',
           windup,
-          hitFlash: e.hitFlash > 0,
-          moving: Math.hypot(e.vx, e.vz) > 0.25,
+          hitFlash: hitRecoil,
+          moving: moveSpd > 0.25,
           elapsed: this.elapsedSec,
           dt,
         });
@@ -1569,12 +1644,16 @@ export class MoRenderer {
         }
       }
 
-      // Telegraph floor indicator
+      // Telegraph floor indicator — pulsing gold edge snaps to bright cream flash in final 28% ("NOW dodge!")
       const tg = e.telegraph;
       if (!tg) {
         tgRig.group.visible = false;
       } else {
         const frac = Math.min(1, tg.elapsed / Math.max(0.05, tg.duration));
+        const imminent = frac > 0.72 && !this.calmMode;
+        const edgeMat = imminent ? this.mats.flash : this.mats.telegraphGold;
+        const rimPulse = 1 + (this.calmMode ? 0 : Math.sin(frac * Math.PI * (imminent ? 8 : 3)) * 0.06);
+        const easedFrac = 1 - (1 - frac) * (1 - frac);
         tgRig.group.visible = true;
         tgRig.group.position.set(tg.x, 0, tg.z);
         tgRig.group.rotation.y = Math.atan2(tg.dirX, tg.dirZ);
@@ -1582,24 +1661,27 @@ export class MoRenderer {
         tgRig.crossA.visible = tgRig.crossB.visible = tgRig.line.visible = tgRig.lineBorder.visible = false;
         if (tg.kind === 'circle') {
           tgRig.ring.visible = tgRig.fill.visible = true;
-          tgRig.ring.scale.setScalar(tg.radius);
-          tgRig.fill.scale.setScalar(tg.radius * (0.25 + 0.75 * frac));
+          tgRig.ring.material = edgeMat;
+          tgRig.ring.scale.setScalar(tg.radius * rimPulse);
+          tgRig.fill.scale.setScalar(tg.radius * (0.22 + 0.78 * easedFrac));
         } else if (tg.kind === 'arc') {
           tgRig.arcEdge.visible = tgRig.arcFill.visible = true;
-          tgRig.arcEdge.scale.setScalar(tg.radius);
-          tgRig.arcFill.scale.setScalar(tg.radius * (0.25 + 0.75 * frac));
+          tgRig.arcEdge.material = edgeMat;
+          tgRig.arcEdge.scale.setScalar(tg.radius * rimPulse);
+          tgRig.arcFill.scale.setScalar(tg.radius * (0.22 + 0.78 * easedFrac));
         } else if (tg.kind === 'grid') {
           tgRig.crossA.visible = tgRig.crossB.visible = true;
-          tgRig.crossA.scale.set(tg.length * 2, 1, 2.1 * (0.3 + 0.7 * frac));
-          tgRig.crossB.scale.set(2.1 * (0.3 + 0.7 * frac), 1, tg.length * 2);
+          tgRig.crossB.material = edgeMat;
+          tgRig.crossA.scale.set(tg.length * 2, 1, 2.15 * (0.28 + 0.72 * easedFrac));
+          tgRig.crossB.scale.set(2.15 * (0.28 + 0.72 * easedFrac) * rimPulse, 1, tg.length * 2);
         } else {
-          // Vermilion center fill bordered by crisp gold outer edge (never blends gold under fill!).
+          // Vermilion center fill bordered by crisp gold->cream flash outer edge!
           tgRig.line.visible = tgRig.lineBorder.visible = true;
-          tgRig.lineBorder.material = this.mats.telegraphGold;
+          tgRig.lineBorder.material = edgeMat;
           tgRig.lineBorder.position.set(0, 0.025, tg.length * 0.5);
-          tgRig.lineBorder.scale.set(tg.radius * 2 + 0.24, tg.length + 0.16, 1);
-          tgRig.line.position.set(0, 0.038, tg.length * 0.5 * frac);
-          tgRig.line.scale.set(tg.radius * 1.92, tg.length * frac, 1);
+          tgRig.lineBorder.scale.set((tg.radius * 2 + 0.28) * rimPulse, tg.length + 0.18, 1);
+          tgRig.line.position.set(0, 0.038, tg.length * 0.5 * easedFrac);
+          tgRig.line.scale.set(tg.radius * 1.92, tg.length * easedFrac, 1);
         }
       }
     }
