@@ -860,10 +860,18 @@ export class MoRenderer {
     this.playerGroup.position.set(drawX, y, drawZ);
     this.playerGroup.rotation.y = Math.atan2(drawFX, drawFZ);
     if (this.ellaHome) {
+      this.ellaHome.setCamera(this.camera);
       this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? 1.15 : 0.3)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
-      this.ellaHome.applyMove(moving && !inFocus ? 'walk' : 'ready', this.idlePhase, dt);
+      if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
+        const tx = inFocus ? focus!.lookX : nearestX!;
+        const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
+        const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
+        this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
+      } else {
+        this.ellaHome.applyMove(moving ? 'walk' : 'ready', this.idlePhase, dt);
+      }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
       this.ellaHome.lookUp(inFocus ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
     }
@@ -1046,6 +1054,7 @@ export class MoRenderer {
     const speed = Math.hypot(state.pvx, state.pvz);
     const isDashing = state.dashTimer > 0;
     if (this.ellaDream) {
+      this.ellaDream.setCamera(this.camera);
       if (isRiver && state.scooter?.active) {
         this.ellaDream.group.scale.setScalar(ELLA_SCALE);
         this.ellaDream.applyScooter(scLean, speed, scJumpY, dt);
@@ -1095,6 +1104,10 @@ export class MoRenderer {
         }
         this.ellaDream.group.scale.setScalar(ELLA_SCALE);
         this.ellaDream.applyMove(moveName, moveFrac, dt, this.elapsedSec * 2);
+        // Apply the same gentle `lookUp` in Levels 1-5 when Ella faces the elevated camera.
+        if (moveName !== 'beaten') {
+          this.ellaDream.lookUp(THREE.MathUtils.clamp(state.facingZ * 1.4 - 0.35, 0, 1));
+        }
       }
 
       // Swing ribbon slash (pink for hat/combo finisher, blue for staff).
@@ -1339,6 +1352,7 @@ export class MoRenderer {
           this.mirrorEnv.spawnHitFlakes(e.x, e.z, 14);
         }
         this.lastMirrorHp = e.hp;
+        this.mirrorGirl.setCamera(this.camera);
         this.mirrorGirl.sync({
           flakeAmount: hpLost,
           offerHand: e.state === 'offer_hand',

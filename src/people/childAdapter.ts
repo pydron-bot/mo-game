@@ -27,6 +27,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { createChild, type Outfit } from './child/model';
+import { upwardGlance } from './child/gestures';
 import { performer } from './child/perform';
 import { durations, type Action } from './child/score';
 import type { Move } from './moves';
@@ -147,7 +148,9 @@ export interface EllaActorHandle {
   readonly draws: number;
   readonly materialCount: number;
   applyMove(move: Move | 'sit', progress: number, dt: number, beat?: number): void;
+  applyLook(mode: 'look' | 'talk', side: number, height: number, elapsed: number, dt: number): void;
   applyScooter(lean: number, speed: number, jumpY: number, dt: number): void;
+  setCamera(camera: T.Camera | null): void;
   /** Chin, eyes and brows up toward a camera above her, 0 to 1. Call it after `applyMove`, every frame. */
   lookUp(amount: number): void;
   paintHat(tex: T.Texture): void;
@@ -160,9 +163,9 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
   const inkShared = getEllaInkMaterial();
   const triLimit = close ? ELLA_CLOSE_TRI_LIMIT : ELLA_PLAY_TRI_LIMIT;
 
-  let inkMesh: T.SkinnedMesh | null = null;
+  let inkMesh: T.SkinnedMesh | null = (actor.group.getObjectByName('Ink') as T.SkinnedMesh | undefined) ?? null;
   let outlineTris = 0;
-  const hasBuiltInFull = Boolean(actor.body.userData?.hasFullOutline);
+  const hasBuiltInFull = Boolean(inkMesh || actor.body.userData?.hasFullOutline);
 
   if (!hasBuiltInFull) {
     // Hide Studio's thin single-sided placeholder hull outline so we never double-draw it.
@@ -199,12 +202,67 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
     if (m.isMesh && m.visible && m.material) mats.add(m.material as T.Material);
   });
 
-  // Smooth bone cross-fade (`0.12 s`!) for transitions between `perform`, `sit`, and `scooter`.
+  // Smooth bone cross-fade (`0.12 s`!) for transitions between `perform`, `sit`, `look`, and `scooter`.
   let rideElapsed = 0;
   let lastMove: Move | 'sit' = 'ready';
+  let activeCamera: T.Camera | null = null;
+  let prevScooterSpeed = 0;
+  const _fwd = new T.Vector3();
+  const _pin = new T.Vector3();
+  const _pt = new T.Vector3();
   const prevQ = actor.skeleton.bones.map((bn) => bn.quaternion.clone());
   let modeBlend = 0;
   let inScooter = false;
+
+  /** Keeps hair braid and back tunic panel from whipping forward or puffing when scooter brakes hard. */
+  function clampScooterCloth(braking: boolean) {
+    _fwd.set(0, 0, 1).transformDirection(actor.group.matrixWorld).normalize();
+    const sim = actor.motion.sim as unknown as {
+      panels: Array<{ spec: { id: string }; cols: number; rows: number; count: number; pos: Float64Array; prev: Float64Array }>;
+    };
+    const damp = braking ? 0.22 : 0.72;
+    const maxStep = braking ? 0.008 : 0.025;
+    for (const panel of sim.panels) {
+      if (panel.spec.id !== 'hair' && panel.spec.id !== 'back') continue;
+      const maxFwd = panel.spec.id === 'hair' ? 0.015 : -0.005;
+      for (let r = 1; r < panel.rows; r++) {
+        for (let c = 0; c < panel.cols; c++) {
+          const i = r * panel.cols + c;
+          const k = i * 3;
+          const p0 = c * 3;
+          // 1. Damp Verlet velocity sharply on hard braking so braid/back never overshoot forward.
+          let vx = (panel.pos[k] - panel.prev[k]) * damp;
+          let vy = (panel.pos[k + 1] - panel.prev[k + 1]) * damp;
+          let vz = (panel.pos[k + 2] - panel.prev[k + 2]) * damp;
+          const vLen = Math.hypot(vx, vy, vz);
+          if (vLen > maxStep) {
+            const s = maxStep / vLen;
+            vx *= s; vy *= s; vz *= s;
+          }
+          // 2. Prevent forward swing past the column pin anchor along Ella's local +Z axis.
+          _pin.set(panel.pos[p0], panel.pos[p0 + 1], panel.pos[p0 + 2]);
+          _pt.set(panel.pos[k], panel.pos[k + 1], panel.pos[k + 2]);
+          const ahead = _pt.sub(_pin).dot(_fwd);
+          if (ahead > maxFwd) {
+            const push = ahead - maxFwd;
+            panel.pos[k] -= _fwd.x * push;
+            panel.pos[k + 1] -= _fwd.y * push;
+            panel.pos[k + 2] -= _fwd.z * push;
+            // Cancel forward velocity component too so it settles cleanly downward!
+            const vFwd = vx * _fwd.x + vy * _fwd.y + vz * _fwd.z;
+            if (vFwd > 0) {
+              vx -= _fwd.x * vFwd;
+              vy -= _fwd.y * vFwd;
+              vz -= _fwd.z * vFwd;
+            }
+          }
+          panel.prev[k] = panel.pos[k] - vx;
+          panel.prev[k + 1] = panel.pos[k + 1] - vy;
+          panel.prev[k + 2] = panel.pos[k + 2] - vz;
+        }
+      }
+    }
+  }
 
   function snapshotBones() {
     for (let i = 0; i < actor.skeleton.bones.length; i++) prevQ[i].copy(actor.skeleton.bones[i].quaternion);
@@ -262,12 +320,47 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       perf.pose(actionKey, T.MathUtils.clamp(progress, 0, 1) * dur, dt, beat ?? progress * 2);
       applyBlend(dt);
     },
+    applyLook(mode, side, height, elapsed, dt) {
+      // Studio's Look & Talk (`quiet.ts` + `upwardGlance`): Ella tilts gently and leads with her eyes, never throwing her head back!
+      const b = actor.bones;
+      if (inScooter) {
+        snapshotBones();
+        modeBlend = 0.14;
+        inScooter = false;
+      }
+      const breath = Math.sin(elapsed * 1.9);
+      const t = (elapsed * 0.42) % 1;
+      const talk = mode === 'talk';
+      const syllable = talk ? (T.MathUtils.smoothstep(t, 0.12, 0.22) - T.MathUtils.smoothstep(t, 0.68, 0.86)) * Math.sin(11 * Math.PI * t) ** 2 : 0;
+      const g = upwardGlance(T.MathUtils.clamp(height, 0, 1), T.MathUtils.clamp(side, -1, 1));
+      b.spine.rotation.set(0.03 + 0.015 * breath, g.yaw * 0.25, g.lean * 0.2);
+      b.chest.rotation.set(0.02, g.yaw * 0.2, g.lean * 0.18);
+      b.neck.rotation.set(0, 0, 0);
+      b.head.rotation.set(g.pitch, g.yaw, g.lean, 'YXZ');
+      b.upperArmL.rotation.set(-0.08, 0, 0.08);
+      b.lowerArmL.rotation.set(-0.14, 0, 0);
+      b.upperArmR.rotation.set(-0.08, 0, -0.08);
+      b.lowerArmR.rotation.set(-0.14, 0, 0);
+      actor.detail({
+        horizontal: g.horizontal,
+        vertical: g.vertical,
+        openMouth: syllable,
+        blink: Math.max(0, 1 - Math.abs(((elapsed * 0.27) % 1) - 0.65) * 24),
+        liftBrow: 0.45 + 0.32 * Math.max(0, height) + (talk ? 0.15 * syllable : 0),
+      });
+      applyBlend(dt);
+      if (dt > 0) actor.motion.step(Math.min(1 / 45, dt));
+      else actor.motion.reset();
+    },
     applyScooter(lean, speed, jumpY, dt) {
       const enteredScooter = !inScooter;
       if (enteredScooter) {
         inScooter = true;
         modeBlend = 0;
+        prevScooterSpeed = speed;
       }
+      const braking = !enteredScooter && speed < prevScooterSpeed - 0.12;
+      prevScooterSpeed = speed;
       if (gearMesh) gearMesh.visible = false;
       rideElapsed += dt;
       const b = actor.bones;
@@ -298,9 +391,20 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       actor.detail({ grip: 0.85, horizontal: -bank * 1.5, liftBrow: jumpY > 0.05 ? 0.65 : 0 });
       if (enteredScooter || dt <= 0) {
         actor.motion.reset();
+        clampScooterCloth(true);
       } else {
-        actor.motion.step(Math.min(1 / 45, dt));
+        const safeDt = Math.min(1 / 60, dt);
+        _fwd.set(0, 0, 1).transformDirection(actor.group.matrixWorld).normalize();
+        const windMag = braking ? 0.6 : Math.min(2.8, speed * 0.36);
+        clampScooterCloth(braking);
+        actor.motion.step(safeDt, -_fwd.x * windMag, -0.35, -_fwd.z * windMag);
+        clampScooterCloth(braking);
       }
+    },
+    setCamera(camera) {
+      // Ready for Studio's upcoming angle-aware head revision (receives active camera every frame).
+      activeCamera = camera;
+      actor.group.userData.activeCamera = activeCamera;
     },
     lookUp(amount) {
       const b = actor.bones;
@@ -316,7 +420,7 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       inkShared.viewportY.value = Math.max(1, h);
     },
     dispose() {
-      inkMesh?.geometry.dispose();
+      if (!hasBuiltInFull) inkMesh?.geometry.dispose();
       actor.dispose();
     },
   };

@@ -20,9 +20,39 @@ describe('Job 218 · Studio Ella drop-in adapter', () => {
     for (const mv of ['ready', 'walk', 'run', 'dash', 'left', 'right', 'spin', 'throw', 'catch', 'hit', 'beaten', 'offer', 'sit'] as const) {
       dreamPlay.applyMove(mv, 0.5, 1 / 60);
     }
-    dreamPlay.applyScooter(0.5, 4.2, 0.1, 1 / 60);
+    dreamPlay.setCamera(null);
+    hoodiePlay.setCamera(null);
     hoodiePlay.applyMove('walk', 0.4, 1 / 60);
     hoodiePlay.applyMove('sit', 0.2, 1 / 60);
+
+    // Look & Talk: head tilts gently, eyes lead upward (never thrown back!).
+    hoodiePlay.applyLook('look', 0.6, 0.85, 0.3, 1 / 60);
+    expect(hoodiePlay.actor.bones.head.rotation.x).toBeGreaterThan(-0.25);
+    expect(hoodiePlay.actor.bones.gazeL.rotation.x).toBeLessThan(0);
+    hoodiePlay.applyLook('talk', -0.5, 0.7, 0.5, 1 / 60);
+    expect(hoodiePlay.actor.bones.head.rotation.x).toBeGreaterThan(-0.25);
+
+    // Hard scooter brake test: speed 7.0 -> 0.0 must keep hair & back tunic panel behind pins!
+    dreamPlay.group.position.set(0, 0, 0);
+    dreamPlay.applyScooter(0.2, 7.0, 0, 1 / 60);
+    for (let i = 0; i < 12; i++) {
+      dreamPlay.group.position.z += 7.0 / 60;
+      dreamPlay.applyScooter(0.1, 7.0, 0, 1 / 60);
+    }
+    for (let i = 0; i < 10; i++) {
+      dreamPlay.applyScooter(0, 0, 0, 1 / 60);
+    }
+    const sim = dreamPlay.actor.motion.sim as unknown as {
+      panels: Array<{ spec: { id: string }; cols: number; rows: number; pos: Float64Array }>;
+    };
+    for (const p of sim.panels) {
+      if (p.spec.id !== 'hair' && p.spec.id !== 'back') continue;
+      const limitZ = p.spec.id === 'hair' ? 0.025 : 0.005;
+      for (let r = 1; r < p.rows; r++) {
+        const dz = p.pos[(r * p.cols) * 3 + 2] - p.pos[2];
+        expect(dz).toBeLessThanOrEqual(limitZ);
+      }
+    }
 
     for (const bn of dreamPlay.actor.skeleton.bones) {
       expect(Number.isFinite(bn.quaternion.x)).toBe(true);

@@ -225,7 +225,7 @@ export function hoodie(g: Pattern) {
   for (let i = start; i < start + (g.close ? 36 : 24) * 3; i++) {
     const z = g.points[3 * i + 2],
       x = g.points[3 * i];
-    if (z > 0) g.points[3 * i + 1] -= 0.054 * Math.max(0, 1 - Math.abs(x) / 0.077) * Math.min(1, z / 0.029);
+    if (z > 0) g.points[3 * i + 1] -= 0.041 * Math.max(0, 1 - Math.abs(x) / 0.061) * Math.min(1, z / 0.029);
   }
   const mark = print(g, start, hoodieDrawing);
   g.outline = false;
@@ -283,11 +283,13 @@ export function hoodie(g: Pattern) {
       const swell = r * Math.sin(theta);
       return [
         s * (71 + swell) * Math.sin(a),
-        900 + 59 * Math.sin(u * Math.PI * 0.74) + r * Math.cos(theta),
-        (80 + swell) * Math.cos(a) - 6,
+        901 + 56 * Math.sin(u * Math.PI * 0.74) + r * Math.cos(theta),
+        (80 + swell) * Math.cos(a) - 5,
       ];
     };
+    g.ink = 'hood';
     g.surface(g.close ? 15 : 10, 9, 'chest', rose, fold);
+    g.ink = undefined;
     for (const arc of [0.09, 0.42]) {
       const edge = Array.from({ length: 10 }, (_, i) => fold(i / 10, arc));
       g.stroke('chest', arc < 0.3 ? 0x792142 : 0x531227, edge, 2.4, 1.1, 3);

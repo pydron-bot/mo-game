@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three/webgpu';
 import { Pattern, type Point, type Binding, fade } from './pattern';
-const dark = 0x51352c,
-  warm = 0x674539;
+const dark = 0x3a2c28,
+  warm = 0x4a3933;
 const moving: Binding = ([, y]) =>
   y > 1030
     ? ['head', 'mane', 1 - fade(y, 1030, 1090)]
@@ -20,7 +20,10 @@ function strand(g: Pattern, bone: Binding, points: Point[], width: number[], ton
     const t = (j / n) * (width.length - 1),
       k = Math.min(width.length - 2, Math.floor(t));
     const f = t - k;
-    const r = width[k] + (width[k + 1] - width[k]) * (k === width.length - 2 ? 1 - Math.sqrt(1 - f * f) : f) + pad;
+    const r =
+      width[k] +
+      (width[k + 1] - width[k]) * (k === width.length - 2 && width[k + 1] >= 1 ? 1 - Math.sqrt(1 - f * f) : f) +
+      pad;
     const start = line[Math.max(0, j - 1)],
       end = line[Math.min(j + 1, n)];
     const a = Math.atan2(end.x - start.x, start.y - end.y);
@@ -28,12 +31,14 @@ function strand(g: Pattern, bone: Binding, points: Point[], width: number[], ton
     const { x, y, z } = line[j];
     return [x + Math.cos(a) * w, y + Math.sin(a) * w, z + Math.sin(turn) * r * d];
   }
+  g.ink = tone === 0xfa6b8f ? 'bow' : 'hair';
   g.surface(around, n, bone, tone, (u, _v, _i, j) => at(u * Math.PI * 2, j), true);
+  g.ink = undefined;
   if (g.close && (tone === warm || tone === dark) && points.length >= 5) {
     const sign = Math.sign(points[0][0]) || 1;
     for (const [a, color] of [
-      [Math.PI / 2, 0x301914],
-      [sign === 1 ? 0 : Math.PI, 0x351c18],
+      [Math.PI / 2, 0x211613],
+      [sign === 1 ? 0 : Math.PI, 0x251917],
     ]) {
       g.surface(1, n - 2, bone, color, (u, v, _i, j) => {
         const w = Math.min(0.28, 1.65 / Math.max(1, width[Math.round(v * (width.length - 1))]));
@@ -43,17 +48,16 @@ function strand(g: Pattern, bone: Binding, points: Point[], width: number[], ton
   }
 }
 
-function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: number) {
+// Turn the completed loops and knot together, so the ribbon keeps its volume.
+function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: number, turn = 0) {
+  const start = g.points.length;
   const pink = 0xfa6b8f;
   for (const s of [-1, 1]) {
-    const v = (a: number, b: number, c: number): Point => [
-      x + s * scale * a,
-      y + b * scale,
-      z + (c + (bone === 'head' ? 0.66 * s * a : 0)) * scale,
-    ];
-    strand(g, bone, [v(5, 1, 0), v(17, 2, 2), v(28, 4, 1), v(31, 4, 0)], [7, 15, 17, 2], pink, 0.5);
+    const v = (a: number, b: number, c: number): Point => [x + s * scale * a, y + b * scale, z + c * scale];
+    strand(g, bone, [v(5, 1, 0), v(17, 2, 2), v(28, 4, 1), v(31, 4, 0)], [9, 15, 17, 3], pink, 0.5);
     g.stroke(bone, 0xcd345a, [v(5, 0, 6), v(17, 2, 10)], 2, 0.1);
   }
+  g.ink = 'bow';
   g.loft(
     bone,
     pink,
@@ -64,10 +68,21 @@ function bow(g: Pattern, bone: Binding, x: number, y: number, z: number, scale: 
     ],
     8,
   );
+  g.ink = undefined;
+  if (turn) {
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    for (let i = start; i < g.points.length; i += 3) {
+      const a = g.points[i] - x / 1000,
+        d = g.points[i + 2] - z / 1000;
+      g.points[i] = x / 1000 + a * c + d * s;
+      g.points[i + 2] = z / 1000 - a * s + d * c;
+    }
+  }
 }
 export function hair(g: Pattern, braid: boolean) {
   g.outline = true;
-  const ink = 0x241514;
+  const ink = 0x1a1212;
   // Sweep the hairline down from a part above the left eye.
   g.surface(
     g.close ? 42 : 27,
@@ -90,7 +105,7 @@ export function hair(g: Pattern, braid: boolean) {
   g.outline = false;
   const sweep: Point[] = [
     [47, 1222, 57],
-    [22, 1231, 106],
+    [22, 1229, 88],
     [-23, 1203, 116],
     [-56, 1170, 110],
     [-92, 1143, 83],
@@ -102,8 +117,8 @@ export function hair(g: Pattern, braid: boolean) {
     'head',
     [
       [46, 1232, 61],
-      [35, 1225, 111],
-      [8, 1192, 130],
+      [35, 1222, 92],
+      [8, 1192, 119],
       [-19, 1170, 129],
       [-45, 1152, 112],
     ],
@@ -116,12 +131,14 @@ export function hair(g: Pattern, braid: boolean) {
     'head',
     [
       [49, 1229, 66],
-      [79, 1213, 97],
-      [104, 1174, 86],
-      [116, 1133, 62],
-      [112, 1101, 52],
+      [80, 1209, 66],
+      [108, 1174, 54],
+      [113, 1133, 35],
+      [108, 1090, 41],
+      [108, 1054, 41],
+      [121, 1010, 35],
     ],
-    [11, 20, 21, 13, 2],
+    [11, 20, 21, 18, 18, 15, 0.2],
     warm,
     0.74,
   );
@@ -130,11 +147,11 @@ export function hair(g: Pattern, braid: boolean) {
     g,
     'head',
     [
-      [-73, 1170, 95],
-      [-93, 1140, 76],
-      [-98, 1107, 62],
-      [-95, 1068, 62],
-      [-78, 1037, 84],
+      [-86, 1172, 76],
+      [-104, 1134, 48],
+      [-108, 1094, 33],
+      [-103, 1054, 34],
+      [-86, 1014, 55],
     ],
     [18, 19, 12, 7, 0.2],
     dark,
@@ -149,10 +166,10 @@ export function hair(g: Pattern, braid: boolean) {
       [144, 1092, 55],
       [141, 1064, 65],
       [123, 1038, 81],
-      [127, 1017, 91],
-      [140, 1029, 93],
+      [126, 998, 91],
+      [141, 1007, 93],
     ],
-    [11, 10, 8, 7, 6, 4, 0.35],
+    [11, 10, 8, 7, 6, 5, 1],
     warm,
     0.95,
     1.75,
@@ -160,24 +177,24 @@ export function hair(g: Pattern, braid: boolean) {
   if (g.close) {
     for (const line of [
       [
-        [40, 1236, 79],
-        [12, 1222, 122],
+        [40, 1234, 74],
+        [12, 1220, 108],
         [-23, 1204, 135],
         [-63, 1162, 122],
         [-101, 1129, 81],
       ],
       [
-        [37, 1231, 113],
-        [20, 1205, 127],
+        [37, 1229, 100],
+        [20, 1204, 118],
         [-6, 1179, 134],
         [-28, 1163, 124],
         [-45, 1152, 111],
       ],
       [
         [51, 1233, 71],
-        [81, 1216, 112],
-        [104, 1174, 102],
-        [118, 1133, 72],
+        [82, 1212, 82],
+        [110, 1174, 71],
+        [121, 1133, 46],
       ],
       [
         [4, 1277, 27],
@@ -194,7 +211,7 @@ export function hair(g: Pattern, braid: boolean) {
     ] as Point[][])
       g.stroke('head', ink, line, 1.7, 0.28, 3);
   }
-  bow(g, 'head', -93, 1170, 107, 1.06);
+  bow(g, 'head', -143, 1170, 16, 1.12, -1.08);
   if (braid) {
     // Plait travels around the shoulder, then lies in front of the tunic.
     for (let j = 0; j < 3; j++) {
@@ -206,21 +223,21 @@ export function hair(g: Pattern, braid: boolean) {
         const travel = fade(v, 0.06, 0.56);
         const x = 47 + 52 * Math.sin(Math.min(1, v * 2) * 1.8) - 40 * fade(v, 0.53, 1);
         path.push([
-          x + (23 - 10 * v) * Math.cos(a),
+          -x - (23 - 10 * v) * Math.cos(a),
           1100 - 380 * v,
           -98 + 209 * travel + (18 - 8 * v) * Math.sin(2 * a),
         ]);
-        width.push(30 - 15 * v);
+        width.push(23 - 8 * v);
       }
-      strand(g, moving, path, width, [dark, warm, 0x412823][j], 0.98, 0.71);
+      strand(g, moving, path, width, [dark, warm, 0x2e2220][j], 0.98, 0.71);
     }
     strand(
       g,
       'tip',
       [
-        [59, 724, 111],
-        [69, 688, 118],
-        [82, 628, 126],
+        [-59, 724, 111],
+        [-69, 688, 118],
+        [-82, 628, 126],
       ],
       [14, 24, 0.3],
     );
@@ -229,27 +246,27 @@ export function hair(g: Pattern, braid: boolean) {
         'tip',
         0xe75883,
         [
-          [59 + s * 9, 725, 125],
-          [59 + s * 22, 686, 131],
-          [59 + s * 33, 646 + s * 7, 136],
+          [-59 + s * 9, 725, 125],
+          [-59 + s * 22, 686, 131],
+          [-59 + s * 33, 646 + s * 7, 136],
         ],
         9,
         5,
         5,
       );
-    bow(g, 'tip', 59, 722, 134, 1.55);
+    bow(g, 'tip', -59, 722, 134, 1.55);
     strand(
       g,
       'head',
       [
-        [-93, 1156, 36],
-        [-116, 1122, 0],
-        [-115, 1088, -24],
-        [-134, 1042, -49],
-        [-107, 991, -61],
-        [-53, 1006, -95],
+        [93, 1156, 36],
+        [116, 1122, 0],
+        [115, 1088, -24],
+        [134, 1042, -49],
+        [107, 991, -61],
+        [53, 1006, -95],
       ],
-      [14, 22, 27, 33, 26, 8],
+      [14, 22, 24, 25, 20, 8],
     );
   } else {
     // Nine overlapping waves at the back, two around the ears and
@@ -288,12 +305,12 @@ export function hair(g: Pattern, braid: boolean) {
         g,
         moving,
         [
-          [s * 115, 1156, -8],
-          [s * 137, 1095, -25],
-          [s * 153, 1030, -24],
-          [s * 132, 975, -19],
-          [s * 172, 907, -9],
-          [s * 152, 837, -15],
+          [s * 114, 1160, -30],
+          [s * 131, 1100, -66],
+          [s * 143, 1030, -72],
+          [s * 128, 975, -60],
+          [s * 168, 907, -46],
+          [s * 150, 837, -46],
           [s * 175, 767 + dy, 7],
           [s * 160, 736 + dy, 22],
         ],
@@ -305,17 +322,17 @@ export function hair(g: Pattern, braid: boolean) {
       for (let j = 0; j < 2; j++) {
         const d = j * 25;
         const path: Point[] = [
-          [s * 118, 1143, 19 - d],
-          [s * 133, 1097, -12 - d],
-          [s * 121, 1040, -25 - d],
-          [s * (118 + d), 989 + dy, 4 - d],
-          [s * (146 + d), 942 + dy, 33 - d],
-          [s * (129 + d), 896 + dy, 85 - d],
-          [s * (146 + d), 843 + dy, 90 - d],
-          [s * (133 + d), 801 + dy + d, 78 - d],
-          [s * (113 + d), 792 + dy + d, 77 - d],
+          [s * 114, 1150, -22 - d],
+          [s * 124, 1100, -56 - d],
+          [s * 99, 1040, -34 - d],
+          [s * (73 + d), 989 + dy, -18 - d],
+          [s * (130 + d), 942 + dy, -27 - d],
+          [s * (129 + d), 896 + dy, -34 - d],
+          [s * (146 + d), 843 + dy, -18 - d],
+          [s * (133 + d), 801 + dy + d, -14 - d],
+          [s * (113 + d), 792 + dy + d, -4 - d],
         ];
-        strand(g, moving, path, [9, 20, 25, 20, 23, 20, 17, 8, 0.2], j ? dark : warm, 0.88, 0.95);
+        strand(g, moving, path, [9, 20, 33, 36, 28, 20, 17, 8, 0.2], j ? dark : warm, 0.88, 0.95);
         if (g.close)
           g.stroke(
             moving,
