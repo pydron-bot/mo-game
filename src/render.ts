@@ -1521,7 +1521,7 @@ export class MoRenderer {
       this.rimLight.intensity = 1.52;
       this.mirrorEnv.sync(dt, mPhase, this.calmMode, state.px);
     } else if (isStreet) {
-      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x1b2c4e);
+      if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(0x0e1120);
       this.rimLight.color.setHex(0xffd896);
       this.rimLight.intensity = 1.48;
       if (state.attackTimer > 0.14 || state.dashTimer > 0.08 || state.chorusTimer > 0) {
