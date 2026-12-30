@@ -57,6 +57,14 @@ export function renderHousePanel(
   if (item === 'notebook' || item.kind === 'notebook') {
     titleEl.textContent = 'Picture Dictionary (Draft VI)';
     bodyEl.textContent = 'Every Vietnamese word Ella finds fills Grandma’s memories everywhere.';
+    const dreamRow = document.createElement('div');
+    dreamRow.style.cssText = 'display:flex;justify-content:flex-start;margin-bottom:10px';
+    const pondBtn = document.createElement('button');
+    pondBtn.className = 'pill';
+    pondBtn.textContent = 'The Moon Pond';
+    pondBtn.onclick = () => { location.search = '?dream=pond&step=0'; };
+    dreamRow.appendChild(pondBtn);
+    extraEl.appendChild(dreamRow);
     const learnedSet = new Set(ctx.learnedWords);
     const grid = document.createElement('div');
     grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;width:100%';

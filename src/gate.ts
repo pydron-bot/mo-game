@@ -78,5 +78,5 @@ function ask(): Promise<void> {
 
 if (typeof document !== 'undefined') {
   if (!doorIsOpen(location.hostname, location.search, read())) await ask();
-  await import('./main');
+  await import('./entry');
 }
