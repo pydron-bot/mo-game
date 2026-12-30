@@ -40,7 +40,7 @@ function button(text: string, click: () => void) {
 }
 const names = (keys: string[]) => keys.map((k) => [k, k[0].toUpperCase() + k.slice(1)]);
 const seats = HOUSE_PEOPLE.filter(
-  (p, i, all) => p.seat !== undefined && all.findIndex((q) => q.seat === p.seat && q.room === p.room) === i,
+  (p, i, all) => p.seat !== undefined && all.findIndex((q) => q.seat === p.seat && q.floor === p.floor && q.at[0] === p.at[0] && q.at[1] === p.at[1]) === i,
 );
 const side = 12.4;
 function plan(
@@ -199,7 +199,7 @@ export function familyEditor(
       if (seat) {
         q.seat = seat.seat;
         q.yaw = seat.yaw;
-        q.move = q.who === 'paps' ? seat.move : 'sit';
+        q.move = movesFor(q).includes(seat.move) ? seat.move : 'sit';
         if (seat.brings && q.move === 'color') q.brings = { ...seat.brings };
       } else {
         delete q.seat;
@@ -260,7 +260,7 @@ export function familyEditor(
     );
     const places = el('nav');
     for (const s of seats.filter((s) => s.floor === floor)) {
-      places.append(button('Sit · ' + s.room, () => place([...s.at], s)));
+      places.append(button('Sit · ' + s.room + (s.room === 'table' ? (s.yaw < 0 ? ' right' : ' left') : ''), () => place([...s.at], s)));
     }
     left.append(places);
     const position = el('div');

@@ -32,9 +32,12 @@ const specific: Record<HousePersonRow['who'], HouseMove[]> = {
   nana: ['stir', 'hips'],
   paps: ['sign'],
 };
-export const seated: HouseMove[] = ['sit', 'color'];
+export const seated: HouseMove[] = ['sit', 'color', 'type'];
 export function movesFor(p: HousePersonRow): HouseMove[] {
-  if (p.seat !== undefined) return p.who === 'paps' ? seated : ['sit'];
+  if (p.seat !== undefined) {
+    if ((p.who === 'mom' || p.who === 'dad') && p.room === 'table') return ['sit', 'type'];
+    return p.who === 'paps' ? ['sit','color'] : ['sit'];
+  }
   return ['breathe', 'laugh', ...specific[p.who]];
 }
 export const familyDocument: ProjectDocumentKind = {
