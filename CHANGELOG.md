@@ -1,5 +1,9 @@
 # Changes
 
+## 0.8.2 · 2026-12-30
+
+- **Hitting fast no longer zooms the page on an iPhone.** Pinches and long presses are kept out of the game too.
+
 ## 0.8.1 · 2026-12-30
 
 - **The game is published** at https://deeek.org/mo-game/ from every checked version on main. It is not linked from the main page and asks search engines not to list it.

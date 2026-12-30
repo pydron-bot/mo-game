@@ -14,7 +14,7 @@
  *  - Clean `enterMemory` / `exitMemory` switch hook for Job 214 house integration
  *  - Preserves `?play=1` bypass for automated GPU captures
  */
-import { InputManager, SaveStore, TouchControls } from 'fresnel-engine';
+import { InputManager, SaveStore, TouchControls, blockBrowserGestures } from 'fresnel-engine';
 import { drawLaunchImages, fillHomeScreen, installOffline } from 'fresnel-engine/offline';
 import { MoAudio } from './audio';
 import { MoRenderer } from './render';
@@ -155,6 +155,8 @@ const touchControls = new TouchControls(
   ],
   { autoShowOnTouch: true, floatingStick: true },
 );
+// iPhones take quick taps for "zoom in here" and ignore the page's own wish not to zoom. Hitting fast is the game.
+blockBrowserGestures([stageEl, ...document.querySelectorAll<HTMLElement>('.fe-touch-root')]);
 if (touchForced && shellMode === 'playing') touchControls.setVisible(true);
 else touchControls.setVisible(false);
 
