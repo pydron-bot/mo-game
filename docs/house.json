@@ -3,7 +3,7 @@
 {"id":"kitchen","name":"Kitchen","floor":"tile","outline":[[8.503,0.113],[12.144,0.113],[12.144,3.499],[11.452,3.499],[10.798,4.138],[10.798,4.929],[8.503,4.929]],"walls":"#ece7df","accent":null},
 {"id":"pantry","name":"pantry","floor":"closet","outline":[[11.452,3.597],[12.144,3.597],[12.144,4.913],[10.858,4.913],[10.858,4.191]],"walls":"#ece7df","accent":null},
 {"id":"listcloset","name":"closet","floor":"closet","outline":[[6.336,3.597],[7.374,3.597],[7.374,4.221],[6.336,4.221]],"walls":"#ece7df","accent":null},
-{"id":"backhall","name":"back hallway","floor":"carpet","outline":[[2.054,4.191],[6.283,4.191],[6.283,6.9],[4.515,5.132],[2.054,5.132]],"walls":"#ece7df","accent":null},
+{"id":"backhall","name":"Back hallway","floor":"carpet","outline":[[2.054,4.191],[6.283,4.191],[6.283,6.9],[4.515,5.132],[2.054,5.132]],"walls":"#ece7df","accent":null},
 {"id":"laundry","name":"Laundry","floor":"tile","outline":[[0.211,4.191],[1.956,4.191],[1.956,6.012],[0.211,6.012]],"walls":"#e9e6df","accent":null},
 {"id":"bathroom","name":"Bathroom","floor":"tile","outline":[[2.107,5.229],[4.138,5.229],[4.138,6.012],[2.107,6.012]],"walls":"#a9adb0","accent":null},
 {"id":"hall","name":"Hall","floor":"tile","outline":[[6.336,5.418],[7.336,5.418],[7.336,8.014],[8.488,8.014],[8.488,9.669],[6.336,9.669]],"walls":"#eeeae2","accent":null},

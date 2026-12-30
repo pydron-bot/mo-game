@@ -3,7 +3,8 @@
  * nearest-object picker derived strictly from `docs/house.json` (`src/house/geometry.ts`).
  * ZERO DOM, Three.js, or Node imports.
  */
-import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorId, type HouseInteractive, type HouseOpening } from './data';
+import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorId, type HouseInteractive, type HouseOpening, type HouseWall } from './data';
+import { roomAt } from './paint';
 
 export interface SolidSeg {
   ax: number;
@@ -12,11 +13,24 @@ export interface SolidSeg {
   bz: number;
   halfThick: number;
   locked?: boolean;
+  /** A railing: it stops her, but she can see and reach over it. */
+  low?: boolean;
+}
+
+/** A door is closed when it leads out of the house or into a space that has no room, like the one under the stairs. */
+export function isClosedDoor(floor: HouseFloorId, w: HouseWall, o: HouseOpening): boolean {
+  if (o.kind !== 'door' && o.kind !== 'glassdoor') return false;
+  const dx = w.to[0] - w.from[0], dz = w.to[1] - w.from[1];
+  const len = Math.hypot(dx, dz);
+  const mid = (o.from + o.to) * 0.5 / len;
+  const x = w.from[0] + dx * mid, z = w.from[1] + dz * mid;
+  const rooms = HOUSE_DATA[floor].rooms;
+  return !roomAt(rooms, x - (dz / len) * 0.3, z + (dx / len) * 0.3) || !roomAt(rooms, x + (dz / len) * 0.3, z - (dx / len) * 0.3);
 }
 
 /**
  * Extract solid collision segments from `docs/house.json`.
- * Note: `open`, `door`, `glassdoor`, and `slidingdoor` are walkable gaps;
+ * Note: `open`, `door`, and `slidingdoor` are walkable gaps, unless the door is closed (`isClosedDoor`);
  * `lockeddoor` (storage room!), `window`, `sidelight`, `rail`, and `garagedoor` stay SOLID.
  */
 export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
@@ -39,9 +53,10 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
       o.kind === 'window' ||
       o.kind === 'sidelight' ||
       o.kind === 'rail' ||
-      o.kind === 'garagedoor';
+      o.kind === 'garagedoor' ||
+      isClosedDoor(floor, w, o);
 
-    const pushSeg = (s: number, e: number, locked = false) => {
+    const pushSeg = (s: number, e: number, locked = false, low = false) => {
       if (e - s < 0.03) return;
       segs.push({
         ax: px + ux * s,
@@ -50,6 +65,7 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
         bz: pz + uz * e,
         halfThick,
         locked,
+        low,
       });
     };
 
@@ -57,7 +73,7 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
     let cursor = 0;
     for (const o of sorted) {
       pushSeg(cursor, o.from);
-      if (solidOpenings(o)) pushSeg(o.from, o.to, o.kind === 'lockeddoor');
+      if (solidOpenings(o)) pushSeg(o.from, o.to, o.kind === 'lockeddoor', o.kind === 'rail');
       cursor = Math.max(cursor, o.to);
     }
     pushSeg(cursor, len);
@@ -66,7 +82,7 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
   // Railings around stair openings keep Ella from walking off the mezzanine drop.
   if (data.railings) {
     for (const r of data.railings) {
-      segs.push({ ax: r.from[0], az: r.from[1], bx: r.to[0], bz: r.to[1], halfThick: 0.05 });
+      segs.push({ ax: r.from[0], az: r.from[1], bx: r.to[0], bz: r.to[1], halfThick: 0.05, low: true });
     }
   }
   return segs;
@@ -75,52 +91,130 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
 export const FIRST_COLLIDERS = buildFloorColliders('first');
 export const UPPER_COLLIDERS = buildFloorColliders('upper');
 
-/** Resolve circle-vs-segment wall collision cleanly without snagging. */
+export interface SolidBox { x0: number; z0: number; x1: number; z1: number }
+export interface SolidDisc { x: number; z: number; r: number }
+
+/** Ella's half width. The gaps between the furniture are real ones, so she must not be wider than she looks. */
+export const ELLA_RADIUS = 0.2;
+
+/** Everything that stands on the floor. Rugs lie flat, and wall cabinets and screens hang over her head. */
+export function buildFloorBoxes(floor: HouseFloorId): SolidBox[] {
+  return HOUSE_DATA[floor].things
+    .filter((t) => t.base < 1 && t.top > 0.1)
+    .map((t) => ({ x0: t.min[0], z0: t.min[1], x1: t.max[0], z1: t.max[1] }));
+}
+
+/** Christmas trees: she may brush the tips of the lowest branches, never the inside. */
+export function buildFloorDiscs(floor: HouseFloorId): SolidDisc[] {
+  return HOUSE_DATA[floor].trees.map((t) => ({
+    x: t.at[0], z: t.at[1], r: t.room === 'stairs' ? 0.24 : Math.min(0.4, t.height * 0.17),
+  }));
+}
+
+const BOXES = { first: buildFloorBoxes('first'), upper: buildFloorBoxes('upper') };
+const DISCS = { first: buildFloorDiscs('first'), upper: buildFloorDiscs('upper') };
+const BOUNDS = { minX: 0.25, maxX: 11.98, minZ: 0.25, maxZ: { first: 11.9, upper: 9.5 } } as const;
+
+/** Push the nearest point `(cx, cz)` of a solid away until `reach` lies between it and `p`. Returns the overlap. */
+function pushOut(p: { x: number; z: number }, cx: number, cz: number, reach: number): number {
+  const dx = p.x - cx, dz = p.z - cz;
+  const dist = Math.hypot(dx, dz);
+  if (dist >= reach) return 0;
+  if (dist > 1e-5) {
+    p.x += (dx / dist) * (reach - dist);
+    p.z += (dz / dist) * (reach - dist);
+  } else p.z += reach;
+  return reach - dist;
+}
+
+/** One round over all solids of a floor. Returns the deepest overlap that it found. */
+function pushRound(p: { x: number; z: number }, floor: HouseFloorId, radius: number): number {
+  let deepest = 0;
+  for (const b of BOXES[floor]) {
+    const cx = Math.max(b.x0, Math.min(b.x1, p.x));
+    const cz = Math.max(b.z0, Math.min(b.z1, p.z));
+    if (cx !== p.x || cz !== p.z) {
+      deepest = Math.max(deepest, pushOut(p, cx, cz, radius));
+      continue;
+    }
+    // Her middle is inside: out through the nearest side.
+    const out = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z];
+    const side = out.indexOf(Math.min(...out));
+    if (side === 0) p.x = b.x0 - radius;
+    else if (side === 1) p.x = b.x1 + radius;
+    else if (side === 2) p.z = b.z0 - radius;
+    else p.z = b.z1 + radius;
+    deepest = Math.max(deepest, out[side] + radius);
+  }
+  for (const d of DISCS[floor]) deepest = Math.max(deepest, pushOut(p, d.x, d.z, d.r + radius));
+  for (const s of floor === 'first' ? FIRST_COLLIDERS : UPPER_COLLIDERS) {
+    const abx = s.bx - s.ax, abz = s.bz - s.az;
+    const len2 = abx * abx + abz * abz;
+    const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((p.x - s.ax) * abx + (p.z - s.az) * abz) / len2)) : 0;
+    deepest = Math.max(deepest, pushOut(p, s.ax + abx * t, s.az + abz * t, radius + s.halfThick));
+  }
+  return deepest;
+}
+
+/** Move a point out of walls, furniture and trees. In a gap that is too narrow for her, a little overlap can remain. */
 export function resolveHousePosition(
   x: number,
   z: number,
   floor: HouseFloorId,
-  radius = 0.24,
+  radius = ELLA_RADIUS,
 ): { x: number; z: number } {
-  const segs = floor === 'first' ? FIRST_COLLIDERS : UPPER_COLLIDERS;
-  let rx = x;
-  let rz = z;
-  for (let pass = 0; pass < 3; pass++) {
-    for (let i = 0; i < segs.length; i++) {
-      const s = segs[i];
-      const abx = s.bx - s.ax;
-      const abz = s.bz - s.az;
-      const len2 = abx * abx + abz * abz;
-      const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((rx - s.ax) * abx + (rz - s.az) * abz) / len2)) : 0;
-      const cx = s.ax + abx * t;
-      const cz = s.az + abz * t;
-      const dx = rx - cx;
-      const dz = rz - cz;
-      const dist = Math.hypot(dx, dz);
-      const minD = radius + s.halfThick;
-      if (dist < minD) {
-        if (dist > 1e-5) {
-          const push = (minD - dist) / dist;
-          rx += dx * push;
-          rz += dz * push;
-        } else {
-          rz += minD;
-        }
-      }
+  const p = { x, z };
+  for (let pass = 0; pass < 6 && pushRound(p, floor, radius) > 1e-4; pass++);
+  // Keep locked storage room sealed even against large frame-spikes.
+  if (floor === 'upper' && p.x > 4.55 && p.x < 7.98 && p.z < 3.22 + radius + 0.06) p.z = 3.22 + radius + 0.06;
+  p.x = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX, p.x));
+  p.z = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ[floor], p.z));
+  return p;
+}
+
+/** Whether she can stand here without touching anything. */
+export function isFreeSpot(x: number, z: number, floor: HouseFloorId, radius = ELLA_RADIUS): boolean {
+  if (x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ[floor]) return false;
+  return pushRound({ x, z }, floor, radius) < 0.004;
+}
+
+/**
+ * Walk by `(dx, dz)`. She slides along what stands in the way, and a step that would end inside something is not
+ * taken, so she can neither be squeezed through a narrow gap nor jump over a wall on a slow frame.
+ */
+export function moveInHouse(x: number, z: number, dx: number, dz: number, floor: HouseFloorId): { x: number; z: number } {
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.06));
+  let at = { x, z };
+  for (let i = 0; i < steps; i++) {
+    const next = resolveHousePosition(at.x + dx / steps, at.z + dz / steps, floor);
+    if (!isFreeSpot(next.x, next.z, floor)) break;
+    at = next;
+  }
+  return at;
+}
+
+/** The free spot nearest to a point, for starting places that lie on a bed or behind a table. */
+export function nearestFreeSpot(x: number, z: number, floor: HouseFloorId): { x: number; z: number } {
+  for (let r = 0; r < 2.5; r += 0.05) {
+    const n = Math.max(1, Math.round(r * 40));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.PI / 2;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (isFreeSpot(px, pz, floor) && !wallBetween(x, z, px, pz, floor)) return { x: px, z: pz };
     }
   }
-  // Keep locked storage room sealed even against large frame-spikes.
-  if (floor === 'upper' && rx > 4.55 && rx < 7.98 && rz < 3.22 + radius + 0.06) {
-    rz = 3.22 + radius + 0.06;
+  return resolveHousePosition(x, z, floor);
+}
+
+/** Whether a wall or a closed door stands between two points. */
+export function wallBetween(ax: number, az: number, bx: number, bz: number, floor: HouseFloorId): boolean {
+  const side = (px: number, pz: number, qx: number, qz: number, x: number, z: number) => (qx - px) * (z - pz) - (qz - pz) * (x - px);
+  for (const s of floor === 'first' ? FIRST_COLLIDERS : UPPER_COLLIDERS) {
+    if (s.low) continue;
+    if (side(ax, az, bx, bz, s.ax, s.az) * side(ax, az, bx, bz, s.bx, s.bz) < 0
+      && side(s.ax, s.az, s.bx, s.bz, ax, az) * side(s.ax, s.az, s.bx, s.bz, bx, bz) < 0) return true;
   }
-  // Keep within house + small backyard/front porch bounds (never wandering into void).
-  const minX = 0.25;
-  const maxX = 11.98;
-  const minZ = floor === 'first' ? -0.95 : 0.25;
-  const maxZ = floor === 'first' ? 11.9 : 9.5;
-  rx = Math.max(minX, Math.min(maxX, rx));
-  rz = Math.max(minZ, Math.min(maxZ, rz));
-  return { x: rx, z: rz };
+  return false;
 }
 
 /** Check whether Ella is inside an AABB `[min[0], min[1]] .. [max[0], max[1]]`. */
@@ -142,18 +236,15 @@ export function updateStairFloor(
 
   if (inBox(x, z, st.lower.min, st.lower.max, 0.08)) {
     const t = Math.max(0, Math.min(1, (st.lower.max[1] - z) / (st.lower.max[1] - st.lower.min[1])));
-    const y = t * landH;
-    return { floor: currentFloor === 'upper' && t < 0.1 ? 'first' : currentFloor, y: currentFloor === 'upper' ? y - S : y };
+    return { floor: 'first', y: t * landH };
   }
-  if (inBox(x, z, st.landing.min, st.landing.max, 0.08)) {
-    return { floor: currentFloor, y: currentFloor === 'upper' ? landH - S : landH };
-  }
+  if (inBox(x, z, st.landing.min, st.landing.max) && x > st.upper.max[0]) return { floor: 'first', y: landH };
   if (inBox(x, z, st.upper.min, st.upper.max, 0.08)) {
     const t = Math.max(0, Math.min(1, (st.upper.max[0] - x) / (st.upper.max[0] - st.upper.min[0])));
-    if (t > 0.85) return { floor: 'upper', y: 0 };
-    if (t < 0.1 && currentFloor === 'first') return { floor: 'first', y: landH };
+    // The picture changes floors in the middle of the short flight, a little later on the way there than back.
+    const floor = t > (currentFloor === 'upper' ? 0.3 : 0.5) ? 'upper' : 'first';
     const y = landH + (S - landH) * t;
-    return { floor: currentFloor, y: currentFloor === 'upper' ? y - S : y };
+    return { floor, y: floor === 'upper' ? y - S : y };
   }
   return { floor: currentFloor, y: 0 };
 }
@@ -170,7 +261,8 @@ export function findNearestInteractive(
   for (const item of HOUSE_INTERACTIVES) {
     if (item.floor !== floor) continue;
     const d = Math.hypot(item.x - x, item.z - z);
-    if (d <= bestD) {
+    // Nothing calls her through a wall.
+    if (d <= bestD && !wallBetween(x, z, item.x, item.z, floor)) {
       bestD = d;
       best = item;
     }
@@ -192,6 +284,8 @@ export function roomAtPoint(x: number, z: number, floor: HouseFloorId): string {
     }
     if (inside) return r.name || r.id;
   }
+  const st = HOUSE_DATA.first.stairs;
+  if ([st.lower, st.landing, st.upper].some((s) => inBox(x, z, s.min, s.max, 0.08))) return 'Stairs';
   if (floor === 'first' && z < 0.1) return 'Backyard';
   if (floor === 'first' && z > 9.75) return 'Front porch';
   return floor === 'first' ? 'First floor' : 'Upstairs';

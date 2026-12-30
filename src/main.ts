@@ -45,7 +45,7 @@ import { MEMORY_BY_ID, OPENING_STORY_BEATS, SpoonRhythmTracker, type StoryBeatDe
 import { TutorialTracker, type InputDeviceKind } from './shell/tutorial';
 import { findLineById, resolveMemoryLine, uiText, type ResolvedDialogueLine } from './shell/words';
 import { type HouseFloorId, type HouseInteractive } from './house/data';
-import { ScooterLapTracker, findNearestInteractive, resolveHousePosition, roomAtPoint, updateStairFloor } from './house/geometry';
+import { ScooterLapTracker, findNearestInteractive, moveInHouse, nearestFreeSpot, roomAtPoint, updateStairFloor } from './house/geometry';
 import { renderHousePanel } from './house/ui';
 
 type ShellMode = 'title' | 'story' | 'memory' | 'house' | 'playing' | 'paused';
@@ -116,6 +116,7 @@ let lastPhase = sim.state.phase;
 let houseX = 9.8;
 let houseY = 0;
 let houseZ = 3.2;
+let houseSpeed = 0;
 let houseFacingX = 0;
 let houseFacingZ = 1;
 let houseFloor: HouseFloorId = 'first';
@@ -542,6 +543,10 @@ function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
   if (roomFloor) houseFloor = roomFloor;
   if (x !== undefined) houseX = x;
   if (z !== undefined) houseZ = z;
+  const free = nearestFreeSpot(houseX, houseZ, houseFloor);
+  houseX = free.x;
+  houseZ = free.z;
+  houseSpeed = 0;
   housePanelOpen = false;
   setShellMode('house');
 }
@@ -1003,21 +1008,26 @@ function frame(now: number) {
       const mx = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
       const mz = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
       const moving = Math.hypot(mx, mz) > 0.08;
+      // A light touch walks, a full one trots: 1.2 and 2.4 m/s, what an eight-year-old does indoors.
+      const push = Math.min(1, Math.hypot(mx, mz));
+      const wanted = !moving ? 0 : push < 0.6 ? 1.2 : 2.4;
+      houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * 11);
+      let walked = 0;
       if (moving) {
         const len = Math.hypot(mx, mz);
-        const speed = 3.4;
-        const nx = houseX + (mx / len) * speed * dt;
-        const nz = houseZ + (mz / len) * speed * dt;
-        const resolved = resolveHousePosition(nx, nz, houseFloor, 0.24);
-        houseX = resolved.x;
-        houseZ = resolved.z;
+        const from = { x: houseX, z: houseZ };
+        const at = moveInHouse(houseX, houseZ, (mx / len) * houseSpeed * dt, (mz / len) * houseSpeed * dt, houseFloor);
+        houseX = at.x;
+        houseZ = at.z;
         houseFacingX = mx / len;
         houseFacingZ = mz / len;
+        // Her legs follow the way she really made, so she stands still in front of a wall.
+        walked = dt > 0 ? Math.hypot(houseX - from.x, houseZ - from.z) / dt : 0;
       }
       const st = updateStairFloor(houseX, houseZ, houseFloor);
       houseFloor = st.floor;
       houseY = st.y;
-      houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+      houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
       const roomName = roomAtPoint(houseX, houseZ, houseFloor);
       const lap = scooterLap.observe(roomName, dt);
       if (lap.finished && (shellSave.bestScooterLap === 0 || lap.timeSec < shellSave.bestScooterLap)) {
@@ -1028,9 +1038,9 @@ function frame(now: number) {
       btnHouseAct.classList.toggle('show', Boolean(houseNearest));
       if (houseNearest) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? houseNearest.label : `${houseNearest.label} (E)`;
       if (snap.interactPressed && houseNearest) openHousePanel(houseNearest);
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, moving, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     } else {
-      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
+      renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView, shellSave.learnedWords);
     }
     frames++;
     requestAnimationFrame(frame);
@@ -1118,7 +1128,7 @@ requestAnimationFrame(frame);
   houseMoveTo: (floor: HouseFloorId, x: number, z: number) => {
     houseFloor = floor; houseX = x; houseZ = z; houseY = 0;
     houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
-    renderer.syncHouse(houseX, houseY, houseZ, 0, 1, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
+    renderer.syncHouse(houseX, houseY, houseZ, 0, 1, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0);
   },
   houseOpenNotebook: () => openHousePanel('notebook'),
   houseOpenMirror: () => {
@@ -1131,7 +1141,7 @@ requestAnimationFrame(frame);
   },
   houseSetFocus: (itemId: string | null) => {
     houseFocusItemId = itemId;
-    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
   },
   houseSetTime: (mode: 'morning' | 'evening') => {
     houseTimeOfDay = mode;
@@ -1140,7 +1150,7 @@ requestAnimationFrame(frame);
   },
   houseSetReverse: (v: boolean) => {
     houseReverseView = v;
-    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, false, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
   },
   openPause: () => setShellMode('paused'),
   openSettings: (open = true) => optsDrawer.classList.toggle('show', open),

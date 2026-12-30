@@ -27,7 +27,7 @@ import { buildLacquerPond, ClassroomEnv, LanternStreetEnv, MirrorStageEnv, Motor
 import { createMirrorGirlActor, type MirrorGirlActorHandle } from './people/mirrorGirlAdapter';
 import { HouseView } from './house/renderer';
 import { getHouseCameraFocus } from './house/faces';
-import type { HouseFloorId } from './house/data';
+import { HOUSE_DATA, type HouseFloorId } from './house/data';
 import type { MoTuning } from './rules/tuning';
 import type { MoState } from './rules/types';
 
@@ -89,6 +89,8 @@ const ELLA_SCALE = 1.0;
  * eyes disappear under the fringe and she looks angry.
  */
 const HOME_VIEW = { up: 2.35, back: 4.8, aim: 0.8 };
+/** Metres that one full pair of steps covers, measured on her planted foot. */
+const HOME_STRIDE = { walk: 0.88, run: 1.5 };
 
 export class MoRenderer {
   readonly pipeline: GamePipeline;
@@ -122,6 +124,8 @@ export class MoRenderer {
   private useCloseHome = false;
   private runPhase = 0;
   private idlePhase = 0;
+  private homeTurn = 0;
+  private homeFloor: HouseFloorId = 'first';
   private beatRing: THREE.Mesh;
   private rippleRings: THREE.Mesh[] = [];
   private rippleAges = [0, 0.55, 1.1];
@@ -858,7 +862,8 @@ export class MoRenderer {
     z: number,
     facingX: number,
     facingZ: number,
-    moving: boolean,
+    /** Meters a second that she really moves. */
+    speed: number,
     floor: HouseFloorId,
     nearestX: number | null,
     nearestZ: number | null,
@@ -868,6 +873,7 @@ export class MoRenderer {
     learnedWords: readonly string[] = ['dep'],
   ) {
     this.elapsedSec += dt;
+    const moving = speed > 0.15;
     const focus = getHouseCameraFocus(focusItemId);
     const inFocus = Boolean(focus && focus.floor === floor);
     // When camera swings close to a back-facing object, Ella steps cleanly to the side so she never blocks it!
@@ -876,10 +882,13 @@ export class MoRenderer {
     const drawFX = inFocus ? focus!.lookX - focus!.ellaX : facingX;
     const drawFZ = inFocus ? focus!.lookZ - focus!.ellaZ : facingZ;
     this.playerGroup.position.set(drawX, y, drawZ);
-    this.playerGroup.rotation.y = Math.atan2(drawFX, drawFZ);
+    const turn = Math.atan2(drawFX, drawFZ);
+    const left = Math.atan2(Math.sin(turn - this.homeTurn), Math.cos(turn - this.homeTurn));
+    this.homeTurn += left * (dt === 0 || inFocus ? 1 : Math.min(1, dt * 13));
+    this.playerGroup.rotation.y = this.homeTurn;
     if (this.ellaHome) {
       this.ellaHome.setCamera(this.camera);
-      this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? 1.15 : 0.3)) % 1;
+      this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? speed / (speed > 1.7 ? HOME_STRIDE.run : HOME_STRIDE.walk) : 0.3)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
       if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
@@ -888,7 +897,7 @@ export class MoRenderer {
         const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0.35;
         this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
       } else {
-        this.ellaHome.applyMove(moving ? 'walk' : 'ready', this.idlePhase, dt);
+        this.ellaHome.applyMove(!moving ? 'ready' : speed > 1.7 ? 'run' : 'walk', this.idlePhase, dt);
       }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
       this.ellaHome.lookUp(inFocus ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
@@ -901,6 +910,9 @@ export class MoRenderer {
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
     this.houseView.sync(drawX, y, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY);
+    // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
+    if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
+    this.homeFloor = floor;
     this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * 8));
     this.camera.lookAt(lookX, lookY, lookZ);
     this.camera.up.set(0, 1, 0);
