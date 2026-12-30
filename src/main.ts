@@ -343,6 +343,11 @@ function setShellMode(mode: ShellMode) {
   renderer.setTitleMode(mode === 'title');
   renderer.setHouseMode(mode === 'house');
   touchControls.setVisible(touchForced && (mode === 'playing' || mode === 'house'));
+  if (mode !== 'playing') {
+    mouseHeld = false;
+    pending.attack = pending.dash = pending.throwHat = pending.gift = pending.swap = pending.interact = false;
+    pending.choose = -1;
+  }
   if (mode !== 'house') { housePanelOpen = false; houseFocusItemId = null; houseReverseView = false; }
 
   const hasContinue = shellSave.losses > 0 || shellSave.wins > 0 || shellSave.roomStep > 0 || shellSave.storySeen;
@@ -444,19 +449,35 @@ function skipStory() {
   startDream(true);
 }
 
+let usedUrlSeed = false;
 function startDream(freshSeed = true) {
   audio.unlock();
-  const seed = freshSeed ? Math.floor(Math.random() * 1e6) : (shellSave.seed || startSeed);
+  const useUrlSeed = freshSeed && params.has('seed') && !usedUrlSeed;
+  if (useUrlSeed) usedUrlSeed = true;
+  const seed = useUrlSeed ? startSeed : freshSeed ? Math.floor(Math.random() * 1e6) : (shellSave.seed || startSeed);
+  const resumeRun = !freshSeed && shellSave.roomStep > 0 && shellSave.roomOrder?.length > shellSave.roomStep;
   sim = new MoSim(seed, { ...sim.tuning }, {
     losses: shellSave.losses,
     wins: shellSave.wins,
     sleepWell: settings.sleepWell,
     difficulty: settings.braveMode ? 'brave' : 'normal',
-    roomOrder: DEMO_ROOM_ORDER,
+    roomOrder: resumeRun ? shellSave.roomOrder : DEMO_ROOM_ORDER,
     fixedOrder: true,
   });
+  if (resumeRun) {
+    const targetRoom = shellSave.roomOrder[shellSave.roomStep];
+    sim.state.hp = Math.max(1, Math.min(sim.state.maxHp, shellSave.hp || sim.state.maxHp));
+    sim.state.weapon = shellSave.weapon || 'staff';
+    sim.state.gifts = [...(shellSave.gifts || [])];
+    sim.state.roomStep = Math.max(0, shellSave.roomStep - 1);
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = [targetRoom];
+    sim.choose(0);
+  }
   tutorial = new TutorialTracker(shellSave.tutorialDone);
-  lastSavedStep = -1;
+  lastSavedStep = resumeRun ? sim.state.roomStep : -1;
   lastPhase = 'playing';
   optsDrawer.classList.remove('show');
   setShellMode('playing');
@@ -859,7 +880,7 @@ function syncHUD() {
     bossLabel.textContent = s.bossEndingTimer > 0
       ? "You're beautiful."
       : boss.state === 'offer_hand'
-        ? touchForced ? 'Walk closer — take her hand' : 'Walk closer or press E — take her hand'
+        ? (touchForced || activeDevice === 'touch') ? 'Walk closer — take her hand' : 'Walk closer or press E — take her hand'
         : boss.phase === 2
           ? `Con Nhà Người Ta · New moves ${s.bossScorePlayer}/${sim.tuning.mirrorPhase2PointsTarget}`
           : 'Con Nhà Người Ta';
@@ -880,6 +901,17 @@ function syncHUD() {
     persist(sim);
   }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    mouseHeld = false;
+    pending.attack = pending.dash = pending.throwHat = pending.gift = pending.swap = pending.interact = false;
+    pending.choose = -1;
+    persist(sim);
+    if (shellMode === 'playing') setShellMode('paused');
+  }
+});
+window.addEventListener('pagehide', () => persist(sim));
 
 applySettings();
 setShellMode(shellMode);
