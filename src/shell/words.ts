@@ -148,7 +148,7 @@ export const EN_UI = {
   skip: 'Skip',
   tapNext: 'Tap to continue · Hold to skip',
   draftNote: 'Draft Vietnamese — awaiting reader check',
-  keysSummary: 'WASD / Arrows · J/Click hit · K/RMB hat · Space dash · L/F chorus · Esc pause',
+  keysSummary: 'WASD / Arrows · J/Click hit · K/RMB hat · Space dash · G/L/F chorus · Esc pause',
   padSummary: 'L-stick move · A hit · B dash · Y hat · LT chorus · Start pause',
   morningCall: 'Telephone ringing — Christmas morning',
   endingLineHint: 'You understand every word.',
@@ -166,6 +166,12 @@ export const EN_UI = {
   dayBefore: 'day before Christmas',
   pauseBtn: 'Pause',
   skipHints: 'Hide hint',
+  wakeUpBtn: 'Wake up',
+  wakeUpConfirmTitle: 'Wake up now?',
+  wakeUpConfirmBody: 'End this dream and go back to the house?',
+  stayInDream: 'Stay in dream',
+  dayCycleResetBody: 'The dream starts over. Ella remembers more than it thinks.',
+  beginDayOne: 'Begin Day 1',
 } as const;
 
 export type UiKey = keyof typeof EN_UI;
@@ -218,7 +224,7 @@ export const VI_UI_DRAFT: Record<UiKey, string> = {
   skip: 'Bỏ qua',
   tapNext: 'Chạm để tiếp · Giữ để bỏ qua',
   draftNote: 'Bản nháp tiếng Việt — chờ người đọc kiểm tra',
-  keysSummary: 'WASD / Mũi tên · J/Chuột đánh · K/Chuột phải nón · Space né · L/F hợp xướng · Esc dừng',
+  keysSummary: 'WASD / Mũi tên · J/Chuột đánh · K/Chuột phải nón · Space né · G/L/F hợp xướng · Esc dừng',
   padSummary: 'Cần trái đi · A đánh · B né · Y nón · LT hợp xướng · Start dừng',
   morningCall: 'Điện thoại reo — Sáng Giáng Sinh',
   endingLineHint: 'Con đã hiểu hết cả câu.',
@@ -236,6 +242,12 @@ export const VI_UI_DRAFT: Record<UiKey, string> = {
   dayBefore: 'ngày nữa tới Giáng Sinh',
   pauseBtn: 'Dừng',
   skipHints: 'Ẩn gợi ý',
+  wakeUpBtn: 'Thức dậy',
+  wakeUpConfirmTitle: 'Thức dậy ngay bây giờ?',
+  wakeUpConfirmBody: 'Kết thúc giấc mơ này và quay về nhà?',
+  stayInDream: 'Tiếp tục mơ',
+  dayCycleResetBody: 'Giấc mơ bắt đầu lại. Ella nhớ nhiều hơn nó tưởng.',
+  beginDayOne: 'Bắt đầu Ngày 1',
 };
 
 export function uiText(key: UiKey, fullVietnamese: boolean): string {

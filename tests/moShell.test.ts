@@ -3,10 +3,15 @@ import { DEMO_ROOM_ORDER } from '../src/rules/rooms';
 import { MoSim } from '../src/rules/sim';
 import { DEFAULT_WORDS } from '../src/schema/defaults';
 import {
+  DAY_CYCLE_RESET_TEXT,
   DEFAULT_MO_SETTINGS,
+  DEFAULT_SHELL_SAVE,
   advanceDayAfterLoss,
   dayHeaderText,
+  isGiftKeyPressed,
   migrateMoSave,
+  resetDreamForWakeUp,
+  shouldShowCycleResetCard,
   wakeStoryBySource,
 } from '../src/shell/settings';
 import { OPENING_STORY_BEATS, SpoonRhythmTracker } from '../src/shell/story';
@@ -114,5 +119,61 @@ describe('Job 210 shell rules', () => {
     expect(r.tap().done).toBe(false);
     expect(r.tap().done).toBe(true);
     expect(r.completed).toBe(true);
+  });
+
+  it('triggers Gift/Chorus from both KeyG and KeyL without leaving stale edges', () => {
+    const drain = (active: string[]) => {
+      const set = new Set(active);
+      return (code: string) => {
+        const hit = set.has(code);
+        set.delete(code);
+        return hit;
+      };
+    };
+    const both = new Set(['KeyL', 'KeyG']);
+    const consumeBoth = (code: string) => {
+      const hit = both.has(code);
+      both.delete(code);
+      return hit;
+    };
+    expect(isGiftKeyPressed(drain(['KeyG']))).toBe(true);
+    expect(isGiftKeyPressed(drain(['KeyL']))).toBe(true);
+    expect(isGiftKeyPressed(drain(['KeyJ']), true)).toBe(true);
+    expect(isGiftKeyPressed(drain(['KeyJ']), false)).toBe(false);
+    expect(isGiftKeyPressed(consumeBoth)).toBe(true);
+    expect(both.size).toBe(0);
+  });
+
+  it('shows the Day 3 -> Day 1 cycle reset card with the owner-specified message', () => {
+    expect(shouldShowCycleResetCard(1, 2)).toBe(false);
+    expect(shouldShowCycleResetCard(2, 3)).toBe(false);
+    expect(shouldShowCycleResetCard(3, 1)).toBe(true);
+    expect(DAY_CYCLE_RESET_TEXT).toBe('The dream starts over. Ella remembers more than it thinks.');
+    expect(uiText('dayCycleResetBody', false)).toBe(DAY_CYCLE_RESET_TEXT);
+  });
+
+  it('resets active dream progress when waking up from Pause while keeping learned words and days', () => {
+    const active = {
+      ...DEFAULT_SHELL_SAVE,
+      day: 2 as const,
+      losses: 1,
+      roomStep: 3,
+      roomOrder: [...DEMO_ROOM_ORDER],
+      hp: 42,
+      weapon: 'hat' as const,
+      gifts: ['shell' as const],
+      learnedWords: ['dep', 'con'],
+    };
+    const woken = resetDreamForWakeUp(active);
+    expect(woken.roomStep).toBe(0);
+    expect(woken.roomOrder).toEqual([]);
+    expect(woken.gifts).toEqual([]);
+    expect(woken.hp).toBe(DEFAULT_SHELL_SAVE.hp);
+    expect(woken.weapon).toBe('staff');
+    expect(woken.day).toBe(2);
+    expect(woken.losses).toBe(1);
+    expect(woken.learnedWords).toEqual(['dep', 'con']);
+    expect(uiText('wakeUpBtn', false)).toBe('Wake up');
+    expect(uiText('draftNote', false)).toBe('Draft Vietnamese — awaiting reader check');
   });
 });
