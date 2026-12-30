@@ -316,6 +316,11 @@ export function createFamily(who: Person, close = false) {
   const { inkWidth, position } = outline.geometry.attributes;
   for (let i = 0; i < inkWidth.count; i++) {
     const y = position.getY(i);
+    // Roll the outline off the crown and the folds at the back so a
+    // grazing normal cannot drag ink across the next wave.
+    if (who === 'mom' && y > 1.14 && (position.getZ(i) < -0.092 || y > 1.57)) {
+      inkWidth.setX(i, 0.33);
+    }
     if (y > 1.345 && y < 1.49 && position.getZ(i) > 0.095 && Math.abs(position.getX(i)) < 0.037)
       inkWidth.setX(i, 0.48);
   }

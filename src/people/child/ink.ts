@@ -62,7 +62,7 @@ function weight(role: InkPatch['role'], x: number, y: number, z: number, t: numb
 function grid(p: InkPatch, scale: number) {
   const { cols, rows, role } = p;
   // The face keeps its whole edge. A coarser one shows inside the profile.
-  if (role === 'skull' || role === 'ear') return { w: cols, h: rows };
+  if (p.exact || role === 'skull' || role === 'ear') return { w: cols, h: rows };
   // Retain the long edges of narrow locks and the outline of the forehead.
   const around = role === 'gear' ? 1.5 : role === 'body' ? 1.33 : 1;
   const length = role === 'hair' ? 1.55 : role === 'body' ? 1.24 : 1;

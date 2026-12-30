@@ -539,7 +539,7 @@ export function hair(g: Pattern) {
           [-5, 1576, 138],
           [-17, 1624, 133],
           [-7, 1654, 68],
-          [-9, 1633, -67],
+          [-17, 1631, -67],
           [12, 1497, -170],
           [5, 1461, -99],
           [-12, 1540, -35],
@@ -564,7 +564,7 @@ export function hair(g: Pattern) {
       [96, 1550, 124],
       [116, 1580, 44],
       [112, 1565, -100],
-      [-12, 1441, -176],
+      [-18, 1441, -170],
       [-7, 1411, -96],
       [82, 1478, -64],
       [95, 1493, 10],
@@ -575,7 +575,7 @@ export function hair(g: Pattern) {
       [162, 1467, 88],
       [146, 1505, 24],
       [146, 1477, -104],
-      [-14, 1387, -192],
+      [-17, 1387, -182],
       [-9, 1381, -92],
       [82, 1410, -78],
       [110, 1442, -6],
@@ -595,8 +595,8 @@ export function hair(g: Pattern) {
         [inner - 10 * r, y, z - 50 * r],
       ]);
     };
-    bend(1389, 179, 12, -201);
-    bend(1318, 152, 29, -151);
+    bend(1389, 177, 12, -189);
+    bend(1318, 155, 29, -164);
     bend(1242, 192, left ? 145 : 49, -177);
     bend(1171, 164, left ? 166 : 53, -159, 0.93);
     bend(1110, 148, left ? 155 : 63, -156, 0.76);
@@ -613,8 +613,8 @@ export function hair(g: Pattern) {
       [159, 1063, 89],
     ]);
     const paths = start.map((_, i) => new CatmullRomCurve3(rows.map((r) => new Vector3(...r[i]))));
-    const n = g.close ? 42 : 21,
-      cols = g.close ? 32 : 16;
+    const n = g.close ? 40 : 20,
+      cols = g.close ? 29 : 16;
     const loops = Array.from(
       { length: n + 1 },
       (_, j) =>
@@ -628,13 +628,13 @@ export function hair(g: Pattern) {
     function wave(p: Vector3): Point {
       const back = 1 - fade(p.z, -120, 18);
       const amp = back * (1 - fade(p.y, 1390, 1580));
-      const t = p.y * 0.03 + side * 0.27;
-      const lane = p.x * 0.072 + 0.87 * Math.sin(t);
+      const t = p.y * 0.026 + side * 0.23;
+      const lane = p.x * 0.058 + 0.62 * Math.sin(t);
       const tip = 1 - fade(p.y, 1041, 1148);
       return [
-        p.x + amp * (14 * Math.sin(t) + 7 * Math.sin(lane)),
+        p.x + amp * (10 * Math.sin(t) + 4 * Math.sin(lane)),
         p.y + tip * (18 + 26 * Math.sin(lane)),
-        p.z + amp * (11 * Math.cos(lane) + 14 * Math.sin(t + 0.1)),
+        p.z + amp * (6 * Math.cos(lane) + 9 * Math.sin(t + 0.1)),
       ];
     }
     function at(u: number, j: number): Point {
