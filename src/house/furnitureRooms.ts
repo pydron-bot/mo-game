@@ -372,7 +372,129 @@ export function pushExtraRoomThing(
     return true;
   }
 
-  // Note: avoid unused imports warnings until Batches 4-6 land
+  // ---------------- GUEST ROOM (`guest`) ----------------
+  if (t.room === 'guest' && name === 'bed') {
+    const legH = 0.08;
+    for (const lx of [-0.46, 0.46]) for (const lz of [-0.44, 0.44]) {
+      pushCyl(batch, cx + lx * sx, t.base + legH * 0.5, cz + lz * sz, 0.032, 0.024, legH, '#eae6de', 8);
+    }
+    pushRoundedBox(batch, cx, t.base + legH + 0.10, cz, sx, 0.20, sz, 0.024, '#f6f3ee', 0, 1);
+    pushRoundedBox(batch, cx - 0.02, t.top - 0.14, cz, sx - 0.06, 0.26, sz - 0.06, 0.062, '#fdfbf8', 0, 1);
+    // Gray striped cover draped neatly over lower 72% (`-x`)!
+    const qW = sx * 0.72;
+    pushRoundedBox(batch, cx - sx * 0.14, t.top - 0.055, cz, qW, 0.18, sz + 0.03, 0.058, '#6b6b73', 0, 1);
+    for (let i = 0; i < 4; i++) {
+      pushBox(batch, cx - sx * 0.14 - qW * 0.34 + i * (qW * 0.22), t.top + 0.036, cz, 0.075, 0.012, sz + 0.01, '#9a9ca4');
+    }
+    // Two plump pillows near headboard (`+x`)
+    for (const pz of [-0.26, 0.26]) {
+      pushRoundedBox(batch, cx + sx * 0.34, t.top + 0.07, cz + pz * sz, 0.34, 0.14, sz * 0.38, 0.06, '#fffdf9', 0, 1, 0, -0.18);
+    }
+    return true;
+  }
+
+  if (t.room === 'guest' && name.includes('crystal buttons')) {
+    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.042, '#fbfaf7', 0, 2);
+    // Sparkling pale-silver crystal button tuft dots facing `-x`
+    for (let r = 0; r < 3; r++) for (let cIdx = 0; cIdx < 5; cIdx++) {
+      const btn = new THREE.SphereGeometry(0.018, 6, 5);
+      _m.makeTranslation(t.min[0] - 0.008, t.base + 0.56 + r * 0.22, cz + (cIdx - 2) * 0.28);
+      pushGeo(batch, btn, '#dce8f4', _m);
+    }
+    return true;
+  }
+
+  if (t.room === 'guest' && name.includes('white shelf desk')) {
+    for (const s of [-1, 1]) pushBox(batch, cx, (t.base + t.top) * 0.5, cz + s * (sz * 0.5 - 0.022), sx, h, 0.044, '#ffffff');
+    pushBox(batch, cx - sx * 0.44, (t.base + t.top) * 0.5, cz, 0.03, h, sz, '#ede9e2');
+    pushRoundedBox(batch, cx, t.top - 0.022, cz, sx + 0.03, 0.044, sz + 0.03, 0.012, '#ffffff', 0, 1);
+    pushBox(batch, cx, t.base + 0.28, cz, sx - 0.04, 0.024, sz - 0.06, '#f4f0ea');
+    return true;
+  }
+
+  if (t.room === 'guest' && name === 'television') {
+    pushRoundedBox(batch, cx, t.base + 0.02, cz, 0.14, 0.025, 0.28, 0.008, '#282a30', 0, 1);
+    pushBox(batch, cx, t.base + 0.07, cz, 0.04, 0.10, 0.08, '#24262c');
+    pushRoundedBox(batch, cx, t.base + 0.08 + (h - 0.08) * 0.5, cz, sx, h - 0.08, sz, 0.014, '#1b1c22', 0, 1);
+    pushFacePanel(batch, t, 'right', 0, t.base + 0.08 + (h - 0.08) * 0.5, sz * 0.88, (h - 0.08) * 0.80, 0.016, '#2b4054', 0.010);
+    return true;
+  }
+
+  if (t.room === 'guest' && name === 'small black drawers') {
+    pushBox(batch, cx, t.base + 0.04, cz, sx - 0.04, 0.08, sz - 0.04, '#18181d');
+    pushRoundedBox(batch, cx, t.base + 0.08 + (h - 0.12) * 0.5, cz, sx, h - 0.12, sz, 0.014, '#26262b', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.02, cz, sx + 0.025, 0.04, sz + 0.025, 0.010, '#323238', 0, 1);
+    for (let r = 0; r < 3; r++) {
+      pushShakerDoor(batch, t, 'right', 0, t.base + 0.19 + r * 0.19, sz * 0.86, 0.16, '#34343b', '#28282e', '#141418', '#e0be6c', 'knob');
+    }
+    return true;
+  }
+
+  if (t.room === 'guest' && name.includes('pink drawer carts')) {
+    // Two separate rolling pink craft carts on tiny caster wheels (`faces: "back"`)
+    const cw = sx * 0.46;
+    for (const s of [-1, 1]) {
+      const cartX = cx + s * (sx * 0.26);
+      for (const wx of [-0.36, 0.36]) for (const wz of [-0.36, 0.36]) {
+        pushCyl(batch, cartX + wx * cw, 0.028, cz + wz * sz, 0.026, 0.026, 0.024, '#36363c', 8, 0, 0, Math.PI / 2);
+      }
+      pushRoundedBox(batch, cartX, 0.056 + (h - 0.08) * 0.5, cz, cw, h - 0.08, sz, 0.014, '#e79ab8', 0, 1);
+      pushRoundedBox(batch, cartX, t.top - 0.018, cz, cw + 0.02, 0.036, sz + 0.02, 0.010, '#f2bdd0', 0, 1);
+      const subT: HouseThing = { ...t, min: [cartX - cw * 0.5, t.min[1]], max: [cartX + cw * 0.5, t.max[1]] };
+      for (let r = 0; r < 4; r++) {
+        pushShakerDoor(batch, subT, 'back', 0, 0.16 + r * 0.16, cw * 0.84, 0.135, '#f2b0ca', '#e59ab8', '#b86c88', '#dce2e8', 'hbar');
+      }
+    }
+    return true;
+  }
+
+  if (t.room === 'guest' && name === 'tall mirror') {
+    // Hangs against guest south fading wall (`z = 9.767`) — attached in `renderer.ts` so it fades cleanly WITH the wall!
+    return true;
+  }
+
+  if (t.room === 'guest' && name.includes('wrapping paper')) {
+    // Round woven holder basket + 5 slim upright wrapping paper rolls (no text/brands!)
+    pushCyl(batch, cx, t.base + 0.22, cz, Math.min(sx, sz) * 0.48, Math.min(sx, sz) * 0.40, 0.44, '#d8d0c4', 12);
+    const rolls: Array<[number, number, number, string]> = [
+      [-0.05, -0.04, 0.96, '#c4405f'],
+      [0.05, -0.05, 0.88, '#e8a8b8'],
+      [0.0, 0.05, 0.92, '#d8b454'],
+      [-0.06, 0.04, 0.84, '#faf4ea'],
+      [0.06, 0.04, 0.98, '#5a94a8'],
+    ];
+    for (const [rx, rz, rh, rCol] of rolls) {
+      pushCyl(batch, cx + rx, rh * 0.5, cz + rz, 0.032, 0.032, rh, rCol, 10);
+    }
+    return true;
+  }
+
+  // ---------------- MOM'S CLOSET (`momcloset`) ----------------
+  if (t.room === 'momcloset' && (name.includes('coats') || name.includes('dresses'))) {
+    const alongX = sx >= sz;
+    const span = alongX ? sx : sz;
+    const count = Math.max(4, Math.round(span / 0.22));
+    const gCols = ['#8a4a5a', '#4a5a78', '#c8b8a8', '#526856', '#a87886', '#f2e8e0', '#6a5068'];
+    // Chrome closet rod + top storage shelf box
+    pushBox(batch, cx, t.top - 0.04, cz, sx, 0.04, sz, '#eae4dc');
+    if (alongX) {
+      pushCyl(batch, cx, t.top - 0.14, cz, 0.014, 0.014, sx - 0.08, '#cfd5dc', 8, 0, 0, Math.PI / 2);
+      for (let i = 0; i < count; i++) {
+        const gx = t.min[0] + ((i + 0.5) / count) * sx;
+        const gh = 0.82 + (i % 3) * 0.16;
+        pushRoundedBox(batch, gx, t.top - 0.20 - gh * 0.5, cz, 0.14, gh, sz * 0.82, 0.042, gCols[i % gCols.length], 0, 1);
+      }
+    } else {
+      pushCyl(batch, cx, t.top - 0.14, cz, 0.014, 0.014, sz - 0.08, '#cfd5dc', 8, Math.PI / 2);
+      for (let i = 0; i < count; i++) {
+        const gz = t.min[1] + ((i + 0.5) / count) * sz;
+        const gh = 0.96 + (i % 3) * 0.14;
+        pushRoundedBox(batch, cx, t.top - 0.20 - gh * 0.5, gz, sx * 0.82, gh, 0.14, 0.042, gCols[(i + 2) % gCols.length], 0, 1);
+      }
+    }
+    return true;
+  }
+
   void glowBatch;
   void asPiece;
   return false;

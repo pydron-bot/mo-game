@@ -342,6 +342,18 @@ function buildFloorMesh(
       pushPlush(wallBatch, px + 0.14, 1.80, 1.06, 0.056, '#d4c0e4', 'bear', Math.PI / 2);
       pushPlush(wallBatch, px + 0.14, 1.80, 1.38, 0.054, '#bce4c8', 'bunny', Math.PI / 2);
     }
+    if (floor === 'upper' && isHoriz && Math.abs(pz - 9.767) < 0.05 && px > 6.0 && qx > 11.5) {
+      // Guest room tall silver mirror leans against south fading wall — fades cleanly WITH the wall!
+      const tm = data.things.find((thM) => thM.room === 'guest' && thM.name === 'tall mirror');
+      if (tm) {
+        const mcx = (tm.min[0] + tm.max[0]) * 0.5;
+        const mcy = (tm.base + tm.top) * 0.5;
+        const msx = tm.max[0] - tm.min[0];
+        const mh = tm.top - tm.base;
+        pushRoundedBox(wallBatch, mcx, mcy, pz - 0.095, msx, mh, 0.036, 0.014, '#dce2e8', 0, 1);
+        pushBox(wallBatch, mcx, mcy, pz - 0.112, msx * 0.82, mh * 0.88, 0.016, '#c6d8e4');
+      }
+    }
     if (floor === 'upper' && isHoriz && Math.abs(pz - 3.809) < 0.05 && px > 9.2 && qx > 11.5) {
       // Hall bathroom mirror mounted above sink cabinet — fades cleanly with north partition wall!
       pushRoundedBox(wallBatch, 10.04, 1.44, pz + 0.09, 0.88, 0.72, 0.032, 0.012, '#dce2e8', 0, 1);
