@@ -147,7 +147,8 @@ export function inkMesh(body: T.SkinnedMesh, geometry: T.BufferGeometry) {
     // Only the depth steps back. Moving the drawn place too would slide the whole line toward
     // the middle of the picture when she stands near its edge.
     const place = cameraProjectionMatrix.mul(view);
-    const behind = cameraProjectionMatrix.mul(view.sub(vec4(0, 0, 0.016, 0)));
+    const recess = geometry.hasAttribute('inkRecess') ? attribute('inkRecess', 'float') : 0.016;
+    const behind = cameraProjectionMatrix.mul(view.sub(vec4(0, 0, recess, 0)));
     const clip = vec4(place.xy.div(place.w).mul(behind.w), behind.zw).toVar();
     const n = transformNormalToView(normalLocal);
     const yScale = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y;

@@ -23,11 +23,11 @@ export function wardrobe(g: Pattern, year: Year) {
   g.part = 'neck';
   g.loft(
     'neck',
-    skin,
+    student ? 0xf1a77a : skin,
     [
       [1382, 40, 41],
-      [1324, 34, 36],
-      [1274, 36, 38],
+      [1324, student ? 32 : 34, 36],
+      [1274, student ? 34 : 36, 38],
       [1244, 39, 39],
       [1190, 56, 55],
     ],

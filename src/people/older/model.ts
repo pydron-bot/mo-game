@@ -1,3 +1,6 @@
+import { face as childFace } from '../child/face';
+import { illustration } from './illustration';
+import { student, scale as headScale } from './fit';
 import * as T from 'three/webgpu';
 import { attribute, smoothstep, normalView, texture, uniform, uv, vec2 } from 'three/tsl';
 import { Pattern } from '../child/pattern';
@@ -25,7 +28,10 @@ function daughter(year: Year, close: boolean) {
   const pattern = new Pattern(close);
   wardrobe(pattern, year);
   locks(pattern, year);
-  const map = paint(year, close);
+  const fitted = year === 20 ? illustration(close) : null;
+  const map = year === 20 ? (fitted?.map ?? null) : paint(year, close);
+  let expression: Expression = 'calm';
+  const turn = uniform(new T.Vector2(1, 0));
   const profile = uniform(0);
   const attach = (geo: T.BufferGeometry, face = false) => {
     const material = new T.MeshLambertNodeMaterial({
@@ -36,18 +42,32 @@ function daughter(year: Year, close: boolean) {
     // Soft painted front light shared with the existing family portraits.
     const fromCenter = uv().x.sub(0.5);
     const u = uv().x.sub(fromCenter.mul(13).clamp(-1, 1).mul(profile).mul(0.03));
-    const atlas = face && map ? texture(map, vec2(u, uv().y)) : null;
+    const atlas =
+      face && map
+        ? texture(
+            map,
+            fitted
+              ? vec2(
+                  uv()
+                    .dot(turn)
+                    .mul(1000 / (256 * headScale))
+                    .add(0.5),
+                  attribute('down', 'float'),
+                )
+              : vec2(u, uv().y),
+          )
+        : null;
     if (atlas) atlas.updateMatrix = true;
     const base = atlas ? atlas.rgb : attribute('color', 'vec3');
     Object.assign(material, {
       emissiveNode: base.mul(
-        smoothstep(0.035, face ? 0.54 : 0.87, normalView.z.abs())
-          .mul(face ? 0.68 : 0.51)
-          .add(face ? 0.16 : 0.025),
+        smoothstep(0, 0.3, normalView.z.abs())
+          .mul(0.09)
+          .add(face ? 0.74 : 0.515),
       ),
     });
     if (atlas) material.colorNode = base.mul(0.19);
-    else material.color.setScalar(0.51);
+    else material.color.setScalar(0.41);
     const obj = new T.SkinnedMesh(geo, material);
     obj.bind(rig.skeleton, new T.Matrix4());
     obj.boundingSphere = new T.Sphere(new T.Vector3(0, 0.85, 0), 1.96);
@@ -55,7 +75,7 @@ function daughter(year: Year, close: boolean) {
     return obj;
   };
   const body = attach(pattern.geometry()),
-    head = attach(portrait(year, close), true);
+    head = attach(year === 20 ? childFace(close, 'rest', student) : portrait(year, close), true);
   const view = new T.Vector3(),
     origin = new T.Vector3(),
     inverse = new T.Quaternion();
@@ -63,6 +83,11 @@ function daughter(year: Year, close: boolean) {
     if (camera instanceof T.OrthographicCamera) camera.getWorldDirection(view).negate();
     else camera.getWorldPosition(view).sub(rig.bones.head.getWorldPosition(origin)).normalize();
     view.applyQuaternion(rig.bones.head.getWorldQuaternion(inverse).invert());
+    if (fitted) {
+      const angle = Math.atan2(-view.x, view.z);
+      turn.value.set(Math.cos(angle), Math.sin(angle));
+      fitted.draw(angle, expression);
+    }
     profile.value = T.MathUtils.smoothstep(Math.abs(view.x), 0.58, 1);
   };
   const parts = [body.geometry, head.geometry];
@@ -92,6 +117,18 @@ function daughter(year: Year, close: boolean) {
   const ink = shell.attributes.inkWidth;
   for (let i = 0; i < ink.count; i++)
     if (shell.attributes.position.getY(i) < 1.275) ink.setX(i, ink.getX(i) * 1.54);
+  if (year === 20) {
+    // Recess the shell around the bridge without losing the line under the chin.
+    const recess = new T.Float32BufferAttribute(new Float32Array(ink.count).fill(0.016), 1);
+    const v = shell.attributes.position;
+    for (let i = 0; i < ink.count; i++) {
+      if (v.getY(i) > 1.36 && v.getY(i) < 1.49 && v.getZ(i) > 0.09 && Math.abs(v.getX(i)) < 0.045) {
+        ink.setX(i, ink.getX(i) * 0.66);
+        recess.setX(i, 0.053);
+      }
+    }
+    shell.setAttribute('inkRecess', recess);
+  }
   const edge = inkMesh(body, shell);
   group.add(edge);
   const acting = gestures(rig);
@@ -179,7 +216,8 @@ function daughter(year: Year, close: boolean) {
     }
     if (mood === 'laughing') b.head.rotation.x -= 0.13;
     if (mood === 'tired') b.head.rotation.x += 0.09;
-    if (map) {
+    expression = mood;
+    if (map && !fitted) {
       map.offset.y = (2 - moods.indexOf(mood)) / 3;
       map.updateMatrix();
     }

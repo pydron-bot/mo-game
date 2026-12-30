@@ -10,7 +10,8 @@ const bell = (x: number) => Math.exp(-x * x);
 function width(y: number) {
   const t = (y - 1112) / (y < 1112 ? 127 : 135);
   return (
-    Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), y < 1112 ? 2.08 : 2)), 0.5) * (98 + 13 * bell((y - 1037) / 44))
+    Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), y < 1112 ? 2.08 : 2)), 0.5) *
+    (98 + 13 * bell((y - 1037) / 44))
   );
 }
 function center(y: number) {
@@ -68,7 +69,10 @@ function profile(y: number) {
 }
 function projection(y: number) {
   return (
-    17 * bell((y - 1065) / 12) + 5 * bell((y - 1076) / 21) + 6 * bell((y - 1032) / 8) + 5 * bell((y - 1021) / 7)
+    17 * bell((y - 1065) / 12) +
+    5 * bell((y - 1076) / 21) +
+    6 * bell((y - 1032) / 8) +
+    5 * bell((y - 1021) / 7)
   );
 }
 function relief(x: number, y: number) {
@@ -85,7 +89,42 @@ function cheek(x: number, y: number, offset = 2): Point {
   return [x, y, center(y) + depth(y) * round(t) + relief(x, y) + offset];
 }
 
-export function face(close: boolean, expression: Expression) {
+// Both ages use the same helix and recessed bowl. The older rig supplies
+// the translation and scale that put it at the measured ear landmark.
+const rings = [
+  [0, 103],
+  [0.35, 104],
+  [0.59, 110],
+  [0.79, 119],
+  [0.94, 117],
+  [1, 110],
+  [0.87, 97],
+  [0, 80],
+];
+export function earPoint(u: number, j: number): Point {
+  const [r, x] = rings[j],
+    a = 2 * Math.PI * u;
+  const dy = r * Math.cos(a);
+  const dz = r * Math.sin(a) * (23 + 3 * dy);
+  return [x - 6 - 2 * dy - 0.46 * dz, 1067 + 30 * dy, 8 + 0.8 * dz - 5 * dy + 0.46 * (x - 103)];
+}
+
+interface AgeFit {
+  age: 20;
+  down: number[];
+  shape(
+    y: number,
+    x: number,
+    z: number,
+    r: number,
+    front: number,
+    center: number,
+    offset: number,
+    tip: number,
+  ): Point;
+}
+
+export function face(close: boolean, expression: Expression, age: 8 | AgeFit = 8) {
   const g = new Pattern(close);
   const joy = expression === 'laugh',
     grin = joy || expression === 'smile',
@@ -93,36 +132,58 @@ export function face(close: boolean, expression: Expression) {
     set = expression === 'stubborn';
   const n = close ? 16 : 10;
   // Map a sphere through both outlines. More meridians near the nose.
-  const heights = section.map(([y]) => y).reverse();
-  if (close) {
+  const columns = age === 8 ? (close ? 34 : 24) : close ? 28 : 16;
+  const heights = age === 8 ? section.map(([y]) => y).reverse() : age.down.map((d) => 1247 - (262 * d) / 220);
+  if (close && age === 8) {
     for (let i = heights.length - 1; i > 0; i -= 2) heights.splice(i, 0, (heights[i - 1] + heights[i]) / 2);
   }
   g.ink = 'skull';
   g.part = 'skull';
   g.surface(
-    close ? 34 : 24,
+    columns,
     heights.length - 1,
     'head',
     0xfdb682,
     (u, _v, _i, j) => {
       const a = (u - 0.5) * 2 * Math.PI;
-      const angle = a - 0.65 * Math.sin(a);
+      const angle = age === 8 ? a - 0.65 * Math.sin(a) : a - 0.21 * Math.sin(2 * a);
       const y = heights[j];
       const x = width(y) * Math.sin(angle);
       const c = Math.cos(angle);
       // Opening the jaw lengthens the lower face a little. The cheeks
       // stay put, so the eye and brow meshes still meet the surface.
       const jaw = grin ? 12 * (1 - fade(y, 985, 1018)) : 0;
-      return [
-        x,
-        y - jaw,
-        center(y) + depth(y) * (c > 0 ? round(Math.sin(angle)) : c) + (c > 0 ? relief(x, y) : 0),
-      ];
+      const z = center(y) + depth(y) * (c > 0 ? round(Math.sin(angle)) : c) + (c > 0 ? relief(x, y) : 0);
+      return age === 8
+        ? [x, y - jaw, z]
+        : age.shape(y, x, z, width(y), profile(y), center(y), c > 0 ? relief(x, y) : 0, projection(y));
     },
     true,
   );
   g.ink = undefined;
   const skull = g.vertexCount;
+  if (age !== 8) {
+    // The study rig already wears a neck and ears. Its drawn features move
+    // with the camera, leaving the shared surface smooth under the lights.
+    const geo = g.geometry();
+    const { position, normal, uv } = geo.attributes;
+    const p = new T.Vector3();
+    for (let i = 0; i < skull; i++) {
+      p.fromBufferAttribute(position, i);
+      uv.setXY(i, p.x, p.z);
+      p.set(p.x / 0.083, (p.y - 1.46) / 0.14, p.z / 0.121).normalize();
+      normal.setXYZ(i, p.x, p.y, p.z);
+    }
+    geo.setAttribute(
+      'down',
+      new T.Float32BufferAttribute(
+        heights.flatMap((h) => Array(columns).fill((h - 985) / 262)),
+        1,
+      ),
+    );
+    geo.userData.skull = skull;
+    return geo;
+  }
   g.part = '';
   g.loft(
     'neck',
@@ -143,28 +204,15 @@ export function face(close: boolean, expression: Expression) {
     const ear = g.vertexCount;
     g.part = s > 0 ? 'earL' : 'earR';
     g.ink = 'ear';
-    const rings = [
-      [0, 103],
-      [0.35, 104],
-      [0.59, 110],
-      [0.79, 119],
-      [0.94, 117],
-      [1, 110],
-      [0.87, 97],
-      [0, 80],
-    ];
     const cols = close ? 18 : 12;
     g.surface(
       cols,
-      rings.length - 1,
+      7,
       'head',
       0xfdb682,
       (u, _v, _i, j) => {
-        const [r, x] = rings[j],
-          a = 2 * Math.PI * u;
-        const dy = r * Math.cos(a);
-        const dz = r * Math.sin(a) * (23 + 3 * dy);
-        return [s * (x - 6 - 2 * dy - 0.46 * dz), 1067 + 30 * dy, 8 + 0.8 * dz - 5 * dy + 0.46 * (x - 103)];
+        const [x, h, z] = earPoint(u, j);
+        return [s * x, h, z];
       },
       true,
     );
@@ -191,7 +239,10 @@ export function face(close: boolean, expression: Expression) {
       const x = s * (55 + eyeRadius * a);
       const k = Math.sqrt(Math.max(0, 1 - a * a));
       const y =
-        1088 + (still ? 3 : 0) + (set ? 6 : 2) * a + (joy ? 12 * (1 - a * a) : k * (v * (set ? 27 : 33) - 14));
+        1088 +
+        (still ? 3 : 0) +
+        (set ? 6 : 2) * a +
+        (joy ? 12 * (1 - a * a) : k * (v * (set ? 27 : 33) - 14));
       return cheek(x, y, h);
     };
     const name = s > 0 ? 'L' : 'R';
@@ -264,7 +315,11 @@ export function face(close: boolean, expression: Expression) {
           'head',
           0xc77752,
           (u, v) =>
-            cheek(s * x + r * v * Math.sin(2 * Math.PI * u), y + 1.6 * s + r * v * Math.cos(2 * Math.PI * u), 2),
+            cheek(
+              s * x + r * v * Math.sin(2 * Math.PI * u),
+              y + 1.6 * s + r * v * Math.cos(2 * Math.PI * u),
+              2,
+            ),
           true,
         );
       }

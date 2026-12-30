@@ -1,3 +1,4 @@
+import { earPoint } from '../child/face';
 import * as T from 'three/webgpu';
 import { Pattern, type Point } from '../child/pattern';
 import { oval } from '../family/rig';
@@ -36,7 +37,7 @@ export const faces = {
     ear: 104,
     top: 176,
     end: 230,
-    widths: [80, 84, 73, 43],
+    widths: [80, 83.31, 73, 43],
     depth: 256,
     line: 60,
   },
@@ -216,6 +217,35 @@ export function locks(g: Pattern, year: Year) {
     const y = crown - (d.top + d.end) / 2;
     g.part = 'ear';
     g.ink = 'ear';
+    if (year === 20) {
+      g.surface(
+        g.close ? 14 : 9,
+        7,
+        'head',
+        skin,
+        (u, _v, _i, j) => {
+          const [x, h, z] = earPoint(u, j);
+          return [s * (91 + (x - 103) * 0.88), 1400 + (h - 1067) * 0.86, -25 + (z - 8) * 1.22];
+        },
+        true,
+      );
+      g.ink = undefined;
+      g.stroke(
+        'head',
+        0xb66343,
+        [
+          [s * 94, 1392, -16],
+          [s * 92, 1399, -21],
+          [s * 95, 1407, -28],
+          [s * 98, 1414, -23],
+          [s * 94, 1411, -14],
+        ],
+        1.35,
+        0.55,
+      );
+      oval(g, 'head', 0xffe6bb, [s * 92, 1378, -6], [8, 9, 7], 8, 4);
+      continue;
+    }
     oval(g, 'head', skin, [s * (d.ear - 16), y, 13], [16, (d.end - d.top) / 2, 23], 10, 6);
     g.ink = undefined;
     g.stroke(
@@ -230,8 +260,7 @@ export function locks(g: Pattern, year: Year) {
       2,
       1,
     );
-    if (year !== 15)
-      oval(g, 'head', year === 20 ? 0xffe6bb : 0xffb436, [s * 95, y - 21, 23], [8, 9, 7], 8, 4);
+    if (year !== 15) oval(g, 'head', 0xffb436, [s * 95, y - 21, 23], [8, 9, 7], 8, 4);
   }
   g.part = 'hair';
   g.ink = 'hair';
@@ -244,7 +273,8 @@ export function locks(g: Pattern, year: Year) {
       const a = u * 2 * Math.PI,
         front = Math.cos(a);
       const hairline = Math.acos(1 - (d.line + 27 * (Math.sin(a) - 0.19) ** 2) / 142);
-      const theta = v * T.MathUtils.lerp(2.72, hairline, T.MathUtils.smoothstep(front, -0.25, 0.9));
+      const temple = year === 20 ? T.MathUtils.smoothstep(front, -0.55, -0.09) * 0.94 : 0;
+      const theta = v * T.MathUtils.lerp(2.72 - temple, hairline, T.MathUtils.smoothstep(front, -0.25, 0.9));
       return [
         116 * Math.sin(a) * Math.sin(theta),
         crown - 142 + 142 * Math.cos(theta),
@@ -266,6 +296,15 @@ export function locks(g: Pattern, year: Year) {
     const n = (path.length - 1) * (g.close ? 4 : 2);
     const guide = new T.CatmullRomCurve3(path.map(([x, y, z]) => new T.Vector3(x, crown - y, z)));
     const spine = guide.getPoints(n);
+    if (year === 20 && fringe && color !== 0xec5142)
+      for (const p of spine) {
+        p.y += 20 * Math.exp(-(((p.z - 39) / 42) ** 2));
+      }
+    if (year === 20 && !fringe)
+      for (const p of spine) {
+        const tuck = T.MathUtils.smoothstep(Math.abs(p.x), 58, 98) * Math.exp(-(((p.y - 1398) / 54) ** 2));
+        p.z -= tuck * 49;
+      }
     const width = new T.CatmullRomCurve3(path.map((p, i) => new T.Vector3(p[3], i * 35, 0))).getPoints(n);
     const cross = spine.map((p, i) => {
       if (!fringe) return [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, 1)];
