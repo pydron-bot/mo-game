@@ -78,9 +78,11 @@ export function portrait(year: Year, close: boolean) {
     [d.eye, c, 97, -122, 0],
     [d.eye + 12, c, 98, -120, 1],
     [d.nose - 13, c - 1, 100, -118, 6],
-    [d.nose - 5, c - 2, 101, -112, 16],
-    [d.nose, c - 3, 102, -107, 18],
-    [d.nose + 5, c - 4, 102, -100, 13],
+    [d.nose - 5, c - 2, 101, -112, 17],
+    [d.nose - 2, c - 2.5, 101.5, -109, 18],
+    [d.nose + 1, c - 3, 102, -107, 17.5],
+    [d.nose + 5, c - 4, 102, -100, 15],
+    [d.nose + 7, c - 4.5, 102, -98, 11],
     [d.nose + 10, c - 5, 101, -95, 1],
     [d.mouth - 5, m + 2, 102, -87, 4],
     [d.mouth, m, 102, -81, 1],
@@ -241,193 +243,221 @@ export function locks(g: Pattern, year: Year) {
     (u, v) => {
       const a = u * 2 * Math.PI,
         front = Math.cos(a);
-      const theta =
-        v * (2.72 - (2.72 - Math.acos(1 - d.line / 142)) * T.MathUtils.smoothstep(front, -0.27, 0.72));
+      const hairline = Math.acos(1 - (d.line + 27 * (Math.sin(a) - 0.19) ** 2) / 142);
+      const theta = v * T.MathUtils.lerp(2.72, hairline, T.MathUtils.smoothstep(front, -0.25, 0.9));
       return [
         116 * Math.sin(a) * Math.sin(theta),
         crown - 142 + 142 * Math.cos(theta),
-        -12 + Math.sin(theta) * front * (front > 0 ? 149 : 138),
+        -12 + Math.sin(theta) * front * (front > 0 ? 149 : 141),
       ];
     },
     true,
   );
-  function wave(path: Point[], width: number, color: number) {
-    const curve = new T.CatmullRomCurve3(path.map(([x, y, z]) => new T.Vector3(x, crown - y, z)));
-    const steps = (path.length - 1) * (g.close ? 4 : 2);
-    const frames = curve.computeFrenetFrames(steps, false);
-    g.surface(
-      g.close ? 8 : 6,
-      steps,
-      'head',
-      color,
-      (u, v, _i, i) => {
-        const k = width * Math.max(0, Math.sin(v * Math.PI)) ** 0.36,
-          a = u * Math.PI * 2;
-        return curve
-          .getPointAt(v)
-          .addScaledVector(frames.normals[i], k * Math.sin(a))
-          .addScaledVector(frames.binormals[i], k * Math.cos(a))
-          .toArray();
-      },
+  const bob = year === 32;
+  const end = year === 15 ? 561 : year === 20 ? 501 : 301;
+  const warm = 0x553c32;
+  const ink = 0x2c1c18;
+
+  // Like the younger hair, the lock and its comb line share a curved guide.
+  // Width is measured in the plane of the cut, independently of the slope.
+  // Twisting a circular Frenet frame along the S bends would lift the ink.
+  type Knot = [x: number, down: number, z: number, radius: number];
+  function strand(path: Knot[], color: number, line: number, depth = 1, fringe = false) {
+    const n = (path.length - 1) * (g.close ? 4 : 2);
+    const guide = new T.CatmullRomCurve3(path.map(([x, y, z]) => new T.Vector3(x, crown - y, z)));
+    const spine = guide.getPoints(n);
+    const width = new T.CatmullRomCurve3(path.map((p, i) => new T.Vector3(p[3], i * 35, 0))).getPoints(n);
+    const cross = spine.map((p, i) => {
+      if (!fringe) return [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, 1)];
+      // Lay a flattened ribbon against the forehead from part to temple.
+      const tangent = guide.getTangent(i / n);
+      const out = new T.Vector3(
+        p.x / 116 ** 2,
+        (p.y - crown + 142) / 142 ** 2,
+        (p.z + 12) / 149 ** 2,
+      ).normalize();
+      const side = tangent.clone().cross(out).normalize();
+      return [side, side.clone().cross(tangent).normalize()];
+    });
+    function at(a: number, i: number, lift = 0): Point {
+      return spine[i]
+        .clone()
+        .addScaledVector(cross[i][0], (width[i].x + lift) * Math.cos(a))
+        .addScaledVector(cross[i][1], (depth * width[i].x + lift) * Math.sin(a))
+        .toArray();
+    }
+    const sides = g.close ? 10 : 6;
+    g.ink = 'hair';
+    g.surface(sides, n, 'head', color, (u, _v, _i, j) => at(u * 2 * Math.PI, j), true);
+    g.ink = undefined;
+    // Seat the line on a sampled edge so it follows the low-poly surface too.
+    if (color === 0xec5142) return;
+    const step = (2 * Math.PI) / sides;
+    const a = step * Math.round(line / step);
+    g.surface(1, n - 2, 'head', ink, (u, v, _i, j) => {
+      const sweep = ((0.35 + Math.sin(v * Math.PI)) * 1.55) / Math.max(9, width[j + 1].x);
+      return at(a + (2 * u - 1) * sweep, j + 1, 0.85);
+    });
+  }
+
+  // The nape is a continuous fan. Break up the silhouette with staggered
+  // valleys and curled ends, keeping the widest bend down at the shoulder.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const a = ((i + 0.5) * Math.PI) / 8;
+      const x = s * Math.sin(a),
+        z = -Math.cos(a);
+      const phase = (bob ? 8 : 14) * Math.sin(i * 1.8 + s * 0.4);
+      const tip = end + (i === 1 ? 6 : 0) - (bob ? i * 3 : 12 * i) + phase * 0.45;
+      const point = (y: number, rx: number, rz: number, r: number, drift = 0): Knot => [
+        x * rx + s * drift,
+        y,
+        z * rz,
+        r,
+      ];
+      const path: Knot[] = bob
+        ? [
+            point(38, 65, 78, 3),
+            point(103, 89, 116, 28),
+            point(152, 99, 113, 34),
+            point(183 + phase, 105, 111, 36, -3),
+            point(225 + phase, 127, 119, 41, 1),
+            point(tip - 39, 124, 122, 42, 1),
+            point(tip - 13, 106, 106, 32, -2),
+            point(tip - 3, 92, 99, 19),
+            point(tip, 79, 90, 0),
+          ]
+        : [
+            point(38, 68, 77, 3),
+            point(97, 87, 110, 26),
+            point(152, 94, 113, 33),
+            point(193 + phase, 103, 103, 35, -3),
+            point(248 + phase, 117, 131, 39, 3),
+            point(303 + phase * 0.7, 111, 109, 39, -5),
+            point(349 + (tip - 470) * 0.36 + phase * 0.45, 141, 146, 43, 4),
+            point(tip - 76, 125, 122, 39, -4),
+            point(tip - 35, 126, 144, 33, 2),
+            point(tip - 9, 101, 124, 18, -4),
+            point(tip, 77, 112, 0, -5),
+          ];
+      strand(path, i % 2 ? hair : warm, s * a - Math.PI / 2);
+    }
+    const side = (path: Knot[]) => path.map(([x, y, z, r]): Knot => [s * x, y, z, r]);
+    if (bob) {
+      strand(
+        side([
+          [68, 54, 20, 4],
+          [87, 103, 23, 24],
+          [110, 145, 0, 31],
+          [111, 182, -40, 33],
+          [129, 207, -49, 39],
+          [132, 228, -28, 42],
+          [127, 249, -17, 42],
+          [109, 271, -17, 38],
+          [94, 284, -25, 25],
+          [72, 287, -37, 0],
+        ]),
+        warm,
+        s > 0 ? 0.8 : 2.3,
+        1.14,
+      );
+    } else {
+      strand(
+        side([
+          [57, 47, 27, 5],
+          [88, 99, 24, 26],
+          [109, 144, 3, 30],
+          [111, 188, -41, 34],
+          [122, 243, -44, 38],
+          [109, 304, -9, 38],
+          [141, year === 15 ? 389 : 351, -49, 43],
+          [165, end - 93, -13, 44],
+          [145, end - 58, -4, 33],
+          [121, end - 33, -31, 19],
+          [103, end - 36, -62, 0],
+        ]),
+        warm,
+        s > 0 ? 0.8 : 2.3,
+        1.05,
+      );
+      strand(
+        side([
+          [80, 158, -42, 6],
+          [94, 211, -50, 25],
+          [105, 255, -13, 26],
+          [84, 303, 2, 26],
+          [118, year === 15 ? 381 : 352, -18, 31],
+          [132, end - 73, 9, 28],
+          [114, end - 38, 26, 18],
+          [81, end - 26, 21, 0],
+        ]),
+        hair,
+        s > 0 ? 1.05 : 2.09,
+      );
+    }
+  }
+  // Slim lines continue up the crown where the separate locks meet.
+  if (g.close) {
+    for (const direction of [-1, 1]) {
+      for (const turn of [0.16, 0.63, 1.13, 1.7]) {
+        g.surface(1, 14, 'head', ink, (u, v) => {
+          const phi = 0.24 + v * 1.17;
+          const a =
+            direction * (turn + 0.09 * Math.sin(Math.PI * v) + (2 * u - 1) * 0.013 * Math.sin(Math.PI * v));
+          return [
+            117 * Math.sin(a) * Math.sin(phi),
+            crown - 142 + 143 * Math.cos(phi),
+            -12 - 142 * Math.sin(phi) * Math.cos(a),
+          ];
+        });
+      }
+    }
+  }
+  // Two low sweeps meet at an off-centre part. They follow the curve of
+  // the skull and narrow again behind the ear.
+  strand(
+    [
+      [29, 57, 97, 6],
+      [14, 27, 76, 23],
+      [-24, 36, 88, 32],
+      [-60, 74, 96, 34],
+      [-91, 105, 73, 31],
+      [-116, 129, 32, 31],
+      [-128, 147, -11, 28],
+      [-126, 169, -53, 20],
+      [-100, 204, -81, 0],
+    ],
+    warm,
+    Math.PI / 2,
+    0.4,
+    true,
+  );
+  strand(
+    [
+      [29, 53, 93, 3],
+      [49, 56, 93, 20],
+      [76, 86, 89, 25],
+      [101, 119, 58, 24],
+      [115, 148, 18, 23],
+      [120, 171, -21, 17],
+      [108, 203, -70, 0],
+    ],
+    hair,
+    Math.PI / 2,
+    0.4,
+    true,
+  );
+  if (!bob)
+    strand(
+      [
+        [-112, 119, 76, 0],
+        [-100, 111, 87, 10],
+        [-84, 100, 99, 10],
+        [-70, 94, 107, 0],
+      ],
+      0xec5142,
+      Math.PI / 2,
+      0.6,
       true,
     );
-  }
-  const bob = year === 32,
-    length = year === 15 ? 563 : year === 20 ? 482 : 308;
-  const accent = 0x594038,
-    ink = 0x291d1b;
-  function comb(points: Point[], width = 1.6) {
-    g.ink = undefined;
-    g.stroke(
-      'head',
-      ink,
-      points.map(([x, y, z]) => [x, crown - y, z]),
-      width,
-      0.65,
-      3,
-    );
-    g.ink = 'hair';
-  }
-  for (const s of [-1, 1]) {
-    // Overlapping waves. Move the cheek locks out behind the ear, then
-    // bring them forward again past the jaw, where the bob turns out.
-    for (let i = 0; i < 4; i++) {
-      const a = ((i + 0.5) * Math.PI) / 8,
-        x = s * Math.sin(a),
-        z = -Math.cos(a);
-      const end = length - 13 * Math.cos(i * 2);
-      const path: Point[] = [
-        [x * 76, 37, z * 85],
-        [x * 112, 101, z * 108],
-        [x * 139, 150, z * 108],
-        [x * 137, bob ? 189 : 202, z * 113],
-        [x * (bob ? 154 : 180), bob ? 221 : 258, z * 122],
-        [x * (bob ? 145 : 136), bob ? 259 : end * 0.67, z * 113],
-        [x * (bob ? 122 : 181), end * 0.85, z * 145],
-        [x * (bob ? 103 : 138), end * 0.95, z * 122],
-        [x * 66, end, z * 94],
-      ];
-      wave(path, 38, i % 2 ? hair : 0x513930);
-      if (g.close || i % 2 === 0)
-        comb(
-          path
-            .slice(1, -1)
-            .map(([px, y, pz], k) => [
-              px + x * [27, 34, 37, 39, 37, 30, 23][k],
-              y,
-              pz + z * [27, 34, 37, 39, 37, 30, 23][k],
-            ]),
-        );
-    }
-    const wavePath: Point[] = bob
-      ? [
-          [s * 38, 27, 48],
-          [s * 94, 107, 32],
-          [s * 124, 148, -30],
-          [s * 151, 195, -34],
-          [s * 163, 228, -41],
-          [s * 140, 247, -24],
-          [s * 151, 274, -32],
-          [s * 198, 247, -55],
-        ]
-      : [
-          [s * 44, 34, 39],
-          [s * 96, 107, 34],
-          [s * 121, 151, -27],
-          [s * 164, 196, -39],
-          [s * 176, 241, -36],
-          [s * 132, 302, -54],
-          [s * 165, 356, -7],
-          [s * 189, length * 0.81, -4],
-          [s * 154, length * 0.92, -35],
-          [s * 98, length, -67],
-        ];
-    wave(wavePath, 35, hair);
-    wave(
-      wavePath.map(([x, y, z], i) => [x - 22 * s, y + (i > 2 ? 10 : 0), z + 10]),
-      30,
-      accent,
-    );
-    comb(wavePath.slice(1, -1).map(([x, y, z], i) => [x - 9 * s, y, z + (i === 0 ? 24 : 37)]));
-    if (!bob)
-      wave(
-        [
-          [s * 25, 67, -105],
-          [s * 19, 181, -123],
-          [s * 27, 258, -129],
-          [s * 30, length * 0.65, -104],
-          [s * 23, length * 0.84, -145],
-          [s * 12, length * 0.95, -106],
-          [s * 8, length * 0.99, -94],
-        ],
-        30,
-        hair,
-      );
-    if (!bob)
-      wave(
-        [
-          [s * 43, 113, -105],
-          [s * 54, 214, -128],
-          [s * 62, 307, -146],
-          [s * 44, length * 0.78, -163],
-          [s * 35, length * 0.91, -150],
-          [s * 36, length * 0.97, -130],
-        ],
-        14,
-        accent,
-      );
-  }
-  const sweep: Point[] = [
-    [30, 46, 45],
-    [21, 28, 49],
-    [-11, 35, 69],
-    [-53, 74, 92],
-    [-88, 115, 77],
-    [-114, 146, 36],
-    [-132, 164, -3],
-  ];
-  wave(sweep, 28, accent);
-  wave(
-    [
-      [30, 47, 68],
-      [56, 54, 82],
-      [81, 98, 88],
-      [106, 134, 38],
-      [125, 158, 2],
-    ],
-    18,
-    hair,
-  );
-  comb([
-    [26, 27, 64],
-    [-7, 36, 95],
-    [-48, 73, 124],
-    [-87, 116, 99],
-    [-114, 146, 51],
-  ]);
-  comb([
-    [23, 18, 64],
-    [-25, 30, 86],
-    [-79, 73, 74],
-    [-104, 122, 62],
-    [-132, 164, 6],
-  ]);
-  comb([
-    [35, 47, 68],
-    [60, 49, 93],
-    [83, 96, 106],
-    [106, 135, 51],
-    [124, 154, 7],
-  ]);
-  if (!bob)
-    wave(
-      [
-        [-107, 117, 83],
-        [-94, 108, 102],
-        [-74, 94, 115],
-      ],
-      9,
-      0xec5142,
-    );
-  g.ink = undefined;
 }

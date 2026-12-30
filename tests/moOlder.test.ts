@@ -73,6 +73,8 @@ it.each([false, true])('matches the agreed clothing widths and profile depth, cl
       const shoulders = new T.Box3(),
         sleeve = new T.Box3(),
         waves = new T.Box3(),
+        ends = new T.Box3(),
+        nose: number[] = [],
         skull = new T.Box3();
       const p = new T.Vector3();
       for (const mesh of [actor.body, actor.head]) {
@@ -85,6 +87,8 @@ it.each([false, true])('matches the agreed clothing widths and profile depth, cl
             if (p.x > 0 && Math.abs(p.y - 1.1) < 0.001) sleeve.expandByPoint(p);
           }
           if (part === 'hair' && p.y > 1.296 && p.y < 1.395) waves.expandByPoint(p);
+          if (part === 'hair' && p.y < 1.26 && p.y > 1.09) ends.expandByPoint(p);
+          if (part === 'skull' && Math.abs(p.x) < 0.0001 && p.z > 0.126) nose.push(p.y);
           if (part === 'skull' || (part === 'hair' && p.y > 1.39)) skull.expandByPoint(p);
         }
       }
@@ -94,13 +98,18 @@ it.each([false, true])('matches the agreed clothing widths and profile depth, cl
         expect(mm).toBeLessThanOrEqual(max);
         return Math.round(mm);
       };
+      // The short cut ends at the neck. The longer cuts reach their
+      // widest point below the jaw and curl back in at the ends.
+      if (year === 32) expect(ends.isEmpty()).toBe(true);
+      else expect(ends.getSize(p).x).toBeGreaterThan(waves.getSize(p).x + 0.045);
+      expect(nose.length).toBeGreaterThanOrEqual(3);
       console.log(
         year,
         'shoulders, sleeve, profile and jaw hair (mm)',
         check(shoulders, 'x', 330, 350),
         check(sleeve, 'x', 85, 95),
         check(skull, 'z', 270, 285),
-        check(waves, 'x', year === 32 ? 365 : 395, 445),
+        check(waves, 'x', year === 32 ? 340 : 300, year === 32 ? 380 : 340),
       );
     } finally {
       actor.dispose();
