@@ -19,6 +19,7 @@ import { HOUSE_DATA, type HouseFloorData, type HouseFloorId } from './data';
 import type { HouseTouchState, TouchBox } from './interactions';
 import { FamilyView } from './familyView';
 import { createHouseTouchRig, type HouseTouchRig } from './touchRig';
+import { createHouseLivingDetails, type HouseLivingDetails } from './livingDetails';
 import {
   asPiece,
   bakeFloorAmbientOcclusion,
@@ -823,6 +824,7 @@ export class HouseView {
   private readonly lawnTex: THREE.Texture;
   private readonly fridgeMagTex: ReturnType<typeof createFridgeMagnetsTexture>;
   private readonly geckoTvTex: ReturnType<typeof createGeckoTvTexture>;
+  private readonly livingDetails: HouseLivingDetails;
   private lastLearnedKey = '';
   private lastTvTick = -1;
   private readonly ringMesh: THREE.Mesh;
@@ -1040,6 +1042,8 @@ export class HouseView {
     this.dimMeshUpper = buildDimBatch('upper', HOUSE_DATA.upper);
     this.firstGroup.add(this.dimMeshFirst);
     this.upperGroup.add(this.dimMeshUpper);
+    this.livingDetails = createHouseLivingDetails();
+    this.firstGroup.add(this.livingDetails.group);
 
     // Subtle soft gold glow ring under nearest interactive object
     this.ringMesh = new THREE.Mesh(
@@ -1161,6 +1165,7 @@ export class HouseView {
     if (touchState) {
       this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, openView, onDoorSwing);
     }
+    if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay);
   }
 
   /** Hide room-zone meshes outside the camera frustum or behind closed wing walls (keeping active zone & exterior shown). */
@@ -1242,6 +1247,7 @@ export class HouseView {
     this.fridgeMagTex.texture.dispose();
     this.geckoTvTex.texture.dispose();
     this.touchRig.dispose();
+    this.livingDetails.dispose();
     this.family.dispose();
   }
 }
