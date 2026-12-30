@@ -167,8 +167,8 @@ export function previewGame(data: MoProjectBundle, kind: string, id: string) {
         hp: d.hp,
         maxHp: d.hp,
         radius: d.radius,
-        x: Math.sin(angle) * 5,
-        z: -Math.cos(angle) * 4,
+        x: name === 'mirror_girl' ? template.x : Math.sin(angle) * 5,
+        z: name === 'mirror_girl' ? template.z : -Math.cos(angle) * 4,
       };
     });
     s.pendingWaves = enemy ? [] : structuredClone(level.waves.slice(1));

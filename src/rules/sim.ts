@@ -221,6 +221,9 @@ export class MoSim {
     const level = custom?.level;
     // Keep the hand-lit scenes for fields that have not been edited in Studio.
     const original = DEFAULT_LEVELS.find(row => row.id === kind);
+    s.weather = level?.weather ?? original?.weather ?? 'clear';
+    s.weatherStrength = level?.weatherStrength ?? 0.65;
+    s.wind = level?.wind ?? 0.32;
     s.mood = level && original
       ? Object.fromEntries(Object.entries(level.mood).filter(([k,v]) => v !== original.mood[k as keyof typeof level.mood]))
       : undefined;
@@ -308,7 +311,7 @@ export class MoSim {
     }
 
     if (kind === 'mirror_stage') {
-      const boss = this.spawnEnemy('mirror_girl', 0, -3.2);
+      const boss = this.spawnEnemy('mirror_girl', level?.stage?.x ?? 0, level?.stage?.z ?? -3.2);
       if (s.spaghettiSlowNext > 0) {
         boss.slowTimer = Math.max(boss.slowTimer, this.tuning.spaghettiSlowSec);
         s.spaghettiSlowNext = 0;

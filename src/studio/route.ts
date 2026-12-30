@@ -81,6 +81,7 @@ export async function editRoute(project: GameProject, levels: LevelDoc[]) {
           continue;
         select.add(new Option(level.label, level.id));
       }
+      select.setAttribute('aria-label', 'Stop ' + (i + 1));
       select.value = room;
       select.disabled = i === 5;
       select.onchange = () => {

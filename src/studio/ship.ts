@@ -12,6 +12,7 @@ import {
 import { assembleRoomFromPieces, validateRoomLayout } from '../rules/pieces';
 import { SeededRng } from '../rules/rng';
 import { projectTuning } from './preview';
+import { stageProblem } from '../rules/staging';
 import { readRoute } from './route';
 import { gameData } from './project';
 import { familyKind, type FamilyDoc } from './family';
@@ -62,6 +63,8 @@ export function checkCampaignRooms(data: MoProjectBundle, seeds = 32) {
     )
       throw Error('Impossible piece list for ' + level.id);
     if (!level.fight || level.id === 'mirror_stage') {
+      const issue = stageProblem(level);
+      if (issue) throw Error(level.id + ' · ' + issue);
       if (
         level.pieceIds.length ||
         level.pieceCountMax ||

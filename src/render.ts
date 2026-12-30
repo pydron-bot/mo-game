@@ -1,3 +1,4 @@
+import { roomWeather } from './lacquer/weather';
 import { createStage } from './acting/stage';
 import type { Take } from './acting/take';
 import type { StoryBeatKind } from './shell/story';
@@ -241,6 +242,7 @@ export class MoRenderer {
   private revealTime = 0;
   private lastRoomKey = '';
   private lastPropsKey = '';
+  private readonly weather = roomWeather();
   private elapsedSec = 0;
   private tmpV = new THREE.Vector3();
   private shakeX = 0;
@@ -642,7 +644,8 @@ export class MoRenderer {
     this.mirrorGirl.group.visible = false;
     this.scene.add(this.mirrorGirl.group);
     this.river = new MotorbikeRiverEnv(false);
-    this.scene.add(this.river.group);
+    this.scene.add(this.river.group, this.weather.mesh);
+    this.materialCount++;
     this.dreamOnlyObjects = this.scene.children.filter(
       (c) => c !== this.houseView.group && c !== this.street.group && c !== this.classroom.group && c !== this.market.group && c !== this.giantKitchen.group && c !== this.mirrorEnv.group && c !== this.river.group && this.playerGroup !== c && c !== this.camera && !(c as THREE.Light).isLight,
     );
@@ -723,7 +726,7 @@ export class MoRenderer {
     };
     const origCounts: Array<[THREE.InstancedMesh, number]> = [];
     const idMat = new THREE.Matrix4().makeTranslation(0, 0.5, 0);
-    for (const im of [this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM, this.rippleIM, this.noticeLinesIM, this.hpBgIM, this.hpFillIM]) {
+    for (const im of [this.weather.mesh, this.whisperFlock?.mesh, this.enemyReflIM, this.enemyRippleIM, this.weakMarkIM, this.rippleIM, this.noticeLinesIM, this.hpBgIM, this.hpFillIM]) {
       if (!im) continue;
       origCounts.push([im, im.count]);
       im.count = 1;
@@ -1788,6 +1791,7 @@ export class MoRenderer {
       if (mood?.fog) this.scene.fog.color.set(mood.fog);
       else this.scene.fog.color.setHex(this.lacquerMode ? 0x0a0605 : 0x1f2226);
     }
+    this.weather.sync(state, this.camera, this.calmMode);
     this.lightsInDream(dt, state, this.playerGroup.position.y);
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
@@ -1840,6 +1844,7 @@ export class MoRenderer {
     this.mirrorEnv.dispose();
     this.mirrorGirl.dispose();
     this.river.dispose();
+    this.weather.dispose();
     this.lights.dispose();
     this.pipeline.dispose();
   }

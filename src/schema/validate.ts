@@ -14,6 +14,7 @@ import {
   type WordsDoc,
 } from './types';
 
+import { stageProblem } from '../rules/staging';
 import { validTrack } from '../rules/song';
 
 export interface DocIssue {
@@ -27,6 +28,14 @@ const isHex = (s: string) => /^#[0-9a-fA-F]{6}$/.test(s);
 export function validateLevelDoc(doc: LevelDoc): DocIssue[] {
   const out: DocIssue[] = [];
   const tag = `level:${doc.id}`;
+  const issue = stageProblem(doc);
+  if (issue) out.push({doc:tag,field:'stage',message:issue});
+  if (!['clear','rain','steam','chalk'].includes(doc.weather)) out.push({doc:tag,field:'weather',message:'Choose clear, rain, steam or chalk.'});
+  for (const [field, min, max] of [['weatherStrength',0,1],['wind',-3,3]] as const) {
+    const v = doc[field];
+    if (v !== undefined && (!Number.isFinite(v) || v < min || v > max))
+      out.push({doc:tag,field,message:'Choose a value from '+min+' to '+max+'.'});
+  }
   if (doc.musicCues !== undefined && !validTrack(doc.musicCues))
     out.push({ doc: tag, field: 'musicCues', message: 'Expected tempo, key and four 16-step cue lanes' });
   if (doc.halfW < MO_DOC_LIMITS.minRoomHalfW || doc.halfW > MO_DOC_LIMITS.maxRoomHalfW) {

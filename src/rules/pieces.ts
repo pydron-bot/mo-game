@@ -1,3 +1,4 @@
+import { defaultStage } from './staging';
 import { campaignLayout, type LevelLayout } from '../campaign';
 /**
  * Pure-data procedural room pieces for Mơ (Job 207 a).
@@ -507,12 +508,15 @@ export function assembleRoomFromPieces(kind: RoomKind, rng: SeededRng, project: 
   const pickups: RoomPickup[] = [];
   const pieceIds: string[] = [];
 
+  if (kind === 'chapel' || kind === 'laughing_pavilion') {
+    const stage = project?.level.stage ?? defaultStage(kind)!;
+    if (!('width' in stage)) throw Error('Missing centrepiece size');
+    obstacles.push({ x: stage.x, z: stage.z, hw: stage.width / 2, hh: stage.depth / 2, kind: 'block' });
+  }
   if (kind === 'chapel') {
-    obstacles.push({ x: 0, z: -4.4, hw: 2.0, hh: 0.9, kind: 'block' });
     return { halfW, halfH, pieceIds: ['chapel_core'], obstacles, lanes, props, pickups, message: 'Quiet — candles and a bell. Sit and rest a moment.' };
   }
   if (kind === 'laughing_pavilion') {
-    obstacles.push({ x: 0, z: -3.6, hw: 1.3, hh: 0.9, kind: 'block' });
     return { halfW, halfH, pieceIds: ['pavilion_core'], obstacles, lanes, props, pickups, message: 'Chú Tễu grins: "Take a breath before the mirror."' };
   }
   if (kind === 'mirror_stage') {

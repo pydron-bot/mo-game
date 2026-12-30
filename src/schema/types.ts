@@ -90,6 +90,9 @@ export interface LevelDoc {
   startZ: number;
   /** Optional wave override table (`EnemyKind[][]`). */
   waves: EnemyKind[][];
+  stage?: import('../rules/staging').Staging;
+  weatherStrength?: number;
+  wind?: number;
   weather: 'clear' | 'rain' | 'steam' | 'chalk';
   mood: LevelMoodColors;
   musicId: string;

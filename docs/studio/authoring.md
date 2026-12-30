@@ -102,7 +102,7 @@ The installer reads the project with Studio’s own reader. It validates the cro
 
 The campaign carries level names, entrances, layouts, lighting color edits, level music, words, family schedules, companion light settings, the four opening scenes and the combat settings used in rehearsal. The existing balance curve stays in charge of untouched encounters. An edited nonempty wave table overrides that room's sequence. The editor and campaign use the same seeded piece placement, mirrored positions and clearance checks. An individual random night can pick different pieces from a rehearsal. Reopen with **New from game** to work on the installed version.
 
-The chapel, pavilion and mirror encounters have fixed layouts. Campaign order, character models and move code, weather implementations and the game's renderer still come from source. Motion graphs and piece art are designer previews. Keep the original ZIP. A project containing document kinds unavailable to the local reader needs a compatible export before installation. Installing a ZIP does not publish a site or change a save.
+Use [Night route, staging and atmosphere](room-pieces.md) for the order, chapel and pavilion centrepieces, boss entrance and room weather. Character models, move code, new weather algorithms and the renderer still come from source. Motion graphs and piece art are designer previews. Keep the original ZIP. A project containing document kinds unavailable to the local reader needs a compatible export before installation. Installing a ZIP does not publish a site or change a save.
 
 ### Try it in a disposable game checkout
 

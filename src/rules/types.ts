@@ -249,6 +249,9 @@ export interface MoState {
   roomStep: number; // 0..4 normal rooms, 5 = mirror_stage boss
   roomOrder: RoomKind[]; // 5 chosen of 8 + mirror_stage
   currentRoom: RoomKind;
+  weather?: import('../schema/types').LevelDoc['weather'];
+  weatherStrength?: number;
+  wind?: number;
   mood?: Partial<import('../schema/types').LevelMoodColors>;
   doorChoices: RoomKind[];
   giftChoices: GiftId[];

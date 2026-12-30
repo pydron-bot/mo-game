@@ -13,6 +13,7 @@ import {
   type GameProject,
 } from 'fresnel-engine/experimental';
 import { choices, collection } from './collections';
+import { defaultStage } from '../rules/staging';
 import { editRoute } from './route';
 import { cuePanel } from './cues';
 import { MO_DOC_KINDS, type LevelDoc, type MoProjectBundle } from '../schema';
@@ -72,8 +73,30 @@ function action(title: string, handler: () => void, disabled = false) {
 }
 function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
   const items = Object.entries(source);
-  if (!path && kind.value === MO_DOC_KINDS.level)
-    parent.append(cuePanel(source as unknown as LevelDoc, changed));
+  if (!path && kind.value === MO_DOC_KINDS.level) {
+    const level = source as unknown as LevelDoc;
+    const stage = defaultStage(level.id);
+    if (stage && !level.stage) {
+      level.stage = stage;
+      items.unshift(['stage', stage]);
+    }
+    if (level.weatherStrength === undefined) items.push(['weatherStrength', 0.65]);
+    if (level.wind === undefined) items.push(['wind', 0.32]);
+    // The archive sorts keys. Keep room controls together after reopening.
+    const priority = ['stage', 'weather', 'weatherStrength', 'wind'];
+    const rank = (key: string) => priority.includes(key) ? priority.indexOf(key) : priority.length;
+    items.sort(([a], [b]) => rank(a) - rank(b));
+    if (stage) {
+      for (const key of ['pieceIds', 'pieceCountMax', 'pieceCountMin', 'waves']) {
+        const i = items.findIndex(([field]) => field === key);
+        if (i >= 0) items.splice(i, 1);
+      }
+    }
+    const hint = document.createElement('p');
+    hint.textContent = 'Weather strength runs from 0 to 1. Wind runs from −3 to 3 m/s.' +
+      (stage ? level.id === 'mirror_stage' ? ' Stage sets Mirror Girl’s start in metres.' : ' Stage moves and resizes the centrepiece in metres.' : '');
+    parent.append(hint, cuePanel(level, changed));
+  }
   const list = Array.isArray(source) ? source : undefined;
   const group = list && collection(path, bundle);
   const redraw = (index: number) => {
@@ -156,7 +179,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
       details.ontoggle = () => {
         if (details.open) render();
       };
-      if (key === 'parts' || key === 'mood' || path.endsWith('/parts')) {
+      if (key === 'stage' || key === 'parts' || key === 'mood' || path.endsWith('/parts')) {
         details.open = true;
         render();
       }
@@ -174,6 +197,7 @@ function draw(parent: HTMLElement, source: Record<string, unknown>, path = '') {
           : choices(path, key, bundle);
     if (pick) {
       const select = document.createElement('select');
+      select.setAttribute('aria-label', field.textContent!);
       for (const choice of pick) select.add(new Option(choice.label, choice.id));
       select.value = String(v);
       select.onchange = () => {
