@@ -1,5 +1,13 @@
 # Changes
 
+## 0.6.0 · 2026-12-30
+
+- **The rooms follow the plan more closely.** Carpet, and laminate printed with a stone tile pattern in the front hall, kitchen, laundry and bathrooms. The red and gold walls are smooth. The dining room has a long table with six gray high-backed chairs, a ring lamp and an evening lake on the wall.
+- **Ella stays in view.** Anything that would hide her from the waist up folds down to the floor as a whole piece and stands up again when she has passed. Windows and string lights go with their wall. Nothing is cut open any more.
+- **Evening at home:** warm lamplight in all rooms, with the fire and the lamps glowing and blue dusk outside.
+- **Ella's head is drawn from five angles**, with cleaner hair and ears in profile. She looks at the things near her and talks with her hands. In dreams she lifts her chin to the camera too.
+- **The whole demo was played from start to finish**, six times with keys and touch. A dream left in the middle continues in the same room with the same gifts. The game pauses when the tab is hidden, and the fight display fits a phone held upright.
+
 ## 0.5.1 · 2026-12-29
 
 - **The camera at home stands lower and closer.** From high up Ella's eyes disappeared under her hair and she looked angry. Facing the camera she now lifts her chin and eyes a little.

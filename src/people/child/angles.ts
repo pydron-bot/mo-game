@@ -186,7 +186,7 @@ export function shapeForAngle(geometries: T.BufferGeometry[], parts: Parts, key:
   const ears = { earL: ear('L'), earR: ear('R') };
   const goal = paper([key.bow[0], key.bow[1]]);
   const { at, turn: angle } = parts.bow;
-  let front = -Infinity;
+  let ribbonDepth = -Infinity;
   const moved: { g: T.BufferGeometry; i: number; q: T.Vector3 }[] = [];
   const bows: typeof moved = [];
   for (const g of geometries) {
@@ -224,6 +224,13 @@ export function shapeForAngle(geometries: T.BufferGeometry[], parts: Parts, key:
               : 0.55
             : 1;
       see(q.toArray());
+      // Let the far ear present the same shallow bowl as the near ear in front.
+      if (key === front && name === 'earL') {
+        const x = v.x - 104,
+          z = v.z;
+        v.x = 104 + x * Math.cos(0.94) - z * Math.sin(0.94);
+        v.z = z * Math.cos(0.94) + x * Math.sin(0.94);
+      }
       const place: Dot = [v.x, v.y];
       let next: Dot;
       if (name === 'earL' || name === 'earR') next = ears[name](place);
@@ -236,7 +243,7 @@ export function shapeForAngle(geometries: T.BufferGeometry[], parts: Parts, key:
         next = [place[0] + d[0] * share, place[1] + d[1] * share];
       }
       q.set(next[0], next[1], v.z + (name.startsWith('ear') ? key.lift : 0));
-      if (Math.hypot(q.x - goal[0], q.y - goal[1]) < 34) front = Math.max(front, q.z);
+      if (Math.hypot(q.x - goal[0], q.y - goal[1]) < 34) ribbonDepth = Math.max(ribbonDepth, q.z);
       moved.push({ g, i, q });
     }
   }
@@ -261,6 +268,8 @@ export function shapeForAngle(geometries: T.BufferGeometry[], parts: Parts, key:
       );
       const c = ring.reduce((s, q) => s.add(q), new T.Vector3()).divideScalar(cols);
       const r = Math.max(...ring.map((q) => q.distanceTo(c))) * key.lock.full;
+      // Place the attached section against the temple, freeing just the curled tip.
+      if (key === front) c.z -= 57 * fade(j / rows, 0, 0.31) * (1 - 0.74 * fade(j / rows, 0.58, 0.93));
       const o = guide.getPoint(j / rows),
         t = guide.getTangent(j / rows);
       for (let i = 0; i < cols; i++) {
@@ -274,7 +283,7 @@ export function shapeForAngle(geometries: T.BufferGeometry[], parts: Parts, key:
     }
   }
   const [, , w, h, tip] = key.bow;
-  if (bows.length && !Number.isFinite(front)) throw Error('Invalid bow position');
+  if (bows.length && !Number.isFinite(ribbonDepth)) throw Error('Invalid bow position');
   for (const item of bows) {
     const { q } = item,
       x = (q.x * w * mm) / (108 * 0.69),
@@ -282,7 +291,7 @@ export function shapeForAngle(geometries: T.BufferGeometry[], parts: Parts, key:
     q.set(
       goal[0] + x * Math.cos(tip) - y * Math.sin(tip),
       goal[1] + x * Math.sin(tip) + y * Math.cos(tip),
-      front + 5 + q.z,
+      ribbonDepth + 5 + q.z,
     );
     moved.push(item);
   }
@@ -322,14 +331,14 @@ const front: AngleKey = {
   lock: {
     path: [
       [492, 150],
-      [537, 226],
-      [576, 299],
-      [605, 381],
-      [607, 439],
-      [573, 494],
-      [558, 536],
-      [580, 580],
-      [612, 622],
+      [516, 226],
+      [529, 299],
+      [539, 373],
+      [538, 431],
+      [525, 482],
+      [534, 529],
+      [557, 547],
+      [576, 524],
     ],
     full: 1.5,
   },
@@ -365,7 +374,7 @@ const front: AngleKey = {
     [538, 250],
     [546, 301],
   ],
-  ears: { R: [151, 426, 66, 81, 0.24], L: [486, 413, 42, 79, -0.12] },
+  ears: { R: [151, 426, 66, 81, 0.24], L: [487, 413, 55, 81, -0.12] },
   bow: [148, 234, 104, 66, 0.04],
 };
 const side: AngleKey = {

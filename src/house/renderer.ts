@@ -10,7 +10,7 @@
  *   - Glowing gold ring highlights the nearest interactive thing within touch reach
  */
 import * as THREE from 'three/webgpu';
-import { uniform } from 'three/tsl';
+import { attribute, clamp, float, max, positionGeometry, smoothstep, uniform, varying, vec3 } from 'three/tsl';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId, type HouseThing } from './data';
 import { faceDir, normalizeFaces } from './faces';
 import {
@@ -47,10 +47,26 @@ interface GeoBatch {
   col: number[];
   uv: number[];
   idx: number[];
+  /** Which whole piece each vertex belongs to: middle x, middle z, half width, half depth. */
+  piece: number[];
+  /** How tall that piece is. Zero means it never folds away. */
+  pieceTop: number[];
 }
 
 function newBatch(): GeoBatch {
-  return { pos: [], norm: [], col: [], uv: [], idx: [] };
+  return { pos: [], norm: [], col: [], uv: [], idx: [], piece: [], pieceTop: [] };
+}
+
+/** The piece whose boxes are being pushed. Everything between two calls of `asPiece` folds away together. */
+const currentPiece = { cx: 0, cz: 0, hx: 0, hz: 0, top: 0 };
+
+function asPiece(min: readonly number[], max: readonly number[], top: number, push: () => void) {
+  Object.assign(currentPiece, {
+    cx: (min[0] + max[0]) * 0.5, cz: (min[1] + max[1]) * 0.5,
+    hx: (max[0] - min[0]) * 0.5, hz: (max[1] - min[1]) * 0.5, top,
+  });
+  push();
+  currentPiece.top = 0;
 }
 
 const _c = new THREE.Color();
@@ -79,6 +95,8 @@ function pushGeo(batch: GeoBatch, geo: THREE.BufferGeometry, colorHex: string, m
     batch.pos.push(_p.x, _p.y, _p.z);
     batch.norm.push(_n.x, _n.y, _n.z);
     batch.col.push(_c.r, _c.g, _c.b);
+    batch.piece.push(currentPiece.cx, currentPiece.cz, currentPiece.hx, currentPiece.hz);
+    batch.pieceTop.push(currentPiece.top);
     if (uvAttr) batch.uv.push(uvAttr.getX(i), uvAttr.getY(i));
     else batch.uv.push(_p.x * 0.5, _p.z * 0.5);
   }
@@ -103,6 +121,8 @@ function finalizeBatch(batch: GeoBatch, material: THREE.Material, name: string):
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(batch.norm, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(batch.col, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uv, 2));
+  geo.setAttribute('piece', new THREE.Float32BufferAttribute(batch.piece, 4));
+  geo.setAttribute('pieceTop', new THREE.Float32BufferAttribute(batch.pieceTop, 1));
   geo.setIndex(batch.idx);
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = name;
@@ -111,23 +131,14 @@ function finalizeBatch(batch: GeoBatch, material: THREE.Material, name: string):
 
 interface FoldingWall {
   mesh: THREE.Mesh;
+  /** Panes of this wall. They go when the wall goes, or they would hang in the air. */
+  glass: THREE.Mesh | null;
   mat: THREE.MeshLambertNodeMaterial;
   z0: number;
   z1: number;
   x0: number;
   x1: number;
   isHoriz: boolean;
-  floor: HouseFloorId;
-  curOpacity: number;
-}
-
-interface OccluderItem {
-  mesh: THREE.Mesh;
-  mat: THREE.MeshLambertNodeMaterial;
-  cx: number;
-  cz: number;
-  hx: number;
-  hz: number;
   floor: HouseFloorId;
   curOpacity: number;
 }
@@ -598,7 +609,6 @@ function buildFloorMesh(
     glow: THREE.Material;
   },
   foldList: FoldingWall[],
-  occluders: OccluderItem[],
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = `house-floor-${floor}`;
@@ -654,7 +664,7 @@ function buildFloorMesh(
     const isExteriorNorth = isHoriz && Math.min(pz, qz) < 0.4;
     const canFade = (isHoriz && !isExteriorNorth) || (isVert && Math.min(px, qx) > 0.4 && Math.max(px, qx) < 12.2);
     const wallBatch = canFade ? newBatch() : staticBatch;
-    const wallGlass = glassBatch;
+    const wallGlass = canFade ? newBatch() : glassBatch;
     const wCol = '#f6f4ef';
     const isFrontEntryWall = floor === 'first' && w.openings.some((o) => o.kind === 'sidelight');
 
@@ -701,7 +711,8 @@ function buildFloorMesh(
             const dip = Math.sin((b / (bulbs - 1)) * Math.PI) * 0.14;
             const bulb = new THREE.SphereGeometry(0.032, 6, 5);
             _m.makeTranslation(bx, 1.96 - dip, bz + (bz < 1 ? 0.10 : -0.10));
-            pushGeo(glowBatch, bulb, '#ffe49c', _m);
+            // Bulbs on a wall that can fade belong to that wall, or they would hang in the air without it.
+            pushGeo(canFade ? wallBatch : glowBatch, bulb, '#ffe49c', _m);
           }
         }
       } else if (o.kind === 'glassdoor' || o.kind === 'sidelight') {
@@ -755,8 +766,11 @@ function buildFloorMesh(
       });
       const m = finalizeBatch(wallBatch, mat, `house-hwall-${floor}-${foldList.length}`);
       group.add(m);
+      const glass = wallGlass.idx.length > 0 ? finalizeBatch(wallGlass, mats.glass, `house-hglass-${floor}-${foldList.length}`) : null;
+      if (glass) group.add(glass);
       foldList.push({
         mesh: m,
+        glass,
         mat,
         z0: Math.min(pz, qz),
         z1: Math.max(pz, qz),
@@ -784,43 +798,20 @@ function buildFloorMesh(
   }
 
   // Measured furniture (`things`) oriented strictly by `docs/house.json` `faces`!
-  // Tall items that can sit between low `HOME_VIEW` camera and Ella (`fridge`, `television`, `television cabinet`)
-  // get their own whole-piece fade material so they fade smoothly out of sight instead of slicing hollow!
+  // Each one is a whole piece: if it stands between the camera and Ella it folds down to the floor (`foldAway`).
   for (const t of data.things) {
-    const tn = t.name.toLowerCase();
-    const isOccluder = tn === 'fridge' || tn === 'television' || tn.includes('television cabinet');
-    if (isOccluder) {
-      const ob = newBatch();
-      pushThing(ob, stoneBatch, glowBatch, t);
-      const oMat = new THREE.MeshLambertNodeMaterial({
-        vertexColors: true,
-        side: THREE.FrontSide,
-        transparent: true,
-        opacity: 1,
-        depthWrite: true,
-      });
-      const oMesh = finalizeBatch(ob, oMat, `house-occ-${floor}-${t.room}-${tn.replace(/\s+/g, '-')}`);
-      group.add(oMesh);
-      occluders.push({
-        mesh: oMesh,
-        mat: oMat,
-        cx: (t.min[0] + t.max[0]) * 0.5,
-        cz: (t.min[1] + t.max[1]) * 0.5,
-        hx: (t.max[0] - t.min[0]) * 0.5,
-        hz: (t.max[1] - t.min[1]) * 0.5,
-        floor,
-        curOpacity: 1,
-      });
-    } else {
-      pushThing(staticBatch, stoneBatch, glowBatch, t);
-    }
+    asPiece(t.min, t.max, t.top, () => pushThing(staticBatch, stoneBatch, glowBatch, t));
   }
 
   // Layered branched Christmas trees (`trees` — NO plain cones!) with warm fairy lights, ornaments & gifts!
   const landingH = HOUSE_DATA.first.stairs.landing.height;
   for (const t of data.trees) {
     const baseY = t.room === 'stairs' ? landingH : 0;
-    pushBranchedTree(staticBatch, glowBatch, t.at[0], baseY, t.at[1], t.height, t.color);
+    const push = () => pushBranchedTree(staticBatch, glowBatch, t.at[0], baseY, t.at[1], t.height, t.color);
+    // The tree on the landing goes with the landing, so it never hangs in the air.
+    const landing = HOUSE_DATA.first.stairs.landing;
+    if (t.room === 'stairs') asPiece(landing.min, landing.max, baseY + t.height, push);
+    else asPiece([t.at[0] - 0.3, t.at[1] - 0.3], [t.at[0] + 0.3, t.at[1] + 0.3], t.height, push);
   }
 
   // Carpeted stairs (`docs/house.json`: carpet upstairs & on the stairs!)
@@ -831,11 +822,14 @@ function buildFloorMesh(
     const dz = (st.lower.max[1] - st.lower.min[1]) / n;
     const xm = (st.lower.min[0] + st.lower.max[0]) * 0.5;
     const ww = st.lower.max[0] - st.lower.min[0];
-    for (let i = 0; i < n; i++) {
-      const top = (st.landing.height * (i + 1)) / (n + 1);
-      pushBox(carpetBatch, xm, top * 0.5, st.lower.max[1] - dz * (i + 0.5), ww, top, dz, '#ffffff');
-    }
-    pushBox(
+    asPiece(st.lower.min, st.lower.max, st.landing.height, () => {
+      for (let i = 0; i < n; i++) {
+        const top = (st.landing.height * (i + 1)) / (n + 1);
+        pushBox(carpetBatch, xm, top * 0.5, st.lower.max[1] - dz * (i + 0.5), ww, top, dz, '#ffffff');
+      }
+    });
+    const treeTop = Math.max(0, ...data.trees.filter((t) => t.room === 'stairs').map((t) => t.height));
+    asPiece(st.landing.min, st.landing.max, st.landing.height + treeTop, () => pushBox(
       carpetBatch,
       (st.landing.min[0] + st.landing.max[0]) * 0.5,
       st.landing.height - 0.1,
@@ -844,16 +838,18 @@ function buildFloorMesh(
       0.2,
       st.landing.max[1] - st.landing.min[1],
       '#ffffff',
-    );
+    ));
     const k = st.upper.steps;
     const dx = (st.upper.max[0] - st.upper.min[0]) / k;
-    for (let i = 0; i < k; i++) {
-      const top = st.landing.height + ((S - st.landing.height) * (i + 1)) / k;
-      pushBox(carpetBatch, st.upper.max[0] - dx * (i + 0.5), top - 0.15, (st.upper.min[1] + st.upper.max[1]) * 0.5, dx, 0.3, st.upper.max[1] - st.upper.min[1], '#ffffff');
-    }
+    asPiece(st.upper.min, st.upper.max, S, () => {
+      for (let i = 0; i < k; i++) {
+        const top = st.landing.height + ((S - st.landing.height) * (i + 1)) / k;
+        pushBox(carpetBatch, st.upper.max[0] - dx * (i + 0.5), top - 0.15, (st.upper.min[1] + st.upper.max[1]) * 0.5, dx, 0.3, st.upper.max[1] - st.upper.min[1], '#ffffff');
+      }
+    });
     // Close sky gap under & beside the stairs with solid subfloor + warm plaster bulkhead!
     pushBox(staticBatch, 6.4, -0.025, 4.9, 13.4, 0.04, 10.6, '#d9d0c2');
-    pushBox(
+    asPiece(st.upper.min, st.upper.max, S, () => pushBox(
       staticBatch,
       (st.upper.min[0] + st.upper.max[0]) * 0.5,
       st.landing.height * 0.5,
@@ -862,8 +858,8 @@ function buildFloorMesh(
       st.landing.height,
       st.upper.max[1] - st.upper.min[1],
       '#e6dfd4',
-    );
-    pushBox(
+    ));
+    asPiece(st.landing.min, st.landing.max, st.landing.height + treeTop, () => pushBox(
       staticBatch,
       (st.landing.min[0] + st.landing.max[0]) * 0.5,
       st.landing.height * 0.5,
@@ -872,7 +868,7 @@ function buildFloorMesh(
       st.landing.height,
       st.landing.max[1] - st.landing.min[1],
       '#e6dfd4',
-    );
+    ));
 
     // Outside porch, driveway, herb bed, textured frosty lawns (wide enough that edges never show!), wooden privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
@@ -931,9 +927,9 @@ export class HouseView {
   readonly firstGroup: THREE.Group;
   readonly upperGroup: THREE.Group;
   private readonly foldWalls: FoldingWall[] = [];
-  private readonly occluders: OccluderItem[] = [];
   private readonly viewElla = uniform(new THREE.Vector3());
   private readonly viewToCamera = uniform(new THREE.Vector2(0, 1));
+  private readonly viewLength = uniform(4.8);
   private readonly viewOpen = uniform(0);
   private readonly dimVeils: RoomDimVeil[] = [];
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
@@ -961,6 +957,28 @@ export class HouseView {
   private activeFloor: HouseFloorId = 'first';
   private timeOfDay: 'morning' | 'evening' = 'morning';
 
+  /**
+   * A piece that stands between the camera and Ella, and is tall enough to hide more than her legs, sinks to the
+   * floor as a whole. It costs no extra draw and no transparency, and nothing is ever cut open.
+   */
+  private foldAway(mat: THREE.MeshLambertNodeMaterial | THREE.MeshBasicNodeMaterial) {
+    const piece = attribute<'vec4'>('piece', 'vec4');
+    const top = attribute<'float'>('pieceTop', 'float');
+    const dir = this.viewToCamera;
+    const away = piece.xy.sub(this.viewElla.xz);
+    const nearEdge = away.dot(dir).sub(dir.x.abs().mul(piece.z)).sub(dir.y.abs().mul(piece.w));
+    const sideGap = away.x.mul(dir.y).sub(away.y.mul(dir.x)).abs().sub(dir.y.abs().mul(piece.z)).sub(dir.x.abs().mul(piece.w));
+    // The line of sight to her waist rises toward the camera. What stays below it may stand.
+    const sight = this.viewElla.y.add(0.75).add(max(nearEdge, 0).mul(0.33));
+    const hides = smoothstep(-0.25, 0.05, nearEdge)
+      .mul(float(1).sub(smoothstep(this.viewLength.sub(0.2), this.viewLength.add(0.3), nearEdge)))
+      .mul(float(1).sub(smoothstep(0.3, 0.6, sideGap)))
+      .mul(smoothstep(0, 0.12, top.sub(sight)));
+    const stands = varying(clamp(float(1).sub(hides.mul(this.viewOpen)), 0, 1));
+    mat.positionNode = vec3(positionGeometry.x, positionGeometry.y.mul(stands), positionGeometry.z);
+    mat.maskNode = stands.greaterThan(0.06);
+  }
+
   constructor() {
     this.group.name = 'mo-measured-house';
     this.group.visible = false;
@@ -974,7 +992,7 @@ export class HouseView {
     this.skyTex = createSkyBackdropTexture();
 
     // Zero polygonOffset stippling — clean geometric separations eliminate corner shimmer!
-    // Whole walls & occluders fade cleanly to 0 instead of hollow maskNode slicing (`401b1d14`).
+    // Whole walls fade out; whole pieces of furniture fold down. Nothing is ever cut open.
     this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
     this.carpetMat = new THREE.MeshLambertNodeMaterial({ map: this.carpetTex, side: THREE.FrontSide });
     this.tileMat = new THREE.MeshLambertNodeMaterial({ map: this.tileTex, side: THREE.FrontSide });
@@ -984,6 +1002,8 @@ export class HouseView {
     this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
     this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x262e3e, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
     this.glowPoolMat = new THREE.MeshBasicNodeMaterial({ map: this.glowPoolTex, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
+
+    for (const mat of [this.solidMat, this.carpetMat, this.stoneMat, this.glowMat]) this.foldAway(mat);
 
     const mats = {
       solid: this.solidMat,
@@ -996,8 +1016,8 @@ export class HouseView {
     };
 
     // Lights are owned and retuned by `MoRenderer` (reusing the 3 scene lights avoids 3↔5 light shader recompiles).
-    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls, this.occluders);
-    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls, this.occluders);
+    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls);
+    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls);
     this.upperGroup.visible = false;
     this.group.add(this.firstGroup, this.upperGroup);
 
@@ -1188,6 +1208,7 @@ export class HouseView {
       fw.mat.opacity = fw.curOpacity;
       fw.mat.depthWrite = true;
       fw.mesh.visible = fw.curOpacity > 0.03;
+      if (fw.glass) fw.glass.visible = fw.curOpacity > 0.5;
     }
 
     if (nearestX !== null && nearestZ !== null) {
@@ -1217,7 +1238,7 @@ export class HouseView {
     pipIM.instanceMatrix.needsUpdate = true;
   }
 
-  /** Where Ella stands and where the camera is. Fades occluding whole TV/fridge meshes cleanly so Ella is always seen! */
+  /** Where Ella stands and where the camera is. Pieces between the two fold away (`foldAway`). */
   setView(ellaX: number, ellaY: number, ellaZ: number, camX: number, camZ: number, open: boolean) {
     this.viewElla.value.set(ellaX, ellaY, ellaZ);
     const vx = camX - ellaX;
@@ -1226,24 +1247,8 @@ export class HouseView {
     const dx = vx / vLen;
     const dz = vz / vLen;
     this.viewToCamera.value.set(dx, dz);
+    this.viewLength.value = vLen;
     this.viewOpen.value = open ? 1 : 0;
-
-    for (const oc of this.occluders) {
-      if (oc.floor !== this.activeFloor) continue;
-      let target = 1.0;
-      if (open) {
-        const ox = oc.cx - ellaX;
-        const oz = oc.cz - ellaZ;
-        const along = ox * dx + oz * dz;
-        const perp = Math.abs(-ox * dz + oz * dx);
-        if (along > 0.12 && along < vLen && perp < Math.max(oc.hx, oc.hz) + 0.65) {
-          target = 0.12;
-        }
-      }
-      oc.curOpacity += (target - oc.curOpacity) * 0.25;
-      oc.mat.opacity = oc.curOpacity;
-      oc.mesh.visible = oc.curOpacity > 0.08;
-    }
   }
 
   get floor(): HouseFloorId {
@@ -1266,7 +1271,6 @@ export class HouseView {
     this.dimMat.dispose();
     this.glowPoolMat.dispose();
     for (const fw of this.foldWalls) fw.mat.dispose();
-    for (const oc of this.occluders) oc.mat.dispose();
     this.carpetTex.dispose();
     this.tileTex.dispose();
     this.stoneTex.dispose();

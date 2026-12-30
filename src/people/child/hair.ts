@@ -216,7 +216,8 @@ export function hair(g: Pattern, braid: boolean) {
   g.part = 'lock';
   strand(
     g,
-    'lock',
+    // Only the tip follows secondary motion.
+    ([, y]) => ['head', 'lock', 1 - fade(y, 992, 1030)],
     [
       [104, 1168, 62],
       [122, 1128, 58],
@@ -266,15 +267,15 @@ export function hair(g: Pattern, braid: boolean) {
     for (const line of [
       [
         [40, 1234, 74],
-        [12, 1220, 108],
-        [-23, 1204, 135],
-        [-63, 1162, 122],
+        [12, 1220, 102],
+        [-23, 1204, 115],
+        [-63, 1162, 112],
         [-101, 1129, 81],
       ],
       [
         [37, 1229, 100],
-        [20, 1204, 118],
-        [-6, 1179, 134],
+        [20, 1204, 114],
+        [-6, 1179, 125],
         [-28, 1163, 124],
         [-45, 1152, 111],
       ],
