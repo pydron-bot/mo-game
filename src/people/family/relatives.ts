@@ -17,13 +17,14 @@ export const relatives = {
 
 // Rounded rectangular rims with empty lenses. A single warm glint runs
 // just inside each upper corner, clear of the pupils even in profile.
-export function spectacles(g: Pattern, frame: number, shape = 0.79, round = false) {
+export function spectacles(g: Pattern, frame: number, shape = 0.79, round = false, compact = false) {
   g.part = 'frames';
   const signed = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), shape);
   for (const side of [-1, 1]) {
     const rim = (t: number): Point => {
-      const x = side * (54 + 46 * signed(Math.cos(t)));
-      return [x, 1469 + (round ? 40 : 32) * signed(Math.sin(t)), 147 - 0.002 * x * x];
+      const x = side * ((compact ? 51 : 54) + (compact ? 36 : 46) * signed(Math.cos(t)));
+      const lift = round ? 14 * fade(Math.abs(x), 63, 100) * fade(Math.sin(t), -0.36, 0.49) : 0;
+      return [x, 1469 + lift + (compact ? 24 : 32) * signed(Math.sin(t)), (round ? 138 : 147) - 0.002 * x * x];
     };
     const n = g.close ? 30 : 16;
     g.surface(
@@ -36,8 +37,8 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
           b = v * Math.PI * 2;
         const [x, y, z] = rim(a);
         return [
-          x + side * (round ? 7 : 3.7) * Math.cos(a) * Math.cos(b),
-          y + (round ? 7 : 3.7) * Math.sin(a) * Math.cos(b),
+          x + side * (round ? 4.8 : 3.7) * Math.cos(a) * Math.cos(b),
+          y + (round ? 4.8 : 3.7) * Math.sin(a) * Math.cos(b),
           z + 3.4 * Math.sin(b),
         ];
       },
@@ -47,7 +48,7 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
       'head',
       frame,
       [
-        [side * 99, 1477, 128],
+        [side * (compact ? 87 : 99), 1477, round ? 118 : compact ? 132 : 128],
         [side * 116, 1473, 72],
         [side * 116, 1457, 17],
       ],
@@ -72,9 +73,9 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
     'head',
     frame,
     [
-      [-9, 1476, 146],
-      [0, 1479, 147],
-      [9, 1476, 146],
+      [compact ? -16 : -9, 1476, round ? 137 : 146],
+      [0, 1479, round ? 138 : 147],
+      [compact ? 16 : 9, 1476, 146],
     ],
     3.2,
     3.2,
@@ -99,8 +100,8 @@ function bob(g: Pattern) {
         [25, 1557, 46],
       ],
       [
-        [3, 1561, 89],
-        [-4, 1571, 132],
+        [-4, 1569, 88],
+        [-12, 1576, 122],
         [-8, 1621, 119],
         [-5, 1657, 52],
         [-33, 1631, -90],
@@ -124,9 +125,9 @@ function bob(g: Pattern) {
       ];
     const ring = (pts: number[][]) => rows.push(pts.map(([x, y, z]) => [s * x, y, z]));
     ring([
-      [78, s < 0 ? 1496 : 1520, 60],
-      [89, s < 0 ? 1508 : 1536, 97],
-      [101, 1554, 113],
+      [78, s < 0 ? 1516 : 1541, 60],
+      [89, s < 0 ? 1530 : 1553, 97],
+      [107, 1576, 105],
       [127, 1570, 23],
       [117, 1550, -99],
       [-10, 1458, -166],
@@ -205,10 +206,14 @@ function bob(g: Pattern) {
       const p = loops[j].getPoint(u),
         v = j / n;
       const f = off + 3.8 * Math.sin(u * 12 * Math.PI + v * 4);
-      return [p.x + s * f * Math.sin(Math.PI * v), p.y + f * (1 - v), p.z + f * Math.cos(Math.PI * u)];
+      return [
+        p.x + s * f * Math.sin(Math.PI * v),
+        p.y + 14 * (1 - fade(p.y, 1345, 1425)) + f * (1 - v),
+        p.z + f * Math.cos(Math.PI * u),
+      ];
     };
     g.ink = 'hair';
-    g.surface(cols, n, 'head', s < 0 ? 0xd0c9c6 : 0xc7bfbd, (u, v, i, j) => at(u, j), true);
+    g.surface(cols, n, 'head', s < 0 ? 0xded8ce : 0xd3cec6, (u, v, i, j) => at(u, j), true);
     g.ink = undefined;
     for (const k of [4, 6, 8, 11, 15, 18]) {
       if (!g.close && k % 2 === 0) continue;

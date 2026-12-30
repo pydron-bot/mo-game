@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { setWorldQuat, solveTwoBone } from 'fresnel-engine/characters';
 import { Pattern, type Point } from '../child/pattern';
-import { oval } from './rig';
+
 import type { ChildRig } from '../child/skeleton';
 
 export function silver(g: Pattern) {
@@ -14,8 +14,8 @@ export function silver(g: Pattern) {
       [1619, 5, 14],
       [1603, 81, 93],
       [1566, 121, 119, 0, -5],
-      [1539, 127, 121, 0, -11],
-      [1507, 123, 87, 0, -36],
+      [1539, 114, 115, 0, -11],
+      [1507, 109, 79, 0, -36],
       [1455, 113, 73, 0, -61],
       [1402, 79, 51, 0, -76],
       [1381, 52, 26, 0, -71],
@@ -29,9 +29,9 @@ export function silver(g: Pattern) {
       0xb4aaa6,
       [
         [1559, 12, 42, s * 96, 8],
-        [1535, 35, 71, s * 94, 5],
-        [1489, 21, 54, s * 109, 6],
-        [1442, 7, 15, s * 106, 50],
+        [1535, 22, 66, s * 94, 5],
+        [1489, 13, 50, s * 104, 8],
+        [1450, 6, 13, s * 104, 51],
       ],
       12,
     );
@@ -54,10 +54,10 @@ export function silver(g: Pattern) {
   sweep(
     [
       [47, 1563, 54],
-      [21, 1603, 95],
+      [14, 1616, 92],
       [-58, 1575, 110],
       [-113, 1553, 69],
-      [-126, 1517, 21],
+      [-111, 1517, 21],
     ],
     32,
     0xdad2cc,
@@ -65,9 +65,9 @@ export function silver(g: Pattern) {
   sweep(
     [
       [46, 1582, 73],
-      [12, 1617, 59],
+      [10, 1610, 52],
       [-79, 1599, 65],
-      [-123, 1547, 8],
+      [-110, 1547, 8],
       [-111, 1507, -32],
     ],
     30,
@@ -77,7 +77,7 @@ export function silver(g: Pattern) {
     [
       [42, 1575, 71],
       [81, 1587, 82],
-      [121, 1548, 30],
+      [106, 1551, 30],
       [117, 1498, -39],
     ],
     21,
@@ -85,10 +85,10 @@ export function silver(g: Pattern) {
   );
   sweep(
     [
-      [5, 1610, 51],
-      [11, 1615, -32],
-      [5, 1582, -104],
-      [0, 1514, -131],
+      [5, 1601, 51],
+      [4, 1614, -34],
+      [5, 1582, -90],
+      [0, 1514, -118],
       [0, 1393, -80],
     ],
     23,
@@ -100,8 +100,8 @@ export function silver(g: Pattern) {
         [22 * s, 1604, 33],
         [58 * s, 1585, -61],
         [71 * s, 1536, -103],
-        [49 * s, 1447, -105],
-        [13 * s, 1399, -92],
+        [48 * s, 1453, -96],
+        [13 * s, 1399, -81],
       ],
       28,
       0xbfb5b0,
@@ -109,47 +109,24 @@ export function silver(g: Pattern) {
   g.ink = undefined;
 }
 
-export function beard(g: Pattern) {
+// Draw on the same rings as the face, tapering the lower edge around
+// the chin. The profile and upward keys displace this skin and the jaw together.
+export function beard(g: Pattern, skinAt: (x: number, y: number, z: number) => Point) {
   g.part = 'whiskers';
-  for (const s of [-1, 1]) {
-    oval(g, 'head', 0xddd3c8, [s * 20, 1412, 124], [25, 8, 7], 10, 5);
+  const chin = (u: number, v: number, off: number) => {
+    const x = 2 * u - 1;
+    return skinAt(x * (45 - 27 * v * v), 1372 - 26 * v + 6 * x * x * v, off + 4 * Math.sin(v * Math.PI));
+  };
+  g.surface(g.close ? 22 : 12, 6, 'head', 0xe0d6ca, (u, v) => chin(u, v, 3));
+  for (const side of [-1, 1]) {
+    g.surface(g.close ? 12 : 7, 4, 'head', 0xe7ded2, (u, v) =>
+      skinAt(side * u * 45, 1411 + 5 * u + 7 * (2 * v - 1) * (1 - u ** 3), 4 + 2 * Math.sin(v * Math.PI)),
+    );
   }
-  g.loft(
-    'head',
-    0xd7cbc2,
-    [
-      [1366, 37, 18, 0, 99],
-      [1355, 44, 25, 0, 92],
-      [1341, 38, 29, 0, 82],
-      [1333, 20, 25, 0, 78],
-      [1333, 1, 1, 0, 78],
-    ],
-    14,
-  );
   if (g.close)
-    for (let s = -3; s <= 3; s++) {
-      g.stroke(
-        'head',
-        0xbaafa7,
-        [
-          [s * 11, 1364, 114 - Math.abs(s) * 1.6],
-          [s * 12, 1352, 117 - Math.abs(s) * 2],
-          [s * 9, 1338, 110 - Math.abs(s) * 2],
-        ],
-        0.86,
-        0.42,
-        3,
-      );
-      g.stroke(
-        'head',
-        0xaea199,
-        [
-          [s * 11, 1418, 129],
-          [s * 12, 1409, 129],
-        ],
-        0.82,
-        0.26,
-        3,
+    for (let i = 1; i < 11; i++) {
+      g.surface(1, 6, 'head', 0xb9ada4, (u, v) =>
+        chin(i / 11 + 0.012 * u + 0.013 * Math.sin(v * Math.PI), v, 3.7),
       );
     }
 }

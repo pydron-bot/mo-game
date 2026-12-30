@@ -41,7 +41,7 @@ mom.dispose()
 
 Call `pose` before each cloth step. For an immediate seek, sample the action at the destination and call `motion.reset()`. Motion names and loop lengths are in [movement.ts](../../src/people/family/movement.ts). The hair and pleated skirt follow two unrendered cloth strips. The skirt uses the staff joint, reparented to the hips. Sitting switches the skirt and ink to a fitted lap shape. Standing restores the original coordinates and resumes cloth motion. The mug uses two-hand inverse kinematics. Warm up with the mug visible to cover all four draws.
 
-The head, body and ink share five view weights. The close mesh uses 29,580 triangles including ink and mug. The play mesh uses 11,816. The review page is separate from the game. No character spawns or room layouts change.
+The head, body and ink share five view weights. The close mesh uses 28,636 triangles including ink and mug. The play mesh uses 11,976. The review page is separate from the game. No character spawns or room layouts change.
 
 ## Grandma
 
@@ -65,7 +65,7 @@ ROADMAP_SHOTS=/tmp/dad node scripts/mo-family.mjs "$ENGINE" --person=dad
 ROADMAP_SHOTS=/tmp/dad-play node scripts/mo-family.mjs "$ENGINE" --person=dad --phone --webgl
 ```
 
-See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 23,396 triangles close up and 11,028 in play including ink.
+See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 24,020 triangles close up and 11,316 in play including ink.
 
 ## Nana
 
@@ -88,3 +88,19 @@ ROADMAP_SHOTS=/tmp/paps-play node scripts/mo-family.mjs "$ENGINE" --person=paps 
 ```
 
 Use `createFamily('paps', close)` and inspect `sign.jpg` and `color.jpg`. The hand sign leaves the thumb, index and little finger out. `pose('color', seconds, seatTop, surface)` takes the seat height in metres and the height of the tabletop from `surface.y`, both relative to the floor. The page reads both from the house data. Warm up with **color**. The table with its drawing and the pencil are the two meshes in `props`. The pencil moves over the study drawing. It does not save marks or change the room.
+
+## Checking the side profiles
+
+Each adult has an independent profile in [head.ts](../../src/people/family/head.ts). Mom's points are in millimetres. For the other four, `trace` reads pairs of row and column from the original sheet. Divide the side camera width in millimetres by the crop width in pixels. Multiply distances from the crop centre by this scale, measuring up for height and right for depth at each pixel centre. Add the camera centre height and subtract the horizontal framing offset from depth. Follow the skin behind the rims. The two side keys use this curve, and the front stays independent.
+
+Run `npm test -- tests/moMomProfile.test.ts tests/moFamilyProfiles.test.ts` to check the side geometry. In `pairs.jpg`, compare the third pair for the brow, nose, glasses and chin. Check the last two pairs for broken ink in Mom's waves. Use `turn.jpg` to inspect the intermediate angles. The upward pose has no independent drawing.
+
+| Actor | Close triangles | Play triangles | Draws |
+| --- | ---: | ---: | ---: |
+| Mom | 28,636 | 11,976 | 4 |
+| Grandma | 24,812 | 11,188 | 3 |
+| Dad | 24,020 | 11,316 | 3 |
+| Nana | 23,240 | 11,218 | 5 |
+| Paps | 25,228 | 11,904 | 5 |
+
+The counts include ink and the props shown during warm-up. Subtract the empty frame from the solo frame to reproduce them.

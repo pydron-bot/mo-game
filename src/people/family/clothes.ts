@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { Pattern, fade, type Binding } from '../child/pattern';
+import { Pattern, fade, type Binding, type InkPatch } from '../child/pattern';
 import { skin, cream, oval, torso } from './rig';
 import { hands } from '../child/body';
 import { hair } from './head';
@@ -252,6 +252,9 @@ export function outfit(close: boolean) {
     const tone = 1.02 + 0.2 * lane;
     color.setXYZ(i, base.r * tone, base.g * tone, base.b * tone);
   }
+  // Coarser outlines can cut across a concave curl and show on the
+  // inside of the hair. Keep ink and color on the same grid.
+  for (const patch of geo.userData.patches as InkPatch[]) if (patch.role === 'hair') patch.exact = true;
   return geo;
 }
 

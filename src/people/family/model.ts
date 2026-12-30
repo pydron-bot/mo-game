@@ -11,7 +11,7 @@ import { weightsFor } from '../child/correctives';
 import { inkMesh, makeShell } from '../child/ink';
 import { fade } from '../child/pattern';
 import { familyRig } from './rig';
-import { portrait, profileAt, halfWidth } from './head';
+import { portrait, profileAt, halfWidth, hasProfile, type Profile } from './head';
 import { outfit, knit, cupGeometry, KNIT } from './clothes';
 import { drape } from './cloth';
 import { animate } from './movement';
@@ -61,8 +61,8 @@ function key(geometry: T.BufferGeometry, index: number) {
   const side = index === 1 || index === 3 ? -1 : 1,
     profile = index === 1 || index === 2,
     up = index >= 3,
-    // Whoever has a measured profile gets it here. The others still use the general shape.
-    drawn = profile && geometry.userData.profile === true;
+    who = geometry.userData.profile as Profile | undefined,
+    drawn = profile && who !== undefined;
   const p = geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const name: string = geometry.userData.parts[i];
@@ -70,12 +70,13 @@ function key(geometry: T.BufferGeometry, index: number) {
       y = p.getY(i),
       z = p.getZ(i);
     const near = x * side > 0;
-    if (name === 'whiskers') {
-      const lip = y > 1.39;
-      p.setZ(i, z + (profile ? (lip ? 0.012 : 0.032) : 0));
-      p.setY(i, y + (lip ? 0 : up ? 0.018 : profile ? 0.016 : 0));
-    } else if (name === 'frames') {
-      if (profile && z > 0.105) p.setZ(i, 0.129 + (z - 0.127) * 0.8);
+    if (name === 'frames') {
+      if (drawn && z > 0.103) {
+        // The near rim turns back toward the temple. Keep its inside edge
+        // clear of the cheek so the complete lens surrounds the eye.
+        if (near) p.setX(i, side * (0.066 + Math.abs(x) * 0.61));
+        p.setZ(i, 0.145 + (z - 0.147) * 0.91 - 0.028 * fade(Math.abs(x), 0.012, 0.101));
+      } else if (profile && z > 0.105) p.setZ(i, 0.129 + (z - 0.127) * 0.8);
     } else if (name === 'bridge') {
       p.setZ(i, z + (up ? 0.021 : -0.016));
     } else if (name.startsWith('eye')) {
@@ -91,7 +92,18 @@ function key(geometry: T.BufferGeometry, index: number) {
           dz = z - 0.025;
         if (drawn) p.setY(i, y + 0.006);
         p.setX(i, side * (0.144 + 0.435 * dx + 0.9 * dz));
-        p.setZ(i, (geometry.userData.shortHair ? -0.007 : drawn ? EAR : 0.033) - 0.9 * dx + 0.435 * dz);
+        p.setZ(
+          i,
+          (geometry.userData.shortHair
+            ? -0.007
+            : who === 'grandma' || who === 'nana'
+              ? 0.023
+              : drawn
+                ? EAR
+                : 0.033) -
+            0.9 * dx +
+            0.435 * dz,
+        );
       } else {
         p.setZ(i, z + (up && near ? 0.026 : 0.006));
       }
@@ -113,19 +125,35 @@ function key(geometry: T.BufferGeometry, index: number) {
       // Sweep the temple hair behind the near ear without detaching the clip.
       const temple = Math.exp(-(((y - (drawn ? 1.452 : 1.467)) / 0.083) ** 2)) * fade(z, -0.134, 0.007);
       // The sweep over her forehead stands as far forward as the forehead.
-      const sweep = drawn && !part ? 0.026 * fade(y, 1.535, 1.565) * (1 - fade(y, 1.565, 1.64)) * fade(z, 0.03, 0.09) : 0;
+      const sweep =
+        drawn && !part ? 0.026 * fade(y, 1.535, 1.565) * (1 - fade(y, 1.565, 1.64)) * fade(z, 0.03, 0.09) : 0;
+      const tuck = { mom: 0.08, dad: 0.044, grandma: 0.028, nana: 0.032, paps: 0.034 };
+      const retreat = drawn ? tuck[who] : profile ? 0.059 : up ? 0.016 : 0;
       // Seen from the side her hair hangs behind the shoulder and leaves the neck free.
-      const behind = drawn && !part ? 0.75 * Math.max(0, z + 0.035) * (1 - fade(y, 1.36, 1.45)) : 0;
-      p.setZ(i, z + blend * shift - behind + sweep - (part ? 0 : drawn ? 0.08 : profile ? 0.059 : up ? 0.016 : 0) * temple);
-    } else if (name === 'skull' || name === 'mouth' || name === 'nose') {
+      const behind = drawn && !part && who === 'mom' ? 0.75 * Math.max(0, z + 0.035) * (1 - fade(y, 1.36, 1.45)) : 0;
+      p.setZ(i, z + blend * shift - behind + sweep - (part ? 0 : retreat * temple));
+    } else if (name === 'skull' || name === 'whiskers' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
       p.setY(i, y + jaw * (up ? 0.017 : profile ? 0.009 : 0.001));
       p.setX(i, x * (1 + jaw * (profile ? -0.025 : -0.018)));
-      if (drawn && name === 'skull') {
+      if (drawn && (name === 'skull' || name === 'whiskers')) {
         const front = fade(z, 0.02, 0.07);
-        p.setZ(i, z + front * profileAt(x, y));
+        // At the base of the square chin the last two rings turn back
+        // underneath. Keep the lower beard edge on the same arc.
+        const chin =
+          who === 'paps'
+            ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
+            : 0;
+        p.setZ(i, z + front * profileAt(x, y, who) + chin);
         // The chin is round, and the jaw climbs from it to the ear in one arc.
-        p.setY(i, y + JAW * (1 - fade(z, -0.04, 0.09)) * (1 - fade(y, 1.345, 1.42)) + 0.006 * (1 - fade(y, 1.342, 1.385)));
+        p.setY(
+          i,
+          y +
+            (who === 'grandma' || who === 'nana' ? 0.02 : JAW) *
+              (1 - fade(z, -0.04, 0.09)) *
+              (1 - fade(y, 1.345, 1.42)) +
+            (who === 'dad' ? 0.019 : 0.006) * (1 - fade(y, 1.342, 1.385)),
+        );
         continue;
       }
       if (profile && name === 'skull') {
@@ -161,8 +189,8 @@ function key(geometry: T.BufferGeometry, index: number) {
         // From the side one sees half a smile. It runs back over the cheek to its corner.
         const back = near ? 0.03 * Math.min(1, Math.abs(x) / 0.038) ** 1.05 : 0;
         const nz = z - back;
-        p.setZ(i, nz + profileAt(x, y));
-        if (back > 0.001) p.setX(i, side * (halfWidth(y, nz) + 0.0035));
+        p.setZ(i, nz + profileAt(x, y, who));
+        if (back > 0.001) p.setX(i, side * (halfWidth(y, nz, who) + 0.0035));
         continue;
       }
       if (name === 'mouth' && profile) {
@@ -234,7 +262,7 @@ export function createFamily(who: Person, close = false) {
     fabric = who === 'nana' ? plaid() : knit();
   const attach = (name: string, g: T.BufferGeometry, soft: boolean) => {
     // Face and hair are two meshes, and both follow the measured profile.
-    g.userData.profile = who === 'mom';
+    if (hasProfile(who)) g.userData.profile = who;
     const m = new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide });
     if (soft) {
       Object.assign(m, {
@@ -290,6 +318,11 @@ export function createFamily(who: Person, close = false) {
   const { inkWidth, position } = outline.geometry.attributes;
   for (let i = 0; i < inkWidth.count; i++) {
     const y = position.getY(i);
+    // Roll the outline off the crown and the folds at the back so a
+    // grazing normal cannot drag ink across the next wave.
+    if (who === 'mom' && y > 1.14 && (position.getZ(i) < -0.092 || y > 1.57)) {
+      inkWidth.setX(i, 0.33);
+    }
     if (y > 1.345 && y < 1.49 && position.getZ(i) > 0.095 && Math.abs(position.getX(i)) < 0.037)
       inkWidth.setX(i, 0.48);
   }

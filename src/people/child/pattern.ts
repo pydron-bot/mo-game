@@ -10,6 +10,8 @@ export const mix = T.MathUtils.lerp;
 export const fade = T.MathUtils.smoothstep;
 
 export interface InkPatch {
+  /** Trace every quad on surfaces that fold back over themselves. */
+  exact?: boolean;
   base: number;
   cols: number;
   rows: number;
