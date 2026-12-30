@@ -1,5 +1,9 @@
 # Changes
 
+## 0.13.1 · 2026-12-30 · Cars in the garage
+
+- **The family's two cars are in the garage**: seen from the laundry room, a big silver family car with three rows on the left and a small gold sedan on the right. Both are solid, with room to walk between them. No badges, and the plates are blank.
+
 ## 0.13.0 · 2026-12-30 · The house, closer to the real one
 
 - **The page has a door.** It asks for a password before it loads the game, once on each device. The page has no server, so this is a latch and not a safe.

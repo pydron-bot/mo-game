@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three/webgpu';
 import type { HouseThing, HouseTree } from './data';
+import { FAMILY_CAR, SMALL_CAR, pushCar } from './cars';
 import { currentPiece, pushGeo, type GeoBatch } from './furniture';
 
 type V3 = readonly [number, number, number];
@@ -919,6 +920,8 @@ export function pushQuietCornerWall(batch: GeoBatch, wallZ: number) {
 export function pushOwnPiece(batch: GeoBatch, glow: GeoBatch, t: HouseThing): boolean {
   const sx = t.max[0] - t.min[0], sz = t.max[1] - t.min[1], h = t.top - t.base;
   switch (`${t.room}/${t.name}`) {
+    case 'garage/big silver family car': pushCar(kitFor(batch, glow, t, Math.PI), FAMILY_CAR, t.color); return true;
+    case 'garage/small gold car': pushCar(kitFor(batch, glow, t, Math.PI), SMALL_CAR, t.color); return true;
     case 'living/rainbow dumpling': pushDumpling(batch, t); return true;
     case 'living/two fish tanks, one above the other': { const k = kitFor(batch, glow, t, 0); pushTankStand(k, k); return true; }
     case 'living/television cabinet': pushTelevisionCabinet(kitFor(batch, glow, t, Math.PI), sx, h, sz); return true;
