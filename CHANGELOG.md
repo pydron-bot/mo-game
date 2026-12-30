@@ -1,5 +1,16 @@
 # Changes
 
+## 0.12.0 · 2026-12-30 · The house answers, and the dreams are painted
+
+- **Nearly everything in the house does something now.** Curtains, drawers, cupboards, books, the pot on the stove, the office chairs, the seven Christmas trees and the stockings. Ella hugs the rainbow dumpling and tosses it on the rug. Doors swing open in front of her. The hand moves that belong to it: she pulls, pushes, lifts and points.
+- **She rides her three-wheeled scooter** through the ground floor, with a helmet on.
+- **The Endless Classroom, the Motorbike River and the Mirror are drawn anew.** Rows of desks under a clock, a wet avenue at night with families on scooters, and a round stage of gold and dark lacquer.
+- **The dream keeps time with its music.** Warnings, blows, candles, water and lanterns follow the same clock. Missing a beat costs nothing.
+- **The story is acted.** The opening and the spoon memory are played by the people themselves, with looks, gestures and a camera. Ella sits properly on chairs and on her bed.
+- In Studio: place the family in the house, write what they say, move actors and cameras along a time line, set the music's cues, and save the game as a web page of its own.
+- Two more dreams stand ready but are not on the way through the demo yet: the 4 AM Market and the Giant Kitchen.
+- Built on Fresnel Engine 9.0.0-rc.108.
+
 ## 0.11.0 · 2026-12-30 · Two lights
 
 - **Her little sister and Grandpa are with Ella now, as two lights.** Her sister is a pearl with wings like peach blossom petals, a thin gold ring and tiny sparks behind her. She circles Ella, looks at things, visits the star and rests at Ella's hood. Grandpa is a star lantern, *đèn ông sao*, that hangs a little ahead of her and swings as if a hand carried it. At home they come in the evening. In a dream they walk in with her, leave before the fight, and are there again when it is over or when she wakes.
