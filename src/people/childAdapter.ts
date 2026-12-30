@@ -148,7 +148,7 @@ export interface EllaActorHandle {
   readonly draws: number;
   readonly materialCount: number;
   applyMove(move: Move | 'sit', progress: number, dt: number, beat?: number): void;
-  applyLook(mode: 'look' | 'talk', side: number, height: number, elapsed: number, dt: number): void;
+  applyLook(mode: 'look' | 'talk', side: number, height: number, elapsed: number, dt: number, mouth?: number): void;
   applyScooter(lean: number, speed: number, jumpY: number, dt: number): void;
   setCamera(camera: T.Camera | null): void;
   /** Chin, eyes and brows up toward a camera above her, 0 to 1. Call it after `applyMove`, every frame. */
@@ -320,7 +320,7 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       perf.pose(actionKey, T.MathUtils.clamp(progress, 0, 1) * dur, dt, beat ?? progress * 2);
       applyBlend(dt);
     },
-    applyLook(mode, side, height, elapsed, dt) {
+    applyLook(mode, side, height, elapsed, dt, mouth) {
       // Studio's Look & Talk (`quiet.ts` + `upwardGlance`): Ella tilts gently and leads with her eyes, never throwing her head back!
       const b = actor.bones;
       if (inScooter) {
@@ -331,7 +331,7 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       const breath = Math.sin(elapsed * 1.9);
       const t = (elapsed * 0.42) % 1;
       const talk = mode === 'talk';
-      const syllable = talk ? (T.MathUtils.smoothstep(t, 0.12, 0.22) - T.MathUtils.smoothstep(t, 0.68, 0.86)) * Math.sin(11 * Math.PI * t) ** 2 : 0;
+      const syllable = mouth ?? (talk ? (T.MathUtils.smoothstep(t, 0.12, 0.22) - T.MathUtils.smoothstep(t, 0.68, 0.86)) * Math.sin(11 * Math.PI * t) ** 2 : 0);
       const g = upwardGlance(T.MathUtils.clamp(height, 0, 1), T.MathUtils.clamp(side, -1, 1));
       b.spine.rotation.set(0.03 + 0.015 * breath, g.yaw * 0.25, g.lean * 0.2);
       b.chest.rotation.set(0.02, g.yaw * 0.2, g.lean * 0.18);

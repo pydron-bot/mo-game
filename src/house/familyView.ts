@@ -49,7 +49,7 @@ class Figure {
     this.model.motion.reset();
   }
 
-  sync(dt: number, ellaX: number, ellaZ: number, line: TalkLine | null) {
+  sync(dt: number, ellaX: number, ellaZ: number, line: TalkLine | null, mouth = 0) {
     const row = this.row;
     if (!row) return;
     const { group, bones: b, motion } = this.model;
@@ -84,7 +84,7 @@ class Figure {
     else if (row.seat === undefined) b.head.rotation.x += 0.13 * this.near;
     if (line?.who === this.who && this.move !== 'laugh') {
       const t = this.clock;
-      const open = Math.max(0, Math.sin(t * 13) * 0.6 + Math.sin(t * 8.1 + 1) * 0.5);
+      const open = mouth;
       b.mouth.position.y -= 0.012 * open;
       b.head.rotation.x += 0.035 * Math.sin(t * 4.3);
       b.head.rotation.z += 0.03 * Math.sin(t * 2.7);
@@ -149,9 +149,9 @@ export class FamilyView {
   }
 
   /** Only those on her floor move. The other floor is not drawn. */
-  sync(floor: HouseFloorId, dt: number, ellaX: number, ellaZ: number, talk: { who: HousePersonId; line: TalkLine } | null) {
+  sync(floor: HouseFloorId, dt: number, ellaX: number, ellaZ: number, talk: { who: HousePersonId; line: TalkLine; mouth:number } | null) {
     for (const f of this.figures) {
-      if (f.row?.floor === floor) f.sync(dt, ellaX, ellaZ, talk?.who === f.who ? talk.line : null);
+      if (f.row?.floor === floor) f.sync(dt, ellaX, ellaZ, talk?.who === f.who ? talk.line : null, talk?.mouth);
     }
   }
 

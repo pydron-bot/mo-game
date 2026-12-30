@@ -1,3 +1,4 @@
+import { speech } from './acting/direction';
 /**
  * Fresnel Engine renderer for Mơ (Jobs 205 b follow-up + 207 a + 208):
  *  - Stands on `GamePipeline` (`src/webgpu/game/gamePipeline.ts`: tiers, prewarming, subtle glow, loss recovery).
@@ -831,16 +832,19 @@ export class MoRenderer {
 
   /** Who is at home. Changes only from one day to the next. */
   setHouseDay(day: number, schedule?: readonly HousePersonRow[]) {
+    this.talkShot = undefined;
     this.houseSchedule = schedule;
     this.houseView.family.setDay(day, schedule);
   }
 
   /** The conversation that the camera follows, or null. */
   setHouseTalk(person: HousePersonRow | null, line: TalkLine | null = null) {
-    this.houseTalk = person && line ? { person, line } : null;
+    this.houseTalk = person && line ? { person, line, seconds:0 } : null;
+    this.talkShot = undefined;
   }
   private houseSchedule?: readonly HousePersonRow[];
-  private houseTalk: { person: HousePersonRow; line: TalkLine } | null = null;
+  private talkShot?: {x:number;z:number;aspect:number;view:ReturnType<typeof talkView>};
+  private houseTalk: { person: HousePersonRow; line: TalkLine; seconds:number } | null = null;
 
   syncHouse(
     x: number,
@@ -864,7 +868,12 @@ export class MoRenderer {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
     const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
-    const view = talk ? talkView(talk.person, x, z, this.camera.aspect, this.houseSchedule) : null;
+    const aspect=this.camera.aspect;
+    if(talk&&(!this.talkShot||this.talkShot.x!==x||this.talkShot.z!==z||this.talkShot.aspect!==aspect)){
+      this.talkShot={x,z,aspect,view:talkView(talk.person,x,z,aspect,this.houseSchedule)};
+    }
+    const view=talk?this.talkShot?.view:null;
+    const mouth=talk?speech(talk.seconds+=dt,talk.line.text):0;
     const focus = view
       ? {
           floor, ellaX: x, ellaZ: z, lookX: view.look[0], lookY: view.look[1], lookZ: view.look[2],
@@ -891,7 +900,7 @@ export class MoRenderer {
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
       if (talk) {
         // She faces the person, and looks up at those who stand.
-        this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt);
+        this.ellaHome.applyLook(talk.line.who === 'ella' ? 'talk' : 'look', 0, talk.person.seat === undefined ? 0.5 : 0.3, this.elapsedSec, dt, talk.line.who === 'ella' ? mouth : 0);
       } else if (sitting) {
         this.ellaHome.applyMove('sit', this.idlePhase, dt);
       } else if (lookOverride) {
@@ -917,7 +926,7 @@ export class MoRenderer {
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
     this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk));
-    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line } : null);
+    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line, mouth } : null);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
     this.homeFloor = floor;
