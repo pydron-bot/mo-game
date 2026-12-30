@@ -130,7 +130,20 @@ function key(geometry: T.BufferGeometry, index: number) {
         z +
           blend * shift +
           sweep -
-          (part ? 0 : who === 'grandma' ? 0.028 : drawn ? 0.08 : profile ? 0.059 : up ? 0.016 : 0) * temple,
+          (part
+            ? 0
+            : who === 'dad'
+              ? 0.044
+              : who === 'grandma'
+                ? 0.028
+                : drawn
+                  ? 0.08
+                  : profile
+                    ? 0.059
+                    : up
+                      ? 0.016
+                      : 0) *
+            temple,
       );
     } else if (name === 'skull' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
@@ -144,7 +157,7 @@ function key(geometry: T.BufferGeometry, index: number) {
           i,
           y +
             (who === 'grandma' ? 0.02 : JAW) * (1 - fade(z, -0.04, 0.09)) * (1 - fade(y, 1.345, 1.42)) +
-            0.006 * (1 - fade(y, 1.342, 1.385)),
+            (who === 'dad' ? 0.019 : 0.006) * (1 - fade(y, 1.342, 1.385)),
         );
         continue;
       }

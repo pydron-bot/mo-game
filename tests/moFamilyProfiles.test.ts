@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createFamily } from '../src/people/family/model';
 import type { Profile } from '../src/people/family/head';
 
-const measured: Profile[] = ['grandma'];
+const measured: Profile[] = ['dad', 'grandma'];
 for (const who of measured)
   it.each([false, true])('checks both side shapes of ' + who + ', close=%s', (close) => {
     const actor = createFamily(who, close);

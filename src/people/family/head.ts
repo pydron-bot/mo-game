@@ -90,6 +90,35 @@ function trace(
 }
 const line = {
   mom: momLine,
+  dad: trace(303, 320, 77, 404, 1484, 5 / 1.084, [
+    [343, 326],
+    [345, 325],
+    [347, 325],
+    [349, 326],
+    [352, 327],
+    [354, 328],
+    [356, 328],
+    [358, 328],
+    [360, 328],
+    [362, 329],
+    [364, 331],
+    [366, 334],
+    [367, 334],
+    [368, 335],
+    [369, 335],
+    [370, 334],
+    [371, 334],
+    [372, 332],
+    [374, 332],
+    [376, 332],
+    [377, 332],
+    [378, 331],
+    [380, 332],
+    [382, 331],
+    [386, 331],
+    [388, 330],
+    [389, 329],
+  ]),
   grandma: trace(281, 1296, 80, 402, 1474, 6 / 0.93, [
     [1318, 308],
     [1320, 309],
@@ -126,9 +155,14 @@ const [ROOT, BASE] = [1.47, 1.412];
 export function profileAt(x: number, y: number, who: Profile = 'mom') {
   const mm = y * 1000;
   const lead = (h: number) => {
-    const [r, d, c] = [1, 2, 3].map((k) => at(rings, h, k));
+    const base = who === 'dad' ? h + 17 * (1 - fade(h, 1332, 1454)) : h;
+    const [r, d, c] = [1, 2, 3].map((k) => at(rings, base, k));
     // Under the hair and under the chin the head keeps its own shape.
-    return (at(line[who], h, 1) - surface(0, h, r, d, c)) * fade(h, 1340, 1346) * (1 - fade(h, 1566, 1600));
+    return (
+      (at(line[who], h, 1) - surface(0, base, r, d, c)) *
+      (who === 'dad' ? fade(h, 1325, 1331) : fade(h, 1340, 1346)) *
+      (1 - fade(h, 1566, 1600))
+    );
   };
   const all = lead(mm);
   const t = Math.max(0, Math.min(1, (ROOT - y) / (ROOT - BASE)));
@@ -357,7 +391,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   if (who === 'paps') {
     beard(g);
     spectacles(g, 0x382021, 0.67);
-  } else if (man) spectacles(g, 0x221b1d, 0.48);
+  } else if (man) spectacles(g, 0x221b1d, 0.48, false, true);
   if (elder) spectacles(g, 0x482721);
   const geo = g.geometry();
   const { color, position: p } = geo.attributes;
@@ -376,11 +410,14 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
 
     for (let i = 0; i < p.count; i++) {
       const name = geo.userData.parts[i];
+      // Taper Dad's temples while keeping the jaw broad. Carry the lids,
+      // ears and frames with the forehead for the frontal view.
+      if (who === 'dad') p.setX(i, p.getX(i) * (0.905 + 0.046 * (1 - fade(p.getY(i), 1.37, 1.47))));
       if (name === 'frames') p.setY(i, p.getY(i) + 0.009);
       if (name === 'skull' || name === 'mouth' || name === 'nose') {
         const jaw = 1 - fade(p.getY(i), 1.349, 1.454);
         p.setY(i, p.getY(i) - (who === 'paps' ? 0.009 : 0.017) * jaw);
-        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.17 : 0.105) * jaw));
+        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.17 : 0.19) * jaw));
       }
     }
   }

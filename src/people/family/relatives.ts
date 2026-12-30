@@ -17,13 +17,13 @@ export const relatives = {
 
 // Rounded rectangular rims with empty lenses. A single warm glint runs
 // just inside each upper corner, clear of the pupils even in profile.
-export function spectacles(g: Pattern, frame: number, shape = 0.79, round = false) {
+export function spectacles(g: Pattern, frame: number, shape = 0.79, round = false, compact = false) {
   g.part = 'frames';
   const signed = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), shape);
   for (const side of [-1, 1]) {
     const rim = (t: number): Point => {
-      const x = side * (54 + 46 * signed(Math.cos(t)));
-      return [x, 1469 + (round ? 40 : 32) * signed(Math.sin(t)), 147 - 0.002 * x * x];
+      const x = side * ((compact ? 51 : 54) + (compact ? 36 : 46) * signed(Math.cos(t)));
+      return [x, 1469 + (round ? 40 : compact ? 24 : 32) * signed(Math.sin(t)), 147 - 0.002 * x * x];
     };
     const n = g.close ? 30 : 16;
     g.surface(
@@ -47,7 +47,7 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
       'head',
       frame,
       [
-        [side * 99, 1477, 128],
+        [side * (compact ? 87 : 99), 1477, compact ? 132 : 128],
         [side * 116, 1473, 72],
         [side * 116, 1457, 17],
       ],
@@ -72,9 +72,9 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79, round = fals
     'head',
     frame,
     [
-      [-9, 1476, 146],
+      [compact ? -16 : -9, 1476, 146],
       [0, 1479, 147],
-      [9, 1476, 146],
+      [compact ? 16 : 9, 1476, 146],
     ],
     3.2,
     3.2,
