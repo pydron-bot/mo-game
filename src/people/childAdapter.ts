@@ -151,6 +151,8 @@ export interface EllaActorHandle {
   applyLook(mode: 'look' | 'talk', side: number, height: number, elapsed: number, dt: number): void;
   applyScooter(lean: number, speed: number, jumpY: number, dt: number): void;
   setCamera(camera: T.Camera | null): void;
+  /** Chin, eyes and brows up toward a camera above her, 0 to 1. Call it after `applyMove`, every frame. */
+  lookUp(amount: number): void;
   paintHat(tex: T.Texture): void;
   setViewportHeight(h: number): void;
   dispose(): void;
@@ -403,6 +405,13 @@ export function createEllaActor(outfit: Outfit, close = false): EllaActorHandle 
       // Ready for Studio's upcoming angle-aware head revision (receives active camera every frame).
       activeCamera = camera;
       actor.group.userData.activeCamera = activeCamera;
+    },
+    lookUp(amount) {
+      const b = actor.bones;
+      b.head.rotation.x -= 0.1 * amount;
+      b.gazeL.rotation.x -= 0.03 * amount;
+      b.gazeR.rotation.x -= 0.03 * amount;
+      b.brows.position.y += 0.005 * amount;
     },
     paintHat(tex) {
       actor.paintHat(tex);

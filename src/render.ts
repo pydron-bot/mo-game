@@ -84,6 +84,12 @@ const MAX_NOTICE_LINES = 8;
 /** Scale raw ~1.59 m rig down to 8-year-old Ella's target height (~1.28 m). */
 const ELLA_SCALE = 1.0;
 
+/**
+ * The camera at home, in metres from Ella. It stands low, a little above a grown-up's eyes: from high up her
+ * eyes disappear under the fringe and she looks angry.
+ */
+const HOME_VIEW = { up: 2.35, back: 4.8, aim: 0.8 };
+
 export class MoRenderer {
   readonly pipeline: GamePipeline;
   readonly scene: THREE.Scene;
@@ -855,7 +861,7 @@ export class MoRenderer {
     this.playerGroup.rotation.y = Math.atan2(drawFX, drawFZ);
     if (this.ellaHome) {
       this.ellaHome.setCamera(this.camera);
-      this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? 1.15 : 0.45)) % 1;
+      this.idlePhase = (this.idlePhase + dt * (moving && !inFocus ? 1.15 : 0.3)) % 1;
       this.ellaHome.group.rotation.z = 0;
       this.ellaHome.group.scale.setScalar(ELLA_SCALE);
       if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
@@ -866,18 +872,21 @@ export class MoRenderer {
       } else {
         this.ellaHome.applyMove(moving ? 'walk' : 'ready', this.idlePhase, dt);
       }
+      // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
+      this.ellaHome.lookUp(inFocus ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
     }
     const camX = inFocus ? focus!.camX : x;
-    const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : 5.6);
-    const camZ = inFocus ? focus!.camZ : z + (reverseView ? -5.8 : 6.4);
+    const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : HOME_VIEW.up);
+    const camZ = inFocus ? focus!.camZ : z + (reverseView ? -5.8 : HOME_VIEW.back);
     const lookX = inFocus ? focus!.lookX : x;
-    const lookY = inFocus ? focus!.lookY : y + 0.65;
+    const lookY = inFocus ? focus!.lookY : y + HOME_VIEW.aim;
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
     this.houseView.sync(drawX, y, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ);
     this.camera.position.lerp(this.tmpV.set(camX, camY, camZ), dt === 0 ? 1 : Math.min(1, dt * 8));
     this.camera.lookAt(lookX, lookY, lookZ);
     this.camera.up.set(0, 1, 0);
+    this.houseView.setView(drawX, y, drawZ, camX, camZ, !inFocus);
     this.pipeline.render(dt);
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
@@ -1095,6 +1104,10 @@ export class MoRenderer {
         }
         this.ellaDream.group.scale.setScalar(ELLA_SCALE);
         this.ellaDream.applyMove(moveName, moveFrac, dt, this.elapsedSec * 2);
+        // Apply the same gentle `lookUp` in Levels 1-5 when Ella faces the elevated camera.
+        if (moveName !== 'beaten') {
+          this.ellaDream.lookUp(THREE.MathUtils.clamp(state.facingZ * 1.4 - 0.35, 0, 1));
+        }
       }
 
       // Swing ribbon slash (pink for hat/combo finisher, blue for staff).

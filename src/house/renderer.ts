@@ -10,9 +10,14 @@
  *   - Glowing gold ring highlights the nearest interactive thing within touch reach
  */
 import * as THREE from 'three/webgpu';
+import { Fn, dot, positionWorld, uniform } from 'three/tsl';
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorData, type HouseFloorId, type HouseThing } from './data';
 import { faceDir, normalizeFaces } from './faces';
 import { createFridgeMagnetsTexture, createGeckoTvTexture } from './textures';
+
+/** The view opens this far in front of Ella, and this much of a wall or cupboard stays standing (metres). */
+const VIEW_CUT_AHEAD = 0.38;
+const VIEW_CUT_HEIGHT = 0.12;
 
 const FLOOR_COLORS: Record<string, string> = {
   carpet: '#e5dac8',
@@ -616,6 +621,9 @@ export class HouseView {
   readonly firstGroup: THREE.Group;
   readonly upperGroup: THREE.Group;
   private readonly foldWalls: FoldingWall[] = [];
+  private readonly viewElla = uniform(new THREE.Vector3());
+  private readonly viewToCamera = uniform(new THREE.Vector2(0, 1));
+  private readonly viewOpen = uniform(0);
   private readonly dimVeils: RoomDimVeil[] = [];
   private readonly solidMat: THREE.MeshLambertNodeMaterial;
   private readonly wallMat: THREE.MeshLambertNodeMaterial;
@@ -634,8 +642,11 @@ export class HouseView {
     this.group.visible = false;
 
     // Zero polygonOffset stippling — clean geometric separations eliminate corner shimmer!
-    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
-    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.FrontSide });
+    this.solidMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.wallMat = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const open = this.openView();
+    this.solidMat.maskNode = open;
+    this.wallMat.maskNode = open;
     this.glassMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
     this.dimMat = new THREE.MeshBasicNodeMaterial({ color: 0x262e3e, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
 
@@ -779,6 +790,26 @@ export class HouseView {
       pipIM.setMatrixAt(i, dummy.matrix);
     }
     pipIM.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Opens the view to Ella: whatever stands nearer to the camera than she does is cut off just
+   * above the floor, as in an open dollhouse. Furniture keeps its place and direction, and everything else stays whole.
+   */
+  private openView() {
+    return Fn(() => {
+      const along = dot(positionWorld.xz.sub(this.viewElla.xz), this.viewToCamera);
+      const above = positionWorld.y.sub(this.viewElla.y);
+      return along.lessThan(VIEW_CUT_AHEAD).or(above.lessThan(VIEW_CUT_HEIGHT)).or(this.viewOpen.lessThan(0.5));
+    })() as unknown as THREE.Node<'bool'>;
+  }
+
+  /** Where Ella stands and where the camera is. `open` is false while the camera looks at one thing up close. */
+  setView(ellaX: number, ellaY: number, ellaZ: number, camX: number, camZ: number, open: boolean) {
+    this.viewElla.value.set(ellaX, ellaY, ellaZ);
+    this.viewToCamera.value.set(camX - ellaX, camZ - ellaZ);
+    if (this.viewToCamera.value.lengthSq() > 1e-6) this.viewToCamera.value.normalize();
+    this.viewOpen.value = open ? 1 : 0;
   }
 
   get floor(): HouseFloorId {

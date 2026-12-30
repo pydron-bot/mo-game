@@ -1,9 +1,10 @@
 # Job 221 · Studio `cb2addd1`, Shared Ink, Look & Talk, Scooter Brake Cloth Fix
 
-Branch: `feat/j221-ella-moves` (based on `mo-game` `0.5.0` @ `a0c0ac7`).
+Branch: `feat/j221-ella-moves` (based on `mo-game` `0.5.0` @ `a0c0ac7`, merged `0.5.1` @ `8c1f440` cleanly keeping `HOME_VIEW`, `openView`/`setView`, black pants `0x26242b`, shorter blinks `0.022`, and `lookUp`).
 
 ## What Changed
 
+- **Merged `0.5.1` (`8c1f440`) cleanly:** preserved `HOME_VIEW` (`up: 2.35, back: 4.8, aim: 0.8`), `openView`/`setView`, black hoodie pants (`0x26242b`), shorter blink window (`0.022`), and `lookUp(amount)` — extended `lookUp` to Levels 1–5 (`render.ts`) when Ella faces the elevated camera.
 - **Imported Studio `src/people/child/` from `feat/child-moves` `cb2addd1`** (includes `46fa9f03`, `ink.ts` weighted recessed `#1d110d` ink shell, darker hair, right-shoulder braid, chin/glance match, and Look & Talk). One 1-line TS compatibility spread in `src/people/child/fabric.ts:74` (`...{ shadowEdge: 0.066 }`) matching Studio's own `model.ts:33`.
 - **Single shared ink shell (`childAdapter.ts`, `mirrorGirlAdapter.ts`):** detects Studio's built-in `'Ink'` skinned mesh directly (no duplicate outline, no double dispose), keeps `'Ink'` visible and un-flaked on Mirror Girl so both girls share the exact same `#1d110d` outline.
 - **Per-frame camera hook:** added `setCamera(camera)` on both `EllaActorHandle` and `MirrorGirlActorHandle` (called every frame in `MoRenderer`) ready for Studio's upcoming angle-aware head.
@@ -24,12 +25,12 @@ New unit assertions verify `setCamera`, `applyLook` (`head.rotation.x > -0.25`, 
 
 | Image | Backend | Viewport | Draws | Tris | Mats | `compiledAfterStart` | Frame | Size | Errors |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `j221-home-look-webgpu.jpg` | WebGPU | 1280×720 | 46 | 44,949 | 43 | 0 | 16.71 ms | 61 KB | 0 |
+| `j221-home-look-webgpu.jpg` | WebGPU | 1280×720 | 54 | 45,049 | 43 | 0 | 16.77 ms | 67 KB | 0 |
 | `j221-mirror-p1-webgpu.jpg` | WebGPU | 1280×720 | 40 | 34,768 | 43 | 0 | 16.67 ms | 120 KB | 0 |
-| `j221-pond-phone-webgl.jpg` | WebGL 2 | 844×390 | 101 | 18,038 | 43 | 0 | 16.92 ms | 48 KB | 0 |
-| `j221-scooter-brake-phone-webgl.jpg` | WebGL 2 | 844×390 | 63 | 23,420 | 43 | 0 | 16.67 ms | 52 KB | 0 |
+| `j221-pond-phone-webgl.jpg` | WebGL 2 | 844×390 | 99 | 18,014 | 43 | 0 | 17.41 ms | 48 KB | 0 |
+| `j221-scooter-brake-phone-webgl.jpg` | WebGL 2 | 844×390 | 65 | 23,424 | 43 | 0 | 16.66 ms | 53 KB | 0 |
 
-Phone WebGL 2 `heroScreenFrac`: `0.246` (pond), `0.270` (river scooter brake).
+Phone WebGL 2 `heroScreenFrac`: `0.246` (pond), `0.268` (river scooter brake).
 
 ## Visual Notes (Honest)
 
