@@ -1,5 +1,11 @@
 # Changes
 
+## 0.5.1 · 2026-12-29
+
+- **The camera at home stands lower and closer.** From high up Ella's eyes disappeared under her hair and she looked angry. Facing the camera she now lifts her chin and eyes a little.
+- **Nothing hides her:** walls, cupboards and stairs in front of her are cut off just above the floor, as in an open dollhouse. Every piece of furniture keeps its place and direction.
+- With the hoodie she wears black pants. She blinks less often.
+
 ## 0.5.0 · 2026-12-29
 
 - **The new Ella is in the game**, with a dark ink line, cloth and hair that move, and her own moves for walking, fighting, resting and riding the scooter. At home she wears the unicorn hoodie, in dreams the pink tunic. Her newest face is not in yet.
