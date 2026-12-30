@@ -565,6 +565,69 @@ export function pushExtraRoomThing(
     return true;
   }
 
+  // ---------------- LAUNDRY (`laundry`) ----------------
+  if (t.room === 'laundry' && (name === 'washing machine' || name === 'dryer')) {
+    const isWasher = name === 'washing machine';
+    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.028, '#f4f5f6', 0, 2);
+    // Top angled/recessed control panel band facing `+x`
+    pushFacePanel(batch, t, 'right', 0, t.top - 0.10, sz * 0.90, 0.15, 0.022, '#e4e8ec', 0.010, 0.008);
+    // Center control dial + blank tiny LED bar (zero text/brands!)
+    pushCyl(batch, t.max[0] + 0.024, t.top - 0.10, cz, 0.036, 0.036, 0.026, '#c8d0d8', 12, 0, 0, Math.PI / 2);
+    pushFacePanel(batch, t, 'right', sz * 0.24, t.top - 0.10, 0.14, 0.045, 0.016, '#262b32', 0.016);
+    if (isWasher) {
+      pushFacePanel(batch, t, 'right', -sz * 0.28, t.top - 0.10, 0.16, 0.09, 0.018, '#eef1f4', 0.014, 0.006);
+    }
+    // Large round chrome-framed front-loader glass door!
+    const doorX = t.max[0] + 0.016;
+    const doorY = t.base + 0.44;
+    const rim = new THREE.TorusGeometry(0.21, 0.026, 8, 22);
+    rim.rotateY(Math.PI / 2);
+    pushGeo(batch, rim, '#bcc4cc', new THREE.Matrix4().makeTranslation(doorX, doorY, cz));
+    const glass = new THREE.CylinderGeometry(0.195, 0.195, 0.024, 20);
+    glass.rotateZ(Math.PI / 2);
+    pushGeo(batch, glass, isWasher ? '#3a4b58' : '#2f343a', new THREE.Matrix4().makeTranslation(doorX - 0.006, doorY, cz));
+    return true;
+  }
+
+  if (t.room === 'laundry' && name.includes('wall cabinets')) {
+    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.012, '#2f2526', 0, 1);
+    const doors = 3;
+    for (let i = 0; i < doors; i++) {
+      const u = ((i + 0.5) / doors - 0.5) * (sz - 0.06);
+      pushShakerDoor(batch, t, 'right', u, t.base + h * 0.5, sz / doors - 0.05, h - 0.08, '#3f3436', '#322829', '#191314', '#e2c06c', 'vbar', i % 2 === 0 ? 0.12 : -0.12, -0.14);
+    }
+    return true;
+  }
+
+  if (t.room === 'laundry' && name.includes('shoe rack')) {
+    // 2-tier slim slatted shoe bench + small rounded pairs of shoes + coat pegs above
+    for (const lx of [-0.46, 0.46]) for (const lz of [-0.40, 0.40]) {
+      pushCyl(batch, cx + lx * sx, t.base + 0.28, cz + lz * sz, 0.016, 0.014, 0.56, '#48454c', 8);
+    }
+    pushRoundedBox(batch, cx, t.base + 0.14, cz, sx, 0.028, sz, 0.008, '#7d7a82', 0, 1);
+    pushRoundedBox(batch, cx, t.base + 0.40, cz, sx, 0.028, sz, 0.008, '#8d8a92', 0, 1);
+    const shoeCols = ['#3c4e68', '#c86a88', '#eae4dc', '#52525a'];
+    for (let i = 0; i < 4; i++) {
+      const sxPos = t.min[0] + ((i + 0.5) / 4) * sx;
+      pushRoundedBox(batch, sxPos, t.base + 0.185, cz + 0.02, 0.09, 0.055, 0.18, 0.02, shoeCols[i], 0, 1);
+    }
+    // Simple wooden coat peg rail near top of rack
+    pushRoundedBox(batch, cx, t.top - 0.06, t.min[1] + 0.03, sx, 0.09, 0.04, 0.010, '#6e5846', 0, 1);
+    for (let i = 0; i < 4; i++) {
+      pushCyl(batch, t.min[0] + ((i + 0.5) / 4) * sx, t.top - 0.06, t.min[1] + 0.06, 0.014, 0.014, 0.05, '#c8b288', 6, Math.PI / 2);
+    }
+    return true;
+  }
+
+  // ---------------- DOWNSTAIRS BATHROOM (`bathroom`) ----------------
+  if (t.room === 'bathroom' && name === 'sink cabinet') {
+    pushVanityWithSinks(batch, stoneBatch, t, 'right', 1);
+    // Tiny pink rose guest soap dish resting beside the sink (`docs/house.md`!)
+    pushCyl(batch, cx + 0.06, t.top + 0.058, t.max[1] - 0.12, 0.048, 0.040, 0.018, '#f8f6f2', 10);
+    pushRoundedBox(batch, cx + 0.06, t.top + 0.078, t.max[1] - 0.12, 0.046, 0.028, 0.046, 0.012, '#e888a8', 0, 1);
+    return true;
+  }
+
   void glowBatch;
   void asPiece;
   return false;
