@@ -19,6 +19,7 @@ import { HOUSE_DATA, type HouseFloorData, type HouseFloorId } from './data';
 import type { HouseTouchState, TouchBox } from './interactions';
 import { FamilyView } from './familyView';
 import { createHouseTouchRig, type HouseTouchRig } from './touchRig';
+import { createHouseLivingDetails, type HouseLivingDetails } from './livingDetails';
 import {
   asPiece,
   bakeFloorAmbientOcclusion,
@@ -118,6 +119,102 @@ function pushWall(
   }
 }
 
+interface RoomChunk {
+  id: string;
+  floor: HouseFloorId;
+  box: THREE.Box3;
+  meshes: THREE.Mesh[];
+}
+
+function appendTri(dst: GeoBatch, src: GeoBatch, i0: number, i1: number, i2: number) {
+  const base = dst.pos.length / 3;
+  for (const vi of [i0, i1, i2]) {
+    dst.pos.push(src.pos[vi * 3], src.pos[vi * 3 + 1], src.pos[vi * 3 + 2]);
+    dst.norm.push(src.norm[vi * 3], src.norm[vi * 3 + 1], src.norm[vi * 3 + 2]);
+    dst.col.push(src.col[vi * 3], src.col[vi * 3 + 1], src.col[vi * 3 + 2]);
+    dst.uv.push(src.uv[vi * 2], src.uv[vi * 2 + 1]);
+    dst.piece.push(src.piece[vi * 4], src.piece[vi * 4 + 1], src.piece[vi * 4 + 2], src.piece[vi * 4 + 3]);
+    dst.pieceTop.push(src.pieceTop[vi]);
+  }
+  dst.idx.push(base, base + 1, base + 2);
+}
+
+/**
+ * Partition a baked floor batch into per-room meshes (same shared material = +0 shader compiles!)
+ * so rooms outside the camera frustum are skipped entirely on phone and High.
+ * Keeps `piece`/`pieceTop` intact so through-wall `foldAway` behaves identically.
+ */
+/**
+ * Group rooms into coarse architectural visibility zones (`+4–8` draws vs `+35` per-closet draws)
+ * while letting solid walls/closed doors hide entire wings (garage, parents suite, east wing).
+ */
+const ROOM_ZONE: Record<string, string> = {
+  // First floor: 4 zones (+ outside)
+  living: 'first-main', table: 'first-main', kitchen: 'first-main', pantry: 'first-main', listcloset: 'first-main',
+  hall: 'first-front', dining: 'first-front',
+  backhall: 'first-back', laundry: 'first-back', bathroom: 'first-back',
+  garage: 'first-garage',
+  // Upper floor: 3 zones (+ outside)
+  parents: 'upper-west', parentsbath: 'upper-west', toilet: 'upper-west', momcloset: 'upper-west',
+  upperhall: 'upper-mid', storage: 'upper-mid', storagecloset: 'upper-mid', open: 'upper-mid',
+  ella: 'upper-east', linen: 'upper-east', ellacloset: 'upper-east', hallbath: 'upper-east', guest: 'upper-east', guestcloset: 'upper-east',
+};
+
+/** Zones visible from a given active zone (preserves open dollhouse sightlines while culling closed wings). */
+const ZONE_VISIBLE_FROM: Record<string, readonly string[]> = {
+  'first-main': ['first-main', 'first-front', 'first-back'], // hides garage wing behind wall/door
+  'first-front': ['first-front', 'first-main', 'first-back'],
+  'first-back': ['first-back', 'first-main', 'first-front', 'first-garage'],
+  'first-garage': ['first-garage', 'first-back', 'first-front'],
+  'upper-west': ['upper-west', 'upper-mid'], // hides east wing (ella/guest/hallbath)
+  'upper-mid': ['upper-mid', 'upper-west', 'upper-east'],
+  'upper-east': ['upper-east', 'upper-mid'], // hides parents suite wing
+};
+
+function finalizeBatchByRoom(
+  group: THREE.Group,
+  batch: GeoBatch,
+  material: THREE.Material,
+  baseName: string,
+  floor: HouseFloorId,
+  rooms: readonly HouseFloorData['rooms'][number][],
+  chunkMap: Map<string, RoomChunk>,
+) {
+  if (batch.idx.length === 0) return;
+  const perRoom = new Map<string, GeoBatch>();
+  for (let i = 0; i < batch.idx.length; i += 3) {
+    const i0 = batch.idx[i];
+    const i1 = batch.idx[i + 1];
+    const i2 = batch.idx[i + 2];
+    const cx = (batch.pos[i0 * 3] + batch.pos[i1 * 3] + batch.pos[i2 * 3]) / 3;
+    const cz = (batch.pos[i0 * 3 + 2] + batch.pos[i1 * 3 + 2] + batch.pos[i2 * 3 + 2]) / 3;
+    const rawId = roomAt(rooms, cx, cz)?.id ?? 'outside';
+    const rid = ROOM_ZONE[rawId] ?? 'outside';
+    let dst = perRoom.get(rid);
+    if (!dst) {
+      dst = newBatch();
+      perRoom.set(rid, dst);
+    }
+    appendTri(dst, batch, i0, i1, i2);
+  }
+  for (const [rid, rb] of perRoom) {
+    const mesh = finalizeBatch(rb, material, `${baseName}-${rid}`);
+    mesh.geometry.computeBoundingBox();
+    const b = mesh.geometry.boundingBox!.clone();
+    b.min.x -= 0.45; b.min.z -= 0.45;
+    b.max.x += 0.45; b.max.z += 0.45;
+    let chunk = chunkMap.get(rid);
+    if (!chunk) {
+      chunk = { id: rid, floor, box: b, meshes: [] };
+      chunkMap.set(rid, chunk);
+    } else {
+      chunk.box.union(b);
+    }
+    chunk.meshes.push(mesh);
+    group.add(mesh);
+  }
+}
+
 function buildFloorMesh(
   floor: HouseFloorId,
   data: HouseFloorData,
@@ -135,6 +232,7 @@ function buildFloorMesh(
   foldList: FoldingWall[],
   /** A piece of the floor below, seen from above through the opening of the stairs. Nothing in it moves. */
   below = false,
+  roomChunksOut?: RoomChunk[],
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = `house-floor-${floor}`;
@@ -611,14 +709,28 @@ function buildFloorMesh(
   bakeFloorAmbientOcclusion(data, [staticBatch, carpetBatch, tileBatch, stoneBatch]);
   if (below) for (const b of [staticBatch, carpetBatch, stoneBatch, glowBatch, aoBatch]) b.pieceTop.fill(0);
 
-  group.add(finalizeBatch(staticBatch, mats.solid, `house-static-${floor}`));
-  if (carpetBatch.idx.length > 0) group.add(finalizeBatch(carpetBatch, mats.carpet, `house-carpet-${floor}`));
-  if (tileBatch.idx.length > 0) group.add(finalizeBatch(tileBatch, mats.tile, `house-tile-${floor}`));
-  if (stoneBatch.idx.length > 0) group.add(finalizeBatch(stoneBatch, mats.stone, `house-stone-${floor}`));
-  if (lawnBatch.idx.length > 0) group.add(finalizeBatch(lawnBatch, mats.lawn, `house-lawn-${floor}`));
-  if (glassBatch.idx.length > 0) group.add(finalizeBatch(glassBatch, mats.glass, `house-glass-${floor}`));
-  if (glowBatch.idx.length > 0) group.add(finalizeBatch(glowBatch, mats.glow, `house-glow-${floor}`));
-  if (aoBatch.idx.length > 0) group.add(finalizeBatch(aoBatch, mats.ao, `house-ao-${floor}`));
+  if (roomChunksOut && !below) {
+    const validRooms = data.rooms.filter((r) => r.floor !== 'void');
+    const chunkMap = new Map<string, RoomChunk>();
+    finalizeBatchByRoom(group, staticBatch, mats.solid, `house-static-${floor}`, floor, validRooms, chunkMap);
+    finalizeBatchByRoom(group, carpetBatch, mats.carpet, `house-carpet-${floor}`, floor, validRooms, chunkMap);
+    finalizeBatchByRoom(group, tileBatch, mats.tile, `house-tile-${floor}`, floor, validRooms, chunkMap);
+    finalizeBatchByRoom(group, stoneBatch, mats.stone, `house-stone-${floor}`, floor, validRooms, chunkMap);
+    if (lawnBatch.idx.length > 0) group.add(finalizeBatch(lawnBatch, mats.lawn, `house-lawn-${floor}`));
+    finalizeBatchByRoom(group, glassBatch, mats.glass, `house-glass-${floor}`, floor, validRooms, chunkMap);
+    finalizeBatchByRoom(group, glowBatch, mats.glow, `house-glow-${floor}`, floor, validRooms, chunkMap);
+    finalizeBatchByRoom(group, aoBatch, mats.ao, `house-ao-${floor}`, floor, validRooms, chunkMap);
+    roomChunksOut.push(...chunkMap.values());
+  } else {
+    group.add(finalizeBatch(staticBatch, mats.solid, `house-static-${floor}`));
+    if (carpetBatch.idx.length > 0) group.add(finalizeBatch(carpetBatch, mats.carpet, `house-carpet-${floor}`));
+    if (tileBatch.idx.length > 0) group.add(finalizeBatch(tileBatch, mats.tile, `house-tile-${floor}`));
+    if (stoneBatch.idx.length > 0) group.add(finalizeBatch(stoneBatch, mats.stone, `house-stone-${floor}`));
+    if (lawnBatch.idx.length > 0) group.add(finalizeBatch(lawnBatch, mats.lawn, `house-lawn-${floor}`));
+    if (glassBatch.idx.length > 0) group.add(finalizeBatch(glassBatch, mats.glass, `house-glass-${floor}`));
+    if (glowBatch.idx.length > 0) group.add(finalizeBatch(glowBatch, mats.glow, `house-glow-${floor}`));
+    if (aoBatch.idx.length > 0) group.add(finalizeBatch(aoBatch, mats.ao, `house-ao-${floor}`));
+  }
   return group;
 }
 
@@ -672,6 +784,12 @@ export class HouseView {
   readonly firstGroup: THREE.Group;
   readonly upperGroup: THREE.Group;
   private readonly foldWalls: FoldingWall[] = [];
+  private readonly roomChunks: RoomChunk[] = [];
+  private readonly cullFrustum = new THREE.Frustum();
+  private readonly cullProjScreen = new THREE.Matrix4();
+  private activeRoomId = '';
+  private lastVisibleRooms = 0;
+  private lastTotalRooms = 0;
   private readonly viewElla = uniform(new THREE.Vector3());
   private readonly viewToCamera = uniform(new THREE.Vector2(0, 1));
   private readonly viewLength = uniform(4.8);
@@ -706,6 +824,7 @@ export class HouseView {
   private readonly lawnTex: THREE.Texture;
   private readonly fridgeMagTex: ReturnType<typeof createFridgeMagnetsTexture>;
   private readonly geckoTvTex: ReturnType<typeof createGeckoTvTexture>;
+  private readonly livingDetails: HouseLivingDetails;
   private lastLearnedKey = '';
   private lastTvTick = -1;
   private readonly ringMesh: THREE.Mesh;
@@ -787,8 +906,8 @@ export class HouseView {
       ao: this.aoMat,
     };
 
-    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls);
-    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls);
+    this.firstGroup = buildFloorMesh('first', HOUSE_DATA.first, mats, this.foldWalls, false, this.roomChunks);
+    this.upperGroup = buildFloorMesh('upper', HOUSE_DATA.upper, mats, this.foldWalls, false, this.roomChunks);
     const hall = buildFloorMesh('first', hallBelow(), mats, [], true);
     hall.name = 'house-hall-below';
     hall.position.y = -HOUSE_DATA.story;
@@ -923,6 +1042,8 @@ export class HouseView {
     this.dimMeshUpper = buildDimBatch('upper', HOUSE_DATA.upper);
     this.firstGroup.add(this.dimMeshFirst);
     this.upperGroup.add(this.dimMeshUpper);
+    this.livingDetails = createHouseLivingDetails();
+    this.firstGroup.add(this.livingDetails.group);
 
     // Subtle soft gold glow ring under nearest interactive object
     this.ringMesh = new THREE.Mesh(
@@ -1002,6 +1123,7 @@ export class HouseView {
     // Only the room Ella currently stands in shines at full brightness (1 batched draw per floor!).
     const room = roomAt(HOUSE_DATA[floor].rooms.filter((r) => r.floor !== 'void'), ellaX, ellaZ);
     const activeRoomId = room?.id ?? '';
+    this.activeRoomId = activeRoomId;
     this.activeRoomIdxU.value = this.dimDefs.find((d) => d.floor === floor && d.id === activeRoomId)?.idx ?? -1;
     this.dimMeshFirst.visible = floor === 'first';
     this.dimMeshUpper.visible = floor === 'upper';
@@ -1043,6 +1165,32 @@ export class HouseView {
     if (touchState) {
       this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, openView, onDoorSwing);
     }
+    if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay);
+  }
+
+  /** Hide room-zone meshes outside the camera frustum or behind closed wing walls (keeping active zone & exterior shown). */
+  cullRoomsByCamera(camera: THREE.Camera) {
+    camera.updateMatrixWorld();
+    this.cullProjScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.cullFrustum.setFromProjectionMatrix(this.cullProjScreen);
+    const activeZone = ROOM_ZONE[this.activeRoomId] ?? '';
+    const allowed = activeZone ? ZONE_VISIBLE_FROM[activeZone] : undefined;
+    let shown = 0;
+    let total = 0;
+    for (const chunk of this.roomChunks) {
+      if (chunk.floor !== this.activeFloor) continue;
+      total++;
+      const zoneOk = chunk.id === 'outside' || chunk.id === activeZone || !allowed || allowed.includes(chunk.id);
+      const vis = chunk.id === 'outside' || chunk.id === activeZone || (zoneOk && this.cullFrustum.intersectsBox(chunk.box));
+      if (vis) shown++;
+      for (const m of chunk.meshes) m.visible = vis;
+    }
+    this.lastVisibleRooms = shown;
+    this.lastTotalRooms = total;
+  }
+
+  roomCullStats() {
+    return { floor: this.activeFloor, visible: this.lastVisibleRooms, total: this.lastTotalRooms };
   }
 
   drawMirrorStroke(u0: number, v0: number, u1: number, v1: number) {
@@ -1099,6 +1247,7 @@ export class HouseView {
     this.fridgeMagTex.texture.dispose();
     this.geckoTvTex.texture.dispose();
     this.touchRig.dispose();
+    this.livingDetails.dispose();
     this.family.dispose();
   }
 }
