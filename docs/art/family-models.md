@@ -66,3 +66,14 @@ ROADMAP_SHOTS=/tmp/dad-play node scripts/mo-family.mjs "$ENGINE" --person=dad --
 ```
 
 See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 23,396 triangles close up and 11,028 in play including ink.
+
+## Nana
+
+Open `/src/people/family.html?person=nana&pairs` to see her glasses, blonde bob and plaid shirt. Try **hips** and **stir** beside Ella. The plaid uses a single repeating swatch with mipmaps. Two spare joints follow the free sides of the shirt as Nana walks.
+
+```sh
+ROADMAP_SHOTS=/tmp/nana node scripts/mo-family.mjs "$ENGINE" --person=nana
+ROADMAP_SHOTS=/tmp/nana-play node scripts/mo-family.mjs "$ENGINE" --person=nana --phone --webgl
+```
+
+Use `createFamily('nana', close)`. For `pose('stir', seconds, seatTop, surface)` only the height in `surface.y` is used. Pass the stove top in metres above the character's floor. The page reads the stove height from the house data. The pot and spoon in `props` appear for stirring. If the room supplies its own cookware, hide the study meshes after posing. Warm up with **stir** to include both meshes in the pipeline check. The five draws and triangle counts include these props. The test measures the right palm against the spoon over one complete revolution.

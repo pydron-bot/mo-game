@@ -1,3 +1,4 @@
+import { cookProps, kitchen, plaid } from './nana';
 import { drawstrings } from './hoodie';
 import { relatives, perform, relativeOutfit, type Relative } from './relatives';
 import { actions } from './movement';
@@ -36,6 +37,11 @@ function knitMask(geometry: T.BufferGeometry) {
       const count = position.getY(i) > 1.2 ? 42 : position.getY(i) > 0.89 ? 46 : 18;
       const u = coords.getX(i);
       coords.setX(i, Math.min(u, 1 - u) * count);
+      continue;
+    }
+    if (geometry.userData.parts[i] === 'check') {
+      fibers[i] = 1;
+      coords.setXY(i, coords.getX(i) * 6, position.getY(i) * 6.7);
       continue;
     }
     if (geometry.userData.parts[i] !== 'sweater') continue;
@@ -187,9 +193,9 @@ export function createFamily(who: Person, close = false) {
   group.name = profile?.label ?? 'Mom';
   group.scale.setScalar(scale);
   group.add(actor.rig.root);
-  const strings = who === 'dad' ? drawstrings(actor, group) : undefined;
+  const strings = who === 'dad' || who === 'nana' ? drawstrings(actor, group, who === 'nana') : undefined;
   const light = createStylizedRimController(0, 0, 1),
-    fabric = knit();
+    fabric = who === 'nana' ? plaid() : knit();
   const attach = (name: string, g: T.BufferGeometry, soft: boolean) => {
     const m = new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide });
     if (soft) {
@@ -232,7 +238,14 @@ export function createFamily(who: Person, close = false) {
     head = attach('Portrait', portrait(close, who), true);
   const cup = new T.Mesh(cupGeometry(), new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide }));
   if (!profile) group.add(cup);
-  const triangles = (profile ? [body, head] : [body, head, cup]).reduce(
+  const props =
+    who === 'nana'
+      ? cookProps().map(
+          (g) => new T.Mesh(g, new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide })),
+        )
+      : [];
+  for (const mesh of props) group.add(mesh);
+  const triangles = (profile ? [body, head, ...props] : [body, head, cup]).reduce(
     (n, m) => n + m.geometry.index!.count / 3,
     0,
   );
@@ -256,7 +269,9 @@ export function createFamily(who: Person, close = false) {
     drapeSkirt?.(move === 'sit');
     const custom = profile && Object.hasOwn(profile.moves, move);
     sample(custom ? 'breathe' : (move as keyof typeof actions), time, seatTop / scale);
-    if (custom) perform(actor, group, move, time, target);
+    for (const prop of props) prop.visible = move === 'stir';
+    if (custom && who === 'nana') kitchen(actor, group, time, move === 'stir', props, target?.y ?? 0.95);
+    else if (custom) perform(actor, group, move, time, target);
   }
   pose('stand', 0);
   const motion =
@@ -279,13 +294,18 @@ export function createFamily(who: Person, close = false) {
     body,
     portrait: head,
     cup,
+    props,
     pose,
     motion,
     faceCamera,
     detail: acting.detail,
-    stats: { triangles, outlineTriangles: outline.geometry.index!.count / 3, draws: profile ? 3 : 4 },
+    stats: {
+      triangles,
+      outlineTriangles: outline.geometry.index!.count / 3,
+      draws: profile ? 3 + props.length : 4,
+    },
     dispose() {
-      for (const m of [body, head, outline, cup]) {
+      for (const m of [body, head, outline, cup, ...props]) {
         m.geometry.dispose();
         m.material.dispose();
       }

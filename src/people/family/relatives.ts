@@ -1,3 +1,4 @@
+import { nana } from './nana';
 import { hoodie } from './hoodie';
 import * as T from 'three/webgpu';
 import { solveTwoBone, setWorldQuat } from 'fresnel-engine/characters';
@@ -6,21 +7,22 @@ import { Pattern, fade, type Point, type Binding } from '../child/pattern';
 import { oval, skin, torso } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
-export type Relative = 'grandma' | 'dad';
+export type Relative = 'grandma' | 'dad' | 'nana';
 export const relatives = {
+  nana: { label: 'Nana', scale: 0.985, moves: { hips: 3.5, stir: 3.5 } },
   dad: { label: 'Dad', scale: 1.084, moves: { neck: 3.5 } },
   grandma: { label: 'Grandma', scale: 0.93, moves: { fold: 3.5, cheek: 3.5 } },
 };
 
 // Rounded rectangular rims with empty lenses. A single warm glint runs
 // just inside each upper corner, clear of the pupils even in profile.
-export function spectacles(g: Pattern, frame: number, shape = 0.79) {
+export function spectacles(g: Pattern, frame: number, shape = 0.79, round = false) {
   g.part = 'frames';
   const signed = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), shape);
   for (const side of [-1, 1]) {
     const rim = (t: number): Point => {
       const x = side * (54 + 46 * signed(Math.cos(t)));
-      return [x, 1469 + 32 * signed(Math.sin(t)), 147 - 0.002 * x * x];
+      return [x, 1469 + (round ? 40 : 32) * signed(Math.sin(t)), 147 - 0.002 * x * x];
     };
     const n = g.close ? 30 : 16;
     g.surface(
@@ -33,8 +35,8 @@ export function spectacles(g: Pattern, frame: number, shape = 0.79) {
           b = v * Math.PI * 2;
         const [x, y, z] = rim(a);
         return [
-          x + side * 3.7 * Math.cos(a) * Math.cos(b),
-          y + 3.7 * Math.sin(a) * Math.cos(b),
+          x + side * (round ? 7 : 3.7) * Math.cos(a) * Math.cos(b),
+          y + (round ? 7 : 3.7) * Math.sin(a) * Math.cos(b),
           z + 3.4 * Math.sin(b),
         ];
       },
@@ -220,7 +222,8 @@ function bob(g: Pattern) {
 export function relativeOutfit(who: Relative, close: boolean) {
   const g = new Pattern(close);
   const granny = who === 'grandma';
-  if (!granny) hoodie(g);
+  if (who === 'nana') nana(g);
+  else if (!granny) hoodie(g);
   else {
     bob(g);
     g.part = 'neck';

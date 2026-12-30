@@ -22,47 +22,67 @@ type Label = keyof typeof points;
 
 export function measureFace(mom: Mother, cam: T.Camera) {
   const targets =
-    mom.who === 'dad'
+    mom.who === 'nana'
       ? [
           {
-            left: [89, 108],
-            right: [133, 99],
-            nose: [121, 127],
-            mouth: [124, 142],
-            chin: [130, 177],
-            ear: [57, 133],
+            left: [83, 98],
+            right: [132, 88],
+            nose: [118, 112],
+            mouth: [121, 129],
+            chin: [128, 160],
+            stud: [53, 124],
           },
           {
-            left: [83, 110],
-            right: [124, 99],
-            nose: [106, 134],
-            mouth: [116, 148],
-            chin: [118, 183],
-            ear: [62, 133],
+            left: [89, 107],
+            right: [143, 95],
+            nose: [131, 126],
+            mouth: [128, 142],
+            chin: [133, 174],
+            stud: [71, 156],
           },
-          { left: [155, 110], nose: [183, 124], mouth: [170, 143], chin: [161, 160], ear: [97, 128] },
+          { left: [151, 95], nose: [179, 114], mouth: [168, 130], chin: [159, 154], ear: [117, 119] },
         ]
-      : mom.who === 'grandma'
+      : mom.who === 'dad'
         ? [
             {
-              left: [76, 104],
-              right: [125, 104],
-              nose: [100, 120],
-              mouth: [100, 135],
-              chin: [100, 161],
-              stud: [50, 138],
+              left: [89, 108],
+              right: [133, 99],
+              nose: [121, 127],
+              mouth: [124, 142],
+              chin: [130, 177],
+              ear: [57, 133],
             },
             {
-              left: [77, 98],
-              right: [127, 97],
-              nose: [104, 119],
-              mouth: [105, 135],
-              chin: [105, 163],
-              stud: [43, 133],
+              left: [83, 110],
+              right: [124, 99],
+              nose: [106, 134],
+              mouth: [116, 148],
+              chin: [118, 183],
+              ear: [62, 133],
             },
-            { left: [154, 98], nose: [181, 114], mouth: [167, 132], chin: [155, 157], ear: [117, 118] },
+            { left: [155, 110], nose: [183, 124], mouth: [170, 143], chin: [161, 160], ear: [97, 128] },
           ]
-        : momTargets;
+        : mom.who === 'grandma'
+          ? [
+              {
+                left: [76, 104],
+                right: [125, 104],
+                nose: [100, 120],
+                mouth: [100, 135],
+                chin: [100, 161],
+                stud: [50, 138],
+              },
+              {
+                left: [77, 98],
+                right: [127, 97],
+                nose: [104, 119],
+                mouth: [105, 135],
+                chin: [105, 163],
+                stud: [43, 133],
+              },
+              { left: [154, 98], nose: [181, 114], mouth: [167, 132], chin: [155, 157], ear: [117, 118] },
+            ]
+          : momTargets;
   const mesh = mom.portrait;
   const p = mesh.geometry.attributes.position;
   const parts: string[] = mesh.geometry.userData.parts;

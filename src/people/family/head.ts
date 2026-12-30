@@ -92,12 +92,16 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
       0.4,
       3,
     );
-    if (!man) oval(g, 'head', 0xffbb45, [109 * side, 1405, 42], [9, 9, 7], 9);
+    if (!man) oval(g, 'head', who === 'nana' ? 0xffe2b6 : 0xffbb45, [109 * side, 1405, 42], [9, 9, 7], 9);
     if (!man) oval(g, 'head', cream, [105 * side, 1409, 47], [3, 3, 2], 5, 3);
     g.part = 'eye' + name;
     const lens = (x: number, v: number, z: number) => {
       const arch = Math.max(0, 1 - x * x);
-      return skinAt(side * (53 + 28 * x), 1471 + 2.6 * x + (v * (elder ? 18 : 25) - 8) * arch ** 0.81, z);
+      return skinAt(
+        side * (53 + 28 * x),
+        1471 + 2.6 * x + (v * (elder ? 18 : who === 'nana' ? 29 : 25) - 8) * arch ** 0.81,
+        z,
+      );
     };
     const n = close ? 16 : 9;
     g.surface(n, 3, 'eyes', 0xfff1d9, (u, v) => lens(2 * u - 1, v, 3));
@@ -120,7 +124,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 2.65, 3.65);
     if (close && !man)
       g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
-    g.surface(n, 1, 'brows', elder ? 0x86716a : 0x392219, (u, v) =>
+    g.surface(n, 1, 'brows', elder ? 0x86716a : who === 'nana' ? 0x925b33 : 0x392219, (u, v) =>
       skinAt(
         side * (24 + 60 * u),
         1525 +
@@ -225,6 +229,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
   );
   g.stroke('head', 0xde8d60, [skinAt(-10, 1428, 4), skinAt(0, 1426, 4), skinAt(11, 1419, 4)], 0.9, 0.6, 3);
   g.stroke('mouth', 0xce7550, [skinAt(-15, 1391, 3), skinAt(0, 1389, 4), skinAt(15, 1391, 3)], 0.98, 0.24, 3);
+  if (who === 'nana') spectacles(g, 0x241819, 1.07, true);
   if (man) spectacles(g, 0x221b1d, 0.48);
   if (elder) spectacles(g, 0x482721);
   const geo = g.geometry();

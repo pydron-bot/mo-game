@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { createFamily, type Person } from '../src/people/family/model';
 import { joints } from '../src/people/child/skeleton';
 
-const people: Person[] = ['grandma', 'dad'];
+const people: Person[] = ['grandma', 'dad', 'nana'];
 for (const who of people)
   it.each([false, true])('poses ' + who + ' on the common rig, close=%s', (close) => {
     const m = createFamily(who, close);
@@ -19,6 +19,21 @@ for (const who of people)
           if (m.skeleton.bones.some((b) => !b.matrixWorld.elements.every(Number.isFinite)))
             throw Error(name + ' ' + i);
         }
+      }
+      if (who === 'nana') {
+        m.pose('stir', 0);
+        for (let i = 0; i < 60; i++) {
+          m.pose('stir', (i * 1.75) / 60);
+          const grip = m.bones.handR.localToWorld(new T.Vector3(0, -0.055, 0));
+          expect(grip.distanceTo(m.props[1].getWorldPosition(new T.Vector3()))).toBeLessThan(0.03);
+        }
+        m.pose('stir', 0);
+        const tip = m.props[1].getWorldPosition(new T.Vector3());
+        m.pose('stir', 0.53);
+        expect(m.props[1].getWorldPosition(new T.Vector3()).distanceTo(tip)).toBeGreaterThan(0.07);
+        expect(m.props[0].getWorldPosition(new T.Vector3()).y).toBeCloseTo(0.95);
+        m.pose('hips', 0.7);
+        expect(m.props.every((x) => !x.visible)).toBe(true);
       }
       if (who === 'dad') {
         m.pose('neck', 1.75);

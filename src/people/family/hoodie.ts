@@ -228,11 +228,16 @@ export function hoodie(g: Pattern) {
 
 // Two spare hair pivots carry the drawstrings independently. Damped gravity
 // in chest space keeps the free tips off the sweater during a turn.
-export function drawstrings(actor: ChildRig, group: T.Group) {
+export function drawstrings(actor: ChildRig, group: T.Group, tails = false) {
   const b = actor.bones;
   const pivots = [b.mane, b.plait];
   group.updateMatrixWorld(true);
   for (const [i, p] of pivots.entries()) {
+    if (tails) {
+      b.hips.add(p);
+      p.position.set(i === 0 ? 0.086 : -0.086, 0.105, 0);
+      continue;
+    }
     b.chest.add(p);
     p.position.set(i === 0 ? 0.049 : -0.049, 0.086, 0.119);
   }
@@ -252,7 +257,8 @@ export function drawstrings(actor: ChildRig, group: T.Group) {
       const drift = down.x + 0.23 * b.chest.rotation.y;
       speed[i] += ((drift - angle[i]) * (i ? 112 : 101) - speed[i] * 9) * dt;
       angle[i] = T.MathUtils.clamp(angle[i] + speed[i] * dt, -0.24, 0.24);
-      p.rotation.set(Math.min(0, -down.z), 0, angle[i]);
+      const swing = tails ? Math.min(0, (i === 0 ? b.thighL : b.thighR).rotation.x) * 0.37 : Math.min(0, -down.z);
+      p.rotation.set(swing, 0, angle[i]);
     }
     group.updateMatrixWorld(true);
   }
