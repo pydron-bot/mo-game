@@ -446,26 +446,108 @@ export function pushBranchedTree(
   }
 }
 
-/** Delicate evergreen wreath with crisp red bow pushed clearly proud along face normal. */
-function pushWreath(batch: GeoBatch, x: number, y: number, z: number, radius: number, rotY: number) {
+/** Delicate evergreen (or gold!) wreath with optional hanging red ribbon & bow. */
+export function pushWreath(
+  batch: GeoBatch,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  rotY: number,
+  gold = false,
+  ribbonTopY: number | null = null,
+) {
+  const ringCol = gold ? '#cfa844' : '#356f3f';
+  const hiCol = gold ? '#f0cf72' : '#4f9254';
+  const bowCol = gold ? '#e2be58' : '#cc332a';
+  const nx = Math.sin(rotY);
+  const nz = Math.cos(rotY);
+
+  if (ribbonTopY !== null && ribbonTopY > y + radius * 0.5) {
+    const rLen = ribbonTopY - (y + radius * 0.6);
+    pushBox(batch, x - nx * 0.008, y + radius * 0.6 + rLen * 0.5, z - nz * 0.008, radius * 0.16, rLen, radius * 0.06, '#b82428', rotY);
+  }
+
   const ring = new THREE.TorusGeometry(radius, radius * 0.21, 6, 14);
   _q.setFromAxisAngle(_yAxis, rotY);
   _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1));
-  pushGeo(batch, ring, '#356f3f', _m);
+  pushGeo(batch, ring, ringCol, _m);
   const inner = new THREE.TorusGeometry(radius * 0.94, radius * 0.11, 5, 12);
-  pushGeo(batch, inner, '#4f9254', _m);
-  const nx = Math.sin(rotY);
-  const nz = Math.cos(rotY);
-  // Crisp red bow + two tiny ribbon tails clearly visible in front of the wreath ring
-  pushRoundedBox(batch, x + nx * radius * 0.22, y - radius * 0.96, z + nz * radius * 0.22, radius * 0.56, radius * 0.30, radius * 0.22, 0.010, '#cc332a', rotY, 1);
+  pushGeo(batch, inner, hiCol, _m);
+  pushRoundedBox(batch, x + nx * radius * 0.22, y - radius * 0.96, z + nz * radius * 0.22, radius * 0.56, radius * 0.30, radius * 0.22, 0.010, bowCol, rotY, 1);
   for (const s of [-1, 1]) {
-    pushBox(batch, x + nx * radius * 0.22 + nz * s * radius * 0.14, y - radius * 1.24, z + nz * radius * 0.22 - nx * s * radius * 0.14, radius * 0.14, radius * 0.34, radius * 0.08, '#b82822', rotY);
+    pushBox(batch, x + nx * radius * 0.22 + nz * s * radius * 0.14, y - radius * 1.24, z + nz * radius * 0.22 - nx * s * radius * 0.14, radius * 0.14, radius * 0.34, radius * 0.08, gold ? '#c99f3c' : '#b82822', rotY);
   }
   _q.identity();
 }
 
-/** Small plush toy creature for Ella's mountain of stuffed animals. */
-function pushPlush(
+/** Lush scalloped green garland with red berries draped from (x0,y,z0) to (x1,y,z1). */
+export function pushGarland(
+  batch: GeoBatch,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  y: number,
+  sag = 0.06,
+  bigRedBowAtCenter = false,
+) {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const steps = Math.max(4, Math.round(len / 0.18));
+  const rotY = -Math.atan2(z1 - z0, x1 - x0);
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const gx = x0 + (x1 - x0) * f;
+    const gz = z0 + (z1 - z0) * f;
+    const swag = Math.abs(Math.sin(f * Math.PI * Math.max(1, Math.round(len / 0.9)))) * sag;
+    const gy = y - swag;
+    const tuft = new THREE.SphereGeometry(0.062 + (i % 2) * 0.014, 7, 5);
+    _m.compose(_p.set(gx, gy, gz), _q.identity(), _s.set(1.25, 0.85, 0.95));
+    pushGeo(batch, tuft, i % 2 === 0 ? '#2f6a3a' : '#3f7f48', _m);
+    if (i % 2 === 0) {
+      const berry = new THREE.SphereGeometry(0.020, 5, 4);
+      _m.makeTranslation(gx, gy + 0.015, gz + 0.048);
+      pushGeo(batch, berry, '#c82428', _m);
+    }
+  }
+  _s.set(1, 1, 1);
+  if (bigRedBowAtCenter) {
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5 + 0.065;
+    pushRoundedBox(batch, mx, y - 0.02, mz, 0.09, 0.09, 0.06, 0.02, '#8d1620', rotY, 1);
+    for (const s of [-1, 1]) {
+      pushRoundedBox(batch, mx + Math.cos(rotY) * s * 0.13, y, mz - Math.sin(rotY) * s * 0.13, 0.17, 0.11, 0.055, 0.022, '#9e1b24', rotY, 1, 0, s * -0.18);
+      pushBox(batch, mx + Math.cos(rotY) * s * 0.06, y - 0.19, mz - Math.sin(rotY) * s * 0.06, 0.065, 0.28, 0.022, '#82141d', rotY);
+    }
+  }
+}
+
+/** Layered white & gold paper rosette flower (for Ella's smooth gold east wall). */
+export function pushPaperFlower(batch: GeoBatch, x: number, y: number, z: number, radius: number, primaryHex: string, centerHex: string, rotY: number) {
+  const nx = Math.sin(rotY);
+  const nz = Math.cos(rotY);
+  const outerPetals = 8;
+  for (let i = 0; i < outerPetals; i++) {
+    const a = (i / outerPetals) * Math.PI * 2;
+    const p = new THREE.SphereGeometry(radius * 0.42, 7, 5);
+    _q.setFromEuler(new THREE.Euler(0, rotY, a));
+    _m.compose(
+      _p.set(x + nz * Math.cos(a) * radius * 0.48, y + Math.sin(a) * radius * 0.48, z - nx * Math.cos(a) * radius * 0.48),
+      _q,
+      _s.set(0.75, 1.05, 0.26),
+    );
+    pushGeo(batch, p, primaryHex, _m);
+  }
+  const inner = new THREE.SphereGeometry(radius * 0.30, 8, 6);
+  _q.setFromAxisAngle(_yAxis, rotY);
+  _m.compose(_p.set(x + nx * 0.02, y, z + nz * 0.02), _q, _s.set(1.0, 1.0, 0.45));
+  pushGeo(batch, inner, centerHex, _m);
+  _q.identity();
+  _s.set(1, 1, 1);
+}
+
+/** Small plush toy creature (exported so wall shelves inside `renderer.ts` can place plushies on fading walls!). */
+export function pushPlush(
   batch: GeoBatch,
   x: number,
   y: number,
@@ -550,17 +632,17 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
     pushFacePanel(glowBatch, t, face ?? 'right', 0, t.base + h * 0.17, sz * 0.18, h * 0.16, 0.030, '#ffd066', 0.038, 0.008);
     // Molded rounded mantel shelf overhang
     pushRoundedBox(batch, cx + dir.dx * 0.055, t.top + 0.04, cz, sx + 0.16, 0.085, sz + 0.14, 0.02, '#faf7f2', 0, 2);
-    // 4 plain white soft stockings hanging beneath mantel (no names!)
-    for (let i = 0; i < 4; i++) {
-      const u = (i - 1.5) * 0.34;
-      pushFacePanel(batch, t, face ?? 'right', u, t.top - 0.04, 0.11, 0.055, 0.05, '#ebe5dc', 0.115, 0.012);
-      pushFacePanel(batch, t, face ?? 'right', u, t.top - 0.16, 0.105, 0.20, 0.046, '#faf8f4', 0.115, 0.018);
-      pushFacePanel(batch, t, face ?? 'right', u + 0.028, t.top - 0.25, 0.15, 0.075, 0.046, '#f6f2ea', 0.115, 0.022);
+    // 6 plain cream stockings hanging close together along the mantel (blank — no names!)
+    for (let i = 0; i < 6; i++) {
+      const u = (i - 2.5) * 0.215;
+      pushFacePanel(batch, t, face ?? 'right', u, t.top - 0.04, 0.10, 0.05, 0.048, '#e8dfd0', 0.118, 0.010);
+      pushFacePanel(batch, t, face ?? 'right', u, t.top - 0.155, 0.095, 0.19, 0.044, '#f5efe0', 0.118, 0.016);
+      pushFacePanel(batch, t, face ?? 'right', u + 0.024, t.top - 0.24, 0.135, 0.072, 0.044, '#f0e8d6', 0.118, 0.020);
     }
-    // Wide bevelled silver-framed mirror + wreath above mantel
-    pushRoundedBox(batch, cx + dir.dx * 0.02, t.top + 0.58, cz, 0.055, 0.78, sz * 0.74, 0.018, '#dce2e8', 0, 2);
-    pushBox(batch, cx + dir.dx * 0.042, t.top + 0.58, cz, 0.024, 0.66, sz * 0.65, '#c4d4e4');
-    pushWreath(batch, cx + dir.dx * 0.085, t.top + 0.58, cz, 0.18, Math.PI / 2);
+    // Wide bevelled silver-framed mirror + GOLD wreath mounted ABOVE the mirror (never on the glass!)
+    pushRoundedBox(batch, cx + dir.dx * 0.02, t.top + 0.54, cz, 0.055, 0.72, sz * 0.74, 0.018, '#dce2e8', 0, 2);
+    pushBox(batch, cx + dir.dx * 0.042, t.top + 0.54, cz, 0.024, 0.60, sz * 0.65, '#c4d4e4');
+    pushWreath(batch, cx + dir.dx * 0.068, t.top + 1.13, cz, 0.185, Math.PI / 2, true);
     return;
   }
 
@@ -890,25 +972,15 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
   }
 
   if (t.room === 'ella' && name.includes('ribbon board')) {
-    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.012, '#ffffff', 0, 1);
-    pushFacePanel(batch, t, face ?? 'back', 0, (t.base + t.top) * 0.5, sx * 0.86, h * 0.88, 0.024, '#f2a4c2', 0.012, 0.010);
-    // Crisscrossed diagonal white satin ribbons
-    for (const rotZ of [-0.55, 0.55]) {
-      const rib = new THREE.BoxGeometry(0.022, h * 0.86, 0.010);
-      _q.setFromEuler(new THREE.Euler(0, 0, rotZ));
-      _m.compose(_p.set(cx, (t.base + t.top) * 0.5, cz - sz * 0.5 - 0.028), _q, _s.set(1, 1, 1));
-      pushGeo(batch, rib, '#fffdf9', _m);
-    }
-    _q.identity();
-    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz - sz * 0.5 - 0.032, 0.036, 0.036, 0.022, 0.010, '#e2be68', 0, 1);
+    // Ribbon board hangs on Ella's fading south wall — mounted inside `renderer.ts` `attachWallProps` so it fades with the wall!
     return;
   }
 
   if (t.room === 'ella' && name.includes('round rug')) {
     const r = Math.min(sx, sz) * 0.5;
-    pushCyl(batch, cx, t.top * 0.5, cz, r, r, t.top, '#f5efe8', 28);
-    pushCyl(batch, cx, t.top * 0.55, cz, r * 0.84, r * 0.84, t.top, '#efd2dc', 28);
-    pushCyl(batch, cx, t.top * 0.60, cz, r * 0.68, r * 0.68, t.top, '#fbf7f2', 28);
+    pushCyl(batch, cx, t.top * 0.5, cz, r, r, t.top, '#ebb0c6', 28);
+    pushCyl(batch, cx, t.top * 0.55, cz, r * 0.86, r * 0.86, t.top, '#f5c6d8', 28);
+    pushCyl(batch, cx, t.top * 0.60, cz, r * 0.64, r * 0.64, t.top, '#fae0e9', 28);
     return;
   }
 
@@ -1009,12 +1081,44 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
     }
     // Low raised rear backsplash lip
     pushRoundedBox(batch, t.max[0] - 0.045, t.top + 0.08, cz, 0.09, 0.16, sz, 0.014, '#cdd2d6', 0, 1);
+    // Steel over-the-range microwave mounted right above the stove (`y: 1.50..1.90`)!
+    pushRoundedBox(batch, cx + 0.14, 1.70, cz, 0.36, 0.40, sz - 0.02, 0.016, '#cfd5dc', 0, 2);
+    pushFacePanel(batch, { ...t, min: [cx - 0.04, t.min[1]], max: [cx + 0.32, t.max[1]] }, 'left', -0.06, 1.70, sz * 0.66, 0.28, 0.02, '#1f2328', 0.010, 0.008);
+    pushFacePanel(batch, { ...t, min: [cx - 0.04, t.min[1]], max: [cx + 0.32, t.max[1]] }, 'left', 0.16, 1.70, 0.020, 0.22, 0.036, '#eef2f6', 0.026, 0.006);
+    pushFacePanel(batch, { ...t, min: [cx - 0.04, t.min[1]], max: [cx + 0.32, t.max[1]] }, 'left', 0.26, 1.70, 0.12, 0.26, 0.014, '#2f343c', 0.008);
     return;
   }
 
   if (t.room === 'kitchen' && name.includes('wall cabinet')) {
     const f = face ?? 'front';
     const span = f === 'left' || f === 'right' ? sz : sx;
+    // Leave raised clearance over the stove range microwave (`z: 1.919..2.686`) on the stove-side cabinet!
+    if (name.includes('stove side')) {
+      const segs: Array<[number, number, number]> = [
+        [t.min[1], 1.919, t.base],
+        [1.919, 2.686, 1.90],
+        [2.686, t.max[1], t.base],
+      ];
+      for (const [z0, z1, segBase] of segs) {
+        const segLen = z1 - z0;
+        const segH = t.top - segBase;
+        const mz = (z0 + z1) * 0.5;
+        pushRoundedBox(batch, cx, segBase + segH * 0.5, mz, sx, segH, segLen, 0.012, '#2f2526', 0, 1);
+        pushBox(batch, cx, t.top + 0.018, mz, sx + 0.025, 0.036, segLen + 0.025, '#3b2f30');
+        const doors = Math.max(1, Math.round(segLen / 0.52));
+        for (let i = 0; i < doors; i++) {
+          const localU = z0 + ((i + 0.5) / doors) * segLen - cz;
+          pushShakerDoor(batch, t, 'left', localU, segBase + segH * 0.5, segLen / doors - 0.05, segH - 0.08, '#3f3436', '#322829', '#191314', '#e2c06c', 'vbar', 0, -Math.min(0.14, segH * 0.22));
+        }
+      }
+      // Wreaths on the two tall end cupboards (hanging from red ribbons!)
+      for (const wz of [1.18, 3.08]) {
+        pushWreath(batch, t.min[0] - 0.035, t.base + h * 0.52, wz, 0.11, Math.PI / 2, false, t.top);
+      }
+      // Lush green garland with red berries along the entire top!
+      pushGarland(batch, t.min[0] + 0.04, t.min[1] + 0.06, t.min[0] + 0.04, t.max[1] - 0.06, t.top + 0.075, 0.045);
+      return;
+    }
     pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h, sz, 0.012, '#2f2526', 0, 1);
     pushBox(batch, cx, t.top + 0.018, cz, sx + 0.025, 0.036, sz + 0.025, '#3b2f30');
     const wreathCount = span > 1.8 ? 3 : span > 1.0 ? 2 : 1;
@@ -1028,8 +1132,10 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
       const wDir = faceDir(f);
       const wx = f === 'left' || f === 'right' ? cx + wDir.dx * (sx * 0.5 + 0.035) : cx + u;
       const wz = f === 'front' || f === 'back' ? cz + wDir.dz * (sz * 0.5 + 0.035) : cz + u;
-      pushWreath(batch, wx, t.base + h * 0.54, wz, 0.115, f === 'left' || f === 'right' ? Math.PI / 2 : 0);
+      pushWreath(batch, wx, t.base + h * 0.54, wz, 0.115, f === 'left' || f === 'right' ? Math.PI / 2 : 0, false, t.top);
     }
+    // Lush green garland with red berries along top of upper cupboards!
+    pushGarland(batch, t.min[0] + 0.06, t.max[1] - 0.04, t.max[0] - 0.06, t.max[1] - 0.04, t.top + 0.075, 0.045);
     return;
   }
 
@@ -1122,7 +1228,113 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
     return;
   }
 
-  // ---------------- REMAINING ROOMS (kept intact from 0.6.0 for Commit 1 review!) ----------------
+  // ---------------- FAMILY TABLE (`room === 'table'`) ----------------
+  if (t.room === 'table' && name.includes('gray rug')) {
+    pushRoundedBox(batch, cx, t.top * 0.5, cz, sx, t.top, sz, 0.008, '#6b6f73', 0, 1);
+    for (let i = -2; i <= 2; i++) {
+      pushBox(batch, cx + i * (sx * 0.20), t.top + 0.002, cz, 0.018, 0.004, sz - 0.08, '#ebeef2', 0.45);
+      pushBox(batch, cx + i * (sx * 0.20), t.top + 0.002, cz, 0.018, 0.004, sz - 0.08, '#ebeef2', -0.45);
+    }
+    return;
+  }
+
+  if (t.room === 'table' && name.includes('office chair')) {
+    const f = face ?? 'right';
+    const d = faceDir(f);
+    // 5-star caster base + pneumatic stem
+    pushCyl(batch, cx, t.base + 0.22, cz, 0.025, 0.032, 0.34, '#24252b', 8);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      pushBox(batch, cx + Math.cos(a) * 0.12, t.base + 0.06, cz + Math.sin(a) * 0.12, 0.22, 0.026, 0.032, '#24252b', -a);
+      pushCyl(batch, cx + Math.cos(a) * 0.20, t.base + 0.028, cz + Math.sin(a) * 0.20, 0.024, 0.024, 0.028, '#1a1b20', 8, Math.PI / 2);
+    }
+    pushRoundedBox(batch, cx, t.base + 0.44, cz, sx * 0.90, 0.08, sz * 0.90, 0.028, '#2b2c32', 0, 1);
+    pushRoundedBox(batch, cx - d.dx * (sx * 0.36), t.base + 0.78, cz - d.dz * (sz * 0.36), 0.065, 0.56, sz * 0.80, 0.026, '#23242a', 0, 1);
+    for (const s of [-1, 1]) {
+      pushBox(batch, cx, t.base + 0.62, cz + s * sz * 0.42, sx * 0.58, 0.032, 0.042, '#2a2b32');
+    }
+    return;
+  }
+
+  if (t.room === 'table' && name.includes('wooden chair')) {
+    const f = face ?? 'right';
+    pushRoundedBox(batch, cx, t.base + 0.43, cz, sx * 0.90, 0.06, sz * 0.90, 0.018, '#7a4a34', 0, 1);
+    for (const lx of [-0.36, 0.36]) for (const lz of [-0.36, 0.36]) {
+      pushCyl(batch, cx + lx * sx, t.base + 0.21, cz + lz * sz, 0.024, 0.018, 0.42, '#623a28', 8);
+    }
+    const backSide = opp[f];
+    const spanW = f === 'left' || f === 'right' ? sz : sx;
+    pushFacePanel(batch, t, backSide, 0, t.top - 0.04, spanW * 0.88, 0.075, 0.045, '#7a4a34', -0.02, 0.012);
+    for (const u of [-0.28, 0, 0.28]) {
+      pushFacePanel(batch, t, backSide, u * spanW, t.base + 0.70, 0.048, 0.48, 0.032, '#6e422e', -0.02);
+    }
+    return;
+  }
+
+  if (t.room === 'table' && name.includes('screens and laptop')) {
+    // Dual back-to-back monitors (`faces: ['left', 'right']`) + sleek laptop (blank soft screens, no text!)
+    for (const [ox, col] of [[-0.08, '#9ec4e0'], [0.08, '#7ca8cc']] as const) {
+      pushRoundedBox(batch, cx + ox, t.base + 0.02, cz, 0.14, 0.025, 0.18, 0.008, '#30343a', 0, 1);
+      pushBox(batch, cx + ox, t.base + 0.14, cz, 0.028, 0.22, 0.042, '#282c32');
+      pushRoundedBox(batch, cx + ox, t.base + 0.28, cz, 0.024, 0.26, 0.34, 0.008, '#1a1c20', 0, 1);
+      pushBox(glowBatch, cx + ox + (ox < 0 ? -0.016 : 0.016), t.base + 0.28, cz, 0.008, 0.22, 0.30, col);
+    }
+    // Small open laptop beside monitor
+    pushRoundedBox(batch, cx + 0.20, t.base + 0.014, cz + 0.10, 0.18, 0.018, 0.22, 0.006, '#a8b0b8', 0, 1);
+    pushRoundedBox(batch, cx + 0.28, t.base + 0.09, cz + 0.10, 0.014, 0.16, 0.22, 0.006, '#262a30', 0, 1, 0, -0.22);
+    return;
+  }
+
+  if (t.room === 'table' && name.includes('family table')) {
+    pushRoundedBox(batch, cx, t.top - 0.036, cz, sx, 0.072, sz, 0.020, '#85533a', 0, 2);
+    pushBox(batch, cx, t.top - 0.088, cz, sx - 0.12, 0.06, sz - 0.12, '#623a28');
+    for (const lx of [-0.42, 0.42]) for (const lz of [-0.42, 0.42]) {
+      pushCyl(batch, cx + lx * sx, (t.base + t.top - 0.07) * 0.5, cz + lz * sz, 0.038, 0.028, h - 0.07, '#5c3424', 10);
+    }
+    // Chandelier with candle bulbs & red baubles suspended as its own tall piece (`top = 2.35`)!
+    asPiece(t.min, t.max, 2.35, () => {
+      pushCyl(batch, cx, 2.22, cz, 0.012, 0.012, 0.48, '#383430', 6);
+      const hub = new THREE.SphereGeometry(0.055, 8, 6);
+      _m.makeTranslation(cx, 1.96, cz);
+      pushGeo(batch, hub, '#463f38', _m);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const rx = cx + Math.cos(a) * 0.28;
+        const rz = cz + Math.sin(a) * 0.28;
+        pushBox(batch, (cx + rx) * 0.5, 1.98, (cz + rz) * 0.5, 0.28, 0.014, 0.014, '#423c36', -a);
+        pushCyl(batch, rx, 2.04, rz, 0.012, 0.012, 0.09, '#f6f2e8', 6);
+        const bulb = new THREE.SphereGeometry(0.026, 6, 5);
+        _m.makeTranslation(rx, 2.11, rz);
+        pushGeo(glowBatch, bulb, '#fff2bc', _m);
+        const bauble = new THREE.SphereGeometry(0.034, 7, 5);
+        _m.makeTranslation(rx, 1.91, rz);
+        pushGeo(batch, bauble, '#b82228', _m);
+      }
+    });
+    return;
+  }
+
+  if (t.room === 'table' && name === 'plant table') {
+    // Dark brown shelf/sideboard (plan leaves open vs closed unspecified — clean plain shaker silhouette + 4 green plants!)
+    pushRoundedBox(batch, cx, (t.base + t.top) * 0.5, cz, sx, h - 0.04, sz, 0.014, '#33292a', 0, 1);
+    pushRoundedBox(batch, cx, t.top - 0.022, cz, sx + 0.03, 0.044, sz + 0.03, 0.012, '#443636', 0, 1);
+    for (let i = 0; i < 4; i++) {
+      const px = t.min[0] + (sx * (i + 0.5)) / 4;
+      pushCyl(batch, px, t.top + 0.075, cz, 0.068, 0.050, 0.15, i % 2 === 0 ? '#b86c4e' : '#e6dfd4', 10);
+      for (let j = 0; j < 4; j++) {
+        const a = (j / 4) * Math.PI * 2 + i * 0.6;
+        const leaf = new THREE.SphereGeometry(0.072, 7, 5);
+        _q.setFromEuler(new THREE.Euler(0.32, a, 0.25));
+        _m.compose(_p.set(px + Math.cos(a) * 0.045, t.top + 0.21 + (j % 2) * 0.04, cz + Math.sin(a) * 0.045), _q, _s.set(1.1, 0.42, 0.72));
+        pushGeo(batch, leaf, j % 2 === 0 ? '#4e8452' : '#64985a', _m);
+      }
+    }
+    _q.identity();
+    _s.set(1, 1, 1);
+    return;
+  }
+
+  // ---------------- REMAINING ROOMS ----------------
   if (name.includes('chair')) {
     pushBox(batch, cx, t.base + 0.42, cz, sx * 0.88, 0.07, sz * 0.88, t.color);
     for (const lx of [-0.36, 0.36]) for (const lz of [-0.36, 0.36]) {

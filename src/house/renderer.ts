@@ -21,8 +21,12 @@ import {
   newBatch,
   pushBox,
   pushBranchedTree,
+  pushGarland,
   pushGeo,
   pushHouseThing,
+  pushPaperFlower,
+  pushPlush,
+  pushRoundedBox,
   type GeoBatch,
 } from './furniture';
 import {
@@ -155,10 +159,20 @@ function buildFloorMesh(
       const minZ = Math.min(...zs);
       const maxZ = Math.max(...zs);
       const midZ = (minZ + maxZ) * 0.5;
-      const spanZ = Math.max(0.2, maxZ - minZ - 0.14);
-      // Smooth painted accent wall with a crisp low white baseboard (NO panels, chair rails, or crowns!).
-      pushBox(staticBatch, maxX - 0.095, ceil * 0.5, midZ, 0.025, ceil - 0.04, spanZ, r.accent.color);
-      pushBox(staticBatch, maxX - 0.112, 0.06, midZ, 0.022, 0.12, spanZ, '#f2eee8');
+      // Full corner-to-corner smooth painted accent wall with a crisp low white baseboard (NO gap at either corner!).
+      const spanZ = maxZ - minZ + 0.14;
+      const wallX = maxX + 0.005;
+      pushBox(staticBatch, wallX, ceil * 0.5, midZ, 0.028, ceil, spanZ, r.accent.color);
+      pushBox(staticBatch, wallX - 0.018, 0.06, midZ, 0.022, 0.12, spanZ, '#f2eee8');
+      if (r.id === 'ella') {
+        // Big white and gold paper flowers mounted flush on Ella's smooth gold east wall!
+        const fx = wallX - 0.026;
+        pushPaperFlower(staticBatch, fx, 1.88, 0.80, 0.24, '#faf8f4', '#e0bc5c', -Math.PI / 2);
+        pushPaperFlower(staticBatch, fx, 1.56, 1.18, 0.19, '#e4be5e', '#fffdf8', -Math.PI / 2);
+        pushPaperFlower(staticBatch, fx, 1.94, 1.62, 0.26, '#faf8f4', '#dcb654', -Math.PI / 2);
+        pushPaperFlower(staticBatch, fx, 1.62, 2.02, 0.18, '#e8c468', '#fffdf8', -Math.PI / 2);
+        pushPaperFlower(staticBatch, fx, 1.90, 2.38, 0.22, '#faf8f4', '#e0bc5c', -Math.PI / 2);
+      }
     }
   }
 
@@ -228,6 +242,26 @@ function buildFloorMesh(
         put(o.from, o.to, 0.78, 2.02, '#a7cce2', true);
         put((o.from + o.to) * 0.5 - 0.02, (o.from + o.to) * 0.5 + 0.02, 0.78, 2.02, '#f2eee8');
         put(o.from, o.to, 2.02, ceil, wCol);
+        // Gray ruffled curtains flanking Ella's north bedroom window (`upper` wall at `z=0.048`, `o.from=9.01..9.95`)!
+        if (floor === 'upper' && isExteriorNorth && o.from >= 8.9 && o.to <= 10.2) {
+          const x0 = px + o.from, x1 = px + o.to;
+          pushBox(wallBatch, (x0 + x1) * 0.5, 2.12, pz + 0.11, (x1 - x0) + 0.36, 0.028, 0.028, '#c8ced4');
+          for (const side of [-1, 1]) {
+            const cxP = side < 0 ? x0 - 0.02 : x1 + 0.02;
+            for (let p = 0; p < 3; p++) {
+              pushRoundedBox(wallBatch, cxP + side * (p - 1) * 0.075, 1.32, pz + 0.12 + (p % 2) * 0.018, 0.09, 1.62, 0.055, 0.020, p % 2 === 0 ? '#a4a8b0' : '#b8bcc4', 0, 1);
+            }
+          }
+        }
+        // White picture frame with pink bows on north wall beside Ella's window (no letters/names!)
+        if (floor === 'upper' && isExteriorNorth && o.from >= 8.9 && o.to <= 10.2) {
+          const fx = 10.70, fy = 1.62, fz = pz + 0.105;
+          pushRoundedBox(wallBatch, fx, fy, fz, 0.44, 0.52, 0.032, 0.012, '#ffffff', 0, 1);
+          pushBox(wallBatch, fx, fy, fz + 0.012, 0.34, 0.42, 0.016, '#f6edf0');
+          for (const s of [-1, 1]) {
+            pushRoundedBox(wallBatch, fx + s * 0.16, fy + 0.25, fz + 0.025, 0.09, 0.06, 0.03, 0.012, '#eb86ad', 0, 1, 0, s * 0.25);
+          }
+        }
         if (floor === 'first' && o.to - o.from > 1.2) {
           const bulbs = 7;
           for (let b = 0; b < bulbs; b++) {
@@ -245,6 +279,18 @@ function buildFloorMesh(
         put(o.to - 0.05, o.to, 0.02, doorH, '#e8e2d8');
         put(o.from, o.to, 0.02, doorH, '#b8d7ea', true);
         put(o.from, o.to, doorH, ceil, wCol);
+        // Family table sliding glass door: thin white curtains + green garland with one big dark red bow!
+        if (floor === 'first' && o.kind === 'glassdoor') {
+          const x0 = px + o.from, x1 = px + o.to;
+          pushBox(wallBatch, (x0 + x1) * 0.5, 2.15, pz + 0.10, (x1 - x0) + 0.32, 0.028, 0.028, '#dcd6ce');
+          for (const side of [-1, 1]) {
+            const cxC = side < 0 ? x0 + 0.10 : x1 - 0.10;
+            for (let p = 0; p < 3; p++) {
+              pushRoundedBox(wallBatch, cxC + side * (p - 1) * 0.085, 1.08, pz + 0.11 + (p % 2) * 0.015, 0.105, 2.12, 0.048, 0.018, p % 2 === 0 ? '#faf8f5' : '#f0ede8', 0, 1);
+            }
+          }
+          pushGarland(wallBatch, x0 - 0.10, pz + 0.13, x1 + 0.10, pz + 0.13, 2.16, 0.09, true);
+        }
       } else if (o.kind === 'lockeddoor') {
         put(o.from, o.to, 0.02, doorH, '#ebe7e0');
         put(o.from, o.to, doorH, ceil, wCol);
@@ -283,6 +329,38 @@ function buildFloorMesh(
     const mx = (px + qx) * 0.5;
     const mz = (pz + qz) * 0.5;
     pushBox(wallBatch, mx, ceil + WALL_CAP_HEIGHT * 0.5 - 0.002, mz, len + 0.04, WALL_CAP_HEIGHT, th + 0.014, WALL_CAP_COLOR, rot);
+
+    // Wall-mounted items attached directly to their wall so they fade cleanly WITH that wall!
+    if (floor === 'upper' && isVert && Math.abs(px - 8.732) < 0.05 && pz < 0.2) {
+      // Two short white wall shelves with plain stuffed animals above Ella's dresser!
+      for (const [sy, zMid] of [[1.38, 1.18], [1.74, 1.24]] as const) {
+        pushRoundedBox(wallBatch, px + 0.14, sy, zMid, 0.18, 0.032, 0.78, 0.008, '#ffffff', 0, 1);
+      }
+      pushPlush(wallBatch, px + 0.14, 1.44, 0.96, 0.055, '#f2c4d4', 'bear', Math.PI / 2);
+      pushPlush(wallBatch, px + 0.14, 1.44, 1.22, 0.058, '#c8dced', 'bunny', Math.PI / 2);
+      pushPlush(wallBatch, px + 0.14, 1.44, 1.44, 0.052, '#f4e0c0', 'round', Math.PI / 2);
+      pushPlush(wallBatch, px + 0.14, 1.80, 1.06, 0.056, '#d4c0e4', 'bear', Math.PI / 2);
+      pushPlush(wallBatch, px + 0.14, 1.80, 1.38, 0.054, '#bce4c8', 'bunny', Math.PI / 2);
+    }
+    if (floor === 'upper' && isHoriz && Math.abs(pz - 3.055) < 0.05 && px > 9.2 && qx > 11.5) {
+      // Ella's ribbon board hangs on her south fading wall — fades cleanly with it!
+      const rb = data.things.find((thR) => thR.room === 'ella' && thR.name.includes('ribbon board'));
+      if (rb) {
+        const rcx = (rb.min[0] + rb.max[0]) * 0.5;
+        const rcy = (rb.base + rb.top) * 0.5;
+        const rcz = (rb.min[1] + rb.max[1]) * 0.5;
+        const rsx = rb.max[0] - rb.min[0];
+        const rh = rb.top - rb.base;
+        pushRoundedBox(wallBatch, rcx, rcy, rcz, rsx, rh, 0.04, 0.012, '#ffffff', 0, 1);
+        pushBox(wallBatch, rcx, rcy, rcz - 0.018, rsx * 0.86, rh * 0.88, 0.018, '#f2a4c2');
+        for (const rz of [-0.45, 0.45]) {
+          const rib = new THREE.BoxGeometry(0.020, rh * 0.78, 0.010);
+          rib.rotateZ(rz);
+          pushGeo(wallBatch, rib, '#fffdf9', new THREE.Matrix4().makeTranslation(rcx, rcy, rcz - 0.03));
+        }
+        pushRoundedBox(wallBatch, rcx, rcy, rcz - 0.036, 0.036, 0.036, 0.020, 0.010, '#e2be68', 0, 1);
+      }
+    }
 
     if (canFade && wallBatch.idx.length > 0) {
       const mat = new THREE.MeshLambertNodeMaterial({
@@ -432,6 +510,22 @@ function buildFloorMesh(
 
   if (floor === 'upper') {
     pushBox(staticBatch, 6.4, -0.06, 4.9, 13.6, 0.06, 10.6, '#3a3430');
+    // Ella's round bedroom ceiling lamp with hanging glass drops (folds away cleanly if blocking camera!)
+    asPiece([9.8, 0.9], [11.2, 2.0], 2.35, () => {
+      const lx = 10.55, lz = 1.45;
+      pushBox(staticBatch, lx, 2.28, lz, 0.02, 0.24, 0.02, '#c8ced4');
+      const drum = new THREE.CylinderGeometry(0.24, 0.24, 0.14, 18, 1, true);
+      pushGeo(glowBatch, drum, '#fff6dc', new THREE.Matrix4().makeTranslation(lx, 2.12, lz));
+      const rim = new THREE.TorusGeometry(0.24, 0.012, 6, 18);
+      rim.rotateX(Math.PI / 2);
+      pushGeo(staticBatch, rim, '#dce2e8', new THREE.Matrix4().makeTranslation(lx, 2.19, lz));
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const dropLen = 0.07 + (i % 3) * 0.045;
+        const drop = new THREE.OctahedronGeometry(0.022);
+        pushGeo(glowBatch, drop, '#e8f4fc', new THREE.Matrix4().makeTranslation(lx + Math.cos(a) * 0.21, 2.02 - dropLen, lz + Math.sin(a) * 0.21));
+      }
+    });
   }
 
   // Bake build-time soft ambient occlusion directly into vertex colors (self-AO folds cleanly with pieces!).
