@@ -44,6 +44,14 @@ function frame(w: number, h: number, height: number, y: number, angle: number, x
   renderer.render(scene, cam);
   ctx.drawImage(renderer.domElement, x, row);
 }
+// Warm the drawing prop and every family material before the first clip.
+toddler.pencil.visible = true;
+cam.position.set(0, 0.8, 4);
+// The first real frame also creates the output color transform.
+renderer.setSize(size, size, false);
+await renderer.compileAsync(scene, cam);
+renderer.render(scene, cam);
+toddler.pencil.visible = false;
 let generation = 0;
 async function show(mode = 'turn') {
   const id = ++generation;
@@ -202,4 +210,15 @@ for (const b of document.querySelectorAll('button'))
     } else show(b.id);
   };
 choose();
-Object.assign(window, { younger: { backend, stats: [baby.stats, toddler.stats] } });
+if (params.has('check')) {
+  const driver = renderer.backend as unknown as { createRenderPipeline: (...args: unknown[]) => void };
+  const make = driver.createRenderPipeline.bind(driver);
+  let compiled = 0;
+  driver.createRenderPipeline = (...args) => {
+    compiled++;
+    return make(...args);
+  };
+  Object.assign(window, {
+    younger: { backend, stats: [baby.stats, toddler.stats], compiled: () => compiled },
+  });
+}

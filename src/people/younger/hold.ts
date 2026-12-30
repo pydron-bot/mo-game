@@ -2,8 +2,9 @@ import * as T from 'three/webgpu';
 import { setWorldQuat } from 'fresnel-engine/characters';
 import type { createFamily } from '../family/model';
 import { reachTo } from '../family/reach';
-import { pose } from './movement';
+import { moves, pose } from './movement';
 import type { Younger } from './model';
+import { actions } from '../family/movement';
 import { sides, sizes } from './rig';
 
 export const carers = ['mom', 'dad', 'grandma'] as const;
@@ -15,8 +16,8 @@ export function carry(adult: Adult, baby: Younger, time: number) {
   if (baby.age !== 'baby' || !carers.some((c) => c === adult.who))
     throw RangeError('Expected a baby and a carer');
   const b = adult.bones,
-    phase = (time * 2 * Math.PI) / 3.8;
-  adult.pose('breathe', time);
+    phase = (time * 2 * Math.PI) / moves.baby.held;
+  adult.pose('breathe', (time * actions.breathe) / moves.baby.held);
   b.head.rotation.set(0.12, 0.32, -0.07);
   adult.detail({ horizontal: 0.65, vertical: -0.62, grip: 0.14 });
   const shoulder = b.upperArmL.getWorldPosition(new V()),

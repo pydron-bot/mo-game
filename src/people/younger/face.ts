@@ -57,7 +57,7 @@ export function faces(age: Age, close: boolean) {
           [72, 46],
         ])
           dot(x, y, 1.6, 1.5, '#ba5437');
-      path(cry ? 'M16 -29 Q24 -19 69 -14 Q29 -12 16 -29' : 'M22 -22 Q39 -42 71 -19 Q40 -33 22 -22', ink);
+      path(cry ? 'M16 -29 Q24 -19 69 -14 Q29 -12 16 -29' : 'M22 -22 Q39 -45 71 -19 Q40 -32 22 -22', ink);
       if (sleep) path('M23 14 Q44 30 70 10 Q51 40 23 14', ink);
       else if (cry || laugh) path('M22 19 Q42 -9 71 17 Q46 4 22 19', ink, ink, 2);
       else {
@@ -79,7 +79,7 @@ export function faces(age: Age, close: boolean) {
       path('M-34 82 C-33 37 33 37 34 82 C27 94 16 74 0 76 C-16 74 -27 94 -34 82', '#571916', ink, 3);
       path('M-30 83 Q-2 45 30 83 Q5 65 -30 83', '#e3605b');
     } else if (sleep) dot(0, 64, 5, 4, '#71251d');
-    else path('M-29 57 Q0 71 29 57', 'transparent', ink, 2.5);
+    else path('M-29 59 Q0 74 29 59', 'transparent', ink, 2.5);
     c.restore();
   }
   const map = new T.CanvasTexture(canvas);
@@ -96,9 +96,9 @@ export function portrait(age: Age, close: boolean) {
   const rings = [
     [-128, 0, 0, 34],
     [-123, 42, 46, 32],
-    [-109, 78, 81, 18],
+    [-109, 80, 84, 18],
     [-90, 104, 102, 9],
-    [-63, 118, 115, 6],
+    [-63, 118, 114, 6],
     [-40, 120, 118, 1],
     [-22, 118, 119, 0],
     [3, 116, 117, 0],
@@ -126,7 +126,7 @@ export function portrait(age: Age, close: boolean) {
       z = position.getZ(i);
     uv.setXY(
       i,
-      0.5 + T.MathUtils.clamp(Math.atan2(x, z) * 0.34, -0.495, 0.495),
+      0.5 + T.MathUtils.clamp(Math.atan2(x, z) * 0.312, -0.495, 0.495),
       0.5 + (position.getY(i) - y * 0.001) * 3.125,
     );
   }
@@ -136,10 +136,10 @@ export function features(g: Pattern, age: Age) {
   const y = sizes[age].head;
   for (const s of [-1, 1]) {
     g.ink = 'ear';
-    oval(g, 'head', skin, [s * 118, y - 51, 13], [23, 33, 19], g.close ? 12 : 8, 5);
+    oval(g, 'head', skin, [s * 118, y - 51, 24], [23, 33, 26], g.close ? 12 : 8, 5);
     g.ink = undefined;
-    oval(g, 'head', 0xd87553, [s * 129, y - 50, 19], [13, 21, 12], 8, 4);
-    oval(g, 'head', skin, [s * 127, y - 57, 24], [10, 14, 9], 7, 3);
+    oval(g, 'head', 0xd87553, [s * 129, y - 50, 34], [14, 21, 16], 8, 4);
+    oval(g, 'head', skin, [s * 127, y - 57, 41], [10, 14, 12], 7, 3);
   }
   oval(g, 'head', 0xffa875, [0, y - 37, 118], [12, 8, 10], 10, 5);
   for (const s of [-1, 1]) oval(g, 'head', 0x873e28, [s * 5, y - 41, 126], [1.7, 1.2, 1.3], 5, 3);
@@ -170,7 +170,7 @@ export function hair(g: Pattern, age: Age) {
       const bottom = baby
         ? 1.94 -
           1.06 * T.MathUtils.smoothstep(front, 0.1, 0.7) +
-          0.66 * T.MathUtils.smoothstep(-front, 0.06, 0.75)
+          0.78 * T.MathUtils.smoothstep(-front, -0.06, 0.62)
         : 2.93 - 2.03 * T.MathUtils.smoothstep(front, -0.26, 0.82);
       const t = v * bottom,
         r = baby ? 127 + Math.max(0, t - 1.7) * 24 : 137;
@@ -206,6 +206,23 @@ export function hair(g: Pattern, age: Age) {
   }
   if (baby) {
     g.ink = undefined;
+    // Fine wisps at the nape and temple, following the rounded skull.
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 4; j++) {
+        const a = 0.29 + j * 0.39;
+        curl(
+          [
+            [s * 70, 93, -44],
+            [s * 118 * Math.sin(a), 30, -118 * Math.cos(a) - 14],
+            [s * 125 * Math.sin(a), -49, -123 * Math.cos(a) - 7],
+            [s * 101 * Math.sin(a), -95, -97 * Math.cos(a)],
+          ],
+          10,
+          8,
+          j % 2 ? 0x593629 : coffee,
+        );
+      }
+    }
     for (let i = 0; i < 3; i++)
       curl(
         [
@@ -223,7 +240,7 @@ export function hair(g: Pattern, age: Age) {
         [
           [s * 41, 98, 40],
           [s * 93, 56, 65],
-          [s * 115, -26, 43],
+          [s * 115, -27, 49],
         ],
         6,
         6,
@@ -264,8 +281,8 @@ export function hair(g: Pattern, age: Age) {
           [s * 61, 99, 34],
           [s * 109, 52, 57],
           [s * 133, -9, 22],
-          [s * 162, -30, 9],
-          [s * 150, -40, 14],
+          [s * 163, -32, -12],
+          [s * 155, -43, 4],
         ],
         21,
         20,
@@ -274,10 +291,10 @@ export function hair(g: Pattern, age: Age) {
       curl(
         [
           [s * 62, 96, 37],
-          [s * 117, 16, 48],
-          [s * 151, -66, -22],
-          [s * 130, -106, 14],
-          [s * 153, -106, 25],
+          [s * 117, 16, 29],
+          [s * 147, -66, -43],
+          [s * 130, -106, -5],
+          [s * 160, -106, 12],
         ],
         20,
         20,
@@ -321,8 +338,8 @@ export function hair(g: Pattern, age: Age) {
     g.part = 'clip';
     g.ink = 'bow';
     for (const s of [-1, 1])
-      oval(g, 'head', 0xff6780, [-94 + 16 * s, y + 54 + 4 * s, 105 + 9 * s], [16, 20, 10], 8, 5);
-    oval(g, 'head', 0xe54a64, [-94, y + 55, 114], [9, 10, 7], 7, 4);
+      oval(g, 'head', 0xff6780, [-107 + 11 * s, y + 50 + 4 * s, 87 + 15 * s], [16, 20, 10], 8, 5);
+    oval(g, 'head', 0xe54a64, [-112, y + 51, 94], [9, 10, 7], 7, 4);
   }
   g.ink = undefined;
 }

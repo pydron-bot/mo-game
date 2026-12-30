@@ -82,6 +82,8 @@ try {
   await page.locator('#play').tap();
   await page.waitForFunction(() => document.querySelector('canvas').dataset.ready === 'play');
   await page.locator('#play').tap();
+  assert.equal(await page.evaluate(() => window.younger.compiled()), 0, 'pipelines created after warmup');
+  console.log('Both turnarounds, family, two comparisons, 13 clips, play and pause, zero new pipelines');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
