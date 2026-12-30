@@ -408,29 +408,59 @@ export class MoonPondView {
     this.frogGroup.position.set(0.35, 0.22, 1.45);
     this.scene.add(this.frogGroup);
 
-    // 5 floating golden-veined moon shards
-    const shardShape = new THREE.Shape();
-    shardShape.moveTo(0, 0.52);
-    shardShape.lineTo(0.46, 0.16);
-    shardShape.lineTo(0.28, -0.44);
-    shardShape.lineTo(-0.28, -0.44);
-    shardShape.lineTo(-0.46, 0.16);
-    shardShape.closePath();
-    const shardGeo = new THREE.ExtrudeGeometry(shardShape, { depth: 0.09, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2 });
-    shardGeo.rotateX(-Math.PI / 2);
+    // 5 interlocking 72-degree wedge moon shards forming a seamless full moon with gold kintsugi seams
+    const moonR = 1.28;
+    const seamGlowMat = new THREE.MeshBasicNodeMaterial({ color: 0xf9d25c });
     for (const def of this.moonStep.pieces) {
+      const a0 = (def.id / 5) * Math.PI * 2;
+      const a1 = ((def.id + 1) / 5) * Math.PI * 2;
+      const midA = (a0 + a1) * 0.5;
+      const wedge = new THREE.Shape();
+      // Slight organic kintsugi wave along radial edges keeps the pieces hand-mended
+      wedge.moveTo(0, 0);
+      for (let s = 1; s <= 4; s++) {
+        const rr = (s / 4) * moonR;
+        const wob = Math.sin(s * 1.4 + def.id) * 0.03;
+        wedge.lineTo(Math.cos(a0) * rr - Math.sin(a0) * wob, Math.sin(a0) * rr + Math.cos(a0) * wob);
+      }
+      const arcSegs = 12;
+      for (let s = 1; s <= arcSegs; s++) {
+        const aa = a0 + ((a1 - a0) * s) / arcSegs;
+        wedge.lineTo(Math.cos(aa) * moonR, Math.sin(aa) * moonR);
+      }
+      for (let s = 3; s >= 1; s--) {
+        const rr = (s / 4) * moonR;
+        const wob = Math.sin(s * 1.4 + (def.id + 1) % 5) * 0.03;
+        wedge.lineTo(Math.cos(a1) * rr - Math.sin(a1) * wob, Math.sin(a1) * rr + Math.cos(a1) * wob);
+      }
+      wedge.closePath();
+
+      const shardGeo = new THREE.ExtrudeGeometry(wedge, {
+        depth: 0.075,
+        bevelEnabled: true,
+        bevelThickness: 0.018,
+        bevelSize: 0.012,
+        bevelSegments: 2,
+      });
+      shardGeo.rotateX(-Math.PI / 2);
       const tex = makeMoonShardTexture(def.id + 1);
       const mat = new THREE.MeshStandardNodeMaterial({
         map: tex,
         emissive: new THREE.Color(0xf8cf63),
-        emissiveIntensity: 0.28,
-        roughness: 0.36,
-        metalness: 0.12,
+        emissiveIntensity: 0.3,
+        roughness: 0.34,
+        metalness: 0.08,
       });
       const mesh = new THREE.Mesh(shardGeo, mat);
+      // Add a crisp gold kintsugi seam strip along the leading radial edge so each join glows
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(moonR * 0.99, 0.095, 0.038), seamGlowMat);
+      seam.position.set(Math.cos(a0) * moonR * 0.495, 0.05, -Math.sin(a0) * moonR * 0.495);
+      seam.rotation.y = a0;
+      mesh.add(seam);
       mesh.position.set(def.startX, 0.09, def.startZ);
       mesh.rotation.y = def.startAngle;
       mesh.userData.moonId = def.id;
+      mesh.userData.midA = midA;
       this.scene.add(mesh);
       this.moonMeshes.push(mesh);
       this.moonGlowMats.push(mat);
@@ -529,24 +559,27 @@ export class MoonPondView {
     // Drawing paper sheet (Step 3 — any drawing, even 1 dot, is right!)
     this.drawOverlay.style.cssText = 'position:fixed;inset:0;background:rgba(8,14,24,0.68);display:none;align-items:center;justify-content:center;pointer-events:auto;z-index:130;';
     const sheetWrap = document.createElement('div');
-    sheetWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;border-radius:18px;background:#f4ecd8;box-shadow:0 14px 40px rgba(0,0,0,0.55);border:2px solid #c9b998;';
+    sheetWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 14px;border-radius:18px;background:#f4ecd8;box-shadow:0 14px 40px rgba(0,0,0,0.55);border:2px solid #c9b998;';
+    const sheetTitle = document.createElement('div');
+    sheetTitle.textContent = 'Draw a friend for the pond.';
+    sheetTitle.style.cssText = 'color:#3d3226;font-family:var(--font-display, Georgia, serif);font-size:18px;font-weight:700;';
     this.drawCanvas.width = 360;
-    this.drawCanvas.height = 240;
-    this.drawCanvas.style.cssText = 'width:min(360px,78vw);height:min(240px,52vh);background:#fbf5e6;border-radius:10px;border:1.5px dashed #b9a684;touch-action:none;cursor:crosshair;';
+    this.drawCanvas.height = 220;
+    this.drawCanvas.style.cssText = 'width:min(360px,78vw);height:min(220px,48vh);background:#fbf5e6;border-radius:10px;border:1.5px dashed #b9a684;touch-action:none;cursor:crosshair;';
     const sheetRow = document.createElement('div');
     sheetRow.style.cssText = 'display:flex;gap:14px;';
     const clearBtn = document.createElement('button');
     clearBtn.setAttribute('aria-label', 'Clear');
     clearBtn.textContent = '↺';
-    clearBtn.style.cssText = 'width:48px;height:48px;border-radius:999px;border:1.5px solid #8a795d;background:#efe4cb;color:#3d3226;font-size:22px;cursor:pointer;';
+    clearBtn.style.cssText = 'width:46px;height:46px;border-radius:999px;border:1.5px solid #8a795d;background:#efe4cb;color:#3d3226;font-size:21px;cursor:pointer;';
     clearBtn.onclick = () => this.clearSheet();
     const okBtn = document.createElement('button');
     okBtn.setAttribute('aria-label', 'Done');
     okBtn.textContent = '✓';
-    okBtn.style.cssText = 'width:54px;height:54px;border-radius:999px;border:2px solid #2c5b43;background:#3a7d5c;color:#fff8e6;font-size:24px;font-weight:700;cursor:pointer;';
+    okBtn.style.cssText = 'width:50px;height:50px;border-radius:999px;border:2px solid #2c5b43;background:#3a7d5c;color:#fff8e6;font-size:23px;font-weight:700;cursor:pointer;';
     okBtn.onclick = () => this.commitPuppetDrawing();
     sheetRow.append(clearBtn, okBtn);
-    sheetWrap.append(this.drawCanvas, sheetRow);
+    sheetWrap.append(sheetTitle, this.drawCanvas, sheetRow);
     this.drawOverlay.appendChild(sheetWrap);
     this.bindDrawCanvas();
 
@@ -819,13 +852,15 @@ export class MoonPondView {
   private syncStepUi(): void {
     const step = currentDreamStep(this.doc, this.state);
     if (step.kind === 'film') {
+      this.captionEl.style.display = 'block';
       this.captionEl.textContent = step.caption;
       this.roundBtn.style.display = 'block';
       this.roundBtn.textContent = '▶';
     } else if (step.kind === 'draw') {
-      this.captionEl.textContent = step.prompt;
+      this.captionEl.style.display = 'none';
       this.roundBtn.style.display = 'none';
     } else {
+      this.captionEl.style.display = 'block';
       this.captionEl.textContent = step.line ?? '';
       if (this.state.hintStage === 'offer_help') {
         this.roundBtn.style.display = 'block';

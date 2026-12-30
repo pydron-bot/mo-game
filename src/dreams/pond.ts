@@ -57,11 +57,11 @@ export const MOON_POND_DREAM: DreamDocument = {
       snapAngleRad: 0.38,
       autoAlignDistance: 0.95,
       pieces: [
-        { id: 0, startX: -2.2, startZ: 0.9, startAngle: 0.55, targetX: 0.0, targetZ: -0.9, targetAngle: 0 },
-        { id: 1, startX: 2.1, startZ: 0.8, startAngle: -0.62, targetX: 0.78, targetZ: -0.28, targetAngle: 0 },
-        { id: 2, startX: -1.6, startZ: -1.4, startAngle: 0.78, targetX: 0.48, targetZ: 0.62, targetAngle: 0 },
-        { id: 3, startX: 1.9, startZ: -1.5, startAngle: -0.45, targetX: -0.48, targetZ: 0.62, targetAngle: 0 },
-        { id: 4, startX: 0.1, startZ: 1.8, startAngle: 0.88, targetX: -0.78, targetZ: -0.28, targetAngle: 0 },
+        { id: 0, startX: -2.2, startZ: 0.9, startAngle: 0.55, targetX: 0.0, targetZ: -0.1, targetAngle: 0 },
+        { id: 1, startX: 2.1, startZ: 0.8, startAngle: -0.62, targetX: 0.0, targetZ: -0.1, targetAngle: 0 },
+        { id: 2, startX: -1.6, startZ: -1.4, startAngle: 0.78, targetX: 0.0, targetZ: -0.1, targetAngle: 0 },
+        { id: 3, startX: 1.9, startZ: -1.5, startAngle: -0.45, targetX: 0.0, targetZ: -0.1, targetAngle: 0 },
+        { id: 4, startX: 0.1, startZ: 1.8, startAngle: 0.88, targetX: 0.0, targetZ: -0.1, targetAngle: 0 },
       ],
     },
     {
