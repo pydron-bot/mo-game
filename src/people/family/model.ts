@@ -30,7 +30,7 @@ function knitMask(geometry: T.BufferGeometry) {
     }
     if (geometry.userData.parts[i] === 'rib') {
       fibers[i] = -1;
-      const count = position.getY(i) > 1.2 ? 28 : position.getY(i) > 0.89 ? 46 : 18;
+      const count = position.getY(i) > 1.2 ? 42 : position.getY(i) > 0.89 ? 46 : 18;
       const u = coords.getX(i);
       coords.setX(i, Math.min(u, 1 - u) * count);
       continue;
@@ -89,21 +89,40 @@ function key(geometry: T.BufferGeometry, index: number) {
           ? -0.008
           : 0.001;
       // Sweep the temple hair behind the near ear without detaching the clip.
-      const temple = Math.exp(-(((y - 1.427) / 0.064) ** 2)) * fade(z, -0.134, 0.007);
-      p.setZ(i, z + blend * shift - (part ? 0 : profile ? 0.047 : up ? 0.016 : 0) * temple);
+      const temple = Math.exp(-(((y - 1.467) / 0.083) ** 2)) * fade(z, -0.134, 0.007);
+      p.setZ(i, z + blend * shift - (part ? 0 : profile ? 0.059 : up ? 0.016 : 0) * temple);
     } else if (name === 'skull' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
       p.setY(i, y + jaw * (up ? 0.017 : profile ? 0.009 : 0.001));
       p.setX(i, x * (1 + jaw * (profile ? -0.025 : -0.018)));
+      if (profile && name === 'skull') {
+        // A rounded tip and a single rising arc from chin to ear.
+        const nose = fade(z, 0.08, 0.131) * Math.exp(-(((y - 1.435) / 0.021) ** 2));
+        p.setZ(
+          i,
+          z +
+            0.018 * jaw +
+            0.012 * (1 - fade(y, 1.344, 1.377)) * fade(z, 0.015, 0.082) +
+            nose * (0.146 - z) * 0.83 +
+            0.003 * Math.exp(-(((y - 1.397) / 0.011) ** 2)) * fade(z, 0.071, 0.11),
+        );
+        if (y < 1.39)
+          p.setY(
+            i,
+            p.getY(i) +
+              (0.012 * (1 - fade(z, 0.014, 0.098)) - 0.004 * fade(z, 0.093, 0.125)) * (1 - fade(y, 1.348, 1.39)),
+          );
+        continue;
+      }
       if (name === 'mouth' && up) p.setX(i, x + side * 0.009);
       if (name === 'mouth' && profile) {
         const lip = y < 1.393 ? -0.012 : 0;
-        p.setZ(i, z + 0.017 * jaw - 0.0012 + lip);
+        p.setZ(i, z + 0.018 * jaw + 0.0026 + lip);
         continue;
       }
       const chin = (1 - fade(y, 1.352, 1.394)) * fade(z, 0, 0.07);
       const bridge = fade(z, 0.09, 0.119) * Math.exp(-(((y - 1.436) / 0.023) ** 2));
-      p.setZ(i, z + (profile ? 0.017 * jaw + 0.023 * chin + 0.011 * bridge : up ? 0.008 * jaw : 0));
+      p.setZ(i, z + (profile ? 0.017 * jaw + 0.015 * chin + 0.003 * bridge : up ? 0.008 * jaw : 0));
     }
   }
   return geometry;

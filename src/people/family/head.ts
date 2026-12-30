@@ -12,6 +12,7 @@ const rings = [
   [1500, 108, 116, 0],
   [1479, 109, 117, 0],
   [1458, 110, 118, 0],
+  [1447, 111, 119, 0],
   [1440, 112, 119, 1],
   [1432, 112, 119, 2],
   [1426, 112, 118, 3],
@@ -21,8 +22,8 @@ const rings = [
   [1387, 91, 109, 9],
   [1372, 77, 89, 23],
   [1357, 55, 65, 39],
-  [1346, 31, 40, 50],
-  [1343, 18, 24, 62],
+  [1347, 35, 40, 55],
+  [1343, 20, 22, 62],
   [1342, 1, 1, 68],
 ];
 function surface(x: number, y: number, r: number, d: number, c: number) {
@@ -277,9 +278,9 @@ export function hair(g: Pattern) {
       ]);
     };
     bend(1389, 179, 12, -201);
-    bend(1318, 151, 37, -175);
-    bend(1242, 207, left ? 145 : 49, -194);
-    bend(1171, 188, left ? 166 : 53, -173, 0.93);
+    bend(1318, 152, 29, -151);
+    bend(1242, 192, left ? 145 : 49, -177);
+    bend(1171, 164, left ? 166 : 53, -159, 0.93);
     bend(1110, 148, left ? 155 : 63, -156, 0.76);
     bend(1061, 165, left ? 144 : 44, -132, 0.4);
     ring([
@@ -304,9 +305,23 @@ export function hair(g: Pattern) {
           true,
         ),
     );
+    // Sweep the back strands at different phases. Give the last bends
+    // separate tips and carry the narrow ink ribbons with the surface.
+    function wave(p: Vector3): Point {
+      const back = 1 - fade(p.z, -120, 18);
+      const amp = back * (1 - fade(p.y, 1390, 1580));
+      const t = p.y * 0.03 + side * 0.27;
+      const lane = p.x * 0.072 + 0.87 * Math.sin(t);
+      const tip = 1 - fade(p.y, 1041, 1148);
+      return [
+        p.x + amp * (14 * Math.sin(t) + 7 * Math.sin(lane)),
+        p.y + tip * (18 + 26 * Math.sin(lane)),
+        p.z + amp * (11 * Math.cos(lane) + 14 * Math.sin(t + 0.1)),
+      ];
+    }
     function at(u: number, j: number): Point {
       const p = loops[j].getPoint(u);
-      return [p.x, p.y, p.z];
+      return wave(p);
     }
     g.ink = 'hair';
     g.surface(cols, n, waves, 0x55342b, (u, _v, _i, j) => at(u, j), true);
@@ -327,7 +342,7 @@ export function hair(g: Pattern) {
             if (out.dot(center.clone().sub(r.getPoint((t + 0.5) % 1))) < 0) out.negate();
             const w = (edge ? 2.9 : 1.3) * Math.sin(v * Math.PI) ** 0.45;
             const p = center.addScaledVector(tangent, w).addScaledVector(out, 0.52);
-            return [p.x, p.y, p.z];
+            return wave(p);
           });
         }
       }

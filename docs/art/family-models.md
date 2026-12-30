@@ -41,4 +41,4 @@ mom.dispose()
 
 Call `pose` before each cloth step. For an immediate seek, sample the action at the destination and call `motion.reset()`. Motion names and loop lengths are in [movement.ts](../../src/people/family/movement.ts). The hair and pleated skirt follow two unrendered cloth strips. The skirt uses the staff joint, reparented to the hips. Sitting switches the skirt and ink to a fitted lap shape. Standing restores the original coordinates and resumes cloth motion. The mug uses two-hand inverse kinematics. Warm up with the mug visible to cover all four draws.
 
-The head, body and ink share five view weights. The close mesh uses 29,372 triangles including ink and mug. The play mesh uses 11,720. The review page is separate from the game. No character spawns or room layouts change.
+The head, body and ink share five view weights. The close mesh uses 29,580 triangles including ink and mug. The play mesh uses 11,816. The review page is separate from the game. No character spawns or room layouts change.

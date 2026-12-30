@@ -61,8 +61,8 @@ export function outfit(close: boolean) {
     torso,
     wool,
     [
-      [1306, 62, 59],
-      [1275, 124, 83],
+      [1286, 62, 59],
+      [1267, 124, 83],
       [1241, 166, 89],
       [1174, 165, 112, 0, 7],
       [1106, 154, 114, 0, 5],
@@ -75,11 +75,11 @@ export function outfit(close: boolean) {
   g.part = 'rib';
   g.loft(
     'chest',
-    cream,
+    0xe0b181,
     [
-      [1315, 64, 61, 0, 1],
-      [1303, 83, 73, 0, 1],
-      [1276, 126, 90, 0, 2],
+      [1297, 56, 54, 0, 1],
+      [1282, 84, 73, 0, 1],
+      [1266, 120, 90, 0, 2],
       [1261, 132, 92, 0, 3],
     ],
     20,
@@ -99,9 +99,9 @@ export function outfit(close: boolean) {
   for (let k = startSweater; k < collar.length; k += 3) {
     const y = collar[k + 1],
       z = collar[k + 2];
-    if (y > 1.23 && y < 1.318 && z > 0.048 && Math.abs(collar[k]) < 0.128) {
-      const dip = fade(z, 0.048, 0.08) * fade(y, 1.23, 1.27);
-      collar[k + 1] -= 0.029 * dip;
+    if (y > 1.23 && y < 1.318 && z > 0.009 && Math.abs(collar[k]) < 0.128) {
+      const dip = fade(z, 0.009, 0.077) * fade(y, 1.23, 1.27);
+      collar[k + 1] -= 0.018 * dip;
     }
   }
   // Lower folds follow a suspended hem bone, with the waistband held at the hips.
