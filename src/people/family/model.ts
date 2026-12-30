@@ -48,7 +48,11 @@ function knitMask(geometry: T.BufferGeometry) {
     if (geometry.userData.parts[i] !== 'sweater') continue;
     fibers[i] = 1;
 
-    coords.setXY(i, position.getX(i) * KNIT.around + position.getZ(i) * 0.45, (position.getY(i) - KNIT.from) / KNIT.height);
+    coords.setXY(
+      i,
+      position.getX(i) * KNIT.around + position.getZ(i) * 0.45,
+      (position.getY(i) - KNIT.from) / KNIT.height,
+    );
   }
   geometry.setAttribute('knit', new T.BufferAttribute(fibers, 1));
 }
@@ -107,7 +111,7 @@ function key(geometry: T.BufferGeometry, index: number) {
       } else {
         p.setZ(i, z + (up && near ? 0.026 : 0.006));
       }
-    } else if (name === 'hair' || name === 'clip') {
+    } else if (name === 'hair' || name === 'tuft' || name === 'clip') {
       const part = name === 'clip';
       const blend = fade(y, 1.249, 1.427);
       p.setX(i, x + blend * (profile ? side * (part ? 0.089 : 0.005) : Math.sign(x) * 0.004));
@@ -127,10 +131,11 @@ function key(geometry: T.BufferGeometry, index: number) {
       // The sweep over her forehead stands as far forward as the forehead.
       const sweep =
         drawn && !part ? 0.026 * fade(y, 1.535, 1.565) * (1 - fade(y, 1.565, 1.64)) * fade(z, 0.03, 0.09) : 0;
-      const tuck = { mom: 0.08, dad: 0.044, grandma: 0.028, nana: 0.032, paps: 0.034 };
+      const tuck = { mom: 0.08, dad: 0.006, grandma: 0.028, nana: 0.032, paps: 0.034 };
       const retreat = drawn ? tuck[who] : profile ? 0.059 : up ? 0.016 : 0;
       // Seen from the side her hair hangs behind the shoulder and leaves the neck free.
-      const behind = drawn && !part && who === 'mom' ? 0.75 * Math.max(0, z + 0.035) * (1 - fade(y, 1.36, 1.45)) : 0;
+      const behind =
+        drawn && !part && who === 'mom' ? 0.75 * Math.max(0, z + 0.035) * (1 - fade(y, 1.36, 1.45)) : 0;
       p.setZ(i, z + blend * shift - behind + sweep - (part ? 0 : retreat * temple));
     } else if (name === 'skull' || name === 'whiskers' || name === 'mouth' || name === 'nose') {
       const jaw = 1 - fade(y, 1.367, 1.456);
@@ -141,9 +146,11 @@ function key(geometry: T.BufferGeometry, index: number) {
         // At the base of the square chin the last two rings turn back
         // underneath. Keep the lower beard edge on the same arc.
         const chin =
-          who === 'paps'
-            ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
-            : 0;
+          who === 'dad'
+            ? 0.018 * fade(z, 0.025, 0.066) * (1 - fade(z, 0.074, 0.097)) * (1 - fade(y, 1.34, 1.368))
+            : who === 'paps'
+              ? 0.024 * fade(z, 0.03, 0.063) * (1 - fade(z, 0.074, 0.109)) * (1 - fade(y, 1.342, 1.365))
+              : 0;
         p.setZ(i, z + front * profileAt(x, y, who) + chin);
         // The chin is round, and the jaw climbs from it to the ear in one arc.
         p.setY(
@@ -152,7 +159,7 @@ function key(geometry: T.BufferGeometry, index: number) {
             (who === 'grandma' || who === 'nana' ? 0.02 : JAW) *
               (1 - fade(z, -0.04, 0.09)) *
               (1 - fade(y, 1.345, 1.42)) +
-            (who === 'dad' ? 0.019 : 0.006) * (1 - fade(y, 1.342, 1.385)),
+            (who === 'dad' ? 0.015 : 0.006) * (1 - fade(y, 1.342, 1.385)),
         );
         continue;
       }
@@ -296,9 +303,21 @@ export function createFamily(who: Person, close = false) {
     group.add(mesh);
     return mesh;
   };
+  // Her neck leans back with the head, and the throat comes forward under the chin.
+  const lean = (g: T.BufferGeometry) => {
+    const p = g.attributes.position,
+      reach = { mom: 0.004, grandma: 0.004, nana: 0.004, dad: 0.01, paps: 0.01 }[who];
+    for (let i = 0; i < p.count; i++) {
+      if (g.userData.parts[i] !== 'neck') continue;
+      const z = p.getZ(i),
+        up = fade(p.getY(i), 1.262, 1.35);
+      p.setZ(i, z + up * (reach * fade(z, 0, 0.04) - 0.02 * fade(-z, 0, 0.04)));
+    }
+    return g;
+  };
   const body = attach(
       who === 'mom' ? 'Winter knit' : who,
-      who === 'mom' ? outfit(close) : relativeOutfit(who, close),
+      lean(who === 'mom' ? outfit(close) : relativeOutfit(who, close)),
       false,
     ),
     head = attach('Portrait', portrait(close, who), true);
@@ -320,6 +339,15 @@ export function createFamily(who: Person, close = false) {
     const y = position.getY(i);
     // Roll the outline off the crown and the folds at the back so a
     // grazing normal cannot drag ink across the next wave.
+    if (who === 'grandma' && (y > 1.555 || Math.abs(position.getX(i)) > 0.13 || position.getZ(i) < -0.096))
+      inkWidth.setX(i, 0.56);
+    if (who === 'grandma' && y > 1.3 && y < 1.38 && position.getZ(i) < 0.043) inkWidth.setX(i, 0.25);
+    if (who === 'paps' && (y > 1.565 || (position.getZ(i) < -0.085 && y > 1.36))) inkWidth.setX(i, 0.58);
+    if (
+      who === 'nana' &&
+      (y > 1.55 || Math.abs(position.getX(i)) > 0.13 || (y > 1.3 && y < 1.36 && position.getZ(i) < 0.061))
+    )
+      inkWidth.setX(i, 0.44);
     if (who === 'mom' && y > 1.14 && (position.getZ(i) < -0.092 || y > 1.57)) {
       inkWidth.setX(i, 0.33);
     }

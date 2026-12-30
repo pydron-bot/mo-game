@@ -65,7 +65,7 @@ ROADMAP_SHOTS=/tmp/dad node scripts/mo-family.mjs "$ENGINE" --person=dad
 ROADMAP_SHOTS=/tmp/dad-play node scripts/mo-family.mjs "$ENGINE" --person=dad --phone --webgl
 ```
 
-See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 24,020 triangles close up and 11,316 in play including ink.
+See `neck.jpg` and `sit.jpg` for scale beside Ella. Both versions use three draws each, with 24,970 triangles close up and 11,614 in play including ink.
 
 ## Nana
 
@@ -98,9 +98,18 @@ Run `npm test -- tests/moMomProfile.test.ts tests/moFamilyProfiles.test.ts` to c
 | Actor | Close triangles | Play triangles | Draws |
 | --- | ---: | ---: | ---: |
 | Mom | 28,636 | 11,976 | 4 |
-| Grandma | 24,812 | 11,188 | 3 |
-| Dad | 24,020 | 11,316 | 3 |
-| Nana | 23,240 | 11,218 | 5 |
-| Paps | 25,228 | 11,904 | 5 |
+| Grandma | 25,276 | 11,444 | 3 |
+| Dad | 24,970 | 11,614 | 3 |
+| Nana | 23,596 | 11,266 | 5 |
+| Paps | 22,722 | 11,214 | 5 |
 
 The counts include ink and the props shown during warm-up. Subtract the empty frame from the solo frame to reproduce them.
+
+## Head over the shoulders, and Dad's crop
+
+All five are drawn upright on the axis of the body. `HEAD_BACK` in `rig.ts` then carries the head 28 mm back, so that the face
+stands over the chest and not in front of it. `lean` in `model.ts` lets the neck follow and brings the throat close under the
+chin. `tests/moFamilyPosture.test.ts` holds both. Do not undo this in a profile key: look at the whole figure from the side.
+
+Dad's hair (`dad.ts`) follows the owner's own picture, not the family sheet: cropped at the sides, a soft flat top with fine
+points, a straight hairline with rounded temples, sideburns to the middle of the ear.

@@ -6,6 +6,8 @@ export const skin = 0xfaaf7e,
   dark = 0x33201d,
   cream = 0xffebcc,
   berry = 0x912f36;
+/** How far the head stands behind the place it is drawn in, in metres. */
+export const HEAD_BACK = 0.028;
 export function familyRig() {
   const actor = childRig();
   // Reuse the unused staff socket as the pleat pivot. It stays on the shared skeleton.
@@ -42,6 +44,9 @@ export function familyRig() {
   }
   actor.rig.root.updateMatrixWorld(true);
   actor.skeleton.calculateInverses();
+  // All heads are drawn upright on the axis of the body. Carry them over the shoulders,
+  // with the face no farther forward than the chest.
+  actor.bones.head.position.z -= HEAD_BACK;
   return actor;
 }
 export function oval(g: Pattern, b: Binding, c: number, center: Point, r: Point, cols = 9, rows = 5) {

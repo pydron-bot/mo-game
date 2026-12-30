@@ -51,7 +51,47 @@ const momRings = [
   [1343, 27, 22, 62],
   [1342, 1, 1, 68],
 ];
-const ringsOf = (who: string) => (who === 'mom' ? momRings : rings);
+// Dad's high forehead and straight sides taper only below the mouth.
+// Every row is drawn in the same units as his side tracing.
+const dadRings = [
+  [1617, 1, 1, 0],
+  [1608, 50, 64, 0],
+  [1584, 83, 102, 0],
+  [1550, 94, 114, 0],
+  [1500, 96, 116, 0],
+  [1479, 96, 117, 0],
+  [1458, 96, 118, 0],
+  [1432, 97, 119, 2],
+  [1420, 97, 118, 3],
+  [1399, 95, 115, 6],
+  [1387, 91, 109, 9],
+  [1366, 78, 91, 22],
+  [1348, 59, 66, 38],
+  [1334, 38, 45, 54],
+  [1326, 22, 25, 65],
+  [1325, 1, 1, 73],
+];
+// Keep the beard on the same surface as the square jaw.
+const papsRings = [
+  [1606, 1, 1, 0],
+  [1598, 55, 55, 0],
+  [1579, 82, 96, 0],
+  [1546, 95, 111, 0],
+  [1500, 98, 116, 0],
+  [1479, 98, 117, 0],
+  [1458, 98, 118, 0],
+  [1432, 100, 119, 2],
+  [1420, 100, 118, 3],
+  [1399, 99, 115, 6],
+  [1387, 96, 109, 9],
+  [1372, 86, 89, 23],
+  [1357, 66, 65, 39],
+  [1347, 42, 40, 55],
+  [1343, 25, 22, 62],
+  [1342, 1, 1, 68],
+];
+const ringsOf = (who: string) =>
+  who === 'paps' ? papsRings : who === 'dad' ? dadRings : who === 'mom' ? momRings : rings;
 const at = (table: number[][], y: number, k: number) => {
   const i = Math.max(
       1,
@@ -242,13 +282,12 @@ const [ROOT, BASE] = [1.47, 1.412];
 export function profileAt(x: number, y: number, who: Profile = 'mom') {
   const mm = y * 1000;
   const lead = (h: number) => {
-    const base =
-      who === 'paps' ? h + 12 * (1 - fade(h, 1337, 1454)) : who === 'dad' ? h + 17 * (1 - fade(h, 1332, 1454)) : h;
+    const base = who === 'paps' ? h + 17 * (1 - fade(h, 1332, 1454)) : h;
     const [r, d, c] = [1, 2, 3].map((k) => at(ringsOf(who), base, k));
     // Under the hair and under the chin the head keeps its own shape.
     return (
       (at(line[who], h, 1) - surface(0, base, r, d, c)) *
-      (who === 'paps' ? fade(h, 1330, 1337) : who === 'dad' ? fade(h, 1325, 1331) : fade(h, 1340, 1346)) *
+      (who === 'paps' ? fade(h, 1325, 1332) : who === 'dad' ? fade(h, 1325, 1331) : fade(h, 1340, 1346)) *
       (1 - fade(h, 1566, 1600))
     );
   };
@@ -288,6 +327,8 @@ function skinOn(rings: number[][], x: number, y: number, z: number): Point {
 export function portrait(close: boolean, who: 'mom' | import('./relatives').Relative = 'mom') {
   const elder = who === 'grandma',
     man = who === 'dad' || who === 'paps';
+  const dad = who === 'dad';
+  const complexion = dad ? 0xffc29c : skin;
   const shape = ringsOf(who);
   const skinAt = (x: number, y: number, z = 0) => skinOn(shape, x, y, z);
   const g = new Pattern(close);
@@ -297,9 +338,12 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     close ? 52 : 24,
     rows.length - 1,
     'head',
-    skin,
+    complexion,
     (u, v, i, j) => {
-      const y = rows[j],
+      const y =
+          who === 'dad'
+            ? rows[j] + 11 * fade(rows[j], 1540, 1606) - 17 * (1 - fade(rows[j], 1342, 1400))
+            : rows[j],
         [r, d, c] = [1, 2, 3].map((k) => at(shape, y, k)),
         s = (u - 0.5) * Math.PI * 2,
         t = s - 0.5 * Math.sin(s),
@@ -315,7 +359,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     const name = side > 0 ? 'L' : 'R';
     g.part = 'ear' + name;
     g.ink = 'ear';
-    oval(g, 'head', skin, [109 * side, 1432, 25], [20, 29, 17], close ? 13 : 8);
+    oval(g, 'head', complexion, [109 * side, 1432, 25], [20, man ? 35 : 29, 17], close ? 13 : 8);
     g.ink = undefined;
     oval(g, 'head', 0xdc895b, [117 * side, 1434, 36], [10, 15, 7], 7, 4);
     g.stroke(
@@ -348,7 +392,10 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
       const arch = Math.max(0, 1 - x * x);
       return skinAt(
         side * (53 + 28 * x),
-        1471 + 2.6 * x + (v * (elder ? 18 : who === 'nana' ? 29 : mom ? 23.5 : 25) - 8) * arch ** 0.81,
+        (dad ? 1467 : 1471) +
+          2.6 * x +
+          (v * (elder ? 18 : who === 'nana' ? 29 : mom ? 23.5 : dad ? 20 : who === 'paps' ? 22 : 25) - 8) *
+            arch ** 0.81,
         z,
       );
     };
@@ -356,7 +403,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     g.surface(n, 3, 'eyes', 0xfff1d9, (u, v) => lens(2 * u - 1, v, 3));
     for (const [radius, depth, color] of [
       [mom ? 0.57 : 0.53, 6, 0x5a3324],
-      [mom ? 0.46 : 0.445, 7, 0x24131b],
+      [mom ? 0.46 : dad ? 0.37 : 0.445, 7, dad ? 0x38221c : 0x24131b],
     ]) {
       g.surface(n, 4, ('gaze' + name) as 'gazeL' | 'gazeR', color, (u, v) => {
         const t = u * 2 - 1;
@@ -373,25 +420,33 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     g.stroke('eyes', dark, [...lid, skinAt(side * 83, 1475, 5)], 2.65, 3.65);
     if (close && !man)
       g.stroke('eyes', dark, [lid[8], skinAt(side * 81, 1475, 7), skinAt(side * 85, 1478, 5)], 2.4, 0.15);
-    g.surface(n, 1, 'brows', elder || who === 'paps' ? 0x86716a : who === 'nana' ? 0x925b33 : mom ? 0x45291f : 0x392219, (u, v) =>
-      skinAt(
-        side * (24 + 60 * u),
-        1525 +
-          Math.sin(u * 3.24) * (mom ? 7 : 9) -
-          4 * u +
-          (v - 0.5) * ((man ? 19 : mom ? 12 : 15) - (mom ? 6 : 8) * u) * Math.sin(u * Math.PI) ** 0.31,
-        4,
-      ),
+    g.surface(
+      n,
+      1,
+      'brows',
+      elder || who === 'paps' ? 0x86716a : who === 'nana' ? 0x925b33 : mom ? 0x45291f : 0x392219,
+      (u, v) =>
+        skinAt(
+          side * (24 + 60 * u),
+          1525 +
+            Math.sin(u * 3.24) * (mom ? 7 : 9) -
+            4 * u +
+            (v - 0.5) *
+              ((dad ? 15 : man ? 19 : mom ? 12 : 15) - (mom ? 6 : 8) * u) *
+              Math.sin(u * Math.PI) ** 0.31,
+          4,
+        ),
     );
     g.part = 'nose';
-    if (!mom) g.stroke(
-      'head',
-      0xcf835b,
-      [skinAt(4 * side, 1428, 3), skinAt(9 * side, 1430, 3), skinAt(14 * side, 1432, 3)],
-      1.1,
-      0.55,
-      3,
-    );
+    if (!mom && !dad)
+      g.stroke(
+        'head',
+        0xcf835b,
+        [skinAt(4 * side, 1428, 3), skinAt(9 * side, 1430, 3), skinAt(14 * side, 1432, 3)],
+        1.1,
+        0.55,
+        3,
+      );
   }
   if (elder) {
     g.part = 'crease';
@@ -476,7 +531,7 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
     1.63,
     4,
   );
-  if (who === 'mom') {
+  if (who === 'mom' || dad) {
     // A soft shadow under the tip in place of nostrils.
     g.part = 'nose';
     g.surface(8, 1, 'head', 0xe0915f, (u, v) => {
@@ -511,12 +566,21 @@ export function portrait(close: boolean, who: 'mom' | import('./relatives').Rela
       const name = geo.userData.parts[i];
       // Taper Dad's temples while keeping the jaw broad. Carry the lids,
       // ears and frames with the forehead for the frontal view.
-      if (who === 'dad') p.setX(i, p.getX(i) * (0.905 + 0.046 * (1 - fade(p.getY(i), 1.37, 1.47))));
-      if (name === 'frames') p.setY(i, p.getY(i) + 0.009);
+      if (dad) {
+        if (name !== 'skull' && name !== 'mouth' && name !== 'nose')
+          p.setX(i, p.getX(i) * (name === 'frames' ? 0.94 : 0.905));
+        // Round in from the back of the head to the nape.
+        if (name === 'skull' && p.getZ(i) < 0)
+          p.setZ(i, p.getZ(i) * (0.78 + 0.22 * fade(p.getY(i), 1.37, 1.5)));
+        if (name === 'frames') p.setY(i, p.getY(i) + 0.003);
+        continue;
+      }
+      if (name === 'frames') p.setY(i, p.getY(i) + 0.005);
+      if (name === 'frames' || name === 'bridge' || name.startsWith('ear') || name.startsWith('eye'))
+        p.setX(i, p.getX(i) * 0.93);
       if (name === 'skull' || name === 'whiskers' || name === 'mouth' || name === 'nose') {
         const jaw = 1 - fade(p.getY(i), 1.349, 1.454);
-        p.setY(i, p.getY(i) - (who === 'paps' ? 0.012 : 0.017) * jaw);
-        p.setX(i, p.getX(i) * (1 + (who === 'paps' ? 0.24 : 0.19) * jaw));
+        p.setY(i, p.getY(i) - 0.017 * jaw);
       }
     }
   }

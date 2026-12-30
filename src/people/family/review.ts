@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { createChild } from '../child/model';
 import { createFamily } from './model';
 import { measureFace } from './fit';
+import { HEAD_BACK } from './rig';
 import { relatives, type Relative } from './relatives';
 type Action = string;
 
@@ -236,6 +237,7 @@ async function draw(mode = 'pairs', u = 0, move: Action = initial) {
       );
     } else if (!turn && i === 5) setFraming(0.675, 1.35);
     else setFraming(0.395, turn ? 1.462 : [1.462, 1.465, 1.465, 1.479, 1.465, 1.462][i]);
+    if (!turn) actor.group.position.x += HEAD_BACK * actor.group.scale.x * Math.sin(yaw);
     actor.group.rotation.y = turn ? Math.PI * (i / 7 - 0.5) : yaw;
     actor.bones.head.rotation.set(pitch, 0, roll);
     actor.detail({ vertical: i === 3 && !turn ? 0.73 : 0 });

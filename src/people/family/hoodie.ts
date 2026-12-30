@@ -1,96 +1,22 @@
 import { silver } from './paps';
+import { cropped } from './dad';
 import * as T from 'three/webgpu';
 import { type Pattern, fade, type Point } from '../child/pattern';
 import { torso, skin } from './rig';
 import type { ChildRig } from '../child/skeleton';
 
-function tousled(g: Pattern) {
-  g.part = 'hair';
-  g.ink = 'hair';
-  const brown = 0x39251f;
-  g.loft(
-    'head',
-    brown,
-    [
-      [1627, 4, 4, 16, -12],
-      [1612, 78, 92, 4, -10],
-      [1576, 121, 126, 0, -4],
-      [1558, 132, 110, 0, -7],
-      [1490, 124, 71, 0, -57],
-      [1424, 93, 61, 0, -75],
-      [1383, 53, 37, 0, -63],
-      [1378, 1, 1, 0, -60],
-    ],
-    g.close ? 26 : 16,
-  );
-  // Sweep each pointed lock back into the crown. The lateral tips break up the silhouette.
-  const lock = (a: Point, b: Point, tip: Point, r: number, color: number) => {
-    const curve = new T.QuadraticBezierCurve3(new T.Vector3(...a), new T.Vector3(...b), new T.Vector3(...tip));
-    const frames = curve.computeFrenetFrames(8, false);
-    g.surface(
-      g.close ? 10 : 6,
-      g.close ? 8 : 4,
-      'head',
-      color,
-      (u, v) => {
-        const p = curve.getPoint(v),
-          i = Math.round(v * 8),
-          w = r * (0.56 + 0.62 * Math.sin(Math.PI * v ** 0.7)) * (1 - v ** 2);
-        return p
-          .addScaledVector(frames.normals[i], w * Math.sin(u * 2 * Math.PI))
-          .addScaledVector(frames.binormals[i], w * 0.78 * Math.cos(u * 2 * Math.PI))
-          .toArray();
-      },
-      true,
-    );
-  };
-  for (const s of [-1, 1]) {
-    const hair = s < 0 ? brown : 0x422c24;
-    for (let i = 0; i < 4; i++) {
-      const z = 52 - i * 46;
-      lock(
-        [20, 1581, z],
-        [s * (128 - i * 6), 1606 - i * 8, z + 18],
-        [s * (i === 1 ? 164 : 142), 1538 - i * 32, z - 8],
-        32,
-        hair,
-      );
-    }
-    lock([s * 46, 1585, 0], [s * 128, 1559, 57], [s * 112, 1450, 47], 29, brown);
-    lock([s * 28, 1603, -24], [s * 85, 1594, -156], [s * 67, 1404, -117], 44, hair);
-  }
-  lock([41, 1576, 93], [-10, 1624, 109], [-140, 1551, 61], 32, 0x492f25);
-  lock([43, 1587, 101], [-5, 1628, 111], [-118, 1587, 84], 24, 0x3a241e);
-  lock([41, 1594, 68], [15, 1643, 114], [-152, 1590, 72], 27, 0x412920);
-  lock([60, 1596, 41], [35, 1657, 44], [-71, 1654, 30], 22, brown);
-  lock([28, 1590, 38], [78, 1642, 37], [44, 1671, 25], 19, 0x412920);
-  lock([35, 1585, -86], [-18, 1578, -173], [-13, 1390, -119], 36, brown);
-  g.loft(
-    'head',
-    brown,
-    [
-      [1577, 119, 99, 0, -4],
-      [1502, 128, 91, 0, -37],
-      [1451, 109, 66, 0, -65],
-      [1414, 92, 47, 0, -78],
-      [1383, 35, 18, 0, -95],
-    ],
-    17,
-  );
-  g.ink = undefined;
-}
-
 export function hoodie(g: Pattern, navy = false) {
   if (navy) silver(g);
-  else tousled(g);
+  else cropped(g);
   const fleece = navy ? 0x404353 : 0x947e73,
     hem = navy ? 0x30313e : 0x746159;
   g.part = 'neck';
   g.loft(
     'neck',
-    skin,
+    navy ? skin : 0xffc29c,
     [
       [1405, 51, 54],
+      [1330, 54, 56],
       [1310, 57, 58],
       [1220, 89, 73],
     ],
