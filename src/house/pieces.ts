@@ -34,6 +34,16 @@ export class Kit {
     m0.compose(p0.set(...at), q0.setFromEuler(e0.set(...turn)), s0.set(...size));
     pushGeo(lit ? this.glow : this.batch, geo, col, m0.premultiply(this.frame));
   }
+  /** Paint a local gradient into this piece's existing vertex colours before batching. */
+  shaded(geo: THREE.BufferGeometry, base: string, tint: (p: THREE.Vector3, color: THREE.Color) => void) {
+    const start = this.batch.col.length, point = new THREE.Vector3(), color = new THREE.Color(), paint = new THREE.Color(base);
+    const positions = geo.attributes.position;
+    this.put(geo, base, [0, 0, 0]);
+    for (let i = 0; i < positions.count; i++) {
+      tint(point.fromBufferAttribute(positions, i), color.copy(paint));
+      color.toArray(this.batch.col, start + i * 3);
+    }
+  }
   box(at: V3, size: V3, col: string, turn?: V3, lit = false) {
     this.put(new THREE.BoxGeometry(...size), col, at, turn, undefined, lit);
   }
