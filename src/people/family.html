@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><link
+    rel="icon"
+    href="data:,"
+  />
+  <title>Mơ · Mom</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7e8da;
+      color: #361e22;
+      font: 16px system-ui;
+    }
+    header,
+    main {
+      max-width: 1440px;
+      margin: auto;
+    }
+    header {
+      padding: 12px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    h1 {
+      font: italic 32px Georgia;
+      margin: 0 auto 0 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      margin: 0 auto;
+    }
+    button,
+    select {
+      border: 1px solid #d3bbae;
+      border-radius: 10px;
+      color: inherit;
+      background: #fff8ee;
+      min-height: 44px;
+      padding: 10px;
+      font: inherit;
+    }
+    button[aria-pressed='true'] {
+      background: #82283a;
+      color: white;
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #27737a;
+    }
+    p {
+      margin: 12px;
+      color: #71414a;
+    }
+  </style>
+  <header>
+    <h1>Mom</h1>
+    <select id="person" aria-label="Person"></select>
+    <button id="pairs">Portraits</button><button id="turn">Turn</button><button id="scene">With Ella</button
+    ><button id="lines" aria-pressed="false">Contours</button>
+    <select aria-label="Movement"></select>
+  </header>
+  <main>
+    <canvas aria-label="Family model review"></canvas>
+    <p role="status">Preparing the rig…</p>
+  </main>
+  <script type="module" src="./family/review.ts"></script>
+</html>
