@@ -36,14 +36,39 @@ export const DEMO_ROOM_ORDER: readonly RoomKind[] = [
   'mirror_stage',
 ] as const;
 
+/**
+ * Alternative rooms offered per demo slot so two runs can differ once approved.
+ * Kept OFF in `DEMO_ROOM_ORDER` until the owner reviews the Market & Giant Kitchen frame strips.
+ */
+export const ALTERNATIVE_DEMO_SLOTS: Readonly<Partial<Record<number, readonly RoomKind[]>>> = {
+  1: ['lantern_street', 'morning_market'],
+  2: ['classroom', 'giant_kitchen'],
+};
+
+/**
+ * Build a demo run order with optional Market / Giant Kitchen slot swaps so two seeds differ.
+ * `enabled` defaults to `false` so live runs remain on `DEMO_ROOM_ORDER` until approved.
+ */
+export function buildDemoOrderWithAlternatives(rng: SeededRng, enabled = false): RoomKind[] {
+  const order: RoomKind[] = [...DEMO_ROOM_ORDER];
+  if (!enabled) return order;
+  for (const [slotStr, choices] of Object.entries(ALTERNATIVE_DEMO_SLOTS)) {
+    const slot = Number(slotStr);
+    if (choices && choices.length > 1) {
+      order[slot] = choices[rng.int(0, choices.length - 1)];
+    }
+  }
+  return order;
+}
+
 /** Guard against resuming into empty/non-demo rooms (e.g. morning_market or giant_kitchen). */
 export function isDemoRoomOrder(order: readonly RoomKind[] | undefined): order is readonly RoomKind[] {
   return Array.isArray(order) && order.length > 0 && order.every((r) => DEMO_ROOM_ORDER.includes(r));
 }
 
 /** What the corner of the screen says. The chapel is a rest, so it is not counted as a level. */
-export function roomTag(order: readonly RoomKind[], step: number): string {
-  const room = order[step];
+export function roomTag(order: readonly RoomKind[], step: number, currentRoom?: RoomKind): string {
+  const room = currentRoom ?? order[step];
   if (room === 'chapel') return 'A quiet moment';
   const levels = order.filter((r) => r !== 'chapel');
   const passed = order.slice(0, step + 1).filter((r) => r !== 'chapel').length;

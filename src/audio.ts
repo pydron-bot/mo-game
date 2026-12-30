@@ -15,10 +15,13 @@ import type { RoomSong } from './rules/song';
 import {
   Mixer,
   ProceduralMusicEngine,
+  SoundSpace,
   getNoiseBuffer,
   suspendWhenHidden,
   type MusicDef,
 } from 'fresnel-engine';
+import { wallBetween } from './house/geometry';
+import type { HouseFloorId } from './house/data';
 
 export const MO_NIGHT_MOOD: MusicDef = {
   id: 'mo-pond-night',
@@ -53,9 +56,57 @@ export const MO_NIGHT_MOOD: MusicDef = {
   level: 0.62,
 };
 
+export const MO_MARKET_MOOD: MusicDef = {
+  ...MO_NIGHT_MOOD,
+  id: 'mo-morning-market',
+  name: 'Pre-Dawn Market',
+  chords: [
+    { notes: 'E3 B3 F#4', bass: 'E2', bells: 'E5 F#5 A5 B5 D6' },
+    { notes: 'D3 A3 E4', bass: 'D2', bells: 'D5 E5 F#5 A5 B5' },
+    { notes: 'B2 F#3 C#4', bass: 'B1', bells: 'B4 D5 E5 F#5 A5' },
+    { notes: 'A2 E3 B3', bass: 'A1', bells: 'A4 B4 D5 E5 F#5' },
+  ],
+  chordMin: 5.5,
+  chordMax: 7.5,
+  brightness: 0.52,
+  bells: 0.52,
+  bellGapMin: 0.9,
+  bellGapMax: 2.2,
+  air: 0.2,
+  space: 0.42,
+};
+
+export const MO_KITCHEN_MOOD: MusicDef = {
+  ...MO_NIGHT_MOOD,
+  id: 'mo-giant-kitchen',
+  name: 'Warm Giant Kitchen',
+  chords: [
+    { notes: 'G3 D4 A4', bass: 'G2', bells: 'G5 A5 C6 D6 E6' },
+    { notes: 'F3 C4 G4', bass: 'F2', bells: 'F5 G5 A5 C6 D6' },
+    { notes: 'D3 A3 E4', bass: 'D2', bells: 'D5 E5 G5 A5 C6' },
+    { notes: 'C3 G3 D4', bass: 'C2', bells: 'C5 D5 E5 G5 A5' },
+  ],
+  chordMin: 8.5,
+  chordMax: 12.0,
+  brightness: 0.30,
+  bells: 0.38,
+  bellGapMin: 1.6,
+  bellGapMax: 3.8,
+  air: 0.22,
+  space: 0.62,
+};
+
+function roomMoodFor(room?: string): MusicDef | undefined {
+  if (room === 'morning_market') return MO_MARKET_MOOD;
+  if (room === 'giant_kitchen') return MO_KITCHEN_MOOD;
+  return undefined;
+}
+
 export class MoAudio {
   private ctx: AudioContext | null = null;
   private mixer: Mixer | null = null;
+  private houseSpace: SoundSpace | null = null;
+  private houseFloor: HouseFloorId = 'first';
   private musicFilter: BiquadFilterNode | null = null;
   private music: ProceduralMusicEngine | null = null;
   private currentMood?: MusicDef;
@@ -134,6 +185,18 @@ export class MoAudio {
         this.musicFilter.frequency.value = 12000;
         this.musicFilter.Q.value = 0.7;
         this.musicFilter.connect(this.mixer.channel('music'));
+        this.houseSpace = new SoundSpace(this.ctx, this.mixer.channel('sfx'), {
+          voices: 12,
+          loops: 4,
+          rays: 2,
+          fresh: 4,
+          echo: 'none',
+          walls: {
+            ends: 0.4,
+            beside: 0.6,
+            blocked: (ax, _ay, az, bx, _by, bz) => wallBetween(ax, az, bx, bz, this.houseFloor),
+          },
+        });
 
         this.applyGains();
         this.unbindVis = suspendWhenHidden(this.ctx, () => !this._muted);
@@ -208,13 +271,13 @@ export class MoAudio {
   }
 
   /** Sample once after a batch of simulation ticks. Skip past cues on a dropped frame. */
-  follow(song: RoomSong, notice: boolean) {
+  follow(song: RoomSong, notice: boolean, room?: string) {
     if (!this.ctx || this._muted || this.ctx.state !== 'running') return;
     const {clock, rate} = song;
     if (this.playing !== song || clock.step < this.heard) {
       this.rest();
       this.playing = song;
-      this.startMood(song.score ?? this.mood);
+      this.startMood(song.score ?? roomMoodFor(room) ?? this.mood);
     }
     if (this.rate !== rate || notice !== this.noticeNarrowed) this.cancelAhead();
     this.rate = rate;
@@ -257,7 +320,23 @@ export class MoAudio {
     }
   }
 
-  private tone(channel: 'sfx' | 'ui' | 'music', freq: number, endFreq: number, dur: number, gain: number, type: OscillatorType = 'triangle', at?: number) {
+  /** Update listener ear inside the house so interactive sounds pan and muffle behind walls (`SoundSpace`). */
+  updateHouseEar(x: number, z: number, facingX: number, facingZ: number, floor: HouseFloorId, dt: number) {
+    this.houseFloor = floor;
+    if (!this.houseSpace || this._muted) return;
+    const e = this.houseSpace.ear;
+    e.x = x; e.y = 1.1; e.z = z;
+    e.dirX = facingX; e.dirZ = facingZ;
+    this.houseSpace.frame(dt);
+  }
+
+  private placeHouse(at?: readonly [number, number]): AudioNode | undefined {
+    if (!this.houseSpace || !at) return undefined;
+    const p = this.houseSpace.place({ x: at[0], y: 1.0, z: at[1], near: 2.2, far: 16.0, muffle: 0.9, gain: 1.0 });
+    return p?.input;
+  }
+
+  private tone(channel: 'sfx' | 'ui' | 'music', freq: number, endFreq: number, dur: number, gain: number, type: OscillatorType = 'triangle', at?: number, dest?: AudioNode) {
     if (this._muted || !this.ctx || !this.mixer || this.ctx.state !== 'running') return;
     const t0 = at ?? this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -270,13 +349,13 @@ export class MoAudio {
     g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     osc.connect(g);
-    g.connect(channel === 'music' ? this.musicFilter! : this.mixer.channel(channel));
+    g.connect(dest ?? (channel === 'music' ? this.musicFilter! : this.mixer.channel(channel)));
     if (at === this.due && t0 > this.ctx.currentTime) this.ahead.push(osc);
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   }
 
-  private clack(dur: number, gain: number, pitch: number, at?: number) {
+  private clack(dur: number, gain: number, pitch: number, at?: number, dest?: AudioNode) {
     if (this._muted || !this.ctx || !this.mixer || this.ctx.state !== 'running') return;
     const t0 = at ?? this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
@@ -290,7 +369,7 @@ export class MoAudio {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(filt);
     filt.connect(g);
-    g.connect(this.mixer.channel('sfx'));
+    g.connect(dest ?? this.mixer.channel('sfx'));
     if (at === this.due && t0 > this.ctx.currentTime) this.ahead.push(src);
     src.start(t0, Math.random() * 0.4, dur + 0.02);
   }
@@ -390,6 +469,14 @@ export class MoAudio {
     this.tone('ui', accent ? 587 : 494, accent ? 520 : 440, 0.09, accent ? 0.055 : 0.035, 'sine');
   }
 
+  /** Warm bamboo pole thump + canvas drop rustle when an awning falls in 4 AM Market. */
+  awningDrop() {
+    this.clack(0.14, 0.16, 420);
+    this.tone('sfx', 180, 68, 0.24, 0.18, 'triangle');
+    this.tone('ui', 440, 330, 0.16, 0.06, 'sine');
+    this.mixer?.duck('music', 0.3, 0.14, 0.35);
+  }
+
   /** Soft old-fashioned telephone ring for Christmas morning ending. */
   phoneRing() {
     this.tone('ui', 440, 440, 0.16, 0.05, 'triangle');
@@ -417,63 +504,65 @@ export class MoAudio {
       | 'door_swing' | 'curtain_swish' | 'drawer_slide' | 'plush_squeak' | 'book_flip' | 'stocking_bell'
       | 'tree_chime' | 'pot_clink' | 'chair_spin' | 'toilet_lid' | 'shoe_tap' | 'scooter_roll',
     pitchMul = 1,
+    at?: readonly [number, number],
   ) {
+    const dest = this.placeHouse(at);
     if (id === 'tv_click') {
-      this.clack(0.032, 0.10, 1750);
-      this.tone('ui', 420, 620, 0.08, 0.05, 'triangle');
+      this.clack(0.032, 0.10, 1750, undefined, dest);
+      this.tone('ui', 420, 620, 0.08, 0.05, 'triangle', undefined, dest);
     } else if (id === 'lamp_click') {
-      this.clack(0.025, 0.11, 2200);
+      this.clack(0.025, 0.11, 2200, undefined, dest);
     } else if (id === 'water_tap') {
-      this.clack(0.18, 0.09, 2600);
-      this.tone('sfx', 540, 660, 0.10, 0.04, 'sine');
+      this.clack(0.18, 0.09, 2600, undefined, dest);
+      this.tone('sfx', 540, 660, 0.10, 0.04, 'sine', undefined, dest);
     } else if (id === 'washer_hum') {
-      this.tone('sfx', 110, 148, 0.34, 0.085, 'sine');
-      this.clack(0.12, 0.06, 680);
+      this.tone('sfx', 110, 148, 0.34, 0.085, 'sine', undefined, dest);
+      this.clack(0.12, 0.06, 680, undefined, dest);
     } else if (id === 'fridge_open') {
-      this.clack(0.045, 0.09, 520);
-      this.tone('ui', 320, 480, 0.11, 0.045, 'triangle');
+      this.clack(0.045, 0.09, 520, undefined, dest);
+      this.tone('ui', 320, 480, 0.11, 0.045, 'triangle', undefined, dest);
     } else if (id === 'truck_bell') {
-      this.tone('ui', 1046.5, 1046.5, 0.28, 0.09, 'sine');
-      this.tone('ui', 2093, 2093, 0.22, 0.045, 'sine');
+      this.tone('ui', 1046.5, 1046.5, 0.28, 0.09, 'sine', undefined, dest);
+      this.tone('ui', 2093, 2093, 0.22, 0.045, 'sine', undefined, dest);
     } else if (id === 'fish_splash') {
-      this.tone('ui', 360, 740, 0.09, 0.065, 'sine');
-      this.clack(0.05, 0.06, 1850);
+      this.tone('ui', 360, 740, 0.09, 0.065, 'sine', undefined, dest);
+      this.clack(0.05, 0.06, 1850, undefined, dest);
     } else if (id === 'bed_sit') {
-      this.tone('sfx', 140, 92, 0.14, 0.08, 'sine');
-      this.clack(0.05, 0.04, 460);
+      this.tone('sfx', 140, 92, 0.14, 0.08, 'sine', undefined, dest);
+      this.clack(0.05, 0.04, 460, undefined, dest);
     } else if (id === 'door_swing') {
-      this.clack(0.08, 0.05, 420);
-      this.tone('sfx', 190, 240, 0.16, 0.025, 'sine');
+      this.clack(0.08, 0.05, 420, undefined, dest);
+      this.tone('sfx', 190, 240, 0.16, 0.025, 'sine', undefined, dest);
     } else if (id === 'curtain_swish') {
-      this.clack(0.19, 0.075, 1950);
+      this.clack(0.19, 0.075, 1950, undefined, dest);
     } else if (id === 'drawer_slide') {
-      this.clack(0.11, 0.085, 620);
-      this.tone('sfx', 240, 190, 0.08, 0.035, 'triangle');
+      this.clack(0.11, 0.085, 620, undefined, dest);
+      this.tone('sfx', 240, 190, 0.08, 0.035, 'triangle', undefined, dest);
     } else if (id === 'plush_squeak') {
-      this.tone('ui', 580 * pitchMul, 860 * pitchMul, 0.10, 0.055, 'sine');
+      this.tone('ui', 580 * pitchMul, 860 * pitchMul, 0.10, 0.055, 'sine', undefined, dest);
     } else if (id === 'book_flip') {
-      this.clack(0.06, 0.075, 2400);
-      this.tone('ui', 420, 520, 0.06, 0.025, 'triangle');
+      this.clack(0.06, 0.075, 2400, undefined, dest);
+      this.tone('ui', 420, 520, 0.06, 0.025, 'triangle', undefined, dest);
     } else if (id === 'stocking_bell') {
-      this.tone('ui', 1318.5 * pitchMul, 1318.5 * pitchMul, 0.24, 0.065, 'sine');
-      this.tone('ui', 2637 * pitchMul, 2637 * pitchMul, 0.16, 0.03, 'sine');
+      this.tone('ui', 1318.5 * pitchMul, 1318.5 * pitchMul, 0.24, 0.065, 'sine', undefined, dest);
+      this.tone('ui', 2637 * pitchMul, 2637 * pitchMul, 0.16, 0.03, 'sine', undefined, dest);
     } else if (id === 'tree_chime') {
-      this.tone('ui', 880 * pitchMul, 880 * pitchMul, 0.36, 0.07, 'sine');
-      this.tone('ui', 1760 * pitchMul, 1760 * pitchMul, 0.20, 0.032, 'sine');
+      this.tone('ui', 880 * pitchMul, 880 * pitchMul, 0.36, 0.07, 'sine', undefined, dest);
+      this.tone('ui', 1760 * pitchMul, 1760 * pitchMul, 0.20, 0.032, 'sine', undefined, dest);
     } else if (id === 'pot_clink') {
-      this.tone('ui', 1480, 1440, 0.22, 0.065, 'triangle');
-      this.clack(0.12, 0.055, 2100);
+      this.tone('ui', 1480, 1440, 0.22, 0.065, 'triangle', undefined, dest);
+      this.clack(0.12, 0.055, 2100, undefined, dest);
     } else if (id === 'chair_spin') {
-      this.tone('sfx', 180, 290, 0.18, 0.035, 'sine');
-      this.clack(0.08, 0.04, 880);
+      this.tone('sfx', 180, 290, 0.18, 0.035, 'sine', undefined, dest);
+      this.clack(0.08, 0.04, 880, undefined, dest);
     } else if (id === 'toilet_lid') {
-      this.clack(0.045, 0.09, 760);
-      this.tone('sfx', 260, 170, 0.08, 0.04, 'triangle');
+      this.clack(0.045, 0.09, 760, undefined, dest);
+      this.tone('sfx', 260, 170, 0.08, 0.04, 'triangle', undefined, dest);
     } else if (id === 'shoe_tap') {
-      this.clack(0.04, 0.08, 980);
+      this.clack(0.04, 0.08, 980, undefined, dest);
     } else if (id === 'scooter_roll') {
-      this.clack(0.09, 0.055, 720);
-      this.tone('ui', 440, 660, 0.12, 0.04, 'triangle');
+      this.clack(0.09, 0.055, 720, undefined, dest);
+      this.tone('ui', 440, 660, 0.12, 0.04, 'triangle', undefined, dest);
     }
   }
 
@@ -493,6 +582,8 @@ export class MoAudio {
     this.currentMood = undefined;
     this.unbindVis?.();
     this.unbindVis = null;
+    this.houseSpace?.dispose();
+    this.houseSpace = null;
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.mixer = null;

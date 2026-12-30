@@ -296,7 +296,7 @@ function handleHouseInteract(fingerLocalX = 0) {
   if (houseNearestTouch) {
     const row = houseNearestTouch;
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
-    if (res.sound) audio.houseSound(res.sound, res.pitchMul);
+    if (res.sound) audio.houseSound(res.sound, res.pitchMul, houseNearestTouch ? [houseNearestTouch.spot[0], houseNearestTouch.spot[1]] : [houseX, houseZ]);
     if (row.id === 'scooter_first' && !houseTouchState.ridingScooter) {
       houseTouchState.scooterParked = [houseX, houseZ];
     }
@@ -1027,7 +1027,7 @@ function renderModalIfNeeded() {
 function syncHUD() {
   const s = sim.state;
   heroNameEl.textContent = s.nameStages[s.nameStage] ?? DEFAULT_WORDS.rollCallNameStages[0];
-  roomTagEl.textContent = roomTag(s.roomOrder, s.roomStep);
+  roomTagEl.textContent = roomTag(s.roomOrder, s.roomStep, s.currentRoom);
   document.body.classList.toggle('hint-faded', shellMode === 'playing' && s.time > 5.0);
   hpFillEl.style.width = `${Math.max(0, (s.hp / s.maxHp) * 100)}%`;
   giftFillEl.style.width = `${Math.max(0, (s.giftMeter / sim.tuning.giftMeterMax) * 100)}%`;
@@ -1048,7 +1048,8 @@ function syncHUD() {
   }
 
   // One-at-a-time contextual learning toast inside Level 1
-  const prompt = shellMode === 'playing' ? tutorial.current(s, activeDevice) : null;
+  const dmHint = renderer.dreamMagicStats();
+  const prompt = shellMode === 'playing' && !(dmHint.passageActive && dmHint.passageProgress < 0.70) ? tutorial.current(s, activeDevice) : null;
   if (prompt) {
     learnAction.textContent = prompt.action;
     learnKey.textContent = prompt.control;
@@ -1228,12 +1229,14 @@ function frame(now: number) {
           showHouseToast('Scooter parked');
         } else handleHouseInteract();
       }
+      audio.updateHouseEar(houseX, houseZ, houseFacingX, houseFacingZ, houseFloor, dt);
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor,
         housePerson ? null : houseNearest?.x ?? null, housePerson ? null : houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
         shellSave.learnedWords, houseTouchState, housePerson ? null : houseNearestTouch?.box ?? null, houseLookTarget,
       );
     } else {
+      audio.updateHouseEar(houseX, houseZ, houseFacingX, houseFacingZ, houseFloor, dt);
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor,
         houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
@@ -1246,30 +1249,37 @@ function frame(now: number) {
   }
 
   if (shellMode === 'playing') {
-    acc += dt;
-    while (acc >= MO_DT) {
-      const inp = gatherInput();
-      sim.step(inp, MO_DT);
-      tutorial.observe(sim.state, MO_DT);
-      const s = sim.state;
-      for (const ev of s.events) {
-        const isPond = s.currentRoom === 'water_puppet_stage' || s.currentRoom === 'mirror_stage';
-        if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy, sim.song); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
-        else if (ev.kind === 'enemy_kill') { audio.kill(); renderer.spawnBurst(ev.x, ev.z, 16, true, 'default'); vibrate(20); }
-        else if (ev.kind === 'player_hit') { audio.playerHit(); renderer.spawnBurst(ev.x, ev.z, 8, true, 'default'); vibrate(35); }
-        else if (ev.kind === 'dash') audio.dash();
-        else if (ev.kind === 'throw') { audio.throwHat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 5, false, 'draw'); }
-        else if (ev.kind === 'catch') { audio.catchHat(); renderer.spawnBurst(ev.x, ev.z, 6, false, 'beat'); }
-        else if (ev.kind === 'gift') { audio.gift(); renderer.spawnBurst(ev.x, ev.z, 14, true, 'draw'); }
-        else if (ev.kind === 'fore_tock') { audio.foreTock(); renderer.spawnBurst(ev.x, ev.z, 12, true, 'default'); }
-        else if (ev.kind === 'beat_hit') { audio.beatHit(ev.amount); renderer.spawnBurst(ev.x, ev.z, 4, ev.heavy, 'beat'); }
-        else if (ev.kind === 'chorus_beat') { audio.chorusBeat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 18 : 8, ev.heavy, 'draw'); }
-        else if (ev.kind === 'weapon_draw') { audio.weaponDraw(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 7, false, 'draw'); }
+    const dm = renderer.dreamMagicStats();
+    const holdDream = dm.passageActive && dm.passageProgress < 0.70;
+    if (!holdDream) {
+      acc += dt;
+      while (acc >= MO_DT) {
+        const inp = gatherInput();
+        sim.step(inp, MO_DT);
+        tutorial.observe(sim.state, MO_DT);
+        const s = sim.state;
+        for (const ev of s.events) {
+          const isPond = s.currentRoom === 'water_puppet_stage' || s.currentRoom === 'mirror_stage';
+          if (ev.kind === 'enemy_hit') { audio.hit(ev.heavy, sim.song); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 10 : 5, ev.heavy, isPond ? 'water' : 'default'); if (ev.heavy) vibrate(16); }
+          else if (ev.kind === 'enemy_kill') { audio.kill(); renderer.spawnBurst(ev.x, ev.z, 16, true, 'default'); vibrate(20); }
+          else if (ev.kind === 'player_hit') { audio.playerHit(); renderer.spawnBurst(ev.x, ev.z, 8, true, 'default'); vibrate(35); }
+          else if (ev.kind === 'dash') audio.dash();
+          else if (ev.kind === 'throw') { audio.throwHat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 5, false, 'draw'); }
+          else if (ev.kind === 'catch') { audio.catchHat(); renderer.spawnBurst(ev.x, ev.z, 6, false, 'beat'); }
+          else if (ev.kind === 'gift') { audio.gift(); renderer.spawnBurst(ev.x, ev.z, 14, true, 'draw'); }
+          else if (ev.kind === 'fore_tock') { audio.foreTock(); renderer.spawnBurst(ev.x, ev.z, 12, true, 'default'); }
+          else if (ev.kind === 'beat_hit') { audio.beatHit(ev.amount); renderer.spawnBurst(ev.x, ev.z, 4, ev.heavy, 'beat'); }
+          else if (ev.kind === 'awning_drop') { audio.awningDrop(); renderer.triggerAwningDrop(ev.x, ev.z); renderer.spawnBurst(ev.x, ev.z, 14, true, 'beat'); vibrate(24); }
+          else if (ev.kind === 'chorus_beat') { audio.chorusBeat(ev.heavy); renderer.spawnBurst(ev.x, ev.z, ev.heavy ? 18 : 8, ev.heavy, 'draw'); }
+          else if (ev.kind === 'weapon_draw') { audio.weaponDraw(ev.heavy); renderer.spawnBurst(ev.x, ev.z, 7, false, 'draw'); }
+        }
+        acc -= MO_DT;
       }
-      acc -= MO_DT;
+      if (sim.state.phase === 'playing' && !sim.state.roomCleared) audio.follow(sim.song, sim.state.noticeActive, sim.state.currentRoom);
+      else audio.rest();
+    } else {
+      acc = 0;
     }
-    if (sim.state.phase === 'playing' && !sim.state.roomCleared) audio.follow(sim.song, sim.state.noticeActive);
-    else audio.rest();
   } else {
     // Title / Pause: still poll gamepad Start edge so controller can unpause cleanly.
     const gp = sampleGamepad();
@@ -1339,7 +1349,7 @@ requestAnimationFrame(frame);
   houseTriggerTouch: (id?: string, fingerLocalX = 0) => {
     if (id) {
       const r = triggerHouseTouch(houseTouchState, id, fingerLocalX);
-      if (r.sound) audio.houseSound(r.sound, r.pitchMul);
+      if (r.sound) audio.houseSound(r.sound, r.pitchMul, [houseX, houseZ]);
       if (r.handMove && r.lookAt && id !== 'bed_ella' && id !== 'scooter_first') {
         renderer.triggerHouseHand(r.handMove, r.lookAt);
       }
@@ -1441,22 +1451,54 @@ requestAnimationFrame(frame);
     syncHUD();
   },
   foldDesks: (x = 0, z = -2.2, strength = 1.35) => renderer.triggerDeskFold(x, z, strength),
-  jumpMarket: () => {
-    sim.state.currentRoom = 'morning_market';
-    sim.state.roomHalfW = 12; sim.state.roomHalfH = 7.5;
-    sim.state.lanes = []; sim.state.riverBikes = []; sim.state.traps = []; sim.state.projectiles = []; sim.state.decoys = []; sim.state.obstacles = [];
-    sim.state.px = 0; sim.state.pz = 2.2;
-    sim.state.phase = 'playing'; sim.state.pendingWaves = []; sim.state.roomMessage = '4 AM Market';
-    sim.state.enemies = [{ id: sim.state.nextEntityId++, kind: 'whisper', x: 99, z: 99, vx: 0, vz: 0, facingX: 0, facingZ: 1, radius: 0.44, hp: 20, maxHp: 20, revived: false, slowTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0 }];
+  jumpMarket: (showAllThree = false) => {
+    sim.state.roomStep = 0;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['morning_market'];
+    sim.choose(0);
+    if (showAllThree) {
+      if (!sim.state.enemies.some((e) => e.kind === 'roll_call')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'roll_call', x: -5.2, z: -2.0, vx: 0, vz: 0, facingX: 1, facingZ: 0.3,
+          radius: 0.56, hp: 90, maxHp: 90, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+      if (!sim.state.enemies.some((e) => e.kind === 'perfect_score')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'perfect_score', x: 5.0, z: -2.2, vx: 0, vz: 0, facingX: -0.8, facingZ: 0.4,
+          radius: 0.72, hp: 110, maxHp: 110, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+    }
     setShellMode('playing'); renderModalIfNeeded(); syncHUD();
   },
-  jumpGiantKitchen: () => {
-    sim.state.currentRoom = 'giant_kitchen';
-    sim.state.roomHalfW = 12; sim.state.roomHalfH = 7.5;
-    sim.state.lanes = []; sim.state.riverBikes = []; sim.state.traps = []; sim.state.projectiles = []; sim.state.decoys = []; sim.state.obstacles = [];
-    sim.state.px = 0; sim.state.pz = 2.2;
-    sim.state.phase = 'playing'; sim.state.pendingWaves = []; sim.state.roomMessage = 'Giant Kitchen';
-    sim.state.enemies = [{ id: sim.state.nextEntityId++, kind: 'whisper', x: 99, z: 99, vx: 0, vz: 0, facingX: 0, facingZ: 1, radius: 0.44, hp: 20, maxHp: 20, revived: false, slowTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0 }];
+  jumpGiantKitchen: (showAllThree = false) => {
+    sim.state.roomStep = 1;
+    sim.state.enemies = [];
+    sim.state.pendingWaves = [];
+    sim.state.phase = 'door_choice';
+    sim.state.doorChoices = ['giant_kitchen'];
+    sim.choose(0);
+    if (showAllThree) {
+      if (!sim.state.enemies.some((e) => e.kind === 'roll_call')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'roll_call', x: -4.4, z: -1.8, vx: 0, vz: 0, facingX: 1, facingZ: 0.3,
+          radius: 0.56, hp: 90, maxHp: 90, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+      if (!sim.state.enemies.some((e) => e.kind === 'perfect_score')) {
+        sim.state.enemies.push({
+          id: sim.state.nextEntityId++, kind: 'perfect_score', x: 4.5, z: -1.9, vx: 0, vz: 0, facingX: -0.8, facingZ: 0.4,
+          radius: 0.72, hp: 110, maxHp: 110, revived: false, slowTimer: 0, hitFlash: 0,
+          state: 'chase', stateTimer: 0.5, cooldown: 0, phase: 1, moveIndex: 0, vulnerableTimer: 0,
+        });
+      }
+    }
     setShellMode('playing'); renderModalIfNeeded(); syncHUD();
   },
   jumpRiver: (showAllThree = false) => {
