@@ -1070,6 +1070,7 @@ export class MoRenderer {
     // The look follows like the camera, or the picture would jerk when a talk begins.
     this.homeAim.lerp(this.tmpV.set(lookX, lookY, lookZ), dt === 0 || focusItemId ? 1 : Math.min(1, dt * (talk ? 5 : 14)));
     this.camera.lookAt(this.homeAim);
+    this.houseView.cullRoomsByCamera(this.camera);
     this.camera.up.set(0, 1, 0);
     this.houseView.setView(drawX, y, drawZ, camX, camZ, !inFocus || Boolean(talk));
     if (this.dreamMagic.isPassageActive()) {
