@@ -963,7 +963,8 @@ export class MoRenderer {
     nearestZ: number | null,
     dt: number,
     focusItemId: string | null = null,
-    reverseView = false,
+    /** How far the view is turned around her, in radians. 0 looks from the front of the house. */
+    viewYaw = 0,
     learnedWords: readonly string[] = ['dep'],
     touchState?: HouseTouchState,
     activeTouchBox: TouchBox | null = null,
@@ -971,6 +972,7 @@ export class MoRenderer {
   ) {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
+    const viewX = Math.sin(viewYaw), viewZ = Math.cos(viewYaw);
     const nearWasher = Boolean(touchState && touchState.washerMode !== 'off' && floor === 'first' && Math.hypot(x - 1.38, z - 4.82) < 1.45);
     const autoFocus = touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : nearWasher ? 'laundry_washer' : null;
     const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
@@ -1028,12 +1030,12 @@ export class MoRenderer {
         } else if (sitting) {
           this.ellaHome.applyMove('sit', this.idlePhase, dt);
         } else if (lookOverride) {
-          const side = THREE.MathUtils.clamp((lookOverride[0] - drawX) * 0.65, -1, 1);
+          const side = this.toHerSide(lookOverride[0] - drawX, lookOverride[2] - drawZ);
           const height = THREE.MathUtils.clamp((lookOverride[1] - drawY) * 0.45, -0.3, 0.85);
           this.ellaHome.applyLook('look', side, height, this.elapsedSec, dt);
         } else if (inFocus || (!moving && nearestX !== null && nearestZ !== null)) {
           const tx = inFocus ? focus!.lookX : nearestX!;
-          const side = THREE.MathUtils.clamp((tx - drawX) * 0.65, -1, 1);
+          const side = this.toHerSide(tx - drawX, (inFocus ? focus!.lookZ : nearestZ!) - drawZ);
           const height = inFocus ? (focusItemId === 'kitchen_fridge' || focusItemId === 'christmas_photo' ? 0.8 : 0.45) : 0;
           this.ellaHome.applyLook(inFocus ? 'talk' : 'look', side, height, this.elapsedSec, dt);
         } else if (!moving) {
@@ -1054,16 +1056,16 @@ export class MoRenderer {
         }
       }
       // Facing the camera she lifts her chin and eyes a little. From behind there is nothing to see.
-      this.ellaHome.lookUp(inFocus || sitting || riding || this.homeHandTimer > 0 ? 0 : THREE.MathUtils.clamp((reverseView ? -drawFZ : drawFZ) * 1.4 - 0.4, 0, 1));
+      this.ellaHome.lookUp(inFocus || sitting || riding || this.homeHandTimer > 0 ? 0 : THREE.MathUtils.clamp((drawFX * viewX + drawFZ * viewZ) * 1.4 - 0.4, 0, 1));
     }
-    const camX = inFocus ? focus!.camX : x;
-    const camY = inFocus ? focus!.camY : y + (reverseView ? 4.4 : HOME_VIEW.up);
-    const camZ = inFocus ? focus!.camZ : z + (reverseView ? -5.8 : HOME_VIEW.back);
+    const camX = inFocus ? focus!.camX : x + viewX * HOME_VIEW.back;
+    const camY = inFocus ? focus!.camY : y + HOME_VIEW.up;
+    const camZ = inFocus ? focus!.camZ : z + viewZ * HOME_VIEW.back;
     const lookX = inFocus ? focus!.lookX : x;
     const lookY = inFocus ? focus!.lookY : y + HOME_VIEW.aim;
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
-    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, camY, touchState, activeTouchBox, !inFocus || Boolean(talk), this.onDoorSwing);
+    this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, inFocus ? 0 : viewX, inFocus ? (camZ >= drawZ ? 1 : -1) : viewZ, touchState, activeTouchBox, !inFocus || Boolean(talk), this.onDoorSwing);
     this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line, mouth } : null);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
@@ -1084,6 +1086,11 @@ export class MoRenderer {
     const st = this.pipeline.stats;
     this.lastDraws = st.draws;
     this.lastTris = st.triangles;
+  }
+
+  /** How far to her left or right (-1 to 1) something lies, as she stands now. */
+  private toHerSide(dx: number, dz: number) {
+    return THREE.MathUtils.clamp((dx * Math.cos(this.homeTurn) - dz * Math.sin(this.homeTurn)) * 0.65, -1, 1);
   }
 
   /** At home they come when it gets dark (or stay visible right through a dream passage). */

@@ -46,7 +46,7 @@ import { MEMORY_BY_ID, OPENING_STORY_BEATS, SpoonRhythmTracker, type StoryBeatDe
 import { TutorialTracker, type InputDeviceKind } from './shell/tutorial';
 import { findLineById, resolveMemoryLine, uiText, type ResolvedDialogueLine } from './shell/words';
 import { type HouseFloorId, type HouseInteractive } from './house/data';
-import { ScooterLapTracker, findNearestInteractive, moveInHouse, nearestFreeSpot, roomAtPoint, updateStairFloor, wallBetween } from './house/geometry';
+import { ScooterLapTracker, findNearestInteractive, moveInHouse, nearestFreeSpot, nextView, roomAtPoint, turnedStep, updateStairFloor, wallBetween } from './house/geometry';
 import {
   createInitialTouchState,
   findNearestTouchRow,
@@ -141,7 +141,10 @@ let houseLookTimer = 0;
 let houseToastTimer = 0;
 let housePanelOpen = false;
 let houseFocusItemId: string | null = null;
-let houseReverseView = false;
+/** How far the view at home is turned around her, and where it is turning to (radians). */
+let houseYaw = 0;
+let houseYawTo = 0;
+let viewHintShown = false;
 const scooterLap = new ScooterLapTracker();
 /** Set while she rides the scooter through the house (Job 226, second batch). */
 let houseRiding = false;
@@ -205,6 +208,31 @@ canvas.addEventListener('pointerdown', (e) => {
   else if (e.button === 2) pending.throwHat = true;
 });
 window.addEventListener('pointerup', (e) => { if (e.button === 0) mouseHeld = false; });
+
+// At home a finger or the mouse turns the view around her. The left thumb has its own place for walking.
+let houseDrag: { id: number; x: number } | null = null;
+canvas.addEventListener('pointerdown', (e) => {
+  if (shellMode !== 'house' || housePanelOpen || houseTalk.person || houseDrag) return;
+  houseDrag = { id: e.pointerId, x: e.clientX };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (houseDrag?.id !== e.pointerId) return;
+  // Once across the shorter side of the screen is half a turn.
+  houseYawTo -= ((e.clientX - houseDrag.x) / Math.min(innerWidth, innerHeight)) * Math.PI;
+  houseDrag.x = e.clientX;
+});
+for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+  canvas.addEventListener(end, (e) => { if (houseDrag?.id === e.pointerId) houseDrag = null; });
+}
+/** An eighth of a turn, to the next even angle. */
+function turnHouseView(way: -1 | 1) {
+  houseYawTo = nextView(houseYawTo, way);
+  audio.houseSound('curtain_swish', 1.5);
+}
+for (const [id, way] of [['btnViewLeft', -1], ['btnViewRight', 1]] as const) {
+  document.getElementById(id)!.onclick = () => turnHouseView(way);
+}
 function sizeView(){
   if(canvas.parentElement===storyFrame)renderer.resize(storyFrame.clientWidth,storyFrame.clientHeight);
   else renderer.resize(innerWidth,innerHeight);
@@ -231,11 +259,11 @@ const btnHouseExit = document.getElementById('btnHouseExit')!;
 const btnHouseAct = document.getElementById('btnHouseAct')!;
 const houseToastEl = document.getElementById('houseToast');
 
-function showHouseToast(msg: string) {
+function showHouseToast(msg: string, seconds = 2.4) {
   if (!houseToastEl || !msg) return;
   houseToastEl.textContent = msg;
   houseToastEl.style.opacity = '1';
-  houseToastTimer = 2.4;
+  houseToastTimer = seconds;
 }
 
 const houseTalkEl = document.getElementById('houseTalk')!;
@@ -484,7 +512,7 @@ function setShellMode(mode: ShellMode) {
     pending.attack = pending.dash = pending.throwHat = pending.gift = pending.swap = pending.interact = false;
     pending.choose = -1;
   }
-  if (mode !== 'house') { houseTalk.stop(); showHouseTalk(); housePanelOpen = false; houseFocusItemId = null; houseReverseView = false; }
+  if (mode !== 'house') { houseTalk.stop(); showHouseTalk(); housePanelOpen = false; houseFocusItemId = null; houseDrag = null; }
 
   const hasContinue = shellSave.losses > 0 || shellSave.wins > 0 || shellSave.roomStep > 0 || shellSave.storySeen;
   btnTitleContinue.style.display = hasContinue ? 'block' : 'none';
@@ -685,7 +713,12 @@ function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
   houseTalk.stop();
   showHouseTalk();
   housePanelOpen = false;
+  houseYaw = houseYawTo = 0;
   setShellMode('house');
+  if (!viewHintShown) {
+    viewHintShown = true;
+    showHouseToast(touchForced || activeDevice === 'touch' ? 'Drag to turn the view' : 'Drag, or press Q and R, to turn the view', 4);
+  }
 }
 
 function openHousePanel(item: HouseInteractive | 'notebook') {
@@ -812,6 +845,10 @@ window.addEventListener('keydown', (e) => {
     if (shellMode === 'paused') { setShellMode('playing'); return; }
     if (shellMode === 'memory') { exitMemory(); return; }
     if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); return; }
+  }
+  if (shellMode === 'house' && !housePanelOpen && !houseTalk.person && (e.code === 'KeyQ' || e.code === 'KeyR')) {
+    turnHouseView(e.code === 'KeyQ' ? -1 : 1);
+    return;
   }
   if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
     if (houseTalk.person || housePerson || houseNearestTouch || houseNearest) handleHouseInteract();
@@ -1163,8 +1200,11 @@ function frame(now: number) {
     if (!housePanelOpen) {
       const snap = inputMgr.poll(dt);
       const gp = sampleGamepad();
-      const mx = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
-      const mz = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
+      if (gp.aimX) houseYawTo += gp.aimX * 2.4 * dt;
+      houseYaw += (houseYawTo - houseYaw) * Math.min(1, dt * 12);
+      const right = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
+      const near = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
+      const [mx, mz] = turnedStep(right, near, houseYaw);
       const moving = Math.hypot(mx, mz) > 0.08;
       if (houseTalk.person) {
         houseTalk.seconds += dt;
@@ -1234,14 +1274,14 @@ function frame(now: number) {
       audio.updateHouseEar(houseX, houseZ, houseFacingX, houseFacingZ, houseFloor, dt);
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, walked, houseFloor,
-        housePerson ? null : houseNearest?.x ?? null, housePerson ? null : houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
+        housePerson ? null : houseNearest?.x ?? null, housePerson ? null : houseNearest?.z ?? null, dt, houseFocusItemId, houseYaw,
         shellSave.learnedWords, houseTouchState, housePerson ? null : houseNearestTouch?.box ?? null, houseLookTarget,
       );
     } else {
       audio.updateHouseEar(houseX, houseZ, houseFacingX, houseFacingZ, houseFloor, dt);
       renderer.syncHouse(
         houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor,
-        houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseReverseView,
+        houseNearest?.x ?? null, houseNearest?.z ?? null, dt, houseFocusItemId, houseYaw,
         shellSave.learnedWords, houseTouchState, null, houseLookTarget,
       );
     }
@@ -1338,7 +1378,7 @@ requestAnimationFrame(frame);
     houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
     renderer.syncHouse(
       houseX, houseY, houseZ, 0, 1, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0,
-      null, false, shellSave.learnedWords, houseTouchState, houseNearestTouch?.box ?? null, houseLookTarget,
+      null, houseYaw, shellSave.learnedWords, houseTouchState, houseNearestTouch?.box ?? null, houseLookTarget,
     );
   },
   /** Another day at home, for checks. */
@@ -1373,7 +1413,7 @@ requestAnimationFrame(frame);
   },
   houseSetFocus: (itemId: string | null) => {
     houseFocusItemId = itemId;
-    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseYaw);
   },
   lights: () => renderer.lightsStats(),
   houseSetTime: (mode: 'morning' | 'evening') => {
@@ -1381,9 +1421,10 @@ requestAnimationFrame(frame);
     renderer.setHouseTimeOfDay(mode);
     btnHouseTime.textContent = mode === 'morning' ? 'Evening' : 'Morning';
   },
-  houseSetReverse: (v: boolean) => {
-    houseReverseView = v;
-    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseReverseView);
+  /** Turn the view at home at once, in degrees, for checks. */
+  houseTurnView: (degrees: number) => {
+    houseYaw = houseYawTo = (degrees * Math.PI) / 180;
+    renderer.syncHouse(houseX, houseY, houseZ, houseFacingX, houseFacingZ, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0, houseFocusItemId, houseYaw);
   },
   openPause: () => setShellMode('paused'),
   openSettings: (open = true) => optsDrawer.classList.toggle('show', open),

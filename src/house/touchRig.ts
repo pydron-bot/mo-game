@@ -30,6 +30,9 @@ export interface HouseTouchRig {
     ellaZ: number,
     camX: number,
     camZ: number,
+    /** The way from her to the camera, seen from above (length 1). */
+    dirX: number,
+    dirZ: number,
     openView: boolean,
     onDoorSwing?: () => void,
   ): void;
@@ -418,7 +421,7 @@ export function createHouseTouchRig(
       mirrorStrokes = [];
       lastSteamDrawn = -1;
     },
-    sync(floor, state, activeBox, timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, openView, onDoorSwing) {
+    sync(floor, state, activeBox, timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, dirX, dirZ, openView, onDoorSwing) {
       firstGroup.visible = floor === 'first';
       upperGroup.visible = floor === 'upper';
       const kLerp = dt === 0 ? 1 : Math.min(1, dt * 9);
@@ -459,7 +462,7 @@ export function createHouseTouchRig(
       // Helper to step & emit swinging interior doors into `b2Solid*` (fading cleanly with folded walls!)
       let sFirst = 0; let sUpper = 0;
       let gFirst = 0; let gUpper = 0;
-      const toCamSign = camZ >= ellaZ ? 1 : -1;
+      const ahead = (x: number, z: number) => (x - ellaX) * dirX + (z - ellaZ) * dirZ;
       const emitDoors = (defs: SwingDoorDef[], im: THREE.InstancedMesh, cur: number): number => {
         for (const d of defs) {
           const dist = Math.hypot(ellaX - d.mx, ellaZ - d.mz);
@@ -473,8 +476,7 @@ export function createHouseTouchRig(
           const target = wantOpen ? d.dir * 1.32 : 0;
           d.angle += (target - d.angle) * (dt === 0 ? 1 : Math.min(1, dt * 8));
           // Fold door leaf down cleanly whenever it sits on the camera side of Ella (matching `foldWalls`!).
-          const frontDist = (toCamSign > 0 ? d.mz : -d.mz) - ellaZ * toCamSign;
-          if (openView && frontDist > -0.15) continue;
+          if (openView && ahead(d.mx, d.mz) > -0.15) continue;
           const yaw = d.wallAng + d.angle;
           const cx = d.hx + Math.cos(yaw) * (d.width * 0.5);
           const cz = d.hz - Math.sin(yaw) * (d.width * 0.5);
@@ -521,7 +523,7 @@ export function createHouseTouchRig(
 
         // Batch 1 · Fridge door + interior (also fold closed door slab with camera-side view!)
         const fridgeFolded = fridgeThing ? isFolded(fridgeThing.min[0], fridgeThing.min[1], fridgeThing.max[0], fridgeThing.max[1], fridgeThing.top) : true;
-        const fridgeFront = fridgeThing ? (toCamSign > 0 ? fridgeThing.min[1] : -fridgeThing.max[1]) - ellaZ * toCamSign : 0;
+        const fridgeFront = fridgeThing ? ahead(dirX > 0 ? fridgeThing.min[0] : fridgeThing.max[0], dirZ > 0 ? fridgeThing.min[1] : fridgeThing.max[1]) : 0;
         const fridgeCulled = fridgeFolded || (openView && !state.fridgeOpen && fridgeFront > 0.8);
         fridgeAngle += ((state.fridgeOpen ? -1.82 : 0) - fridgeAngle) * kLerp;
         fridgeDoorPivot.rotation.y = fridgeAngle;
@@ -555,7 +557,7 @@ export function createHouseTouchRig(
       // Also skip drawers/curtains behind the camera when their wall is folded (`frontDist > -0.15`).
         // Batch 2 · Sliding curtains (family table glass door)
         curtainOpen.table += ((state.curtains.table ? 1 : 0) - curtainOpen.table) * kLerp;
-        if (curtainOpen.table > 0.02 && !(openView && (toCamSign > 0 ? 0.14 : -0.14) - ellaZ * toCamSign > -0.15)) {
+        if (curtainOpen.table > 0.02 && !(openView && (0.14 - ellaZ) * dirZ > -0.15)) {
           const shift = curtainOpen.table * 0.42;
           sFirst = pushBoxIM(b2SolidFirst, sFirst, 6.26 - shift, 1.08, 0.14, 0.32, 2.08, 0.06, 0xf2ede4);
           sFirst = pushBoxIM(b2SolidFirst, sFirst, 7.56 + shift, 1.08, 0.14, 0.32, 2.08, 0.06, 0xf2ede4);

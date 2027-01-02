@@ -282,6 +282,13 @@
       pointer-events: auto; display: none; padding: 10px 22px; font-size: 1em; font-weight: 700;
       box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
+    .house-view {
+      position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom));
+      display: flex; gap: 10px; pointer-events: auto;
+    }
+    .house-view button { width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: manipulation; }
+    .house-view svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    body.btn-left .house-view { right: auto; left: max(14px, env(safe-area-inset-left)); }
     #houseTalk {
       position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom));
       width: min(560px, calc(100vw - 28px)); box-sizing: border-box; padding: 12px 18px 13px; display: none;
@@ -295,7 +302,7 @@
     #houseTalk .text { margin-top: 3px; font-size: 1.08em; line-height: 1.38; min-height: 2.76em; }
     #houseTalk .text b { color: #f4c44e; }
     #houseTalk .more { position: absolute; right: 16px; top: 11px; font-size: 0.78em; opacity: 0.72; }
-    body.house-talking .fe-touch-root, body.house-talking .house-tr { visibility: hidden; }
+    body.house-talking .fe-touch-root, body.house-talking .house-tr, body.house-talking .house-view { visibility: hidden; }
     @media (max-width: 560px) {
       .house-tl { top: calc(max(12px, env(safe-area-inset-top)) + 44px); }
       #houseToast { top: calc(max(12px, env(safe-area-inset-top)) + 92px) !important; }
@@ -351,6 +358,10 @@
       <button class="pill" id="btnHouseNotebook">Notebook</button>
       <button class="pill primary" id="btnHouseBed">Sleep (Dream)</button>
       <button class="pill" id="btnHouseExit">Title</button>
+    </div>
+    <div class="house-view">
+      <button class="pill" id="btnViewLeft" aria-label="Turn the view to the left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12a7 7 0 1 1 2.6 5.4M6 12l-3-3.4M6 12l3.9-2.5"/></svg></button>
+      <button class="pill" id="btnViewRight" aria-label="Turn the view to the right"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M6 12a7 7 0 1 1 2.6 5.4M6 12l-3-3.4M6 12l3.9-2.5"/></svg></button>
     </div>
     <button class="pill primary house-interact" id="btnHouseAct">Touch</button>
     <button id="houseTalk" aria-live="polite"><div class="name"></div><div class="text"></div><div class="more"></div></button>

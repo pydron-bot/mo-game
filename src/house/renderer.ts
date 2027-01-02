@@ -82,19 +82,29 @@ function finalizeBatch(batch: GeoBatch, material: THREE.Material, name: string):
   return mesh;
 }
 
+export type OuterSide = 'north' | 'west' | 'east';
+
 interface FoldingWall {
   mesh: THREE.Mesh;
-  /** Panes of this wall. They go when the wall goes, or they would hang in the air. */
-  glass: THREE.Mesh | null;
-  z0: number;
-  z1: number;
-  x0: number;
-  x1: number;
-  isHoriz: boolean;
+  /** Panes and lights of this wall. They go when the wall goes, or they would hang in the air. */
+  with: THREE.Mesh[];
+  /** Its two ends: x, z. */
+  from: readonly [number, number];
+  to: readonly [number, number];
+  /** One whole side of the house, and which. */
+  outer: boolean;
+  side?: OuterSide;
   floor: HouseFloorId;
   /** 0 stands, 1 is down. */
   down: number;
 }
+
+/** Where the outer walls stand that fold as one side. The front folds wall by wall. */
+const OUTER_LINE: Record<OuterSide, Pick<FoldingWall, 'from' | 'to'>> = {
+  north: { from: [0, 0.05], to: [12.2, 0.05] },
+  west: { from: [0.05, 0], to: [0.05, 12.2] },
+  east: { from: [12.2, 0], to: [12.2, 12.2] },
+};
 
 /** What is left of a wall that is down: a low edge that still shows the plan of the rooms. */
 const WALL_STUB = 0.07;
@@ -235,6 +245,13 @@ function buildFloorMesh(
   const aoBatch = newBatch();
   const ceil = HOUSE_DATA.ceiling;
   const th = HOUSE_DATA.wall;
+  /** The outer walls at the back and the sides. Each side folds in one piece when the view is turned. */
+  const sides = new Map<OuterSide, { wall: GeoBatch; glass: GeoBatch; glow: GeoBatch }>();
+  const outer = (side: OuterSide) => {
+    let b = sides.get(side);
+    if (!b) sides.set(side, (b = { wall: newBatch(), glass: newBatch(), glow: newBatch() }));
+    return b;
+  };
   const doorH = HOUSE_DATA.doorHeight;
 
   // Room floors strictly match `r.floor` in `docs/house.json` (`carpet`, `tile`, `concrete`, `closet`). Zero wood floors!
@@ -261,16 +278,17 @@ function buildFloorMesh(
       // Full corner-to-corner smooth painted accent wall with a crisp low white baseboard (NO gap at either corner!).
       const spanZ = maxZ - minZ + 0.14;
       const wallX = maxX + 0.005;
-      pushBox(staticBatch, wallX, ceil * 0.5, midZ, 0.028, ceil, spanZ, r.accent.color);
-      pushBox(staticBatch, wallX - 0.018, 0.06, midZ, 0.022, 0.12, spanZ, '#f2eee8');
+      const paint = !below && maxX > 11.5 ? outer('east').wall : staticBatch;
+      pushBox(paint, wallX, ceil * 0.5, midZ, 0.028, ceil, spanZ, r.accent.color);
+      pushBox(paint, wallX - 0.018, 0.06, midZ, 0.022, 0.12, spanZ, '#f2eee8');
       if (r.id === 'ella') {
         // Big white and gold paper flowers mounted flush on Ella's smooth gold east wall!
         const fx = wallX - 0.026;
-        pushPaperFlower(staticBatch, fx, 1.88, 0.80, 0.24, '#faf8f4', '#e0bc5c', -Math.PI / 2);
-        pushPaperFlower(staticBatch, fx, 1.56, 1.18, 0.19, '#e4be5e', '#fffdf8', -Math.PI / 2);
-        pushPaperFlower(staticBatch, fx, 1.94, 1.62, 0.26, '#faf8f4', '#dcb654', -Math.PI / 2);
-        pushPaperFlower(staticBatch, fx, 1.62, 2.02, 0.18, '#e8c468', '#fffdf8', -Math.PI / 2);
-        pushPaperFlower(staticBatch, fx, 1.90, 2.38, 0.22, '#faf8f4', '#e0bc5c', -Math.PI / 2);
+        pushPaperFlower(paint, fx, 1.88, 0.80, 0.24, '#faf8f4', '#e0bc5c', -Math.PI / 2);
+        pushPaperFlower(paint, fx, 1.56, 1.18, 0.19, '#e4be5e', '#fffdf8', -Math.PI / 2);
+        pushPaperFlower(paint, fx, 1.94, 1.62, 0.26, '#faf8f4', '#dcb654', -Math.PI / 2);
+        pushPaperFlower(paint, fx, 1.62, 2.02, 0.18, '#e8c468', '#fffdf8', -Math.PI / 2);
+        pushPaperFlower(paint, fx, 1.90, 2.38, 0.22, '#faf8f4', '#e0bc5c', -Math.PI / 2);
       }
     }
   }
@@ -292,8 +310,9 @@ function buildFloorMesh(
       push();
       currentPiece.top = 0;
     };
-    const wallBatch = canFade ? newBatch() : staticBatch;
-    const wallGlass = canFade ? newBatch() : glassBatch;
+    const side = below || canFade ? null : outer(!isVert ? 'north' : Math.max(px, qx) < 6 ? 'west' : 'east');
+    const wallBatch = canFade ? newBatch() : side?.wall ?? staticBatch;
+    const wallGlass = canFade ? newBatch() : side?.glass ?? glassBatch;
     const wCol = '#f6f4ef';
     const isFrontEntryWall = floor === 'first' && w.openings.some((o) => o.kind === 'sidelight');
 
@@ -376,7 +395,7 @@ function buildFloorMesh(
             const dip = Math.sin((b / (bulbs - 1)) * Math.PI) * 0.14;
             const bulb = new THREE.SphereGeometry(0.032, 6, 5);
             const mat4 = new THREE.Matrix4().makeTranslation(bx, 1.96 - dip, bz + (bz < 1 ? 0.10 : -0.10));
-            pushGeo(canFade ? wallBatch : glowBatch, bulb, '#ffe49c', mat4);
+            pushGeo(canFade ? wallBatch : side?.glow ?? glowBatch, bulb, '#ffe49c', mat4);
           }
         }
       } else if (o.kind === 'glassdoor' || o.kind === 'sidelight') {
@@ -527,16 +546,25 @@ function buildFloorMesh(
       if (glass) group.add(glass);
       foldList.push({
         mesh: m,
-        glass,
-        z0: Math.min(pz, qz),
-        z1: Math.max(pz, qz),
-        x0: Math.min(px, qx),
-        x1: Math.max(px, qx),
-        isHoriz,
+        with: glass ? [glass] : [],
+        from: [px, pz],
+        to: [qx, qz],
+        outer: false,
         floor,
         down: 0,
       });
     }
+  }
+
+  for (const [side, b] of sides) {
+    bakeFloorAmbientOcclusion(data, [b.wall]);
+    const mesh = finalizeBatch(b.wall, mats.wall, `house-outer-${floor}-${side}`);
+    group.add(mesh);
+    const extra: THREE.Mesh[] = [];
+    if (b.glass.idx.length) extra.push(finalizeBatch(b.glass, mats.glass, `house-outer-glass-${floor}-${side}`));
+    if (b.glow.idx.length) extra.push(finalizeBatch(b.glow, mats.glow, `house-outer-glow-${floor}-${side}`));
+    if (extra.length) group.add(...extra);
+    foldList.push({ mesh, with: extra, ...OUTER_LINE[side], side, outer: true, floor, down: 0 });
   }
 
   // Railings
@@ -639,7 +667,7 @@ function buildFloorMesh(
   if (floor === 'first' && !below) {
     // Outside porch, driveway, herb bed, textured frosty lawns, privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
-    pushBox(lawnBatch, 6.2, -0.06, 2.0, 68, 0.08, 56.0, '#ffffff');
+    pushBox(lawnBatch, 6.2, -0.06, 9.0, 68, 0.08, 56.0, '#ffffff');
     pushBox(staticBatch, (out.porch.min[0] + out.porch.max[0]) * 0.5, 0.04, (out.porch.min[1] + out.porch.max[1]) * 0.5, out.porch.max[0] - out.porch.min[0], 0.12, out.porch.max[1] - out.porch.min[1], '#c9c2b6');
     pushBox(staticBatch, (out.driveway.min[0] + out.driveway.max[0]) * 0.5, 0.01, (out.driveway.min[1] + out.driveway.max[1]) * 0.5, out.driveway.max[0] - out.driveway.min[0], 0.04, out.driveway.max[1] - out.driveway.min[1], '#9a9894');
     pushBox(staticBatch, (out.herbs.min[0] + out.herbs.max[0]) * 0.5, out.herbs.height * 0.5, (out.herbs.min[1] + out.herbs.max[1]) * 0.5, out.herbs.max[0] - out.herbs.min[0], out.herbs.height, out.herbs.max[1] - out.herbs.min[1], '#4e6c4e');
@@ -733,16 +761,41 @@ interface RoomDimDef {
   maxZ: number;
 }
 
-/** How far it is from a point of a room to the end of the room, straight towards the camera (`dir` 1 is +z). */
-export function roomAhead(outline: ReadonlyArray<readonly [number, number]>, x: number, z: number, dir: number): number {
+/** How far it is from a point of a room to the end of the room, straight towards the camera (`dx`, `dz` of length 1). */
+export function roomAhead(outline: ReadonlyArray<readonly [number, number]>, x: number, z: number, dx: number, dz: number): number {
   let ahead = Infinity;
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
     const [ax, az] = outline[i], [bx, bz] = outline[j];
-    if (ax > x === bx > x) continue;
-    const d = (az + ((x - ax) / (bx - ax)) * (bz - az) - z) * dir;
+    // Beside the way she looks (`a`, `b`) and along it.
+    const a = (ax - x) * dz - (az - z) * dx, b = (bx - x) * dz - (bz - z) * dx;
+    if (a > 0 === b > 0) continue;
+    const t = a / (a - b);
+    const d = (ax + (bx - ax) * t - x) * dx + (az + (bz - az) * t - z) * dz;
     if (d > 0) ahead = Math.min(ahead, d);
   }
   return Number.isFinite(ahead) ? ahead : 0;
+}
+
+/**
+ * Does a wall go down? One that has Ella on one side and the camera on the other does, and so do the walls of the
+ * rooms in front of hers. An outer wall belongs to her own room and every other, so only the first counts for it.
+ */
+export function wallGivesWay(
+  wall: Pick<FoldingWall, 'from' | 'to' | 'outer'>,
+  x: number, z: number, dx: number, dz: number,
+  roomFront: number,
+  cameraAt = 4.8,
+): boolean {
+  const [ax, az] = wall.from, [bx, bz] = wall.to;
+  const len = Math.hypot(bx - ax, bz - az) || 1;
+  let nx = (bz - az) / len, nz = -(bx - ax) / len;
+  if (nx * dx + nz * dz < 0) { nx = -nx; nz = -nz; }
+  const faces = nx * dx + nz * dz;
+  const off = (ax - x) * nx + (az - z) * nz;
+  if (off > 0.02 && (faces > 0.35 || cameraAt * faces > off - 0.15)) return true;
+  if (wall.outer) return false;
+  const a = (ax - x) * dx + (az - z) * dz, b = (bx - x) * dx + (bz - z) * dz;
+  return Math.min(a, b) > roomFront - 0.85 && Math.max(a, b) > 0.3;
 }
 
 /** The opening in the upper floor over the stairs and the front hall: x0, z0, x1, z1. */
@@ -930,6 +983,7 @@ export class HouseView {
       art.position.set(maxX - 0.168, 1.56, artZ);
       art.rotation.y = -Math.PI / 2;
       this.firstGroup.add(frame, art);
+      this.foldWalls.find((w) => w.floor === 'first' && w.side === 'east')?.with.push(frame, art);
     }
 
     // Soft warm glow pools merged into ONE draw around the living room fireplace & two bay-window lamps.
@@ -950,8 +1004,10 @@ export class HouseView {
     // Winter sky backdrop planes merged into ONE draw outside bay window, patio door & horizons!
     const skyMat = new THREE.MeshBasicNodeMaterial({ map: this.skyTex.texture, side: THREE.DoubleSide });
     const skyBatch = newBatch();
-    pushGeo(skyBatch, new THREE.PlaneGeometry(48, 16), '#ffffff', new THREE.Matrix4().makeTranslation(6.2, 6.2, -13.0));
-    pushGeo(skyBatch, new THREE.PlaneGeometry(48, 16), '#ffffff', new THREE.Matrix4().makeTranslation(6.2, 6.2, 22.0));
+    // All the way round, for the view can be turned.
+    for (const [x, z, turn] of [[6.2, -13, 0], [30.2, 11, -Math.PI / 2], [6.2, 35, Math.PI], [-17.8, 11, Math.PI / 2]] as const) {
+      pushGeo(skyBatch, new THREE.PlaneGeometry(48, 16), '#ffffff', new THREE.Matrix4().makeRotationY(turn).setPosition(x, 6.2, z));
+    }
     this.firstGroup.add(finalizeBatch(skyBatch, skyMat, 'house-sky'));
 
     // Dynamic magnetic **letters** on fridge front (`faces: "back"` = window side `-z`!)
@@ -1087,7 +1143,9 @@ export class HouseView {
     dt: number,
     camZ = ellaZ + 6.4,
     camX = ellaX,
-    camY = ellaY + 2.35,
+    /** The way from her to the camera, seen from above. */
+    dirX = 0,
+    dirZ = 1,
     touchState?: HouseTouchState,
     activeTouchBox: TouchBox | null = null,
     openView = true,
@@ -1106,8 +1164,6 @@ export class HouseView {
       this.lastTvTick = tvStep;
       this.geckoTvTex.draw(elapsed * tvBoost);
     }
-    void camX;
-    void camY;
 
     // Only the room Ella currently stands in shines at full brightness (1 batched draw per floor!).
     const room = roomAt(HOUSE_DATA[floor].rooms.filter((r) => r.floor !== 'void'), ellaX, ellaZ);
@@ -1120,25 +1176,21 @@ export class HouseView {
     // The house is cut open in front of Ella like a dollhouse: every wall between her and the camera glides down to a
     // low edge, and the furniture of those rooms with it. Her own room and all behind it stay whole. In a doorway the
     // room she left still counts.
-    const toCam = camZ >= ellaZ ? 1 : -1;
     const onStairs = Math.abs(ellaY) > 0.05;
     if (onStairs) this.roomFront = 0.9;
-    else if (room) this.roomFront = roomAhead(room.outline, ellaX, ellaZ, toCam);
+    else if (room) this.roomFront = roomAhead(room.outline, ellaX, ellaZ, dirX, dirZ);
     const ease = dt === 0 ? 1 : Math.min(1, dt * 7);
     this.viewRoomEnd.value += ((onStairs && floor === 'first' ? 9 : this.roomFront) - this.viewRoomEnd.value) * ease;
     const step = dt === 0 ? 1 : dt / 0.32;
     for (const fw of this.foldWalls) {
       if (fw.floor !== floor) continue;
-      const near = (toCam > 0 ? fw.z0 : -fw.z1) - ellaZ * toCam;
-      const far = (toCam > 0 ? fw.z1 : -fw.z0) - ellaZ * toCam;
-      // A wall across: in front of her or not. A wall along the way she looks: only when it belongs to the rooms in front.
-      const down = fw.isHoriz ? near > 0.02 : near > this.roomFront - 0.85 && far > 0.3;
+      const down = wallGivesWay(fw, ellaX, ellaZ, dirX, dirZ, this.roomFront);
       fw.down = Math.max(0, Math.min(1, fw.down + (down ? step : -step)));
       const left = 1 - (1 - WALL_STUB) * fw.down * fw.down * (3 - 2 * fw.down);
       fw.mesh.scale.y = left;
-      if (fw.glass) {
-        fw.glass.scale.y = left;
-        fw.glass.visible = fw.down < 0.9;
+      for (const m of fw.with) {
+        m.scale.y = left;
+        m.visible = fw.down < 0.9;
       }
     }
 
@@ -1152,7 +1204,7 @@ export class HouseView {
     }
 
     if (touchState) {
-      this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, openView, onDoorSwing);
+      this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, dirX, dirZ, openView, onDoorSwing);
     }
     if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay);
   }

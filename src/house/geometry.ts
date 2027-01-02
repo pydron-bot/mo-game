@@ -340,3 +340,16 @@ export function isStorageRoomBlocked(x: number, z: number): boolean {
   // Confirm storage room (4.58..7.94, 0.12..3.17) on upper floor stays sealed behind `lockeddoor`.
   return x > 4.65 && x < 7.85 && z > 0.2 && z < 3.1 && resolveHousePosition(x, 3.3, 'upper').z > 3.22;
 }
+
+/** A step on the screen (right, and towards the camera) as a step through the house, with the view turned by `yaw`. */
+export function turnedStep(right: number, near: number, yaw: number): [number, number] {
+  const s = Math.sin(yaw), c = Math.cos(yaw);
+  return [right * c + near * s, near * c - right * s];
+}
+
+/** The next of the eight even views, to the left (-1) or the right (1). */
+export function nextView(yaw: number, way: -1 | 1): number {
+  const eighth = Math.PI / 4;
+  const at = yaw / eighth;
+  return (way > 0 ? Math.floor(at + 1.02) : Math.ceil(at - 1.02)) * eighth;
+}
