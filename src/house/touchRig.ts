@@ -524,7 +524,7 @@ export function createHouseTouchRig(
         // Batch 1 · Fridge door + interior (also fold closed door slab with camera-side view!)
         const fridgeFolded = fridgeThing ? isFolded(fridgeThing.min[0], fridgeThing.min[1], fridgeThing.max[0], fridgeThing.max[1], fridgeThing.top) : true;
         const fridgeFront = fridgeThing ? ahead(dirX > 0 ? fridgeThing.min[0] : fridgeThing.max[0], dirZ > 0 ? fridgeThing.min[1] : fridgeThing.max[1]) : 0;
-        const fridgeCulled = fridgeFolded || (openView && !state.fridgeOpen && fridgeFront > 0.8);
+        const fridgeCulled = fridgeFolded || (openView && !(state.fridgeOpen && state.looksInFridge) && fridgeFront > 0.8);
         fridgeAngle += ((state.fridgeOpen ? -1.82 : 0) - fridgeAngle) * kLerp;
         fridgeDoorPivot.rotation.y = fridgeAngle;
         fridgeDoorPivot.visible = !fridgeCulled;
@@ -625,14 +625,6 @@ export function createHouseTouchRig(
         gFirst = emitTreeGlow(state.treeTimers.tree_kitchen ?? 0, 8.29, 0.41, 1.9, 0xffe49c, b2GlowFirst, gFirst);
         gFirst = emitTreeGlow(state.treeTimers.tree_backhall ?? 0, 6.50, 5.72, 1.9, 0xd6ecff, b2GlowFirst, gFirst);
         gFirst = emitTreeGlow(state.treeTimers.tree_dining ?? 0, 10.31, 9.18, 2.3, 0xffdf7a, b2GlowFirst, gFirst);
-
-        // Batch 2 · Parked three-wheeled scooter stand-in when NOT riding (uses real `createRide` mesh when riding!)
-        if (!state.ridingScooter) {
-          const [sx, sz] = state.scooterParked;
-          sFirst = pushBoxIM(b2SolidFirst, sFirst, sx, 0.07, sz, 0.15, 0.04, 0.48, 0x2866b9);
-          sFirst = pushBoxIM(b2SolidFirst, sFirst, sx, 0.42, sz + 0.22, 0.04, 0.68, 0.04, 0xf95798);
-          sFirst = pushBoxIM(b2SolidFirst, sFirst, sx, 0.76, sz + 0.22, 0.36, 0.04, 0.04, 0x2866b9);
-        }
       } else {
         sUpper = emitDoors(swingDoorsUpper, b2SolidUpper, sUpper);
 

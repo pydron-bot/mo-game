@@ -31,6 +31,9 @@ export function newBatch(): GeoBatch {
   return { pos: [], norm: [], col: [], uv: [], idx: [], piece: [], pieceTop: [] };
 }
 
+/** Added to the height of a piece that hangs on a wall: it goes when its wall goes. */
+export const HUNG = 100;
+
 /** Active piece tag. Everything pushed inside `asPiece` folds down together. */
 export const currentPiece = { cx: 0, cz: 0, hx: 0, hz: 0, top: 0 };
 
@@ -997,11 +1000,15 @@ export function pushHouseThing(batch: GeoBatch, stoneBatch: GeoBatch, glowBatch:
     }
     // Low raised rear backsplash lip
     pushRoundedBox(batch, t.max[0] - 0.045, t.top + 0.08, cz, 0.09, 0.16, sz, 0.014, '#cdd2d6', 0, 1);
+    // It hangs on the wall behind it, and goes when that wall goes.
+    const stands = currentPiece.top;
+    if (stands > 0) currentPiece.top = HUNG + 1.9;
     // Steel over-the-range microwave mounted right above the stove (`y: 1.50..1.90`)!
     pushRoundedBox(batch, cx + 0.14, 1.70, cz, 0.36, 0.40, sz - 0.02, 0.016, '#cfd5dc', 0, 2);
     pushFacePanel(batch, { ...t, min: [cx - 0.04, t.min[1]], max: [cx + 0.32, t.max[1]] }, 'left', -0.06, 1.70, sz * 0.66, 0.28, 0.02, '#1f2328', 0.010, 0.008);
     pushFacePanel(batch, { ...t, min: [cx - 0.04, t.min[1]], max: [cx + 0.32, t.max[1]] }, 'left', 0.16, 1.70, 0.020, 0.22, 0.036, '#eef2f6', 0.026, 0.006);
     pushFacePanel(batch, { ...t, min: [cx - 0.04, t.min[1]], max: [cx + 0.32, t.max[1]] }, 'left', 0.26, 1.70, 0.12, 0.26, 0.014, '#2f343c', 0.008);
+    currentPiece.top = stands;
     return;
   }
 

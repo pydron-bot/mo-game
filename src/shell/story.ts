@@ -3,7 +3,7 @@ import {openingTake, type Take} from '../acting/take';
 /**
  * Pure playable story beats & close-up Christmas memory state (`src/shell/story.ts`).
  * Per `docs/plan.md` "Christmas at Grandma's" & `origin/wip/tether-notes` (`a57d4ea9`):
- *   - Grandma is NOT in the house; Ella meets her in short close-up memories of last Christmas.
+ *   - Grandma lives far away: Ella meets her in short close-up memories of last Christmas, and when she visits (`house/routines.ts`).
  *   - No room to walk around: tight close-up of Grandma & Ella, Mom/Dad near & soft,
  *     pre-blurred warm home background with round lamp spots.
  *   - The air-vent knock is GONE; Grandma's spoon-on-pot rhythm IS the beat of Level 1!

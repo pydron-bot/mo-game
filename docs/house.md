@@ -55,6 +55,12 @@ Then color from things: pink, red bows, green garlands with gold balls. Low wint
 
 **Plants** where the family really has them: beside the front door, on the black sideboard by the family table, at the kitchen window. They are Mom's, and Ella has given each a name.
 
+## Life in the house
+
+The family's day is in `src/house/routines.ts`: for every person and day a round of stops with a place, a movement and a few lines. `life.ts` walks them from stop to stop around furniture, doors and each other (`paths.ts`), lets visitors in, and plays hide and seek. `fun.ts` has the surprises, `yardPlan.ts` the plan of the yard, `yard.ts` draws it. A family that was made in Studio stays as it was made: it does not walk about.
+
+Grandma lives far away and comes only as a visitor. Nana and Paps live close by.
+
 ## Not in the house
 
 **The door between the parents' room and Ella's is storage and always locked.** It is not built, it has no secret, and nobody talks about it.

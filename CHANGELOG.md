@@ -1,5 +1,14 @@
 # Changes
 
+## 0.15.0 · 2027-01-02 · A house full of life
+
+- **Turn the view at home.** Drag across the picture, press the two round buttons, or use Q and R or the right stick. Walls and cupboards between you and Ella step aside from every direction.
+- **Out into the snow.** The front door and the garage door open. Ride the scooter down the driveway and along the sidewalk, faster than indoors. There is a yard with hedges, a street with made-up neighbors, falling snow, footprints and wheel tracks.
+- **Mom and Dad walk about** and do things: they look into the fridge, start the washer, work, sit down, and say something when Ella comes near. They have many more lines, and they wait politely when she stands in the way, for a while.
+- **Visitors.** Call Nana and Paps, or Grandma, with the pink telephone in the kitchen. Sometimes somebody rings on their own. Who opens the door gets the first hug.
+- **Surprises**: a snowman to build, a sofa to jump on, a tree full of snow, candy canes that ring a tune, hide and seek with Dad, little dumplings hidden in the house, and something that happens when all of them are found.
+- The parked scooter is the real one now, with its helmet on the handlebar, and it stays at the foot of the stairs.
+
 ## 0.14.1 · 2026-12-30 · A quieter, lighter house, and a new direction
 
 - **The dreams will be stories, not fights.** [The new plan](docs/dreams.md). The fights are still in this version until the first new dream is ready.

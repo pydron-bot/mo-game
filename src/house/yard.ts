@@ -4,12 +4,14 @@
  * The neighbors' houses are made up.
  */
 import * as THREE from 'three/webgpu';
+import { parkedScooter } from '../people/child/ride';
 import { HOUSE_DATA, type HouseFloorId } from './data';
 import { newBatch, pushBox, pushGeo, pushRoundedBox, type GeoBatch } from './furniture';
 import { gateIsOpen } from './geometry';
 import { SNOWMAN_STEPS, type HouseFun } from './fun';
-import { CANES, DRIVEWAY, HEDGES, MAILBOX_AT, SIDEWALK, SNOWMAN_AT, YARD_LAMP_AT, isOutside } from './yardPlan';
+import { CANES, DRIVEWAY, HEDGES, MAILBOX_AT, PORCH, SIDEWALK, SNOWMAN_AT, YARD_LAMP_AT, isOutside } from './yardPlan';
 
+const onPorch = (x: number, z: number) => x > PORCH.min[0] && x < PORCH.max[0] && z > PORCH.min[1] && z < PORCH.max[1];
 const SNOW = '#f4f8fc', SHADE = '#dfe8f2';
 const M = () => new THREE.Matrix4();
 const at = (x: number, y: number, z: number) => M().makeTranslation(x, y, z);
@@ -139,6 +141,8 @@ export interface YardFrame {
   /** How much the view looks from the front of the house (1) or from the back (-1). */
   dirZ: number;
   riding: boolean;
+  /** Where the scooter stands while nobody rides it, and which way it looks. */
+  parked: readonly [number, number, number];
   evening: boolean;
   fun: HouseFun;
 }
@@ -155,6 +159,7 @@ export class HouseYard {
   /** These two go down together with the front walls they hang in. */
   readonly doorLeaf: THREE.Mesh;
   readonly garageDoor: THREE.InstancedMesh;
+  private readonly scooter: THREE.Mesh;
   private readonly around = new THREE.Group();
   private readonly top = new THREE.Group();
   private readonly canes: THREE.InstancedMesh;
@@ -185,6 +190,10 @@ export class HouseYard {
     const white = new THREE.MeshBasicNodeMaterial({ color: 0xffffff });
     this.materials = [solid, both, glow, print, white];
     this.group.name = 'house-yard';
+
+    this.scooter = new THREE.Mesh(parkedScooter(), both);
+    this.scooter.name = 'house-scooter';
+    this.group.add(this.scooter);
 
     const b = newBatch(), g = newBatch();
     for (const [a, c] of HEDGES) {
@@ -325,6 +334,10 @@ export class HouseYard {
     if (f.floor !== 'first') return;
     const outside = isOutside(f.x, f.z), still = dt === 0;
     const toward = (v: number, to: number, seconds: number) => still ? to : v + Math.sign(to - v) * Math.min(Math.abs(to - v), dt / seconds);
+
+    this.scooter.visible = !f.riding;
+    this.scooter.position.set(f.parked[0], onPorch(f.parked[0], f.parked[1]) ? PORCH.height : 0, f.parked[1]);
+    this.scooter.rotation.y = f.parked[2];
 
     this.frontOpen = toward(this.frontOpen, gateIsOpen('front') ? 1 : 0, 0.45);
     const k = this.frontOpen * this.frontOpen * (3 - 2 * this.frontOpen);

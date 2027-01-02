@@ -12,7 +12,7 @@
  *   - Gold interactive pips shrink near the camera and show only in the room she is in
  */
 import * as THREE from 'three/webgpu';
-import { attribute, clamp, float, max, modelWorldMatrix, positionGeometry, smoothstep, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { attribute, clamp, float, max, modelWorldMatrix, positionGeometry, smoothstep, step, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { isClosedDoor } from './geometry';
 import { paintStretch, roomAt } from './paint';
 import { HOUSE_DATA, type HouseFloorData, type HouseFloorId } from './data';
@@ -27,6 +27,7 @@ import {
   asPiece,
   bakeFloorAmbientOcclusion,
   currentPiece,
+  HUNG,
   newBatch,
   pushBox,
   pushBranchedTree,
@@ -582,7 +583,7 @@ function buildFloorMesh(
 
   // Measured furniture (`things`) + matching soft piece shadows that fold WITH their piece via `foldAway`!
   for (const t of data.things) {
-    asPiece(t.min, t.max, t.top, () => {
+    asPiece(t.min, t.max, t.top + (t.name.startsWith('wall cabinet') ? HUNG : 0), () => {
       pushHouseThing(staticBatch, stoneBatch, glowBatch, t);
       if (t.base < 0.08 && t.top > 0.14) {
         const cx = (t.min[0] + t.max[0]) * 0.5;
@@ -673,7 +674,9 @@ function buildFloorMesh(
     });
     // Outside porch, driveway, herb bed, textured frosty lawns, privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
-    pushBox(lawnBatch, 6.2, -0.06, 9.0, 68, 0.08, 56.0, '#ffffff');
+    // The street lies lower than the snow on both sides of it.
+    pushBox(lawnBatch, 6.2, -0.06, 0.29, 68, 0.08, 38.58, '#ffffff');
+    pushBox(lawnBatch, 6.2, -0.06, 31.75, 68, 0.08, 10.5, '#ffffff');
     pushBox(staticBatch, (out.porch.min[0] + out.porch.max[0]) * 0.5, 0.04, (out.porch.min[1] + out.porch.max[1]) * 0.5, out.porch.max[0] - out.porch.min[0], 0.12, out.porch.max[1] - out.porch.min[1], '#c9c2b6');
     pushBox(staticBatch, (out.driveway.min[0] + out.driveway.max[0]) * 0.5, -0.01, (out.driveway.min[1] + out.driveway.max[1]) * 0.5, out.driveway.max[0] - out.driveway.min[0], 0.04, out.driveway.max[1] - out.driveway.min[1], '#9a9894');
     pushBox(staticBatch, (out.herbs.min[0] + out.herbs.max[0]) * 0.5, out.herbs.height * 0.5, (out.herbs.min[1] + out.herbs.max[1]) * 0.5, out.herbs.max[0] - out.herbs.min[0], out.herbs.height, out.herbs.max[1] - out.herbs.min[1], '#4e6c4e');
@@ -892,9 +895,16 @@ export class HouseView {
    */
   private foldAway(mat: THREE.MeshLambertNodeMaterial | THREE.MeshBasicNodeMaterial) {
     const piece = attribute<'vec4'>('piece', 'vec4');
-    const top = attribute<'float'>('pieceTop', 'float');
+    const tagged = attribute<'float'>('pieceTop', 'float');
+    const hung = step(HUNG / 2, tagged);
+    const top = tagged.sub(hung.mul(HUNG));
     const dir = this.viewToCamera;
     const away = piece.xy.sub(this.viewElla.xz);
+    // A wall cabinet is thin across its wall. Is that wall between her and the camera?
+    const alongZ = piece.z.lessThan(piece.w);
+    const faces = alongZ.select(dir.x.abs(), dir.y.abs());
+    const between = alongZ.select(away.x.mul(dir.x), away.y.mul(dir.y));
+    const wallGone = hung.mul(step(0.35, faces)).mul(smoothstep(0, 0.1, between));
     const nearEdge = away.dot(dir).sub(dir.x.abs().mul(piece.z)).sub(dir.y.abs().mul(piece.w));
     const sideGap = away.x.mul(dir.y).sub(away.y.mul(dir.x)).abs().sub(dir.y.abs().mul(piece.z)).sub(dir.x.abs().mul(piece.w));
     const sight = this.viewElla.y.add(0.75).add(max(nearEdge, 0).mul(0.33));
@@ -906,7 +916,7 @@ export class HouseView {
     const beyond = smoothstep(this.viewRoomEnd.sub(0.3), this.viewRoomEnd.add(0.05), nearEdge)
       .mul(float(1).sub(smoothstep(4.5, 5.5, sideGap)))
       .mul(smoothstep(0.2, 0.3, top));
-    const stands = varying(clamp(float(1).sub(max(hides, beyond).mul(this.viewOpen)), 0, 1));
+    const stands = varying(clamp(float(1).sub(max(max(hides, beyond), wallGone).mul(this.viewOpen)), 0, 1));
     mat.positionNode = vec3(positionGeometry.x, positionGeometry.y.mul(stands), positionGeometry.z);
     mat.maskNode = stands.greaterThan(0.06);
   }
@@ -1229,7 +1239,7 @@ export class HouseView {
     if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay);
     this.yard.sync({
       dt, elapsed, floor, x: ellaX, y: ellaY, z: ellaZ, facingX: this.facing[0], facingZ: this.facing[1], camX, camZ, dirZ,
-      riding: Boolean(touchState?.ridingScooter), evening: this.timeOfDay === 'evening', fun: this.fun,
+      riding: Boolean(touchState?.ridingScooter), parked: touchState?.scooterParked ?? [7.36, 8.65, 0], evening: this.timeOfDay === 'evening', fun: this.fun,
     });
   }
 
@@ -1287,6 +1297,7 @@ export class HouseView {
         (o as THREE.Mesh).geometry.dispose();
       }
     });
+    this.yard.dispose();
     this.solidMat.dispose();
     this.carpetMat.dispose();
     this.tileMat.dispose();

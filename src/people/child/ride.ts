@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solveTwoBone, setWorldQuat } from 'fresnel-engine/characters';
 import type { createChild } from './model';
 import { Paper, type P } from '../paper';
@@ -87,6 +88,22 @@ function wheel() {
     }
   }
   return g.build();
+}
+/** Her scooter while nobody rides it: the same parts in one geometry, with the helmet hung over the handlebar. */
+export function parkedScooter() {
+  const bar = new Paper();
+  bar.box(blue, [0, 0.064, 0.273], 0.236, 0.024, 0.032);
+  bar.box(brass, [0, 0.064, 0.291], 0.074, 0.012, 0.006);
+  bar.box(rose, [0, 0.106, -0.26], 0.071, 0.013, 0.156);
+  const parts = [
+    frame(),
+    bar.build(),
+    ...[[-0.12, 0.273], [0.12, 0.273], [0, -0.286]].map(([x, z]) => wheel().translate(x, 0.064, z)),
+    helmet().translate(0, -0.2, 0).rotateX(0.5).rotateZ(0.3).translate(-0.12, 0.74, 0.33),
+  ];
+  const one = mergeGeometries(parts)!;
+  for (const p of parts) p.dispose();
+  return one;
 }
 /** Add once per outdoor outfit. time in seconds, travel in metres. */
 export function createRide(actor: ReturnType<typeof createChild>) {

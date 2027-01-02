@@ -442,6 +442,16 @@ function nextHouseLine() {
 }
 houseTalkEl.onclick = () => nextHouseLine();
 
+/** Where she last stood on flat ground. */
+let flatX = 0, flatZ = 0;
+/** She gets off, and it stands beside her, where there is room. */
+function parkScooter() {
+  const side = moveInHouse(houseX, houseZ, -houseFacingZ * 0.36, houseFacingX * 0.36, 'first');
+  houseTouchState.ridingScooter = false;
+  houseTouchState.scooterParked = [side.x, side.z, Math.atan2(houseFacingX, houseFacingZ)];
+  showHouseToast('Scooter parked');
+}
+
 let houseActAt = 0;
 function handleHouseInteract(fingerLocalX = 0) {
   // A key press arrives as an event and again from the input manager. It counts once.
@@ -455,9 +465,7 @@ function handleHouseInteract(fingerLocalX = 0) {
     return;
   }
   if (houseTouchState.ridingScooter && houseFloor === 'first' && houseNearestTouch?.id !== 'scooter_first' && !FROM_THE_SCOOTER.has(houseNearestTouch?.id ?? '')) {
-    houseTouchState.ridingScooter = false;
-    houseTouchState.scooterParked = [houseX, houseZ];
-    showHouseToast('Scooter parked');
+    parkScooter();
     return;
   }
   if (houseNearestTouch && EXTRA_ROW_BY_ID[houseNearestTouch.id]) return useExtra(houseNearestTouch.id);
@@ -467,7 +475,7 @@ function handleHouseInteract(fingerLocalX = 0) {
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
     if (res.sound) audio.houseSound(res.sound, res.pitchMul, houseNearestTouch ? [houseNearestTouch.spot[0], houseNearestTouch.spot[1]] : [houseX, houseZ]);
     if (row.id === 'scooter_first' && !houseTouchState.ridingScooter) {
-      houseTouchState.scooterParked = [houseX, houseZ];
+      houseTouchState.scooterParked = [houseX, houseZ, 0];
     }
     if (res.handMove && res.lookAt && row.id !== 'bed_ella' && row.id !== 'scooter_first') {
       renderer.triggerHouseHand(res.handMove, res.lookAt);
@@ -1371,14 +1379,17 @@ function frame(now: number) {
         houseFacingX = wayX / len;
         houseFacingZ = wayZ / len;
         if (houseTouchState.ridingScooter && houseFloor === 'first') {
-          houseTouchState.scooterParked = [houseX, houseZ];
+          houseTouchState.scooterParked = [houseX, houseZ, Math.atan2(houseFacingX, houseFacingZ)];
         }
         // Her legs follow the way she really made, so she stands still in front of a wall.
         walked = dt > 0 ? Math.hypot(houseX - from.x, houseZ - from.z) / dt : 0;
       }
       const st = updateStairFloor(houseX, houseZ, houseFloor);
-      if (houseTouchState.ridingScooter && st.floor !== 'first') {
+      if (houseFloor === 'first' && st.y <= 0.15) { flatX = houseX; flatZ = houseZ; }
+      if (houseTouchState.ridingScooter && (st.floor !== 'first' || st.y > 0.15)) {
+        // Nobody rides up the stairs. It waits where the floor was still flat.
         houseTouchState.ridingScooter = false;
+        houseTouchState.scooterParked = [flatX, flatZ, houseTouchState.scooterParked[2]];
         showHouseToast('Scooter parked by the stairs');
       }
       houseFloor = st.floor;
@@ -1411,9 +1422,7 @@ function frame(now: number) {
       if (labelTarget) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? labelTarget : `${labelTarget} (E)`;
       if (snap.interactPressed && !counting && (houseTalk.person || housePerson || houseTouchState.ridingScooter || houseNearestTouch || houseNearest)) {
         if (houseTouchState.ridingScooter && !houseTalk.person && !housePerson && houseNearestTouch?.id !== 'scooter_first' && !FROM_THE_SCOOTER.has(houseNearestTouch?.id ?? '')) {
-          houseTouchState.ridingScooter = false;
-          houseTouchState.scooterParked = [houseX, houseZ];
-          showHouseToast('Scooter parked');
+          parkScooter();
         } else handleHouseInteract();
       }
       audio.updateHouseEar(houseX, houseZ, houseFacingX, houseFacingZ, houseFloor, dt);

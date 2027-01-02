@@ -208,7 +208,7 @@ export const VISITS: Record<'nana_paps' | 'grandma', Visit> = {
         lines: [
           { who: 'nana', text: 'You called, we came. I had the sauce in the car already.' },
           { who: 'ella', text: 'You drove with sauce?' },
-          { who: 'nana', text: 'Paps drove. I held the pot and prayed.' },
+          { who: 'nana', text: 'Paps drove. I held the pot. With both hands.' },
         ],
         again: { who: 'nana', text: 'Twenty minutes, and then everybody eats. Everybody.' },
       },

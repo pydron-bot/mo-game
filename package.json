@@ -1,6 +1,6 @@
 {
   "name": "mo-game",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "private": true,
   "type": "module",
   "description": "Mơ: a story told in dreams, built on Fresnel Engine.",

@@ -489,7 +489,8 @@ export interface HouseTouchState {
   toiletOpen: { down: boolean; up: boolean; hallbath: boolean };
   shoesTidy: boolean;
   ridingScooter: boolean;
-  scooterParked: [number, number];
+  /** x, z and the way it looks (radians about the height). */
+  scooterParked: [number, number, number];
   counts: Record<string, number>;
 }
 
@@ -523,7 +524,7 @@ export function createInitialTouchState(): HouseTouchState {
     toiletOpen: { down: false, up: false, hallbath: false },
     shoesTidy: true,
     ridingScooter: false,
-    scooterParked: [7.36, 8.65],
+    scooterParked: [7.36, 8.65, 0],
     counts: {},
   };
 }
@@ -690,7 +691,7 @@ export function triggerHouseTouch(state: HouseTouchState, id: string, fingerLoca
       return { ...base, toast: state.shoesTidy ? 'Shoes lined up!' : (row.thirdTimeNote ?? 'One sneaker crooked!') };
     case 'scooter_first':
       state.ridingScooter = !state.ridingScooter;
-      return { ...base, toast: state.ridingScooter ? (isThird && row.thirdTimeNote ? row.thirdTimeNote : 'Scooter on! Press E to park.') : 'Scooter parked' };
+      return { ...base, toast: state.ridingScooter ? (isThird && row.thirdTimeNote ? row.thirdTimeNote : 'Scooter on! Off to the driveway?') : 'Scooter parked' };
     default:
       return { handled: false, count };
   }
@@ -725,7 +726,7 @@ export function findNearestTouchRow(
   floor: HouseFloorId,
   wallBlocked: (ax: number, az: number, bx: number, bz: number, f: HouseFloorId) => boolean,
   maxDist = 1.65,
-  scooterAt?: [number, number],
+  scooterAt?: readonly number[],
   rows: readonly TouchActionRow[] = HOUSE_TOUCH_ROWS,
 ): TouchActionRow | null {
   let best: TouchActionRow | null = null;

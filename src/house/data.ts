@@ -113,7 +113,7 @@ export interface HouseInteractive {
   x: number;
   z: number;
   kind: HouseActionKind;
-  /** Test lines per day (1..3); Grandma is NEVER in the house — only reminded via memory objects! */
+  /** Test lines per day (1..3); Grandma lives far away: she is in no row here, and comes as a visitor (`routines.ts`). */
   dayLines: [string, string, string];
   afterDreamLine: string;
   learnWord?: string;

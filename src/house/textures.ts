@@ -118,15 +118,17 @@ export function createWinterLawnTexture(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#9aa89c';
+  // Fresh snow, with a blade of grass here and there.
+  ctx.fillStyle = '#c2cede';
   ctx.fillRect(0, 0, 256, 256);
   let seed = 77;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let i = 0; i < 1200; i++) {
     const x = rnd() * 256, y = rnd() * 256;
     const pick = rnd();
-    ctx.fillStyle = pick < 0.36 ? 'rgba(232,238,242,0.52)' : pick < 0.72 ? 'rgba(128,144,128,0.44)' : 'rgba(164,178,162,0.42)';
-    ctx.fillRect(x, y, 2, 5);
+    const blade = pick > 0.975;
+    ctx.fillStyle = pick < 0.5 ? 'rgba(214,224,236,0.5)' : blade ? 'rgba(112,134,112,0.5)' : 'rgba(172,188,208,0.34)';
+    ctx.fillRect(x, y, blade ? 1 : 4, blade ? 4 : 3);
   }
   return finalizeRepeatTex(c, 18.0, 15.0);
 }

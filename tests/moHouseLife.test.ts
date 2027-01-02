@@ -277,4 +277,15 @@ describe('hide-and-seek', () => {
     expect(games).toEqual([false, false, true, false, true, false, true, false, true]);
     expect(new Set([first[3], first[5], first[7]]).size).toBe(3);
   });
+
+  it('comes in even if she stands in the hall and will not move', () => {
+    const life = new HouseLife();
+    life.setDay(1, HOUSE_PEOPLE, true);
+    life.call('nana_paps');
+    const ella = { x: 7.4, z: 9, floor: 'first' as const, talking: null };
+    for (let t = 0; t < 12; t += 1 / 30) life.step(1 / 30, ella);
+    life.useFrontDoor();
+    for (let t = 0; t < 45; t += 1 / 30) life.step(1 / 30, ella);
+    for (const who of ['nana', 'paps'] as const) expect(life.rows.find((r) => r.who === who)!.at[1], who).toBeLessThan(6);
+  });
 });

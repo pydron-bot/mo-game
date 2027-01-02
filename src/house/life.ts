@@ -53,6 +53,8 @@ interface Actor {
   said: number;
   quiet: number;
   waiting: number;
+  /** Seconds in which she walks past Ella instead of waiting for her. */
+  past: number;
   speed: number;
 }
 
@@ -98,7 +100,7 @@ export class HouseLife {
     };
     const actor: Actor = {
       row, stops: [own, ...round], i: 0, phase: 'stay', left: own.seconds, t: 0,
-      from: copy(row.at), beside: copy(row.at), path: [], used: null, said: 0, quiet: 6, waiting: 0, speed: 0,
+      from: copy(row.at), beside: copy(row.at), path: [], used: null, said: 0, quiet: 6, waiting: 0, past: 0, speed: 0,
     };
     this.actors.push(actor);
     this.rows.push(row);
@@ -312,7 +314,8 @@ export class HouseLife {
     const next = a.path[0];
     if (!next) return this.sitOrStay(a);
     const dx = next[0] - r.at[0], dz = next[1] - r.at[1], far = Math.hypot(dx, dz);
-    const inWay = d < POLITE && ((ella.x - r.at[0]) * dx + (ella.z - r.at[1]) * dz) / ((d || 1) * (far || 1)) > 0.25;
+    a.past = Math.max(0, a.past - dt);
+    const inWay = a.past === 0 && d < POLITE && ((ella.x - r.at[0]) * dx + (ella.z - r.at[1]) * dz) / ((d || 1) * (far || 1)) > 0.25;
     const meets = this.actors.some((o) => o !== a && o.row.floor === r.floor && o.phase === 'walk' && o.row.who < r.who
       && Math.hypot(o.row.at[0] - r.at[0], o.row.at[1] - r.at[1]) < 0.6
       && (o.row.at[0] - r.at[0]) * dx + (o.row.at[1] - r.at[1]) * dz > 0);
@@ -323,6 +326,8 @@ export class HouseLife {
       a.quiet = 15;
       this.hush = 5;
     }
+    // She really will not move. So: past her, close to the wall.
+    if (inWay && a.waiting > 5) a.past = 3;
     a.speed += (go - a.speed) * Math.min(1, dt * 6);
     if (go === 0 && a.speed < 0.08) a.speed = 0;
     r.move = a.speed > 0.12 ? 'walk' : 'breathe';
