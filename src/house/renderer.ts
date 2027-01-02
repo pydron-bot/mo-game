@@ -17,6 +17,9 @@ import { isClosedDoor } from './geometry';
 import { paintStretch, roomAt } from './paint';
 import { HOUSE_DATA, type HouseFloorData, type HouseFloorId } from './data';
 import type { HouseTouchState, TouchBox } from './interactions';
+import { HouseYard } from './yard';
+import { HouseFun } from './fun';
+import { isOutside } from './yardPlan';
 import { FamilyView } from './familyView';
 import { createHouseTouchRig, type HouseTouchRig } from './touchRig';
 import { createHouseLivingDetails, type HouseLivingDetails } from './livingDetails';
@@ -419,8 +422,7 @@ function buildFloorMesh(
         put(o.from, o.to, 0.02, doorH, '#ebe7e0');
         put(o.from, o.to, doorH, ceil, wCol);
       } else if (o.kind === 'garagedoor') {
-        put(o.from, o.to, 0.02, 2.1, '#f0ede7');
-        for (let row = 1; row <= 3; row++) put(o.from, o.to, row * 0.52, row * 0.52 + 0.025, '#dcd6cc');
+        // The door itself rolls up (`yard.ts`).
         put(o.from, o.to, 2.1, ceil, wCol);
       } else if (o.kind === 'slidingdoor') {
         lintel(() => put(o.from, o.to, doorH, ceil, wCol));
@@ -432,10 +434,7 @@ function buildFloorMesh(
           put(o.to - 0.04, o.to + 0.04, 0, doorH + 0.06, '#e8e2d8');
           over(() => put(o.from - 0.04, o.to + 0.04, doorH, doorH + 0.07, '#e8e2d8'));
           if (isFrontEntryWall) {
-            put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#a4232c');
-            put(o.from + 0.14, o.to - 0.14, 0.20, 0.86, '#871a22');
-            put(o.from + 0.14, o.to - 0.14, 1.06, 1.82, '#871a22');
-            put(o.to - 0.20, o.to - 0.12, 0.96, 1.04, '#e2be68');
+            // The red leaf opens (`yard.ts`).
           } else if (closed) {
             put(o.from + 0.03, o.to - 0.03, 0.02, doorH, '#ebe7e0');
             put(o.to - 0.16, o.to - 0.1, 0.96, 1.02, '#c9b27a', false, undefined, th + 0.07);
@@ -665,11 +664,18 @@ function buildFloorMesh(
 
   }
   if (floor === 'first' && !below) {
+    // The telephone on the island, for calling Nana and Paps, or Grandma.
+    asPiece([10.2, 1.94], [10.4, 2.14], 1.06, () => {
+      pushRoundedBox(staticBatch, 10.3, 0.975, 2.04, 0.19, 0.05, 0.17, 0.02, '#e0486f', 0, 2);
+      pushRoundedBox(staticBatch, 10.3, 1.035, 2.0, 0.22, 0.036, 0.05, 0.016, '#f2789a', 0, 2);
+      for (const s of [-1, 1]) pushRoundedBox(staticBatch, 10.3 + s * 0.085, 1.016, 2.0, 0.05, 0.05, 0.06, 0.018, '#f2789a', 0, 2);
+      for (let i = 0; i < 9; i++) pushBox(staticBatch, 10.264 + (i % 3) * 0.036, 1.003, 2.062 + Math.floor(i / 3) * 0.024, 0.022, 0.008, 0.015, '#fff4f7');
+    });
     // Outside porch, driveway, herb bed, textured frosty lawns, privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
     pushBox(lawnBatch, 6.2, -0.06, 9.0, 68, 0.08, 56.0, '#ffffff');
     pushBox(staticBatch, (out.porch.min[0] + out.porch.max[0]) * 0.5, 0.04, (out.porch.min[1] + out.porch.max[1]) * 0.5, out.porch.max[0] - out.porch.min[0], 0.12, out.porch.max[1] - out.porch.min[1], '#c9c2b6');
-    pushBox(staticBatch, (out.driveway.min[0] + out.driveway.max[0]) * 0.5, 0.01, (out.driveway.min[1] + out.driveway.max[1]) * 0.5, out.driveway.max[0] - out.driveway.min[0], 0.04, out.driveway.max[1] - out.driveway.min[1], '#9a9894');
+    pushBox(staticBatch, (out.driveway.min[0] + out.driveway.max[0]) * 0.5, -0.01, (out.driveway.min[1] + out.driveway.max[1]) * 0.5, out.driveway.max[0] - out.driveway.min[0], 0.04, out.driveway.max[1] - out.driveway.min[1], '#9a9894');
     pushBox(staticBatch, (out.herbs.min[0] + out.herbs.max[0]) * 0.5, out.herbs.height * 0.5, (out.herbs.min[1] + out.herbs.max[1]) * 0.5, out.herbs.max[0] - out.herbs.min[0], out.herbs.height, out.herbs.max[1] - out.herbs.min[1], '#4e6c4e');
     const fz = -9.6;
     pushBox(staticBatch, 6.2, 0.35, fz, 25.0, 0.09, 0.08, '#7a5c44');
@@ -872,8 +878,13 @@ export class HouseView {
   private readonly ringMesh: THREE.Mesh;
   private readonly touchRig: HouseTouchRig;
   readonly family: FamilyView;
+  readonly yard = new HouseYard();
+  /** What `fun.ts` knows. The game puts its own here. */
+  fun = new HouseFun();
   private activeFloor: HouseFloorId = 'first';
   private timeOfDay: 'morning' | 'evening' = 'morning';
+  /** The way she goes, for her tracks in the snow. */
+  facing: [number, number] = [0, 1];
 
   /**
    * A piece that stands between the camera and Ella, and is tall enough to hide more than her legs, sinks to the
@@ -963,6 +974,14 @@ export class HouseView {
     this.ellaShadowMesh.name = 'house-ella-shadow';
     this.group.add(this.ellaShadowMesh);
     this.family = new FamilyView({ first: this.firstGroup, upper: this.upperGroup }, this.ellaShadowMat);
+
+    // The yard. Its two doors hang in the front walls and go down with them.
+    this.firstGroup.add(this.yard.group);
+    this.group.add(this.yard.little);
+    const hangs = (x: number, z: number, door: THREE.Mesh) => this.foldWalls.find((w) => w.floor === 'first' && w.from[1] === w.to[1]
+      && Math.abs(w.from[1] - z) < 0.1 && Math.min(w.from[0], w.to[0]) < x && Math.max(w.from[0], w.to[0]) > x)?.with.push(door);
+    hangs(7.36, 9.73, this.yard.doorLeaf);
+    hangs(3.2, 12.19, this.yard.garageDoor);
 
     // One large black-framed evening lake painting (no people!) hung on the smooth red dining wall.
     const diningRoom = HOUSE_DATA.first.rooms.find((r) => r.id === 'dining');
@@ -1176,8 +1195,9 @@ export class HouseView {
     // The house is cut open in front of Ella like a dollhouse: every wall between her and the camera glides down to a
     // low edge, and the furniture of those rooms with it. Her own room and all behind it stay whole. In a doorway the
     // room she left still counts.
-    const onStairs = Math.abs(ellaY) > 0.05;
+    const onStairs = Math.abs(ellaY) > 0.05 && !isOutside(ellaX, ellaZ);
     if (onStairs) this.roomFront = 0.9;
+    else if (floor === 'first' && isOutside(ellaX, ellaZ)) this.roomFront = 9;
     else if (room) this.roomFront = roomAhead(room.outline, ellaX, ellaZ, dirX, dirZ);
     const ease = dt === 0 ? 1 : Math.min(1, dt * 7);
     this.viewRoomEnd.value += ((onStairs && floor === 'first' ? 9 : this.roomFront) - this.viewRoomEnd.value) * ease;
@@ -1207,6 +1227,10 @@ export class HouseView {
       this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, dirX, dirZ, openView, onDoorSwing);
     }
     if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay);
+    this.yard.sync({
+      dt, elapsed, floor, x: ellaX, y: ellaY, z: ellaZ, facingX: this.facing[0], facingZ: this.facing[1], camX, camZ, dirZ,
+      riding: Boolean(touchState?.ridingScooter), evening: this.timeOfDay === 'evening', fun: this.fun,
+    });
   }
 
   /** Hide room-zone meshes outside the camera frustum (keeping active zone & exterior shown). */

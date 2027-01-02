@@ -485,8 +485,8 @@ export class MoAudio {
 
   /** Gentle synthesized SFX for Job 226 interactive house objects (zero external files/voices!). */
   /** One soft wooden note for each line of a talk, a little different for everyone. Never a voice. */
-  talkNote(who: 'ella' | 'mom' | 'dad' | 'nana' | 'paps') {
-    const f = { ella: 659.3, mom: 493.9, nana: 440, dad: 329.6, paps: 246.9 }[who];
+  talkNote(who: 'ella' | 'mom' | 'dad' | 'nana' | 'paps' | 'grandma') {
+    const f = { ella: 659.3, mom: 493.9, nana: 440, dad: 329.6, paps: 246.9, grandma: 554.4 }[who];
     this.tone('ui', f, f * 1.01, 0.16, 0.045, 'triangle');
   }
 
@@ -502,7 +502,8 @@ export class MoAudio {
     id:
       | 'tv_click' | 'lamp_click' | 'water_tap' | 'washer_hum' | 'fridge_open' | 'truck_bell' | 'fish_splash' | 'bed_sit'
       | 'door_swing' | 'curtain_swish' | 'drawer_slide' | 'plush_squeak' | 'book_flip' | 'stocking_bell'
-      | 'tree_chime' | 'pot_clink' | 'chair_spin' | 'toilet_lid' | 'shoe_tap' | 'scooter_roll',
+      | 'tree_chime' | 'pot_clink' | 'chair_spin' | 'toilet_lid' | 'shoe_tap' | 'scooter_roll'
+      | 'garage_door' | 'phone_pick' | 'snow_pat' | 'doorbell' | 'spoon_knock' | 'cane' | 'fanfare' | 'hop',
     pitchMul = 1,
     at?: readonly [number, number],
   ) {
@@ -563,6 +564,31 @@ export class MoAudio {
     } else if (id === 'scooter_roll') {
       this.clack(0.09, 0.055, 720, undefined, dest);
       this.tone('ui', 440, 660, 0.12, 0.04, 'triangle', undefined, dest);
+    } else if (id === 'garage_door') {
+      for (let i = 0; i < 7; i++) setTimeout(() => this.clack(0.06, 0.045, 380 + i * 26, undefined, dest), i * 130);
+      this.tone('sfx', 82, 98, 0.95, 0.03, 'sine', undefined, dest);
+    } else if (id === 'phone_pick') {
+      this.clack(0.04, 0.07, 1200, undefined, dest);
+      [0, 260].forEach((ms) => setTimeout(() => this.tone('ui', 440, 440, 0.18, 0.035, 'sine', undefined, dest), 120 + ms));
+    } else if (id === 'snow_pat') {
+      this.clack(0.09, 0.09, 900 * pitchMul, undefined, dest);
+      setTimeout(() => this.clack(0.07, 0.06, 760 * pitchMul, undefined, dest), 110);
+    } else if (id === 'doorbell') {
+      this.tone('ui', 987.8, 987.8, 0.55, 0.075, 'sine', undefined, dest);
+      setTimeout(() => this.tone('ui', 784, 784, 0.8, 0.075, 'sine', undefined, dest), 380);
+    } else if (id === 'spoon_knock') {
+      // Grandma's rhythm: one, two, and then the quick one.
+      [0, 420, 840, 980].forEach((ms) => setTimeout(() => this.clack(0.06, 0.13, ms > 900 ? 980 : 780, undefined, dest), ms));
+    } else if (id === 'cane') {
+      this.tone('ui', 659.3 * pitchMul, 659.3 * pitchMul, 0.5, 0.06, 'sine', undefined, dest);
+      this.tone('ui', 1318.5 * pitchMul, 1318.5 * pitchMul, 0.3, 0.025, 'sine', undefined, dest);
+    } else if (id === 'fanfare') {
+      [1, 5 / 4, 3 / 2, 2].forEach((r, i) => setTimeout(() => {
+        this.tone('ui', 523.3 * r, 523.3 * r, i === 3 ? 0.7 : 0.26, 0.06, 'triangle', undefined, dest);
+        this.tone('ui', 1046.5 * r, 1046.5 * r, 0.2, 0.02, 'sine', undefined, dest);
+      }, i * 125));
+    } else if (id === 'hop') {
+      this.tone('ui', 240 * pitchMul, 430 * pitchMul, 0.15, 0.055, 'sine', undefined, dest);
     }
   }
 

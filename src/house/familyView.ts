@@ -4,21 +4,29 @@
  */
 import * as THREE from 'three/webgpu';
 import { createFamily } from '../people/family/model';
-import { peopleOn, type HouseMove, type HousePersonId, type HousePersonRow, type TalkLine } from './family';
+import { peopleOn, type HouseMove, type HousePersonRow, type TalkLine } from './family';
+import type { LiveRow } from './life';
+import type { LiveId } from './routines';
 import { HOUSE_DATA, type HouseFloorId } from './data';
 import { wallBetween } from './geometry';
+import { PORCH } from './yardPlan';
 import { roomAt } from './paint';
 import { typing } from './everyday';
 
-const WHO: readonly HousePersonId[] = ['mom', 'dad', 'nana', 'paps'];
+const WHO: readonly LiveId[] = ['mom', 'dad', 'nana', 'paps'];
+/** Meters that two steps of a grown-up's walk cover, and how long the clip of them is. */
+const STRIDE = 1.02;
+const STRIDE_SECONDS = 1.2;
+type Row = Omit<HousePersonRow, 'who' | 'move' | 'lines'> & Pick<LiveRow, 'who' | 'move' | 'lines'>;
 /** Seconds that one move takes to flow into the next. */
 const FLOW = 0.35;
+const onPorch = (x: number, z: number) => x > PORCH.min[0] && x < PORCH.max[0] && z > PORCH.min[1] && z < PORCH.max[1];
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 type Model = ReturnType<typeof createFamily>;
 
 class Figure {
-  row: HousePersonRow | null = null;
+  row: Row | null = null;
   readonly model: Model;
   readonly shadow: THREE.Mesh;
   private readonly bones: THREE.Object3D[];
@@ -30,8 +38,10 @@ class Figure {
   private near = 0;
   private wasHere = false;
   private glance = 0;
+  /** The porch is a step up. */
+  lift = 0;
 
-  constructor(readonly who: HousePersonId, order: number, shadow: THREE.Mesh) {
+  constructor(readonly who: LiveId, order: number, shadow: THREE.Mesh) {
     this.model = createFamily(who);
     this.shadow = shadow;
     this.clock = order * 1.37;
@@ -40,7 +50,7 @@ class Figure {
     for (const m of [this.model.body, this.model.portrait]) m.boundingSphere?.set(new THREE.Vector3(0, 0.9, 0.1), 1.15);
   }
 
-  place(row: HousePersonRow | null) {
+  place(row: Row | null) {
     this.row = row;
     this.model.group.visible = this.shadow.visible = Boolean(row);
     if (!row) return;
@@ -61,6 +71,13 @@ class Figure {
     const { group, bones: b, motion } = this.model;
 
     const free = row.seat === undefined && !row.busy;
+    // Those who go about the house take their models along (`life.ts`).
+    const gone = Math.hypot(row.at[0] - group.position.x, row.at[1] - group.position.z);
+    if (gone > 0) {
+      group.position.set(row.at[0], 0, row.at[1]);
+      this.shadow.position.set(row.at[0], 0.017, row.at[1]);
+    }
+    group.position.y = this.lift;
     const wanted = line?.who === this.who && line.move ? line.move : row.move;
     if (wanted !== this.move) {
       this.keep();
@@ -76,7 +93,7 @@ class Figure {
     this.glance = Math.max(0, this.glance - dt);
     const close = line || (visible && (this.glance > 0 || Math.hypot(dx, dz) < 1.9)) ? 1 : 0;
     this.near += (close - this.near) * Math.min(1, dt * 5);
-    const body = line && free ? Math.atan2(dx, dz) : row.yaw;
+    const body = line && free && this.move !== 'walk' ? Math.atan2(dx, dz) : row.yaw;
     group.rotation.y += angle(body - group.rotation.y) * Math.min(1, dt * 5);
     const seen = THREE.MathUtils.clamp(angle(Math.atan2(dx, dz) - group.rotation.y), -1.05, 1.05) * this.near;
     this.head += (seen - this.head) * Math.min(1, dt * 6);
@@ -85,7 +102,8 @@ class Figure {
     // spoon or pencil to the beginning of a stroke when Ella walked away.
     const busy = this.move === 'color' || this.move === 'stir';
     const pause = busy ? THREE.MathUtils.smoothstep(Math.sin(this.clock * 1.46), 0.78, 1) : 0;
-    this.clock += dt * (busy ? (1 - this.near * 0.85) * (1 - 0.72 * pause) : 1);
+    if (this.move === 'walk') this.clock += (gone < 0.5 ? gone / STRIDE : 0) * STRIDE_SECONDS;
+    else this.clock += dt * (busy ? (1 - this.near * 0.85) * (1 - 0.72 * pause) : 1);
     const atKeys = this.move === 'type';
     this.model.pose(this.move === 'type' ? 'sit' : this.move, this.clock, row.seat);
     if (atKeys) typing(this.model, this.clock, this.near);
@@ -134,28 +152,63 @@ const p = new THREE.Vector3();
 
 export class FamilyView {
   private readonly figures: Figure[];
+  private readonly plane: THREE.PlaneGeometry;
+  private live: readonly LiveRow[] | null = null;
   private day = 0;
 
   constructor(
     private readonly floors: Record<HouseFloorId, THREE.Group>,
-    shadowMaterial: THREE.Material,
+    private readonly shadowMaterial: THREE.Material,
   ) {
-    const plane = new THREE.PlaneGeometry(0.86, 0.86);
-    plane.rotateX(-Math.PI / 2);
-    this.figures = WHO.map((who, i) => {
-      const shadow = new THREE.Mesh(plane, shadowMaterial);
-      shadow.name = 'person-shadow';
-      const f = new Figure(who, i, shadow);
-      floors.first.add(f.model.group, shadow);
-      return f;
-    });
+    this.plane = new THREE.PlaneGeometry(0.86, 0.86);
+    this.plane.rotateX(-Math.PI / 2);
+    this.figures = WHO.map((who, i) => this.build(who, i));
     this.setDay(1);
+  }
+
+  private build(who: LiveId, order: number) {
+    const shadow = new THREE.Mesh(this.plane, this.shadowMaterial);
+    shadow.name = 'person-shadow';
+    const f = new Figure(who, order, shadow);
+    this.floors.first.add(f.model.group, shadow);
+    return f;
+  }
+
+  /** Somebody who is not in the house every day is built when they are on their way. */
+  prepare(who: LiveId) {
+    let f = this.figures.find((n) => n.who === who);
+    if (!f) {
+      f = this.build(who, this.figures.length);
+      f.place(null);
+      this.figures.push(f);
+    }
+    return f;
+  }
+
+  /** From now on everyone is where `rows` says, and goes where it goes. */
+  follow(rows: readonly LiveRow[] | null) {
+    this.live = rows;
+    this.day = 0;
+    for (const f of this.figures) f.place(null);
+    if (rows) this.meet();
+  }
+
+  /** Who came, and who is gone. */
+  private meet() {
+    for (const row of this.live!) {
+      const f = this.prepare(row.who);
+      if (f.row === row) continue;
+      this.floors[row.floor].add(f.model.group, f.shadow);
+      f.place(row);
+    }
+    for (const f of this.figures) if (f.row && !this.live!.includes(f.row as LiveRow)) f.place(null);
   }
 
   private schedule?: readonly HousePersonRow[];
 
   setDay(day: number, schedule?: readonly HousePersonRow[]) {
     if (day === this.day && schedule === this.schedule) return;
+    this.live = null;
     this.schedule = schedule;
     this.day = day;
     const rows = peopleOn(day, schedule);
@@ -167,8 +220,10 @@ export class FamilyView {
   }
 
   /** Only those on her floor move. The other floor is not drawn. */
-  sync(floor: HouseFloorId, dt: number, ellaX: number, ellaZ: number, talk: { who: HousePersonId; line: TalkLine; mouth:number } | null) {
+  sync(floor: HouseFloorId, dt: number, ellaX: number, ellaZ: number, talk: { who: LiveId; line: TalkLine; mouth:number } | null) {
+    if (this.live) this.meet();
     for (const f of this.figures) {
+      if (f.row) f.lift = onPorch(f.row.at[0], f.row.at[1]) && f.row.floor === 'first' ? PORCH.height : 0;
       if (f.row?.floor === floor) f.sync(dt, ellaX, ellaZ, talk?.who === f.who ? talk.line : null, talk?.mouth);
     }
   }

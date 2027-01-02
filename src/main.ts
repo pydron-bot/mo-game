@@ -46,15 +46,21 @@ import { MEMORY_BY_ID, OPENING_STORY_BEATS, SpoonRhythmTracker, type StoryBeatDe
 import { TutorialTracker, type InputDeviceKind } from './shell/tutorial';
 import { findLineById, resolveMemoryLine, uiText, type ResolvedDialogueLine } from './shell/words';
 import { type HouseFloorId, type HouseInteractive } from './house/data';
-import { ScooterLapTracker, findNearestInteractive, moveInHouse, nearestFreeSpot, nextView, roomAtPoint, turnedStep, updateStairFloor, wallBetween } from './house/geometry';
+import { ScooterLapTracker, findNearestInteractive, gateIsOpen, moveInHouse, nearestFreeSpot, nextView, openGate, roomAtPoint, turnedStep, updateStairFloor, wallBetween } from './house/geometry';
 import {
+  HOUSE_TOUCH_ROWS,
+  TOUCH_ROW_BY_ID,
   createInitialTouchState,
   findNearestTouchRow,
   stepHouseTouchState,
   triggerHouseTouch,
   type TouchActionRow,
 } from './house/interactions';
-import { HouseTalk, PERSON_NAME, findNearestPerson, movePeopleIn, type HousePersonRow } from './house/family';
+import { HOUSE_PEOPLE, HouseTalk, PERSON_NAME } from './house/family';
+import { HouseFun, SNOWMAN_STEPS, type FunResult } from './house/fun';
+import { HouseLife, type LiveRow } from './house/life';
+import { VISITS, VISIT_IDS, type LiveId } from './house/routines';
+import { EXTRA_ROWS, EXTRA_ROW_BY_ID, isOutside } from './house/yardPlan';
 import { renderHousePanel } from './house/ui';
 
 type ShellMode = 'title' | 'story' | 'memory' | 'house' | 'playing' | 'paused';
@@ -133,8 +139,16 @@ let houseFacingZ = 1;
 let houseFloor: HouseFloorId = 'first';
 let houseNearest: HouseInteractive | null = null;
 let houseNearestTouch: TouchActionRow | null = null;
-let housePerson: HousePersonRow | null = null;
-const houseTalk = new HouseTalk();
+let housePerson: LiveRow | null = null;
+/** A family schedule that was made in Studio stays as it was made: nobody walks about, and nobody says more. */
+const ownFamily = Boolean(campaign?.family);
+const houseTalk = new HouseTalk(!ownFamily);
+const houseLife = new HouseLife();
+let houseFun = new HouseFun();
+let houseLifeDay = 0;
+const HOUSE_ROWS = [...HOUSE_TOUCH_ROWS, ...EXTRA_ROWS];
+/** What she can use without getting off the scooter. */
+const FROM_THE_SCOOTER = new Set(['front_door', 'front_door_out', 'garage_door', 'garage_door_out']);
 const houseTouchState = createInitialTouchState();
 let houseLookTarget: [number, number, number] | null = null;
 let houseLookTimer = 0;
@@ -259,9 +273,21 @@ const btnHouseExit = document.getElementById('btnHouseExit')!;
 const btnHouseAct = document.getElementById('btnHouseAct')!;
 const houseToastEl = document.getElementById('houseToast');
 
+/** Vietnamese words stand between stars and are drawn in gold. */
+function fillWords(el: HTMLElement, text: string) {
+  el.textContent = '';
+  text.split('*').forEach((part, i) => {
+    if (i % 2 === 0) return el.append(part);
+    const word = document.createElement('b');
+    word.lang = 'vi';
+    word.textContent = part;
+    el.append(word);
+  });
+}
+
 function showHouseToast(msg: string, seconds = 2.4) {
   if (!houseToastEl || !msg) return;
-  houseToastEl.textContent = msg;
+  fillWords(houseToastEl, msg);
   houseToastEl.style.opacity = '1';
   houseToastTimer = seconds;
 }
@@ -277,30 +303,142 @@ function showHouseTalk() {
   if (!line) return;
   houseTalkEl.classList.toggle('ella', line.who === 'ella');
   houseTalkEl.querySelector('.name')!.textContent = PERSON_NAME[line.who];
-  const text = houseTalkEl.querySelector('.text')!;
-  text.textContent = '';
-  // Vietnamese words stand between stars and are drawn in gold.
-  line.text.split('*').forEach((part, i) => {
-    if (i % 2 === 0) return text.append(part);
-    const word = document.createElement('b');
-    word.lang = 'vi';
-    word.textContent = part;
-    text.append(word);
-  });
+  fillWords(houseTalkEl.querySelector<HTMLElement>('.text')!, line.text);
   const touch = touchForced || activeDevice === 'touch';
   houseTalkEl.querySelector('.more')!.textContent = `${houseTalk.last ? 'Done' : 'Next'}${touch ? '' : ' (E)'}`;
   audio.talkNote(line.who);
-  if (line.learn && !shellSave.learnedWords.includes(line.learn)) {
-    shellSave.learnedWords.push(line.learn);
-    persist();
-    showHouseToast('A new word for the notebook');
+  if (line.learn && learnWord(line.learn)) showHouseToast('A new word for the notebook');
+}
+
+function learnWord(id: string): boolean {
+  if (shellSave.learnedWords.includes(id)) return false;
+  shellSave.learnedWords.push(id);
+  persist();
+  return true;
+}
+
+/** The day at home begins. Coming back from a memory it simply goes on. */
+function beginHouseDay(anew = false) {
+  if (houseLifeDay === shellSave.day && !anew) return;
+  houseLifeDay = shellSave.day;
+  houseFun = new HouseFun();
+  houseLife.setDay(shellSave.day, HOUSE_PEOPLE, !ownFamily);
+  renderer.setHouseLife(houseLife.rows, houseFun);
+}
+
+const houseEyes = document.getElementById('houseEyes')!;
+function say(who: LiveId, text: string) {
+  audio.talkNote(who);
+  showHouseToast(`${PERSON_NAME[who]}: ${text}`, 2.2 + text.length * 0.045);
+}
+
+function playFun(r: FunResult, at: readonly [number, number] = [houseX, houseZ]) {
+  if (r.sound) audio.houseSound(r.sound, r.pitch, at);
+  if (r.toast) showHouseToast(r.toast, r.seconds);
+  if (r.learn) learnWord(r.learn);
+}
+
+/** The family's day goes on by `dt`, with everything that one hears and sees of it. */
+function stepHouseLife(dt: number) {
+  houseLife.step(dt, { x: houseX, z: houseZ, floor: houseFloor, talking: houseTalk.person?.who ?? null });
+  for (const e of houseLife.events.splice(0)) {
+    if (e.type === 'say') say(e.who, e.text);
+    else if (e.type === 'use') {
+      const r = triggerHouseTouch(houseTouchState, e.id);
+      if (e.id === 'fridge_kitchen') houseTouchState.looksInFridge = false;
+      if (e.id === 'washer_laundry') houseTouchState.looksInWasher = false;
+      if (r.sound && TOUCH_ROW_BY_ID[e.id].floor === houseFloor) audio.houseSound(r.sound, r.pitchMul, e.at);
+    } else if (e.type === 'ring') {
+      audio.houseSound(VISITS[e.visit].sound, 1, houseFloor === 'first' ? [7.4, 9.7] : undefined);
+      showHouseToast(e.visit === 'grandma' ? 'Knock, knock, knock-knock. Who knocks like that?' : 'Ding-dong! Somebody is at the front door.', 4);
+    } else if (e.type === 'door') {
+      if (houseFloor === 'first') audio.houseSound('door_swing', 1, [7.4, 9.7]);
+    } else if (e.type === 'welcome') {
+      if (houseFloor === 'first') VISITS[e.visit].hello.forEach(([who, text], i) => setTimeout(() => shellMode === 'house' && say(who, text), 700 + i * 3600));
+      else showHouseToast(`${VISITS[e.visit].name}: down in the hall!`, 3);
+    } else if (e.type === 'jingle') {
+      if (houseFloor === 'first') audio.houseSound('plush_squeak', 0.62, e.at);
+    } else {
+      audio.houseSound('fanfare');
+      showHouseToast(`Found ${PERSON_NAME[e.who]} in ${Math.max(1, Math.round(e.seconds))} seconds! “How? I was invisible.”`, 4.5);
+    }
   }
+  const counting = houseLife.hiding?.counting ?? 0;
+  houseEyes.classList.toggle('show', counting > 0);
+  if (counting > 0) houseEyes.textContent = String(counting);
+}
+
+/** One of the things that came later than the house: the doors, the phone, the sofa, the yard. */
+function useExtra(id: string) {
+  const row = EXTRA_ROW_BY_ID[id];
+  renderer.triggerHouseHand(row.handMove, row.lookAt);
+  houseLookTarget = row.lookAt;
+  houseLookTimer = 1.1;
+  if (id.startsWith('front_door')) return houseLife.useFrontDoor();
+  if (id.startsWith('garage_door')) {
+    const open = !gateIsOpen('garage');
+    if (!open && Math.abs(houseZ - 12.19) < 0.5 && houseX < 6.2) return showHouseToast('One step back first');
+    openGate('garage', open);
+    audio.houseSound('garage_door', 1, [3.1, 12.2]);
+    return;
+  }
+  if (id === 'phone_kitchen') {
+    audio.houseSound('phone_pick');
+    return openPhone();
+  }
+  playFun(houseFun.press(id));
+}
+
+function extraLabel(id: string): string {
+  if (id.startsWith('front_door')) return gateIsOpen('front') ? 'Close the door' : 'Open the door';
+  if (id.startsWith('garage_door')) return gateIsOpen('garage') ? 'Close the garage' : 'Open the garage';
+  if (id === 'snowman') return houseFun.snowman < SNOWMAN_STEPS ? 'Build a snowman' : 'Hello, snowman';
+  return EXTRA_ROW_BY_ID[id].label;
+}
+
+/** Whom does she call? */
+function openPhone() {
+  const free = ownFamily ? [] : VISIT_IDS.filter((v) => houseLife.canCall(v));
+  if (!free.length) return showHouseToast(houseLife.somebodyAtTheDoor ? 'Nobody answers. They are at the door!' : 'Nobody answers. They must be on their way, or here already.', 3.5);
+  housePanelOpen = true;
+  overlay.classList.add('show');
+  modalViBlock.style.display = 'none';
+  modalTitle.textContent = 'Who do you want to call?';
+  modalBody.textContent = '';
+  modalCards.innerHTML = '';
+  modalFooter.innerHTML = '';
+  const close = () => { housePanelOpen = false; overlay.classList.remove('show'); };
+  for (const id of free) {
+    const card = document.createElement('button');
+    card.className = 'card';
+    const title = document.createElement('div'), desc = document.createElement('div');
+    title.className = 'title';
+    title.textContent = VISITS[id].name;
+    desc.className = 'desc';
+    desc.textContent = id === 'grandma' ? 'She lives far away. But you never know.' : 'They live close by.';
+    card.append(title, desc);
+    card.onclick = () => {
+      close();
+      houseLife.call(id);
+      // While the bell is still a few seconds off, there is time to build her.
+      renderer.prepareVisitors(VISITS[id].people.map((p) => p.who));
+      showHouseToast(VISITS[id].phone, 4.5);
+    };
+    modalCards.append(card);
+  }
+  const back = document.createElement('button');
+  back.className = 'pill';
+  back.textContent = uiText('close', settings.fullVietnamese);
+  back.onclick = close;
+  modalFooter.append(back);
 }
 
 function nextHouseLine() {
   if (!houseTalk.person || houseTalk.seconds < 0.25) return;
+  const hides = houseTalk.startsHiding && houseTalk.last;
   houseTalk.next();
   showHouseTalk();
+  if (hides) houseLife.startHiding();
 }
 houseTalkEl.onclick = () => nextHouseLine();
 
@@ -316,14 +454,16 @@ function handleHouseInteract(fingerLocalX = 0) {
     showHouseTalk();
     return;
   }
-  if (houseTouchState.ridingScooter && houseFloor === 'first' && houseNearestTouch?.id !== 'scooter_first') {
+  if (houseTouchState.ridingScooter && houseFloor === 'first' && houseNearestTouch?.id !== 'scooter_first' && !FROM_THE_SCOOTER.has(houseNearestTouch?.id ?? '')) {
     houseTouchState.ridingScooter = false;
     houseTouchState.scooterParked = [houseX, houseZ];
     showHouseToast('Scooter parked');
     return;
   }
+  if (houseNearestTouch && EXTRA_ROW_BY_ID[houseNearestTouch.id]) return useExtra(houseNearestTouch.id);
   if (houseNearestTouch) {
     const row = houseNearestTouch;
+    houseTouchState.looksInFridge = houseTouchState.looksInWasher = true;
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
     if (res.sound) audio.houseSound(res.sound, res.pitchMul, houseNearestTouch ? [houseNearestTouch.spot[0], houseNearestTouch.spot[1]] : [houseX, houseZ]);
     if (row.id === 'scooter_first' && !houseTouchState.ridingScooter) {
@@ -704,8 +844,7 @@ function openHouse(roomFloor?: HouseFloorId, x?: number, z?: number) {
   if (roomFloor) houseFloor = roomFloor;
   if (x !== undefined) houseX = x;
   if (z !== undefined) houseZ = z;
-  movePeopleIn(shellSave.day);
-  renderer.setHouseDay(shellSave.day);
+  beginHouseDay();
   const free = nearestFreeSpot(houseX, houseZ, houseFloor);
   houseX = free.x;
   houseZ = free.z;
@@ -1198,6 +1337,8 @@ function frame(now: number) {
     }
     stepHouseTouchState(houseTouchState, dt);
     if (!housePanelOpen) {
+      stepHouseLife(dt);
+      const counting = Boolean(houseLife.hiding?.counting);
       const snap = inputMgr.poll(dt);
       const gp = sampleGamepad();
       if (gp.aimX) houseYawTo += gp.aimX * 2.4 * dt;
@@ -1205,7 +1346,8 @@ function frame(now: number) {
       const right = Math.max(-1, Math.min(1, touchControls.state.moveX || snap.moveX || gp.moveX || 0));
       const near = Math.max(-1, Math.min(1, -touchControls.state.moveY || -snap.moveY || gp.moveZ || 0));
       const [mx, mz] = turnedStep(right, near, houseYaw);
-      const moving = Math.hypot(mx, mz) > 0.08;
+      const moving = Math.hypot(mx, mz) > 0.08 && !counting;
+      if (moving) houseFun.stopJumping();
       if (houseTalk.person) {
         houseTalk.seconds += dt;
         // Walking away ends it, as in life.
@@ -1214,7 +1356,7 @@ function frame(now: number) {
       if (moving && houseTouchState.sittingOnBed) houseTouchState.sittingOnBed = false;
       // A light touch walks, a full one trots (1.2 / 2.4 m/s); riding the scooter glides faster across the ground floor!
       const push = Math.min(1, Math.hypot(mx, mz));
-      const wanted = !moving ? 0 : houseTouchState.ridingScooter && houseFloor === 'first' ? 3.2 : push < 0.6 ? 1.2 : 2.4;
+      const wanted = !moving ? 0 : houseTouchState.ridingScooter && houseFloor === 'first' ? (isOutside(houseX, houseZ) ? 4.6 : 3.2) : push < 0.6 ? 1.2 : 2.4;
       houseSpeed += (wanted - houseSpeed) * Math.min(1, dt * (moving ? 11 : 15));
       let walked = 0;
       // Let go, she takes one more short step before she stands.
@@ -1241,13 +1383,14 @@ function frame(now: number) {
       }
       houseFloor = st.floor;
       houseY = st.y;
-      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65, houseTouchState.scooterParked);
+      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65, houseTouchState.scooterParked, HOUSE_ROWS);
       houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
+      for (const r of houseFun.step(dt, { x: houseX, y: houseY, z: houseZ, floor: houseFloor, moving, outside: houseFloor === 'first' && isOutside(houseX, houseZ) })) playFun(r);
       const thing = Math.min(
         houseNearestTouch ? Math.hypot(houseNearestTouch.spot[0] - houseX, houseNearestTouch.spot[1] - houseZ) : Infinity,
         houseNearest ? Math.hypot(houseNearest.x - houseX, houseNearest.z - houseZ) : Infinity,
       );
-      housePerson = Math.abs(houseY) > 0.3 ? null : findNearestPerson(houseX, houseZ, houseFloor, shellSave.day, thing, houseFacingX, houseFacingZ);
+      housePerson = Math.abs(houseY) > 0.3 ? null : houseLife.nearest(houseX, houseZ, houseFloor, thing, houseFacingX, houseFacingZ);
       const roomName = roomAtPoint(houseX, houseZ, houseFloor);
       // The clock runs for the scooter, not for her feet.
       houseRiding = Boolean(houseTouchState.ridingScooter && houseFloor === 'first');
@@ -1256,16 +1399,18 @@ function frame(now: number) {
         shellSave.bestScooterLap = Number(lap.timeSec.toFixed(2));
         persist();
       }
-      houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${houseRiding && scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
-      const labelTarget = houseTalk.person ? null : housePerson ? PERSON_NAME[housePerson.who]
+      houseRoomTag.textContent = `${roomName} · Day ${shellSave.day}${houseLife.hiding && !counting ? ` · Seeking ${Math.floor(houseLife.hiding.seconds)}s` : ''}${houseRiding && scooterLap.active ? ` · Lap ${scooterLap.elapsed.toFixed(1)}s` : ''}`;
+      const extra = houseNearestTouch && EXTRA_ROW_BY_ID[houseNearestTouch.id] ? extraLabel(houseNearestTouch.id) : null;
+      const labelTarget = houseTalk.person || counting ? null : housePerson ? PERSON_NAME[housePerson.who]
+        : extra && (!houseRiding || FROM_THE_SCOOTER.has(houseNearestTouch!.id)) ? extra
         : houseTouchState.ridingScooter && houseFloor === 'first' ? 'Park scooter'
         : houseNearestTouch
           ? (houseNearestTouch.id === 'bed_ella' && houseTouchState.sittingOnBed ? 'Dream' : houseNearestTouch.label)
           : houseNearest?.label;
       btnHouseAct.classList.toggle('show', Boolean(labelTarget));
       if (labelTarget) btnHouseAct.textContent = (touchForced || activeDevice === 'touch') ? labelTarget : `${labelTarget} (E)`;
-      if (snap.interactPressed && (houseTalk.person || housePerson || houseTouchState.ridingScooter || houseNearestTouch || houseNearest)) {
-        if (houseTouchState.ridingScooter && !houseTalk.person && !housePerson && houseNearestTouch?.id !== 'scooter_first') {
+      if (snap.interactPressed && !counting && (houseTalk.person || housePerson || houseTouchState.ridingScooter || houseNearestTouch || houseNearest)) {
+        if (houseTouchState.ridingScooter && !houseTalk.person && !housePerson && houseNearestTouch?.id !== 'scooter_first' && !FROM_THE_SCOOTER.has(houseNearestTouch?.id ?? '')) {
           houseTouchState.ridingScooter = false;
           houseTouchState.scooterParked = [houseX, houseZ];
           showHouseToast('Scooter parked');
@@ -1373,8 +1518,8 @@ requestAnimationFrame(frame);
   openHouse: (floor: HouseFloorId = 'first', x = 9.8, z = 3.2) => openHouse(floor, x, z),
   houseMoveTo: (floor: HouseFloorId, x: number, z: number) => {
     houseFloor = floor; houseX = x; houseZ = z; houseY = 0;
-    housePerson = findNearestPerson(x, z, floor, shellSave.day);
-    houseNearestTouch = findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65);
+    housePerson = houseLife.nearest(x, z, floor);
+    houseNearestTouch = findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65, undefined, HOUSE_ROWS);
     houseNearest = findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
     renderer.syncHouse(
       houseX, houseY, houseZ, 0, 1, 0, houseFloor, houseNearest?.x ?? null, houseNearest?.z ?? null, 0,
@@ -1384,9 +1529,18 @@ requestAnimationFrame(frame);
   /** Another day at home, for checks. */
   houseSetDay: (day: 1 | 2 | 3) => {
     shellSave.day = day;
-    movePeopleIn(day);
-    renderer.setHouseDay(day);
+    beginHouseDay(true);
   },
+  /** Who is where, and what the surprises are up to. */
+  houseState: () => ({
+    people: houseLife.rows.map((r) => ({ who: r.who, floor: r.floor, room: r.room, at: [...r.at], move: r.move, seat: r.seat, hidden: r.hidden })),
+    door: houseLife.somebodyAtTheDoor, hiding: houseLife.hiding, snowman: houseFun.snowman, dumplings: houseFun.found,
+    gates: [gateIsOpen('front'), gateIsOpen('garage')], x: houseX, y: houseY, z: houseZ, floor: houseFloor, near: houseNearestTouch?.id ?? null, person: housePerson?.who ?? null,
+  }),
+  /** Let the family's day run ahead, without waiting for it. */
+  houseAhead: (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) stepHouseLife(1 / 30); },
+  houseCall: (id: 'nana_paps' | 'grandma') => houseLife.call(id),
+  houseUse: (id: string) => useExtra(id),
   houseTalkNow: () => { houseActAt = 0; handleHouseInteract(); return houseTalk.line; },
   houseTriggerTouch: (id?: string, fingerLocalX = 0) => {
     if (id) {

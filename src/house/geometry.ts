@@ -5,6 +5,7 @@
  */
 import { HOUSE_DATA, HOUSE_INTERACTIVES, type HouseFloorId, type HouseInteractive, type HouseOpening, type HouseWall } from './data';
 import { roomAt } from './paint';
+import { HEDGES, PORCH, YARD, YARD_SOLIDS, yardName, type Gate } from './yardPlan';
 
 export interface SolidSeg {
   ax: number;
@@ -15,6 +16,8 @@ export interface SolidSeg {
   locked?: boolean;
   /** A railing: it stops her, but she can see and reach over it. */
   low?: boolean;
+  /** A door that can open (`openGate`). While it is open it stops nobody. */
+  gate?: Gate;
 }
 
 /** A door is closed when it leads out of the house or into a space that has no room, like the one under the stairs. */
@@ -56,7 +59,10 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
       o.kind === 'garagedoor' ||
       isClosedDoor(floor, w, o);
 
-    const pushSeg = (s: number, e: number, locked = false, low = false) => {
+    const gateOf = (o: HouseOpening): Gate | undefined =>
+      o.kind === 'garagedoor' ? 'garage' : o.kind === 'door' && w.openings.some((n) => n.kind === 'sidelight') ? 'front' : undefined;
+
+    const pushSeg = (s: number, e: number, locked = false, low = false, gate?: Gate) => {
       if (e - s < 0.03) return;
       segs.push({
         ax: px + ux * s,
@@ -66,6 +72,7 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
         halfThick,
         locked,
         low,
+        gate,
       });
     };
 
@@ -73,7 +80,7 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
     let cursor = 0;
     for (const o of sorted) {
       pushSeg(cursor, o.from);
-      if (solidOpenings(o)) pushSeg(o.from, o.to, o.kind === 'lockeddoor', o.kind === 'rail');
+      if (solidOpenings(o)) pushSeg(o.from, o.to, o.kind === 'lockeddoor', o.kind === 'rail', gateOf(o));
       cursor = Math.max(cursor, o.to);
     }
     pushSeg(cursor, len);
@@ -88,7 +95,10 @@ export function buildFloorColliders(floor: HouseFloorId): SolidSeg[] {
   return segs;
 }
 
-export const FIRST_COLLIDERS = buildFloorColliders('first');
+export const FIRST_COLLIDERS: SolidSeg[] = [
+  ...buildFloorColliders('first'),
+  ...HEDGES.map(([a, b]) => ({ ax: a[0], az: a[1], bx: b[0], bz: b[1], halfThick: 0.25, low: true })),
+];
 export const UPPER_COLLIDERS = buildFloorColliders('upper');
 
 export interface SolidBox { x0: number; z0: number; x1: number; z1: number }
@@ -113,8 +123,18 @@ export function buildFloorDiscs(floor: HouseFloorId): SolidDisc[] {
 }
 
 const BOXES = { first: buildFloorBoxes('first'), upper: buildFloorBoxes('upper') };
-const DISCS = { first: buildFloorDiscs('first'), upper: buildFloorDiscs('upper') };
-const BOUNDS = { minX: 0.25, maxX: 11.98, minZ: 0.25, maxZ: { first: 11.9, upper: 9.5 } } as const;
+const DISCS = { first: [...buildFloorDiscs('first'), ...YARD_SOLIDS], upper: buildFloorDiscs('upper') };
+/** On the first floor the walls keep her in. Beyond the open doors lies the yard. */
+const BOUNDS = {
+  first: { minX: YARD.minX, maxX: YARD.maxX, minZ: 0.25, maxZ: YARD.maxZ },
+  upper: { minX: 0.25, maxX: 11.98, minZ: 0.25, maxZ: 9.5 },
+} as const;
+
+const gates: Record<Gate, boolean> = { front: false, garage: false };
+export const gateIsOpen = (gate: Gate) => gates[gate];
+export function openGate(gate: Gate, open: boolean) {
+  gates[gate] = open;
+}
 
 /** The family at home stands in the way like furniture. `family.ts` puts them here for each day. */
 let people: Record<HouseFloorId, SolidDisc[]> = { first: [], upper: [] };
@@ -137,7 +157,7 @@ function pushOut(p: { x: number; z: number }, cx: number, cz: number, reach: num
 }
 
 /** One round over all solids of a floor. Returns the deepest overlap that it found. */
-function pushRound(p: { x: number; z: number }, floor: HouseFloorId, radius: number): number {
+function pushRound(p: { x: number; z: number }, floor: HouseFloorId, radius: number, forFamily = false): number {
   let deepest = 0;
   for (const b of BOXES[floor]) {
     const cx = Math.max(b.x0, Math.min(b.x1, p.x));
@@ -156,8 +176,10 @@ function pushRound(p: { x: number; z: number }, floor: HouseFloorId, radius: num
     deepest = Math.max(deepest, out[side] + radius);
   }
   for (const d of DISCS[floor]) deepest = Math.max(deepest, pushOut(p, d.x, d.z, d.r + radius));
-  for (const d of people[floor]) deepest = Math.max(deepest, pushOut(p, d.x, d.z, d.r + radius));
+  if (!forFamily) for (const d of people[floor]) deepest = Math.max(deepest, pushOut(p, d.x, d.z, d.r + radius));
   for (const s of floor === 'first' ? FIRST_COLLIDERS : UPPER_COLLIDERS) {
+    // The family opens the front door by itself.
+    if (s.gate && (gates[s.gate] || (forFamily && s.gate === 'front'))) continue;
     const abx = s.bx - s.ax, abz = s.bz - s.az;
     const len2 = abx * abx + abz * abz;
     const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((p.x - s.ax) * abx + (p.z - s.az) * abz) / len2)) : 0;
@@ -177,15 +199,25 @@ export function resolveHousePosition(
   for (let pass = 0; pass < 6 && pushRound(p, floor, radius) > 1e-4; pass++);
   // Keep locked storage room sealed even against large frame-spikes.
   if (floor === 'upper' && p.x > 4.55 && p.x < 7.98 && p.z < 3.22 + radius + 0.06) p.z = 3.22 + radius + 0.06;
-  p.x = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX, p.x));
-  p.z = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ[floor], p.z));
+  const b = BOUNDS[floor];
+  p.x = Math.max(b.minX, Math.min(b.maxX, p.x));
+  p.z = Math.max(b.minZ, Math.min(b.maxZ, p.z));
   return p;
 }
 
 /** Whether she can stand here without touching anything. */
 export function isFreeSpot(x: number, z: number, floor: HouseFloorId, radius = ELLA_RADIUS): boolean {
-  if (x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ[floor]) return false;
+  const b = BOUNDS[floor];
+  if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return false;
   return pushRound({ x, z }, floor, radius) < 0.004;
+}
+
+/** The same for one of the family: through the front door, past the others, and never over the stairs. */
+export function isFamilySpot(x: number, z: number, floor: HouseFloorId, radius = ELLA_RADIUS): boolean {
+  const b = BOUNDS[floor], st = HOUSE_DATA.first.stairs;
+  if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return false;
+  if ([st.lower, st.landing, st.upper].some((s) => inBox(x, z, s.min, s.max, 0.1))) return false;
+  return pushRound({ x, z }, floor, radius, true) < 0.004;
 }
 
 /**
@@ -220,7 +252,7 @@ export function nearestFreeSpot(x: number, z: number, floor: HouseFloorId): { x:
 export function wallBetween(ax: number, az: number, bx: number, bz: number, floor: HouseFloorId): boolean {
   const side = (px: number, pz: number, qx: number, qz: number, x: number, z: number) => (qx - px) * (z - pz) - (qz - pz) * (x - px);
   for (const s of floor === 'first' ? FIRST_COLLIDERS : UPPER_COLLIDERS) {
-    if (s.low) continue;
+    if (s.low || (s.gate && gates[s.gate])) continue;
     if (side(ax, az, bx, bz, s.ax, s.az) * side(ax, az, bx, bz, s.bx, s.bz) < 0
       && side(s.ax, s.az, s.bx, s.bz, ax, az) * side(s.ax, s.az, s.bx, s.bz, bx, bz) < 0) return true;
   }
@@ -255,6 +287,11 @@ export function updateStairFloor(
     const floor = t > (currentFloor === 'upper' ? 0.3 : 0.5) ? 'upper' : 'first';
     const y = landH + (S - landH) * t;
     return { floor, y: floor === 'upper' ? y - S : y };
+  }
+  if (currentFloor === 'first' && inBox(x, z, [...PORCH.min], [...PORCH.max], 0.12)) {
+    // Up the edge of the porch in one small step.
+    const edge = Math.min(x - PORCH.min[0], PORCH.max[0] - x, PORCH.max[1] - z) + 0.12;
+    return { floor: 'first', y: PORCH.height * Math.max(0, Math.min(1, edge / 0.16)) };
   }
   return { floor: currentFloor, y: 0 };
 }
@@ -297,7 +334,8 @@ export function roomAtPoint(x: number, z: number, floor: HouseFloorId): string {
   const st = HOUSE_DATA.first.stairs;
   if ([st.lower, st.landing, st.upper].some((s) => inBox(x, z, s.min, s.max, 0.08))) return 'Stairs';
   if (floor === 'first' && z < 0.1) return 'Backyard';
-  if (floor === 'first' && z > 9.75) return 'Front porch';
+  const yard = floor === 'first' ? yardName(x, z) : null;
+  if (yard) return yard;
   return floor === 'first' ? 'First floor' : 'Upstairs';
 }
 

@@ -30,11 +30,13 @@ import { perfectScore } from './people/score';
 import { whispers } from './people/whisper';
 import { buildLacquerPond, ClassroomEnv, GiantKitchenEnv, LanternStreetEnv, MarketEnv, MirrorStageEnv, MotorbikeRiverEnv, type LacquerEnv } from './lacquer';
 import { createMirrorGirlActor, type MirrorGirlActorHandle } from './people/mirrorGirlAdapter';
+import type { LiveRow } from './house/life';
+import { SOFA_AT, type HouseFun } from './house/fun';
 import { HouseView } from './house/renderer';
 import { getHouseCameraFocus } from './house/faces';
 import { HOUSE_DATA, type HouseFloorId } from './house/data';
 import type { HouseTouchState, TouchBox } from './house/interactions';
-import { talkView, type HousePersonRow, type TalkLine } from './house/family';
+import { talkView, type HousePerson, type HousePersonRow, type TalkLine } from './house/family';
 import { wallBetween } from './house/geometry';
 import type { LightSettings } from './people/lights/motion';
 import { TwoLights } from './people/lights/model';
@@ -930,14 +932,27 @@ export class MoRenderer {
     this.houseView.family.setDay(day, schedule);
   }
 
+  /** The family as they go about the house (`life.ts`), in place of the rows of a day. */
+  setHouseLife(rows: readonly LiveRow[], fun: HouseFun) {
+    this.talkShot = undefined;
+    this.houseSchedule = rows;
+    this.houseView.fun = fun;
+    this.houseView.family.follow(rows);
+  }
+
+  /** They are on their way: have them ready before they stand at the door. */
+  prepareVisitors(who: readonly LiveRow['who'][]) {
+    for (const w of who) this.houseView.family.prepare(w);
+  }
+
   /** The conversation that the camera follows, or null. */
-  setHouseTalk(person: HousePersonRow | null, line: TalkLine | null = null) {
+  setHouseTalk(person: HousePerson | null, line: TalkLine | null = null) {
     this.houseTalk = person && line ? { person, line, seconds:0 } : null;
     this.talkShot = undefined;
   }
-  private houseSchedule?: readonly HousePersonRow[];
-  private talkShot?: {x:number;z:number;aspect:number;view:ReturnType<typeof talkView>};
-  private houseTalk: { person: HousePersonRow; line: TalkLine; seconds:number } | null = null;
+  private houseSchedule?: readonly HousePerson[];
+  private talkShot?: {x:number;z:number;px:number;aspect:number;view:ReturnType<typeof talkView>};
+  private houseTalk: { person: HousePerson; line: TalkLine; seconds:number } | null = null;
 
   setDoorSwingCallback(fn: () => void) {
     this.onDoorSwing = fn;
@@ -973,12 +988,12 @@ export class MoRenderer {
     this.elapsedSec += dt;
     const moving = speed > 0.15;
     const viewX = Math.sin(viewYaw), viewZ = Math.cos(viewYaw);
-    const nearWasher = Boolean(touchState && touchState.washerMode !== 'off' && floor === 'first' && Math.hypot(x - 1.38, z - 4.82) < 1.45);
-    const autoFocus = touchState?.fridgeOpen && floor === 'first' ? 'kitchen_fridge' : nearWasher ? 'laundry_washer' : null;
+    const nearWasher = Boolean(touchState && touchState.looksInWasher && touchState.washerMode !== 'off' && floor === 'first' && Math.hypot(x - 1.38, z - 4.82) < 1.45);
+    const autoFocus = touchState?.fridgeOpen && touchState.looksInFridge && floor === 'first' ? 'kitchen_fridge' : nearWasher ? 'laundry_washer' : null;
     const talk = this.houseTalk?.person.floor === floor ? this.houseTalk : null;
     const aspect=this.camera.aspect;
-    if(talk&&(!this.talkShot||this.talkShot.x!==x||this.talkShot.z!==z||this.talkShot.aspect!==aspect)){
-      this.talkShot={x,z,aspect,view:talkView(talk.person,x,z,aspect,this.houseSchedule)};
+    if(talk&&(!this.talkShot||this.talkShot.x!==x||this.talkShot.z!==z||this.talkShot.px!==talk.person.at[0]||this.talkShot.aspect!==aspect)){
+      this.talkShot={x,z,aspect,px:talk.person.at[0],view:talkView(talk.person,x,z,aspect,this.houseSchedule)};
     }
     const view=talk?this.talkShot?.view:null;
     const mouth=talk?speech(talk.seconds+=dt,talk.line.text):0;
@@ -997,7 +1012,9 @@ export class MoRenderer {
     const drawY = sitting ? 0.21 : y;
     const drawFX = talk ? talk.person.at[0] - x : inFocus ? focus!.lookX - focus!.ellaX : sitting ? -1 : facingX;
     const drawFZ = talk ? talk.person.at[1] - z : inFocus ? focus!.lookZ - focus!.ellaZ : sitting ? 0 : facingZ;
-    this.playerGroup.position.set(drawX, drawY, drawZ);
+    const jump = this.houseView.fun.jumping && !inFocus ? this.houseView.fun.jumpHeight : 0;
+    this.playerGroup.position.set(jump ? SOFA_AT[0] : drawX, drawY + jump, jump ? SOFA_AT[1] : drawZ);
+    this.houseView.facing = [facingX, facingZ];
     const turn = Math.atan2(drawFX, drawFZ);
     const left = Math.atan2(Math.sin(turn - this.homeTurn), Math.cos(turn - this.homeTurn));
     this.homeTurn += left * (dt === 0 || (inFocus && !talk) ? 1 : Math.min(1, dt * (talk ? 7 : 13)));

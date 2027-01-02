@@ -3,19 +3,20 @@ import { campaign } from '../campaign';
  * Who is at home on which day, where they are, what they do and what they say (`src/house/family.ts`).
  * Plain data and small pure functions: no DOM, Three.js or Node imports, so Studio can edit the rows.
  *
- * Grandma is never in this list. She lives far away and is met in the memories.
+ * Grandma is never in this list. She lives far away, is met in the memories, and comes only to visit (`routines.ts`).
  * Vietnamese words stand between stars. They are drafts until a fluent reader has checked them.
  */
 import { twoShot, LineTrack, type TalkView } from '../acting/direction';
 import type { HouseFloorId } from './data';
 import { placePeople, wallBetween, type SolidDisc } from './geometry';
+import { MORE_TO_SAY, HIDE_LINES, type LiveId } from './routines';
 
 export type HousePersonId = 'mom' | 'dad' | 'nana' | 'paps';
 export type HouseDay = 1 | 2 | 3;
-export type HouseMove = 'mug' | 'sit' | 'stir' | 'color' | 'type' | 'hips' | 'sign' | 'neck' | 'breathe' | 'laugh';
+export type HouseMove = 'mug' | 'sit' | 'stir' | 'color' | 'type' | 'hips' | 'sign' | 'neck' | 'breathe' | 'laugh' | 'walk' | 'look' | 'fold' | 'cheek';
 
 export interface TalkLine {
-  who: HousePersonId | 'ella';
+  who: HousePersonId | 'ella' | 'grandma';
   text: string;
   /** What the person does during this line, in place of the everyday move. */
   move?: HouseMove;
@@ -43,8 +44,13 @@ export interface HousePersonRow {
   again: TalkLine;
 }
 
+/** Somebody to talk to: one of the household, or a visitor. */
+export interface HousePerson extends Omit<HousePersonRow, 'who'> {
+  who: LiveId;
+}
+
 export const PERSON_NAME: Record<TalkLine['who'], string> = {
-  ella: 'Ella', mom: 'Mom', dad: 'Dad', nana: 'Nana', paps: 'Paps',
+  ella: 'Ella', mom: 'Mom', dad: 'Dad', nana: 'Nana', paps: 'Paps', grandma: 'Grandma',
 };
 
 const RIGHT = Math.PI / 2;
@@ -195,11 +201,16 @@ export function findNearestPerson(
 
 /** One conversation. It moves on when the player says so, never by itself. */
 export class HouseTalk {
-  person: HousePersonRow | null = null;
+  person: HousePerson | null = null;
+  /** This one ends with Dad hiding and Ella counting. */
+  startsHiding = false;
+
+  /** `more`: after the two talks of a row there are others. Not for rows that were written in Studio. */
+  constructor(private readonly more = false) {}
   private readonly track = new LineTrack<TalkLine>();
   get seconds(){ return this.track.seconds; }
   set seconds(value:number){ this.track.seconds = value; }
-  private readonly told = new Set<string>();
+  private readonly told = new Map<string, number>();
 
   get line(): TalkLine | null {
     return this.track.current;
@@ -209,16 +220,28 @@ export class HouseTalk {
     return this.track.last;
   }
 
-  start(person: HousePersonRow): TalkLine {
+  start(person: HousePerson): TalkLine {
     const key = `${person.day}:${person.who}`;
     this.person = person;
-    return this.track.start(this.told.has(key) ? [person.again] : person.lines);
+    const times = this.told.get(key) ?? 0;
+    this.startsHiding = false;
+    if (!times) return this.track.start(person.lines);
+    const more = MORE_TO_SAY[person.who];
+    if (!this.more || times < 2) return this.track.start([person.again]);
+    // With Dad every other talk is a game.
+    const hides = person.who === 'dad' && person.floor === 'first';
+    if (hides && times % 2 === 0) {
+      this.startsHiding = true;
+      return this.track.start([...HIDE_LINES]);
+    }
+    return this.track.start(more[(hides ? (times - 3) / 2 : times - 2) % more.length]);
   }
 
   next(): TalkLine | null {
     if (!this.person) return null;
     if (!this.last) return this.track.next();
-    this.told.add(`${this.person.day}:${this.person.who}`);
+    const key = `${this.person.day}:${this.person.who}`;
+    this.told.set(key, (this.told.get(key) ?? 0) + 1);
     this.stop();
     return null;
   }
@@ -232,8 +255,8 @@ export class HouseTalk {
 export type { TalkView } from '../acting/direction';
 
 /** Both of them from the side, a little from the front of the house, where the walls fold away. */
-export function talkView(person: HousePersonRow, ellaX: number, ellaZ: number, aspect: number, rows = HOUSE_PEOPLE): TalkView {
+export function talkView(person: HousePerson, ellaX: number, ellaZ: number, aspect: number, rows: readonly HousePerson[] = HOUSE_PEOPLE): TalkView {
   return twoShot(person.at, ellaX, ellaZ, aspect, person.seat !== undefined,
-    peopleOn(person.day, rows).filter((o) => o !== person && o.floor === person.floor),
+    rows.filter((o) => o.day === person.day && o !== person && o.floor === person.floor),
     (ax, az, bx, bz) => wallBetween(ax, az, bx, bz, person.floor));
 }

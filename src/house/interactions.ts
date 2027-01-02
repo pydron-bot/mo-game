@@ -33,7 +33,15 @@ export type TouchSoundId =
   | 'chair_spin'
   | 'toilet_lid'
   | 'shoe_tap'
-  | 'scooter_roll';
+  | 'scooter_roll'
+  | 'garage_door'
+  | 'phone_pick'
+  | 'snow_pat'
+  | 'doorbell'
+  | 'spoon_knock'
+  | 'cane'
+  | 'fanfare'
+  | 'hop';
 
 export interface TouchBox {
   min: [number, number];
@@ -458,6 +466,9 @@ export interface HouseTouchState {
   steamLevel: number;
   washerMode: 'off' | 'normal' | 'fast';
   fridgeOpen: boolean;
+  /** She opened it herself, so the camera looks in. Not when one of the family did. */
+  looksInFridge: boolean;
+  looksInWasher: boolean;
   fridgeSnackIdx: number;
   truckOpen: boolean;
   fishTargetX: number;
@@ -491,6 +502,8 @@ export function createInitialTouchState(): HouseTouchState {
     steamLevel: 0,
     washerMode: 'off',
     fridgeOpen: false,
+    looksInFridge: true,
+    looksInWasher: true,
     fridgeSnackIdx: 0,
     truckOpen: false,
     fishTargetX: 0,
@@ -713,10 +726,11 @@ export function findNearestTouchRow(
   wallBlocked: (ax: number, az: number, bx: number, bz: number, f: HouseFloorId) => boolean,
   maxDist = 1.65,
   scooterAt?: [number, number],
+  rows: readonly TouchActionRow[] = HOUSE_TOUCH_ROWS,
 ): TouchActionRow | null {
   let best: TouchActionRow | null = null;
   let bestD = maxDist;
-  for (const row of HOUSE_TOUCH_ROWS) {
+  for (const row of rows) {
     if (row.floor !== floor) continue;
     const sx = row.id === 'scooter_first' && scooterAt ? scooterAt[0] : row.spot[0];
     const sz = row.id === 'scooter_first' && scooterAt ? scooterAt[1] : row.spot[1];

@@ -289,6 +289,11 @@
     .house-view button { width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: manipulation; }
     .house-view svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     body.btn-left .house-view { right: auto; left: max(14px, env(safe-area-inset-left)); }
+    /* She counts with her eyes closed. */
+    #houseEyes { position: fixed; inset: 0; display: grid; place-items: center; background: #120c12; color: #ffd6e6; font-size: min(40vw, 40vh); font-weight: 800; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; pointer-events: none; z-index: 30; }
+    #houseEyes.show { opacity: 1; visibility: visible; }
+    #houseToast { max-width: min(88vw, 520px); text-align: center; }
+    #houseToast b { color: #ffd76e; }
     #houseTalk {
       position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom));
       width: min(560px, calc(100vw - 28px)); box-sizing: border-box; padding: 12px 18px 13px; display: none;
@@ -359,6 +364,7 @@
       <button class="pill primary" id="btnHouseBed">Sleep (Dream)</button>
       <button class="pill" id="btnHouseExit">Title</button>
     </div>
+    <div id="houseEyes" aria-live="assertive"></div>
     <div class="house-view">
       <button class="pill" id="btnViewLeft" aria-label="Turn the view to the left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12a7 7 0 1 1 2.6 5.4M6 12l-3-3.4M6 12l3.9-2.5"/></svg></button>
       <button class="pill" id="btnViewRight" aria-label="Turn the view to the right"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M6 12a7 7 0 1 1 2.6 5.4M6 12l-3-3.4M6 12l3.9-2.5"/></svg></button>
