@@ -22,8 +22,9 @@ function walkable() {
   while (open.length) {
     const [f, x, z] = open.pop()!;
     for (const [dx, dz] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+      // She has been there already: the same step again shows nothing new.
+      if (seen.has(id(f, x + dx, z + dz))) continue;
       const to = moveInHouse(x, z, dx, dz, f);
-      if (!isFreeSpot(to.x, to.z, f)) continue;
       const floor = updateStairFloor(to.x, to.z, f).floor, k = id(floor, to.x, to.z);
       if (seen.has(k)) continue;
       seen.add(k);
