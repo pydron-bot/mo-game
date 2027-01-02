@@ -122,6 +122,34 @@ export function buildFloorDiscs(floor: HouseFloorId): SolidDisc[] {
   }));
 }
 
+/** What a camera at the height of her head can't look over: fridges, shelves, wall cabinets, big trees. */
+const buildTall = (floor: HouseFloorId): SolidBox[] => [
+  ...HOUSE_DATA[floor].things.filter((t) => t.top > 1.2 && t.base < 1.5).map(({ min, max }) => ({ x0: min[0], z0: min[1], x1: max[0], z1: max[1] })),
+  ...HOUSE_DATA[floor].trees.filter((t) => t.height > 1.3).map((t) => {
+    const r = t.radius ?? Math.min(0.5, t.height * 0.2);
+    return { x0: t.at[0] - r, z0: t.at[1] - r, x1: t.at[0] + r, z1: t.at[1] + r };
+  }),
+];
+const TALL = { first: buildTall('first'), upper: buildTall('upper') };
+
+/** Whether tall furniture stands on the line from a to b. */
+export function tallBetween(ax: number, az: number, bx: number, bz: number, floor: HouseFloorId): boolean {
+  const dx = bx - ax, dz = bz - az;
+  return TALL[floor].some((b) => {
+    let from = 0, to = 1;
+    for (const [p, d, lo, hi] of [[ax, dx, b.x0, b.x1], [az, dz, b.z0, b.z1]] as const) {
+      if (Math.abs(d) < 1e-6) {
+        if (p < lo || p > hi) return false;
+        continue;
+      }
+      const s = (lo - p) / d, e = (hi - p) / d;
+      from = Math.max(from, Math.min(s, e));
+      to = Math.min(to, Math.max(s, e));
+    }
+    return from < to;
+  });
+}
+
 const BOXES = { first: buildFloorBoxes('first'), upper: buildFloorBoxes('upper') };
 const DISCS = { first: [...buildFloorDiscs('first'), ...YARD_SOLIDS], upper: buildFloorDiscs('upper') };
 /** On the first floor the walls keep her in. Beyond the open doors lies the yard. */
@@ -226,12 +254,17 @@ export function isFamilySpot(x: number, z: number, floor: HouseFloorId, radius =
  */
 export function moveInHouse(x: number, z: number, dx: number, dz: number, floor: HouseFloorId): { x: number; z: number } {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.06));
+  // Somebody who squeezes past her already touches her. They neither push her nor hold her fast.
+  const all = people, touches = (d: SolidDisc) => Math.hypot(d.x - x, d.z - z) < d.r + ELLA_RADIUS - 0.004;
+  if (all[floor].some(touches)) people = { ...all, [floor]: all[floor].filter((d) => !touches(d)) };
   let at = { x, z };
   for (let i = 0; i < steps; i++) {
     const next = resolveHousePosition(at.x + dx / steps, at.z + dz / steps, floor);
-    if (!isFreeSpot(next.x, next.z, floor)) break;
+    // Free, but on the other side of a wall, is no step.
+    if (!isFreeSpot(next.x, next.z, floor) || wallBetween(at.x, at.z, next.x, next.z, floor)) break;
     at = next;
   }
+  people = all;
   return at;
 }
 

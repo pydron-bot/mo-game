@@ -666,11 +666,11 @@ function buildFloorMesh(
   }
   if (floor === 'first' && !below) {
     // The telephone on the island, for calling Nana and Paps, or Grandma.
-    asPiece([10.2, 1.94], [10.4, 2.14], 1.06, () => {
-      pushRoundedBox(staticBatch, 10.3, 0.975, 2.04, 0.19, 0.05, 0.17, 0.02, '#e0486f', 0, 2);
-      pushRoundedBox(staticBatch, 10.3, 1.035, 2.0, 0.22, 0.036, 0.05, 0.016, '#f2789a', 0, 2);
-      for (const s of [-1, 1]) pushRoundedBox(staticBatch, 10.3 + s * 0.085, 1.016, 2.0, 0.05, 0.05, 0.06, 0.018, '#f2789a', 0, 2);
-      for (let i = 0; i < 9; i++) pushBox(staticBatch, 10.264 + (i % 3) * 0.036, 1.003, 2.062 + Math.floor(i / 3) * 0.024, 0.022, 0.008, 0.015, '#fff4f7');
+    asPiece([10.06, 2.2], [10.26, 2.4], 1.06, () => {
+      pushRoundedBox(staticBatch, 10.16, 0.975, 2.3, 0.19, 0.05, 0.17, 0.02, '#e0486f', 0, 2);
+      pushRoundedBox(staticBatch, 10.16, 1.035, 2.26, 0.22, 0.036, 0.05, 0.016, '#f2789a', 0, 2);
+      for (const s of [-1, 1]) pushRoundedBox(staticBatch, 10.16 + s * 0.085, 1.016, 2.26, 0.05, 0.05, 0.06, 0.018, '#f2789a', 0, 2);
+      for (let i = 0; i < 9; i++) pushBox(staticBatch, 10.124 + (i % 3) * 0.036, 1.003, 2.322 + Math.floor(i / 3) * 0.024, 0.022, 0.008, 0.015, '#fff4f7');
     });
     // Outside porch, driveway, herb bed, textured frosty lawns, privacy fence & winter pines!
     const out = HOUSE_DATA.outside;
@@ -807,6 +807,16 @@ export function wallGivesWay(
   return Math.min(a, b) > roomFront - 0.85 && Math.max(a, b) > 0.3;
 }
 
+/** From the yard the house stays whole: only a wall that really stands between her and the camera goes down. */
+export function wallHidesHer(wall: Pick<FoldingWall, 'from' | 'to'>, x: number, z: number, dx: number, dz: number, cameraAt = 4.8, beside = 0.55): boolean {
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24, px = wall.from[0] + (wall.to[0] - wall.from[0]) * t - x, pz = wall.from[1] + (wall.to[1] - wall.from[1]) * t - z;
+    const along = px * dx + pz * dz;
+    if (along > 0 && along < cameraAt && Math.abs(px * dz - pz * dx) < beside) return true;
+  }
+  return false;
+}
+
 /** The opening in the upper floor over the stairs and the front hall: x0, z0, x1, z1. */
 const STAIR_OPENING = [6.302, 4.33, 8.356, 9.712] as const;
 
@@ -876,6 +886,8 @@ export class HouseView {
   private readonly fridgeMagTex: ReturnType<typeof createFridgeMagnetsTexture>;
   private readonly geckoTvTex: ReturnType<typeof createGeckoTvTexture>;
   private readonly livingDetails: HouseLivingDetails;
+  /** The family, while it goes about. */
+  walkers: ReadonlyArray<{ floor: HouseFloorId; at: readonly [number, number] }> = [];
   private lastLearnedKey = '';
   private lastTvTick = -1;
   private readonly ringMesh: THREE.Mesh;
@@ -1205,16 +1217,17 @@ export class HouseView {
     // The house is cut open in front of Ella like a dollhouse: every wall between her and the camera glides down to a
     // low edge, and the furniture of those rooms with it. Her own room and all behind it stay whole. In a doorway the
     // room she left still counts.
-    const onStairs = Math.abs(ellaY) > 0.05 && !isOutside(ellaX, ellaZ);
+    const inYard = floor === 'first' && isOutside(ellaX, ellaZ);
+    const onStairs = Math.abs(ellaY) > 0.05 && !inYard;
     if (onStairs) this.roomFront = 0.9;
-    else if (floor === 'first' && isOutside(ellaX, ellaZ)) this.roomFront = 9;
+    else if (inYard) this.roomFront = 9;
     else if (room) this.roomFront = roomAhead(room.outline, ellaX, ellaZ, dirX, dirZ);
     const ease = dt === 0 ? 1 : Math.min(1, dt * 7);
     this.viewRoomEnd.value += ((onStairs && floor === 'first' ? 9 : this.roomFront) - this.viewRoomEnd.value) * ease;
     const step = dt === 0 ? 1 : dt / 0.32;
     for (const fw of this.foldWalls) {
       if (fw.floor !== floor) continue;
-      const down = wallGivesWay(fw, ellaX, ellaZ, dirX, dirZ, this.roomFront);
+      const down = wallGivesWay(fw, ellaX, ellaZ, dirX, dirZ, this.roomFront) && (!inYard || wallHidesHer(fw, ellaX, ellaZ, dirX, dirZ));
       fw.down = Math.max(0, Math.min(1, fw.down + (down ? step : -step)));
       const left = 1 - (1 - WALL_STUB) * fw.down * fw.down * (3 - 2 * fw.down);
       fw.mesh.scale.y = left;
@@ -1234,9 +1247,9 @@ export class HouseView {
     }
 
     if (touchState) {
-      this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, dirX, dirZ, openView, onDoorSwing);
+      this.touchRig.sync(floor, touchState, activeTouchBox, this.timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, dirX, dirZ, openView, onDoorSwing, this.walkers.filter((r) => r.floor === floor).map((r) => r.at));
     }
-    if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay);
+    if (floor === 'first') this.livingDetails.sync(elapsed, this.timeOfDay, this.touchRig.tankAway);
     this.yard.sync({
       dt, elapsed, floor, x: ellaX, y: ellaY, z: ellaZ, facingX: this.facing[0], facingZ: this.facing[1], camX, camZ, dirZ,
       riding: Boolean(touchState?.ridingScooter), parked: touchState?.scooterParked ?? [7.36, 8.65, 0], evening: this.timeOfDay === 'evening', fun: this.fun,

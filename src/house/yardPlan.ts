@@ -70,8 +70,8 @@ export const EXTRA_ROWS: readonly TouchActionRow[] = [
     changes: 'Jumps on the sofa, higher and higher',
   }),
   row({
-    id: 'phone_kitchen', room: 'kitchen', thing: 'telephone', label: 'Telephone', spot: [10.74, 2.02], lookAt: [10.3, 0.98, 2.04],
-    box: { min: [10.2, 1.94], max: [10.4, 2.14], base: 0.95, top: 1.06 }, handMove: 'pickup', sound: 'phone_pick',
+    id: 'phone_kitchen', room: 'kitchen', thing: 'telephone', label: 'Telephone', spot: [10.16, 2.76], lookAt: [10.16, 0.98, 2.3],
+    box: { min: [10.06, 2.2], max: [10.26, 2.4], base: 0.95, top: 1.06 }, handMove: 'pickup', sound: 'phone_pick',
     changes: 'Calls Nana and Paps, or Grandma, and they come to visit',
   }),
   row({

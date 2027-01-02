@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three/webgpu';
+import { between } from '../src/house/familyView';
+import { HouseYard } from '../src/house/yard';
 import { roomAt } from '../src/house/paint';
 import { HOUSE_DATA, type HouseFloorId } from '../src/house/data';
-import { HOUSE_PEOPLE, HouseTalk, peopleOn } from '../src/house/family';
-import { gateIsOpen, isFamilySpot, isFreeSpot, moveInHouse, openGate, placePeople, updateStairFloor, wallBetween } from '../src/house/geometry';
-import { TOUCH_ROW_BY_ID, findNearestTouchRow } from '../src/house/interactions';
+import { HOUSE_PEOPLE, HouseTalk, peopleOn, talkView } from '../src/house/family';
+import { gateIsOpen, isFamilySpot, isFreeSpot, moveInHouse, openGate, placePeople, tallBetween, updateStairFloor, wallBetween } from '../src/house/geometry';
+import { HOUSE_TOUCH_ROWS, TOUCH_ROW_BY_ID, findNearestTouchRow } from '../src/house/interactions';
 import { HouseLife, type LifeEvent } from '../src/house/life';
 import { findPath } from '../src/house/paths';
 import { HIDE_LINES, HIDING, MORE_TO_SAY, ROUNDS, VISITS, VISIT_IDS, type LiveId, type Stop } from '../src/house/routines';
@@ -65,7 +68,7 @@ describe('the yard', () => {
   });
 
   it('has every thing in reach from its own spot', () => {
-    for (const r of EXTRA_ROWS) expect(findNearestTouchRow(r.spot[0], r.spot[1], 'first', wallBetween, 1.65, undefined, [r])?.id, r.id).toBe(r.id);
+    for (const r of EXTRA_ROWS) expect(findNearestTouchRow(r.spot[0], r.spot[1], 'first', wallBetween, 1.65, undefined, [...HOUSE_TOUCH_ROWS, ...EXTRA_ROWS])?.id, r.id).toBe(r.id);
   });
 });
 
@@ -247,6 +250,17 @@ describe('visits', () => {
       expect(run(life, 200).filter((e) => e.type === 'ring'), `day ${day}`).toHaveLength(1);
     }
   });
+
+  it('comes in even if she stands in the hall and will not move', () => {
+    const life = new HouseLife();
+    life.setDay(1, HOUSE_PEOPLE, true);
+    life.call('nana_paps');
+    const ella = { x: 7.4, z: 9, floor: 'first' as const, talking: null };
+    for (let t = 0; t < 12; t += 1 / 30) life.step(1 / 30, ella);
+    life.useFrontDoor();
+    for (let t = 0; t < 45; t += 1 / 30) life.step(1 / 30, ella);
+    for (const who of ['nana', 'paps'] as const) expect(life.rows.find((r) => r.who === who)!.at[1], who).toBeLessThan(6);
+  });
 });
 
 describe('hide-and-seek', () => {
@@ -278,15 +292,140 @@ describe('hide-and-seek', () => {
     expect(games).toEqual([false, false, true, false, true, false, true, false, true]);
     expect(new Set([first[3], first[5], first[7]]).size).toBe(3);
   });
+});
 
-  it('comes in even if she stands in the hall and will not move', () => {
-    const life = new HouseLife();
-    life.setDay(1, HOUSE_PEOPLE, true);
-    life.call('nana_paps');
-    const ella = { x: 7.4, z: 9, floor: 'first' as const, talking: null };
-    for (let t = 0; t < 12; t += 1 / 30) life.step(1 / 30, ella);
-    life.useFrontDoor();
-    for (let t = 0; t < 45; t += 1 / 30) life.step(1 / 30, ella);
-    for (const who of ['nana', 'paps'] as const) expect(life.rows.find((r) => r.who === who)!.at[1], who).toBeLessThan(6);
+describe('what the review found', () => {
+  const day = (n: 1 | 2 | 3) => { const life = new HouseLife(); life.setDay(n, HOUSE_PEOPLE, true); return life; };
+
+  it('never lets anybody who squeezes past push her through a wall, or hold her fast', () => {
+    // Somebody stands half inside her, in the narrow hall behind the stairs.
+    for (let a = 0; a < 16; a++) for (const reach of [0.05, 0.15, 0.3]) {
+      const from = { x: 5.33, z: 5.61 };
+      placePeople({ first: [{ x: from.x + Math.cos(a / 16 * 6.283) * reach, z: from.z + Math.sin(a / 16 * 6.283) * reach, r: 0.2 }], upper: [] });
+      let moved = 0;
+      for (let b = 0; b < 16; b++) {
+        const to = moveInHouse(from.x, from.z, Math.cos(b / 16 * 6.283) * 0.06, Math.sin(b / 16 * 6.283) * 0.06, 'first');
+        expect(wallBetween(from.x, from.z, to.x, to.z, 'first')).toBe(false);
+        expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeLessThan(0.12);
+        if (to.x !== from.x || to.z !== from.z) moved++;
+      }
+      expect(moved).toBeGreaterThan(5);
+    }
+  });
+
+  it('lets her walk away from the door when somebody rings right behind her', () => {
+    const life = day(1);
+    life.call('grandma');
+    const ella = { x: 7.36, z: 10.16, floor: 'first' as const, talking: null };
+    for (let t = 0; t < 9; t += 1 / 30) life.step(1 / 30, ella);
+    const grandma = life.rows.find((r) => r.who === 'grandma')!;
+    expect(Math.hypot(grandma.at[0] - ella.x, grandma.at[1] - ella.z)).toBeGreaterThan(0.6);
+    const to = moveInHouse(ella.x, ella.z, -0.06, 0.06, 'first');
+    expect(to.x).toBeLessThan(ella.x);
+  });
+
+  it('walks round people who stand in the passage', () => {
+    const from: [number, number] = [5.6, 2.9], to: [number, number] = [9.5, 2.84], stands: [number, number] = [6.9, 2.95];
+    const near = (path: Array<[number, number]>) => {
+      let best = Infinity, at = from;
+      for (const p of path) {
+        for (let i = 0; i <= 40; i++) best = Math.min(best, Math.hypot(at[0] + (p[0] - at[0]) * i / 40 - stands[0], at[1] + (p[1] - at[1]) * i / 40 - stands[1]));
+        at = p;
+      }
+      return best;
+    };
+    expect(near(findPath(from, to, 'first')!)).toBeLessThan(0.3);
+    expect(near(findPath(from, to, 'first', [stands])!)).toBeGreaterThan(0.38);
+  });
+
+  it('closes what he opened before he hides', () => {
+    const life = day(1), ella = { x: 10.0, z: 2.95, floor: 'first' as const, talking: null };
+    const uses: LifeEvent[] = [];
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 30) { life.step(1 / 30, ella); uses.push(...life.events.splice(0).filter((e) => e.type === 'use' && e.id === 'fridge_kitchen')); }
+    };
+    for (let i = 0; i < 90 && !uses.length; i++) run(1);
+    expect(uses).toHaveLength(1);
+    life.startHiding();
+    run(6);
+    expect(uses.map((e) => e.type === 'use' && Boolean(e.back))).toEqual([false, true]);
+  });
+
+  it('closes the fridge when Ella talks to him, once', () => {
+    const life = day(1), ella = { x: 10.0, z: 2.95, floor: 'first' as const, talking: null as LiveId | null };
+    const uses: LifeEvent[] = [];
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 30) { life.step(1 / 30, ella); uses.push(...life.events.splice(0).filter((e) => e.type === 'use' && e.id === 'fridge_kitchen')); }
+    };
+    for (let i = 0; i < 90 && !uses.length; i++) run(1);
+    expect(uses).toHaveLength(1);
+    ella.talking = 'dad';
+    run(3);
+    ella.talking = null;
+    run(20);
+    expect(uses.map((e) => e.type === 'use' && Boolean(e.back))).toEqual([false, true]);
+  });
+
+  it('never hides or sends anybody into a bathroom', () => {
+    for (const s of [...HIDING, ...allStops.map(([, n]) => n)]) expect(s.room).not.toMatch(/bath/);
+  });
+
+  it('only says what belongs to the place where somebody is', () => {
+    for (const n of DAYS) {
+      const life = day(n), seen = new Map<string, { at: readonly [number, number]; text: string }>();
+      for (let t = 0; t < 600; t += 1 / 15) {
+        const who = life.rows[Math.floor(t / 20) % life.rows.length];
+        life.step(1 / 15, { x: who.at[0] + 0.9, z: who.at[1] + 0.9, floor: who.floor, talking: null });
+        for (const e of life.events.splice(0)) if (e.type === 'say') {
+          const r = life.rows.find((p) => p.who === e.who)!, stop = allStops.find(([k, s]) => k.startsWith(`${e.who} ${n}`) && s.says?.includes(e.text))?.[1];
+          if (stop) { seen.set(e.text, { at: [...r.at], text: e.text }); expect(Math.hypot(r.at[0] - stop.at[0], r.at[1] - stop.at[1]), e.text).toBeLessThan(0.3); }
+        }
+      }
+      expect(seen.size).toBeGreaterThan(1);
+    }
+  });
+
+  it('hangs the closed garage door in its place from the first frame', () => {
+    const yard = new HouseYard(), m = new THREE.Matrix4(), p = new THREE.Vector3();
+    for (let i = 0; i < yard.garageDoor.count; i++) {
+      yard.garageDoor.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      expect(p.z).toBeGreaterThan(12);
+      expect(p.y).toBeCloseTo(0.52 * (i + 0.5), 1);
+    }
+    yard.dispose();
+  });
+
+  it('does not let anybody walk through a talk, and draws nobody who stands before its camera', () => {
+    const life = day(1), ella = { x: 10.3, z: 2.95, floor: 'first' as const, talking: null as LiveId | null };
+    const dad = life.rows.find((r) => r.who === 'dad')!;
+    const passes = () => Math.hypot(dad.at[0] - ella.x, dad.at[1] - ella.z) < 2.6 && dad.move === 'walk';
+    for (let t = 0; t < 400 && !passes(); t += 1 / 30) life.step(1 / 30, ella);
+    expect(passes()).toBe(true);
+    ella.talking = 'mom';
+    for (let t = 0; t < 1; t += 1 / 30) life.step(1 / 30, ella);
+    const stood = [...dad.at];
+    for (let t = 0; t < 20; t += 1 / 30) life.step(1 / 30, ella);
+    expect(dad.at).toEqual(stood);
+    ella.talking = null;
+    for (let t = 0; t < 8; t += 1 / 30) life.step(1 / 30, ella);
+    expect(dad.at).not.toEqual(stood);
+
+    expect(between([0.1, 1], 0, 0, 0, 2)).toBe(true);
+    expect(between([0, 2.6], 0, 0, 0, 2)).toBe(false);
+    expect(between([2, 1], 0, 0, 0, 2)).toBe(false);
+  });
+
+  it('finds a side from which both are seen, at every place where somebody stops', () => {
+    const lost: string[] = [];
+    let shots = 0;
+    for (const [name, s] of allStops) for (let a = 0; a < 8; a++) {
+      const x = s.at[0] + Math.cos(a * Math.PI / 4), z = s.at[1] + Math.sin(a * Math.PI / 4);
+      if (!isFreeSpot(x, z, s.floor) || wallBetween(x, z, s.at[0], s.at[1], s.floor)) continue;
+      shots++;
+      const { camera: [cx, , cz] } = talkView({ ...HOUSE_PEOPLE[0], floor: s.floor, at: [...s.at], seat: s.seat }, x, z, 1.8, []);
+      if (tallBetween(cx, cz, x, z, s.floor) || tallBetween(cx, cz, s.at[0], s.at[1], s.floor)) lost.push(`${name} ${a}`);
+    }
+    expect(lost.length / shots).toBeLessThan(0.05);
   });
 });

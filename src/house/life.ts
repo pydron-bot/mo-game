@@ -20,7 +20,7 @@ export interface LiveRow extends Omit<HousePersonRow, 'who' | 'move' | 'lines'> 
 
 export type LifeEvent =
   | { type: 'say'; who: LiveId; text: string }
-  | { type: 'use'; id: string; at: Spot }
+  | { type: 'use'; id: string; at: Spot; /** Put back as it was: closed, or off. */ back?: boolean }
   | { type: 'ring'; visit: VisitId }
   | { type: 'door'; open: boolean }
   | { type: 'welcome'; visit: VisitId }
@@ -31,6 +31,8 @@ export type LifeEvent =
 export const STROLL = 0.95;
 const SETTLE = 0.75;
 /** They wait when she stands in the way. */
+/** Meters around a talk in which the others stand still. */
+const EARSHOT = 3.4;
 const POLITE = 0.62;
 /** Seconds of an ordinary day at home before somebody comes without being called. */
 const SURPRISE = 95;
@@ -55,6 +57,8 @@ interface Actor {
   waiting: number;
   /** Seconds in which she walks past Ella instead of waiting for her. */
   past: number;
+  /** Waits for a free place, somewhere on the way to `i`. */
+  idle: boolean;
   speed: number;
 }
 
@@ -100,7 +104,7 @@ export class HouseLife {
     };
     const actor: Actor = {
       row, stops: [own, ...round], i: 0, phase: 'stay', left: own.seconds, t: 0,
-      from: copy(row.at), beside: copy(row.at), path: [], used: null, said: 0, quiet: 6, waiting: 0, past: 0, speed: 0,
+      from: copy(row.at), beside: copy(row.at), path: [], used: null, said: 0, quiet: 6, waiting: 0, past: 0, idle: false, speed: 0,
     };
     this.actors.push(actor);
     this.rows.push(row);
@@ -147,7 +151,7 @@ export class HouseLife {
       if (a.phase !== 'porch') continue;
       a.i = 0;
       a.phase = 'walk';
-      a.path = findPath(a.row.at, a.stops[0].at, 'first') ?? [copy(a.stops[0].at)];
+      a.path = this.wayFor(a, a.stops[0].at) ?? [copy(a.stops[0].at)];
       a.quiet = 20;
     }
     this.events.push({ type: 'welcome', visit: id });
@@ -184,7 +188,7 @@ export class HouseLife {
 
   /** `talking` is the one she talks to: they stop and turn to her. */
   step(dt: number, ella: { x: number; z: number; floor: HouseFloorId; talking: LiveId | null }) {
-    this.stepVisit(dt);
+    this.stepVisit(dt, ella);
     this.stepHiding(dt, ella);
     this.hush = Math.max(0, this.hush - dt);
     for (const a of this.actors) this.stepActor(a, dt, ella);
@@ -198,7 +202,7 @@ export class HouseLife {
     this.place();
   }
 
-  private stepVisit(dt: number) {
+  private stepVisit(dt: number, ella: { x: number; z: number; floor: HouseFloorId }) {
     this.surprise -= dt;
     if (this.surprise <= 0 && !this.visit && !this.hide) {
       this.surprise = Infinity;
@@ -211,9 +215,11 @@ export class HouseLife {
       v.left -= dt;
       if (v.left > 0) return;
       v.rung = true;
+      // If she stands right there, they stop one step behind her.
+      const behind = ella.floor === 'first' && PORCH_SPOTS.some(([x, z]) => Math.hypot(ella.x - x, ella.z - z) < 0.7) ? 1.1 : 0;
       VISITS[v.id].people.forEach((p, i) => {
         const a = this.add({
-          ...p, lines: [...p.lines], day: this.day, at: copy(PORCH_SPOTS[i]), yaw: Math.PI, move: 'breathe', busy: false,
+          ...p, lines: [...p.lines], day: this.day, at: [PORCH_SPOTS[i][0], PORCH_SPOTS[i][1] + behind], yaw: Math.PI, move: 'breathe', busy: false,
         }, []);
         a.stops = [
           { floor: 'first', room: p.room, at: p.at, yaw: p.yaw, move: p.move, busy: p.busy, seconds: 30 },
@@ -241,6 +247,8 @@ export class HouseLife {
         .filter((o) => o.i !== this.lastSpot && o.d > 2.5);
       const pick = far[Math.floor((ella.x * 7.3 + ella.z * 3.1 + this.lastSpot * 2.7 + 50) * 13) % far.length] ?? far[0];
       this.lastSpot = pick.i;
+      // Whatever he had opened he closes first.
+      this.putBack(a);
       a.row.at[0] = pick.s.at[0];
       a.row.at[1] = pick.s.at[1];
       a.row.yaw = pick.s.yaw;
@@ -282,18 +290,21 @@ export class HouseLife {
       if (a.phase === 'walk') r.move = 'breathe';
       a.speed = 0;
       a.left = Math.max(a.left, 4);
+      // Nobody talks through an open fridge door.
+      this.putBack(a);
       return;
     }
     if (a.phase === 'stay') {
       a.left -= dt;
       const says = a.stops[a.i].says;
-      if (says && !r.hidden && !this.hide && !this.hush && !a.quiet && !ella.talking && d < 2.6 && d > 0.3
+      if (says && !a.idle && !r.hidden && !this.hide && !this.hush && !a.quiet && !ella.talking && d < 2.6 && d > 0.3
         && !wallBetween(ella.x, ella.z, r.at[0], r.at[1], r.floor)) {
         this.events.push({ type: 'say', who: r.who, text: says[a.said++ % says.length] });
         a.quiet = 26;
         this.hush = 7;
       }
       if (a.left > 0 || a.stops.length < 2) return;
+      if (ella.talking && d < EARSHOT) return;
       // With her right beside them nobody runs off.
       if (d < 1.1 && a.left > -12) return;
       this.leave(a);
@@ -320,14 +331,16 @@ export class HouseLife {
       && Math.hypot(o.row.at[0] - r.at[0], o.row.at[1] - r.at[1]) < 0.6
       && (o.row.at[0] - r.at[0]) * dx + (o.row.at[1] - r.at[1]) * dz > 0);
     a.waiting = inWay || meets ? a.waiting + dt : 0;
-    const go = inWay || (meets && a.waiting < 2.5) ? 0 : STROLL;
-    if (inWay && a.waiting > 1.2 && !a.quiet && !this.hush) {
+    // Nobody walks through a talk of the others.
+    const listens = Boolean(ella.talking) && d < EARSHOT;
+    const go = listens || inWay || (meets && a.waiting < 2.5) ? 0 : STROLL;
+    if (inWay && !listens && a.waiting > 1.2 && !a.quiet && !this.hush) {
       this.events.push({ type: 'say', who: r.who, text: EXCUSE[r.who] });
       a.quiet = 15;
       this.hush = 5;
     }
     // She really will not move. So: past her, close to the wall.
-    if (inWay && a.waiting > 5) a.past = 3;
+    if (inWay && !listens && a.waiting > 5) a.past = 3;
     a.speed += (go - a.speed) * Math.min(1, dt * 6);
     if (go === 0 && a.speed < 0.08) a.speed = 0;
     r.move = a.speed > 0.12 ? 'walk' : 'breathe';
@@ -340,9 +353,15 @@ export class HouseLife {
     if (far - step < 0.03) a.path.shift();
   }
 
+  /** Closes or turns off what was opened or turned on for the stop. */
+  private putBack(a: Actor) {
+    if (!a.used || !a.stops[a.i].back) return;
+    this.events.push({ type: 'use', id: a.used, at: copy(a.row.at), back: true });
+    a.used = null;
+  }
+
   private leave(a: Actor) {
-    const at = a.stops[a.i];
-    if (at.back && a.used) this.events.push({ type: 'use', id: a.used, at: copy(a.row.at) });
+    this.putBack(a);
     a.used = null;
     a.i = (a.i + 1) % a.stops.length;
     a.row.busy = false;
@@ -361,19 +380,25 @@ export class HouseLife {
     const taken = this.actors.some((o) => o !== a && o.row.floor === to.floor && Math.hypot(o.row.at[0] - to.at[0], o.row.at[1] - to.at[1]) < 0.5)
       || this.actors.some((o) => o !== a && o.phase !== 'stay' && o.phase !== 'porch' && o.stops[o.i].floor === to.floor
         && Math.hypot(o.stops[o.i].at[0] - to.at[0], o.stops[o.i].at[1] - to.at[1]) < 0.5);
-    const path = taken || to.floor !== a.row.floor ? null : findPath(a.row.at, to.at, a.row.floor);
+    const path = taken || to.floor !== a.row.floor ? null : this.wayFor(a, to.at);
     if (!path) {
       // Another idea, in a moment.
-      a.i = (a.i + 1) % a.stops.length;
+      a.idle = true;
       a.phase = 'stay';
       a.left = 3;
       a.row.move = 'breathe';
-      a.stops[a.i].says && (a.quiet = Math.max(a.quiet, 3));
       return;
     }
     a.path = path;
+    a.idle = false;
     a.speed = 0;
     a.phase = 'walk';
+  }
+
+  /** Around those who stand somewhere, if there is room, and otherwise straight on. */
+  private wayFor(a: Actor, to: Readonly<Spot>): Spot[] | null {
+    const standing = this.actors.filter((o) => o !== a && o.phase === 'stay' && o.row.seat === undefined && o.row.floor === a.row.floor).map((o) => o.row.at);
+    return (standing.length ? findPath(a.row.at, to, a.row.floor, standing) : null) ?? findPath(a.row.at, to, a.row.floor);
   }
 
   private sitOrStay(a: Actor) {

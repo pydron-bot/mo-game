@@ -175,7 +175,6 @@ export const HIDE_LINES: readonly TalkLine[] = [
 export const HIDING: readonly Stop[] = [
   first('laundry', [1.62, 5.72], AWAY, 'breathe', 1),
   first('pantry', [11.72, 4.36], LEFT, 'breathe', 1),
-  first('bathroom', [2.9, 5.66], RIGHT, 'breathe', 1),
   first('dining', [11.72, 5.9], 0, 'breathe', 1),
   first('dining', [11.7, 8.9], LEFT, 'breathe', 1),
   first('garage', [3.08, 6.55], 0, 'breathe', 1),
@@ -206,7 +205,7 @@ export const VISITS: Record<'nana_paps' | 'grandma', Visit> = {
       {
         who: 'nana', floor: 'first', room: 'kitchen', at: [11.02, 2.34], yaw: RIGHT, move: 'stir', busy: true,
         lines: [
-          { who: 'nana', text: 'You called, we came. I had the sauce in the car already.' },
+          { who: 'nana', text: 'Here we are! I had the sauce in the car already.' },
           { who: 'ella', text: 'You drove with sauce?' },
           { who: 'nana', text: 'Paps drove. I held the pot. With both hands.' },
         ],
@@ -217,7 +216,7 @@ export const VISITS: Record<'nana_paps' | 'grandma', Visit> = {
         lines: [
           { who: 'paps', text: 'I heard somebody here rides a scooter like lightning.' },
           { who: 'ella', text: 'Who told you?' },
-          { who: 'paps', text: 'You did. On the phone. Four times.' },
+          { who: 'paps', text: 'You did. On Sunday. Four times.' },
         ],
         again: { who: 'paps', text: 'I’ll be at the finish line. Wherever you put it.' },
       },

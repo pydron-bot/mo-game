@@ -8,7 +8,7 @@ import { campaign } from '../campaign';
  */
 import { twoShot, LineTrack, type TalkView } from '../acting/direction';
 import type { HouseFloorId } from './data';
-import { placePeople, wallBetween, type SolidDisc } from './geometry';
+import { placePeople, wallBetween, tallBetween, type SolidDisc } from './geometry';
 import { MORE_TO_SAY, HIDE_LINES, type LiveId } from './routines';
 
 export type HousePersonId = 'mom' | 'dad' | 'nana' | 'paps';
@@ -258,5 +258,6 @@ export type { TalkView } from '../acting/direction';
 export function talkView(person: HousePerson, ellaX: number, ellaZ: number, aspect: number, rows: readonly HousePerson[] = HOUSE_PEOPLE): TalkView {
   return twoShot(person.at, ellaX, ellaZ, aspect, person.seat !== undefined,
     rows.filter((o) => o.day === person.day && o !== person && o.floor === person.floor),
-    (ax, az, bx, bz) => wallBetween(ax, az, bx, bz, person.floor));
+    (ax, az, bx, bz) => wallBetween(ax, az, bx, bz, person.floor),
+    (ax, az, bx, bz) => tallBetween(ax, az, bx, bz, person.floor));
 }

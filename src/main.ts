@@ -149,6 +149,8 @@ let houseLifeDay = 0;
 const HOUSE_ROWS = [...HOUSE_TOUCH_ROWS, ...EXTRA_ROWS];
 /** What she can use without getting off the scooter. */
 const FROM_THE_SCOOTER = new Set(['front_door', 'front_door_out', 'garage_door', 'garage_door_out']);
+/** While she rides, the scooter is always the nearest thing. So only the doors count. */
+const RIDING_ROWS = EXTRA_ROWS.filter((r) => FROM_THE_SCOOTER.has(r.id));
 const houseTouchState = createInitialTouchState();
 let houseLookTarget: [number, number, number] | null = null;
 let houseLookTimer = 0;
@@ -344,6 +346,9 @@ function stepHouseLife(dt: number) {
   for (const e of houseLife.events.splice(0)) {
     if (e.type === 'say') say(e.who, e.text);
     else if (e.type === 'use') {
+      // She may have opened or closed it in the meantime.
+      if (e.id === 'fridge_kitchen' && houseTouchState.fridgeOpen === !e.back) continue;
+      if (e.id === 'tv_living' && houseTouchState.tvOn === !e.back) continue;
       const r = triggerHouseTouch(houseTouchState, e.id);
       if (e.id === 'fridge_kitchen') houseTouchState.looksInFridge = false;
       if (e.id === 'washer_laundry') houseTouchState.looksInWasher = false;
@@ -374,7 +379,10 @@ function useExtra(id: string) {
   renderer.triggerHouseHand(row.handMove, row.lookAt);
   houseLookTarget = row.lookAt;
   houseLookTimer = 1.1;
-  if (id.startsWith('front_door')) return houseLife.useFrontDoor();
+  if (id.startsWith('front_door')) {
+    if (gateIsOpen('front') && Math.abs(houseZ - 9.74) < 0.35 && Math.abs(houseX - 7.36) < 0.75) return showHouseToast('One step back first');
+    return houseLife.useFrontDoor();
+  }
   if (id.startsWith('garage_door')) {
     const open = !gateIsOpen('garage');
     if (!open && Math.abs(houseZ - 12.19) < 0.5 && houseX < 6.2) return showHouseToast('One step back first');
@@ -458,6 +466,7 @@ function handleHouseInteract(fingerLocalX = 0) {
   const now = performance.now();
   if (now - houseActAt < 150) return;
   houseActAt = now;
+  if (houseLife.hiding?.counting) return;
   if (houseTalk.person) return nextHouseLine();
   if (housePerson) {
     houseTalk.start(housePerson);
@@ -471,7 +480,9 @@ function handleHouseInteract(fingerLocalX = 0) {
   if (houseNearestTouch && EXTRA_ROW_BY_ID[houseNearestTouch.id]) return useExtra(houseNearestTouch.id);
   if (houseNearestTouch) {
     const row = houseNearestTouch;
-    houseTouchState.looksInFridge = houseTouchState.looksInWasher = true;
+    // Only what she opens herself is looked into.
+    if (row.id === 'fridge_kitchen') houseTouchState.looksInFridge = true;
+    if (row.id === 'washer_laundry') houseTouchState.looksInWasher = true;
     const res = triggerHouseTouch(houseTouchState, row.id, fingerLocalX);
     if (res.sound) audio.houseSound(res.sound, res.pitchMul, houseNearestTouch ? [houseNearestTouch.spot[0], houseNearestTouch.spot[1]] : [houseX, houseZ]);
     if (row.id === 'scooter_first' && !houseTouchState.ridingScooter) {
@@ -994,11 +1005,11 @@ window.addEventListener('keydown', (e) => {
     if (shellMode === 'house' && housePanelOpen) { housePanelOpen = false; houseFocusItemId = null; overlay.classList.remove('show'); return; }
   }
   if (shellMode === 'house' && !housePanelOpen && !houseTalk.person && (e.code === 'KeyQ' || e.code === 'KeyR')) {
-    turnHouseView(e.code === 'KeyQ' ? -1 : 1);
+    if (!e.repeat) turnHouseView(e.code === 'KeyQ' ? -1 : 1);
     return;
   }
   if (shellMode === 'house' && !housePanelOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
-    if (houseTalk.person || housePerson || houseNearestTouch || houseNearest) handleHouseInteract();
+    if (!e.repeat && (houseTalk.person || housePerson || houseNearestTouch || houseNearest || houseTouchState.ridingScooter)) handleHouseInteract();
     return;
   }
   if (shellMode === 'story' || shellMode === 'memory') {
@@ -1335,6 +1346,9 @@ function frame(now: number) {
   }
 
   if (shellMode === 'house') {
+    // A press that opened a panel, or turned the view, is used up. It must not come again later.
+    inputMgr.consumeEdge('KeyQ');
+    if (housePanelOpen) inputMgr.consumeEdge('KeyE');
     if (houseToastTimer > 0) {
       houseToastTimer = Math.max(0, houseToastTimer - dt);
       if (houseToastTimer === 0 && houseToastEl) houseToastEl.style.opacity = '0';
@@ -1394,7 +1408,9 @@ function frame(now: number) {
       }
       houseFloor = st.floor;
       houseY = st.y;
-      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65, houseTouchState.scooterParked, HOUSE_ROWS);
+      houseNearestTouch = Math.abs(houseY) > 0.3 ? null : houseTouchState.ridingScooter && houseFloor === 'first'
+        ? findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.15, undefined, RIDING_ROWS)
+        : findNearestTouchRow(houseX, houseZ, houseFloor, wallBetween, 1.65, houseTouchState.scooterParked, HOUSE_ROWS);
       houseNearest = Math.abs(houseY) > 0.3 ? null : findNearestInteractive(houseX, houseZ, houseFloor, 1.65);
       for (const r of houseFun.step(dt, { x: houseX, y: houseY, z: houseZ, floor: houseFloor, moving, outside: houseFloor === 'first' && isOutside(houseX, houseZ) })) playFun(r);
       const thing = Math.min(

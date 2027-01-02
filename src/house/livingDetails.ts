@@ -33,7 +33,7 @@ interface SnowSlot {
 
 export interface HouseLivingDetails {
   group: THREE.Group;
-  sync(elapsed: number, timeOfDay: 'morning' | 'evening'): void;
+  sync(elapsed: number, timeOfDay: 'morning' | 'evening', tankAway?: boolean): void;
   dispose(): void;
 }
 
@@ -147,7 +147,10 @@ export function createHouseLivingDetails(): HouseLivingDetails {
     }
   }
 
-  function sync(elapsed: number, timeOfDay: 'morning' | 'evening') {
+  function sync(elapsed: number, timeOfDay: 'morning' | 'evening', tankAway = false) {
+    // Where the tanks fold away, their fish and panes go with them.
+    fishIM.visible = !tankAway;
+    for (const pane of glassMeshes) pane.visible = !tankAway;
     glassU.uTime.value = elapsed;
     for (let i = 0; i < fishSlots.length; i++) {
       const f = fishSlots[i];

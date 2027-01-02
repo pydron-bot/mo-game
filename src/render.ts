@@ -937,6 +937,7 @@ export class MoRenderer {
     this.talkShot = undefined;
     this.houseSchedule = rows;
     this.houseView.fun = fun;
+    this.houseView.walkers = rows;
     this.houseView.family.follow(rows);
   }
 
@@ -1083,7 +1084,7 @@ export class MoRenderer {
     const lookZ = inFocus ? focus!.lookZ : z;
     this.houseView.updateFridgeMagnets(learnedWords);
     this.houseView.sync(drawX, drawY, drawZ, floor, nearestX, nearestZ, this.elapsedSec, dt, camZ, camX, inFocus ? 0 : viewX, inFocus ? (camZ >= drawZ ? 1 : -1) : viewZ, touchState, activeTouchBox, !inFocus || Boolean(talk), this.onDoorSwing);
-    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line, mouth } : null);
+    this.houseView.family.sync(floor, dt, drawX, drawZ, talk ? { who: talk.person.who, line: talk.line, mouth } : null, this.camera.position.x, this.camera.position.z);
     // Both floors are drawn at height 0. On the stairs the camera goes along, or it would swoop a whole story.
     if (floor !== this.homeFloor && dt > 0) this.camera.position.y += floor === 'upper' ? -HOUSE_DATA.story : HOUSE_DATA.story;
     this.homeFloor = floor;

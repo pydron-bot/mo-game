@@ -53,6 +53,8 @@ export function twoShot(
   seated: boolean,
   others: readonly { at: readonly [number, number] }[],
   blocked: (ax: number, az: number, bx: number, bz: number) => boolean,
+  /** Whether something as tall as a fridge stands between two points. */
+  behind: (ax: number, az: number, bx: number, bz: number) => boolean = () => false,
 ): TalkView {
   const [px, pz] = origin;
   const dx = px - ellaX,
@@ -95,6 +97,8 @@ export function twoShot(
         const aside = Math.abs((o.at[0] - mx) * sz - (o.at[1] - mz) * sx);
         if (along > 0.3 && along < r + 0.5) hidden += 2 * Math.max(0, 1.2 - aside);
       }
+      if (behind(x, z, ellaX, ellaZ)) hidden += 3;
+      if (behind(x, z, px, pz)) hidden += 3;
       const apart = Math.abs(Math.atan2(sx * dz - sz * dx, r * 2 + 0.001 + Math.abs(sx * dx + sz * dz)));
       const cost = Math.abs(turn) + 6 * Math.max(0, 0.2 - apart) + (1 - r / far) * 1.6 + hidden;
       if (cost < best) {

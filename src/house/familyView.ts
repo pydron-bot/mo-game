@@ -13,7 +13,7 @@ import { PORCH } from './yardPlan';
 import { roomAt } from './paint';
 import { typing } from './everyday';
 
-const WHO: readonly LiveId[] = ['mom', 'dad', 'nana', 'paps'];
+const WHO: readonly LiveId[] = ['mom', 'dad', 'nana', 'paps', 'grandma'];
 /** Meters that two steps of a grown-up's walk cover, and how long the clip of them is. */
 const STRIDE = 1.02;
 const STRIDE_SECONDS = 1.2;
@@ -150,6 +150,13 @@ class Figure {
 const q = new THREE.Quaternion();
 const p = new THREE.Vector3();
 
+/** Whether somebody at `at` stands in the picture that a camera takes of `x, z` from close by. */
+export function between(at: readonly [number, number], camX: number, camZ: number, x: number, z: number): boolean {
+  const len = Math.hypot(x - camX, z - camZ) || 1, dx = (x - camX) / len, dz = (z - camZ) / len;
+  const px = at[0] - camX, pz = at[1] - camZ, along = px * dx + pz * dz;
+  return along > -0.4 && along < len - 0.2 && Math.abs(px * dz - pz * dx) < 0.45 + Math.max(0, along) * 0.45;
+}
+
 export class FamilyView {
   private readonly figures: Figure[];
   private readonly plane: THREE.PlaneGeometry;
@@ -219,12 +226,13 @@ export class FamilyView {
     }
   }
 
-  /** Only those on her floor move. The other floor is not drawn. */
-  sync(floor: HouseFloorId, dt: number, ellaX: number, ellaZ: number, talk: { who: LiveId; line: TalkLine; mouth:number } | null) {
+  /** Only those on her floor move. The other floor is not drawn. Who stands before the camera of a talk is left out. */
+  sync(floor: HouseFloorId, dt: number, ellaX: number, ellaZ: number, talk: { who: LiveId; line: TalkLine; mouth:number } | null, camX = 0, camZ = 0) {
     if (this.live) this.meet();
     for (const f of this.figures) {
       if (f.row) f.lift = onPorch(f.row.at[0], f.row.at[1]) && f.row.floor === 'first' ? PORCH.height : 0;
       if (f.row?.floor === floor) f.sync(dt, ellaX, ellaZ, talk?.who === f.who ? talk.line : null, talk?.mouth);
+      if (f.row) f.model.group.visible = f.shadow.visible = !talk || talk.who === f.who || !between(f.row.at, camX, camZ, ellaX, ellaZ);
     }
   }
 

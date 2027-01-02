@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSE_DATA } from '../src/house/data';
 import { nextView, turnedStep } from '../src/house/geometry';
-import { roomAhead, wallGivesWay } from '../src/house/renderer';
+import { roomAhead, wallGivesWay, wallHidesHer } from '../src/house/renderer';
 
 const room = [[0, 0], [4, 0], [4, 3], [0, 3]] as const;
 const way = (degrees: number) => [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)] as const;
@@ -60,5 +60,15 @@ describe('the view at home, turned around her', () => {
         }
       }
     }
+  });
+
+  it('leaves the garage its door while she stands on the front walk', () => {
+    const front = { from: [0, 12.19] as [number, number], to: [6.3, 12.19] as [number, number] };
+    // On the walk, beside the garage: the camera looks past it. Right behind it: it goes down.
+    expect(wallHidesHer(front, 7.4, 11.6, 0, 1)).toBe(false);
+    expect(wallHidesHer(front, 6.6, 10.6, 0, 1)).toBe(true);
+    // In front of it nothing stands between, and far off at its back the camera is on her side.
+    expect(wallHidesHer(front, 3.1, 13, 0, 1)).toBe(false);
+    expect(wallHidesHer(front, 3.1, 14, 0, -1)).toBe(true);
   });
 });

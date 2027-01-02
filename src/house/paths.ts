@@ -46,18 +46,27 @@ export function standingSpot(at: Readonly<Spot>, floor: HouseFloorId): Spot | nu
   return best < 0 ? null : [xOf(best), zOf(best)];
 }
 
-function straight(a: Readonly<Spot>, b: Readonly<Spot>, floor: HouseFloorId): boolean {
+/** How far to stay away from somebody who stands there. */
+const BERTH = 0.42;
+const blocked = (x: number, z: number, avoid: readonly Spot[]) => avoid.some((p) => Math.hypot(p[0] - x, p[1] - z) < BERTH);
+
+function straight(a: Readonly<Spot>, b: Readonly<Spot>, floor: HouseFloorId, avoid: readonly Spot[]): boolean {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.06);
   for (let i = 1; i < n; i++) {
-    if (!isFamilySpot(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, floor, ROOM_FOR_ONE - 0.01)) return false;
+    const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n;
+    if (!isFamilySpot(x, z, floor, ROOM_FOR_ONE - 0.01) || blocked(x, z, avoid)) return false;
   }
   return true;
 }
 
 const AROUND = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]] as const;
 
-/** From one place to another, as corners to walk to, the last one being `to`. Null when there is no way. */
-export function findPath(from: Readonly<Spot>, to: Readonly<Spot>, floor: HouseFloorId): Spot[] | null {
+/**
+ * From one place to another, as corners to walk to, the last one being `to`. Null when there is no way.
+ * `others` stand somewhere on this floor and are walked around, except by somebody who is beside them already.
+ */
+export function findPath(from: Readonly<Spot>, to: Readonly<Spot>, floor: HouseFloorId, others: readonly Spot[] = []): Spot[] | null {
+  const avoid = others.filter((p) => [from, to].every((e) => Math.hypot(p[0] - e[0], p[1] - e[1]) > BERTH + CELL));
   const a = standingSpot(from, floor), b = standingSpot(to, floor);
   if (!a || !b) return null;
   const g = grid(floor), start = indexOf(a[0], a[1]), goal = indexOf(b[0], b[1]);
@@ -99,7 +108,7 @@ export function findPath(from: Readonly<Spot>, to: Readonly<Spot>, floor: HouseF
     done.add(at);
     for (const [dx, dz, far] of AROUND) {
       const next = at + dz * WIDE + dx;
-      if (!free(g, next, floor) || (dx && dz && !(free(g, at + dx, floor) && free(g, at + dz * WIDE, floor)))) continue;
+      if (!free(g, next, floor) || (avoid.length && blocked(xOf(next), zOf(next), avoid)) || (dx && dz && !(free(g, at + dx, floor) && free(g, at + dz * WIDE, floor)))) continue;
       const c = cost.get(at)! + far;
       if (c >= (cost.get(next) ?? Infinity)) continue;
       cost.set(next, c);
@@ -116,7 +125,7 @@ export function findPath(from: Readonly<Spot>, to: Readonly<Spot>, floor: HouseF
   let at: Spot = a;
   for (let i = 0; i < steps.length - 1;) {
     let far = i + 1;
-    for (let k = Math.min(steps.length - 1, i + 60); k > i + 1; k -= 3) if (straight(at, steps[k], floor)) { far = k; break; }
+    for (let k = Math.min(steps.length - 1, i + 60); k > i + 1; k -= 3) if (straight(at, steps[k], floor, avoid)) { far = k; break; }
     way.push(steps[far]);
     at = steps[far];
     i = far;

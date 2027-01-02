@@ -35,7 +35,11 @@ export interface HouseTouchRig {
     dirZ: number,
     openView: boolean,
     onDoorSwing?: () => void,
+    /** Where the family is on this floor. The doors open for them too. */
+    walkers?: ReadonlyArray<readonly [number, number]>,
   ): void;
+  /** The fish tanks have folded down. */
+  readonly tankAway: boolean;
   dispose(): void;
 }
 
@@ -340,6 +344,8 @@ export function createHouseTouchRig(
   // ---- 7. Live swimming fish inside both stacked aquariums (`living`) ----
   const fishGeo = track(new THREE.SphereGeometry(0.024, 8, 6));
   fishGeo.scale(1.5, 0.72, 0.5);
+  const tankThing = HOUSE_DATA.first.things.find((t) => t.name === 'two fish tanks, one above the other');
+  let tankAway = false;
   const fishIM = new THREE.InstancedMesh(fishGeo, track(new THREE.MeshBasicNodeMaterial({ color: 0xffaa44 })), 6);
   fishIM.frustumCulled = false;
   const fishPos = [
@@ -408,6 +414,7 @@ export function createHouseTouchRig(
   };
 
   return {
+    get tankAway() { return tankAway; },
     firstGroup,
     upperGroup,
     outlineMesh,
@@ -421,7 +428,7 @@ export function createHouseTouchRig(
       mirrorStrokes = [];
       lastSteamDrawn = -1;
     },
-    sync(floor, state, activeBox, timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, dirX, dirZ, openView, onDoorSwing) {
+    sync(floor, state, activeBox, timeOfDay, elapsed, dt, activeRoomId, ellaX, ellaZ, camX, camZ, dirX, dirZ, openView, onDoorSwing, walkers = []) {
       firstGroup.visible = floor === 'first';
       upperGroup.visible = floor === 'upper';
       const kLerp = dt === 0 ? 1 : Math.min(1, dt * 9);
@@ -465,12 +472,17 @@ export function createHouseTouchRig(
       const ahead = (x: number, z: number) => (x - ellaX) * dirX + (z - ellaZ) * dirZ;
       const emitDoors = (defs: SwingDoorDef[], im: THREE.InstancedMesh, cur: number): number => {
         for (const d of defs) {
-          const dist = Math.hypot(ellaX - d.mx, ellaZ - d.mz);
-          const wantOpen = dist < 1.25;
+          const herDist = Math.hypot(ellaX - d.mx, ellaZ - d.mz);
+          let dist = herDist, whoX = ellaX, whoZ = ellaZ;
+          for (const [x, z] of walkers) {
+            const far = Math.hypot(x - d.mx, z - d.mz);
+            if (far < dist) { dist = far; whoX = x; whoZ = z; }
+          }
+          const wantOpen = herDist < 1.25 || dist < 0.95;
           if (wantOpen && !d.open) {
-            const side = (ellaX - d.mx) * d.nx + (ellaZ - d.mz) * d.nz;
+            const side = (whoX - d.mx) * d.nx + (whoZ - d.mz) * d.nz;
             d.dir = side >= 0 ? -1 : 1;
-            onDoorSwing?.();
+            if (herDist < 4) onDoorSwing?.();
           }
           d.open = wantOpen;
           const target = wantOpen ? d.dir * 1.32 : 0;
@@ -510,7 +522,9 @@ export function createHouseTouchRig(
           sFirst = pushBoxIM(b2SolidFirst, sFirst, 3.123, 1.24, -0.173, 0.24, 0.22, 0.24, 0x3b3835);
         }
         // Batch 1 · String lights (`b2GlowFirst`!)
-        if (state.stringMode !== 'off') {
+        // They hang on the back wall and go with it (`wallGivesWay`).
+        const backWallDown = openView && ellaZ > 0.07 && (-dirZ > 0.35 || -4.8 * dirZ > ellaZ - 0.22);
+        if (state.stringMode !== 'off' && !backWallDown) {
           for (let b = 0; b < 7; b++) {
             const u = b / 6;
             const sc = state.stringMode === 'twinkle' ? (0.022 + Math.abs(Math.sin(elapsed * 5 + b * 0.9)) * 0.04) : 0.044;
@@ -553,6 +567,8 @@ export function createHouseTouchRig(
           fishIM.setMatrixAt(i, tmpM);
         }
         fishIM.instanceMatrix.needsUpdate = true;
+        tankAway = tankThing ? isFolded(tankThing.min[0], tankThing.min[1], tankThing.max[0], tankThing.max[1], tankThing.top) : false;
+        fishIM.visible = !tankAway;
 
       // Also skip drawers/curtains behind the camera when their wall is folded (`frontDist > -0.15`).
         // Batch 2 · Sliding curtains (family table glass door)

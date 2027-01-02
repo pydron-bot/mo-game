@@ -231,8 +231,11 @@ export class HouseYard {
     neighbor(b, g, -5.5, 31.4, 8.6, 5, 5.3, '#a9bccb', '#2f5d50', -1);
     neighbor(b, g, 6.2, 31.8, 7.4, 5, 3.0, '#e9ddc8', '#a4232c', -1);
     neighbor(b, g, 17.6, 31.4, 9, 5, 5.3, '#cdb9a6', '#35507c', -1);
-    neighbor(b, g, -12.6, 8.8, 7.6, 6, 5.3, '#dcd5c9', '#35507c', 1);
-    neighbor(b, g, 22.4, 7.8, 8, 6, 3.0, '#b8c4b3', '#8a3a3a', 1);
+    // The two next door never stand between the camera and the house, so they stay when the street goes.
+    const nb = newBatch(), ng = newBatch();
+    neighbor(nb, ng, -12.6, 8.8, 7.6, 6, 5.3, '#dcd5c9', '#35507c', 1);
+    neighbor(nb, ng, 22.4, 7.8, 8, 6, 3.0, '#b8c4b3', '#8a3a3a', 1);
+    this.group.add(mesh(nb, both, 'yard-next-door'), mesh(ng, glow, 'yard-next-door-lit'));
     const still = mesh(b, both, 'yard-still'), lit = mesh(g, glow, 'yard-lit');
 
     // The upper part of their own house. Only from outside, for inside the camera looks over the walls.
@@ -316,6 +319,8 @@ export class HouseYard {
     LITTLE_COLORS.forEach((hex, i) => this.little.setColorAt(i, new THREE.Color(hex)));
     this.group.add(this.around, this.top, this.flakes, this.doorLeaf, this.garageDoor);
     this.top.visible = this.flakes.visible = false;
+    // The door is shut until somebody opens it, and its panels have to hang there from the start.
+    this.rollDoor();
   }
 
   private instanced(b: GeoBatch, material: THREE.Material, n: number, name: string) {
@@ -347,7 +352,7 @@ export class HouseYard {
     if (before !== this.garageOpen || still) this.rollDoor();
 
     // Inside, seen from the front, the camera stands in the yard: then there is nothing between it and the house.
-    this.around.visible = outside || f.dirZ < 0.3;
+    this.around.visible = outside || f.dirZ < (this.around.visible ? 0.36 : 0.26);
     const camInHouse = f.camX > -0.1 && f.camX < 12.35 && f.camZ < (f.camX < 6.3 ? 12.3 : 9.85);
     this.rise = toward(this.rise, outside && !camInHouse ? 1 : 0, 0.28);
     this.top.visible = this.rise > 0.01;
